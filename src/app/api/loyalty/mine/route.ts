@@ -9,6 +9,7 @@ import {
   DEFAULT_LOYALTY_SETTINGS,
   type LoyaltySettings,
 } from "@/lib/loyalty";
+import { summariseLoyaltyLedger } from "@/lib/ledgerTotals";
 
 export const dynamic = "force-dynamic";
 
@@ -29,6 +30,7 @@ type SettingsRow = {
   points_per_day: number | null;
   rupees_per_point: number;
   min_redeem_points: number;
+  points_expiry_days: number | null;
 };
 
 /**
@@ -94,7 +96,7 @@ export async function GET(request: NextRequest) {
 
     const { data: settingsRows } = await supabase
       .from("loyalty_settings")
-      .select("cafe_id, enabled, min_daily_spend, points_per_day, rupees_per_point, min_redeem_points")
+      .select("cafe_id, enabled, min_daily_spend, points_per_day, rupees_per_point, min_redeem_points, points_expiry_days")
       .in("cafe_id", cafeIds);
 
     const settingsByCafe = new Map<string, LoyaltySettings>();
@@ -111,6 +113,7 @@ export async function GET(request: NextRequest) {
             : Number(row.points_per_day),
         rupeesPerPoint: Number(row.rupees_per_point) || 0,
         minRedeemPoints: Number(row.min_redeem_points) || 0,
+        pointsExpiryDays: Math.max(0, Number(row.points_expiry_days) || 0),
       });
     }
 
@@ -126,7 +129,13 @@ export async function GET(request: NextRequest) {
 
     const byCafe = new Map<
       string,
-      { cafeId: string; cafeName: string; balance: number; history: LedgerRow[] }
+      {
+        cafeId: string;
+        cafeName: string;
+        balance: number;
+        nextExpiryAt: string | null;
+        history: LedgerRow[];
+      }
     >();
 
     for (const row of rows) {
@@ -134,12 +143,30 @@ export async function GET(request: NextRequest) {
         cafeId: row.cafe_id,
         cafeName: row.cafes?.name ?? "Café",
         balance: 0,
+        nextExpiryAt: null,
         history: [],
       };
 
-      existing.balance += Number(row.points) || 0;
       existing.history.push(row);
       byCafe.set(row.cafe_id, existing);
+    }
+
+    // Worked out with the same function the owner's screen uses. A customer
+    // being shown points the cafe believes have expired is the one mismatch
+    // that turns into an argument at the counter.
+    for (const entry of byCafe.values()) {
+      const settings = settingsByCafe.get(entry.cafeId) ?? DEFAULT_LOYALTY_SETTINGS;
+      const totals = summariseLoyaltyLedger(
+        entry.history,
+        new Date(),
+        settings.pointsExpiryDays
+      );
+      entry.balance = [...totals.values()].reduce((sum, row) => sum + row.balance, 0);
+      entry.nextExpiryAt =
+        [...totals.values()]
+          .map((row) => row.nextExpiryAt)
+          .filter((at): at is string => Boolean(at))
+          .sort()[0] ?? null;
     }
 
     return NextResponse.json({
@@ -150,6 +177,7 @@ export async function GET(request: NextRequest) {
           const settings = settingsByCafe.get(entry.cafeId) ?? DEFAULT_LOYALTY_SETTINGS;
 
           return {
+            nextExpiryAt: entry.nextExpiryAt,
             cafeId: entry.cafeId,
             cafeName: entry.cafeName,
             balance: entry.balance,

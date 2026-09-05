@@ -21,6 +21,8 @@ type Settings = {
     pointsPerDay: number;
     rupeesPerPoint: number;
     minRedeemPoints: number;
+    /** Days a point lasts after being earned. 0 = never. */
+    pointsExpiryDays: number;
 };
 
 type Member = {
@@ -30,6 +32,10 @@ type Member = {
     earned: number;
     /** Points collected in the last 30 days; redemptions do not reduce it. */
     earned30d: number;
+    /** Points already lost to expiry. Zero while expiry is off. */
+    expired: number;
+    /** When this member's oldest surviving points lapse, if ever. */
+    nextExpiryAt: string | null;
     redeemed: number;
     worthRupees: number;
     lastActivity: string;
@@ -73,6 +79,7 @@ export function OwnerLoyalty({ cafeId }: OwnerLoyaltyProps) {
         pointsPerDay: 5,
         rupeesPerPoint: 1,
         minRedeemPoints: 50,
+        pointsExpiryDays: 0,
     });
     const [members, setMembers] = useState<Member[]>([]);
     const [recent, setRecent] = useState<RecentEntry[]>([]);
@@ -306,6 +313,7 @@ export function OwnerLoyalty({ cafeId }: OwnerLoyaltyProps) {
                             { label: 'MIN DAILY SPEND', key: 'minDailySpend' as const },
                             { label: 'A POINT IS WORTH ₹', key: 'rupeesPerPoint' as const },
                             { label: 'MIN POINTS TO REDEEM', key: 'minRedeemPoints' as const },
+                            { label: 'POINTS EXPIRE AFTER (DAYS)', key: 'pointsExpiryDays' as const },
                         ].map((entry) => (
                             <div key={entry.key} className="flex flex-col gap-1.5">
                                 <span className="font-mono text-[9.5px] tracking-[0.16em] text-[#f2f0ea]/[0.42]">
@@ -321,6 +329,20 @@ export function OwnerLoyalty({ cafeId }: OwnerLoyaltyProps) {
                             </div>
                         ))}
                     </div>
+
+                    <span className="font-mono text-[10.5px] leading-relaxed text-[#f2f0ea]/45">
+                        {settings.pointsExpiryDays > 0 ? (
+                            <>
+                                <span className="text-[#ff5c2b]">Points expire.</span>{' '}
+                                A point is lost {settings.pointsExpiryDays} days after it is earned,
+                                including points collected before you set this. Redeeming spends the
+                                oldest points first. Set it back to 0 and they come back — nothing is
+                                deleted from the ledger.
+                            </>
+                        ) : (
+                            <>Points never expire. Set a number of days above to change that.</>
+                        )}
+                    </span>
 
                     <div className="flex flex-wrap items-center gap-2">
                         <Chips
@@ -484,16 +506,19 @@ export function OwnerLoyalty({ cafeId }: OwnerLoyaltyProps) {
                                     {member.earned30d > 0 ? `+${member.earned30d.toLocaleString('en-IN')}` : '—'}
                                 </span>
 
-                                {/* Points do not expire. There is no expiry column on the
-                                    ledger and no setting for one, so this says so plainly
-                                    rather than showing a date nothing enforces. Adding a
-                                    real expiry would start deleting points customers have
-                                    already earned, which is the owner's call to make. */}
+                                {/* The date the member's oldest surviving points lapse.
+                                    NEVER when the cafe has not set an expiry, which is the
+                                    default and what every cafe had until this existed. */}
                                 <span
-                                    className="whitespace-nowrap text-right font-mono text-[10.5px] text-[#f2f0ea]/35"
-                                    title="Points do not expire"
+                                    className="whitespace-nowrap text-right font-mono text-[10.5px]"
+                                    style={{ color: member.nextExpiryAt ? '#ff5c2b' : 'rgba(242,240,234,.35)' }}
+                                    title={
+                                        member.expired > 0
+                                            ? `${member.expired} points have already expired`
+                                            : undefined
+                                    }
                                 >
-                                    NEVER
+                                    {member.nextExpiryAt ? formatDate(member.nextExpiryAt).toUpperCase() : 'NEVER'}
                                 </span>
 
                                 <div className="flex justify-end gap-[5px]">

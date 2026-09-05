@@ -50,6 +50,13 @@ export type LoyaltySettings = {
   pointsPerDay: number;
   rupeesPerPoint: number;
   minRedeemPoints: number;
+  /**
+   * Days a point lasts after it is earned. 0 means they never expire, which is
+   * the default and what every cafe has had until now - turning this on starts
+   * removing points customers have already collected, so it only ever changes
+   * because an owner deliberately set it.
+   */
+  pointsExpiryDays: number;
 };
 
 export const DEFAULT_LOYALTY_SETTINGS: LoyaltySettings = {
@@ -58,6 +65,7 @@ export const DEFAULT_LOYALTY_SETTINGS: LoyaltySettings = {
   pointsPerDay: 5,
   rupeesPerPoint: 1,
   minRedeemPoints: 50,
+  pointsExpiryDays: 0,
 };
 
 /**
@@ -94,7 +102,7 @@ export async function getLoyaltySettings(
   try {
     const { data, error } = await supabase
       .from("loyalty_settings")
-      .select("enabled, min_daily_spend, points_per_day, rupees_per_point, min_redeem_points")
+      .select("enabled, min_daily_spend, points_per_day, rupees_per_point, min_redeem_points, points_expiry_days")
       .eq("cafe_id", cafeId)
       .maybeSingle();
 
@@ -118,6 +126,9 @@ export async function getLoyaltySettings(
           : Number(data.points_per_day),
       rupeesPerPoint: Number(data.rupees_per_point) || 0,
       minRedeemPoints: Number(data.min_redeem_points) || 0,
+      // Absent until the migration runs, and absent means never - the safe
+      // reading, since the alternative is expiring points on a guess.
+      pointsExpiryDays: Math.max(0, Number(data.points_expiry_days) || 0),
     };
   } catch {
     return DEFAULT_LOYALTY_SETTINGS;

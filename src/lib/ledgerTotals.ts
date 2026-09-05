@@ -41,10 +41,31 @@ export type LoyaltyTotals = {
   redeemed: number;
   /** Points earned in the last 30 days. Redemptions do not reduce this. */
   earned30d: number;
+  /** Points this member has already lost to expiry. Zero when expiry is off. */
+  expired: number;
+  /**
+   * When this member's oldest surviving points lapse, or null if nothing
+   * expires - either because expiry is switched off, or they hold nothing.
+   */
+  nextExpiryAt: string | null;
   lastActivity: string | null;
 };
 
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * One batch of points earned at one moment, and what is left of it.
+ *
+ * Expiry has to be tracked per batch rather than against the balance, because
+ * points earned in March and points earned in August lapse on different days.
+ * A single number cannot answer "what does this customer still hold".
+ */
+type Lot = {
+  remaining: number;
+  /** null when expiry is switched off. */
+  expiresAt: string | null;
+};
 
 /**
  * `integer` columns arrive as numbers, but `numeric` ones arrive as strings
@@ -96,39 +117,106 @@ export function summariseWalletLedger(rows: WalletRow[]): Map<string, WalletTota
  */
 export function summariseLoyaltyLedger(
   rows: LoyaltyRow[],
-  now: Date = new Date()
+  now: Date = new Date(),
+  expiryDays = 0
 ): Map<string, LoyaltyTotals> {
   const cutoff = new Date(now.getTime() - THIRTY_DAYS_MS).toISOString();
-  const byPhone = new Map<string, LoyaltyTotals>();
+  const nowIso = now.toISOString();
+  const expires = expiryDays > 0;
 
+  // Grouped first, then walked oldest to newest. Order matters once points can
+  // expire: a redemption can only spend points the customer actually held at
+  // the time, and the rows arrive newest first from the route.
+  const rowsByPhone = new Map<string, LoyaltyRow[]>();
   for (const row of rows) {
     const key = phoneKey(row.customer_phone ?? null);
     if (!key) continue;
+    const list = rowsByPhone.get(key);
+    if (list) list.push(row);
+    else rowsByPhone.set(key, [row]);
+  }
 
-    const entry = byPhone.get(key) ?? {
-      phone: key,
+  const byPhone = new Map<string, LoyaltyTotals>();
+
+  for (const [phone, unordered] of rowsByPhone) {
+    const ordered = [...unordered].sort((a, b) =>
+      (a.created_at ?? "").localeCompare(b.created_at ?? "")
+    );
+
+    const entry: LoyaltyTotals = {
+      phone,
       balance: 0,
       earned: 0,
       redeemed: 0,
       earned30d: 0,
+      expired: 0,
+      nextExpiryAt: null,
       lastActivity: null,
     };
 
-    const points = toAmount(row.points);
-    entry.balance += points;
+    const lots: Lot[] = [];
+    // Redemptions with nothing left to take them from - a manual deduction, or
+    // points taken off after they lapsed. Carried so the balance still matches
+    // the plain sum of the ledger when nothing is expiring.
+    let unmatched = 0;
 
-    if (points >= 0) {
-      entry.earned += points;
-      // Only earning counts toward the window. A redemption is the café paying
-      // out, not the customer collecting, and subtracting it here would make a
-      // regular who spent their points look inactive.
-      if (row.created_at && row.created_at >= cutoff) entry.earned30d += points;
-    } else {
-      entry.redeemed += -points;
+    for (const row of ordered) {
+      const points = toAmount(row.points);
+      entry.lastActivity = laterOf(entry.lastActivity, row.created_at);
+
+      if (points >= 0) {
+        entry.earned += points;
+        if (row.created_at && row.created_at >= cutoff) entry.earned30d += points;
+        if (points === 0) continue;
+
+        lots.push({
+          remaining: points,
+          // No timestamp means nothing to count from, so those points stay.
+          // Better to keep points the café cannot date than to delete them.
+          expiresAt:
+            expires && row.created_at
+              ? new Date(new Date(row.created_at).getTime() + expiryDays * DAY_MS).toISOString()
+              : null,
+        });
+        continue;
+      }
+
+      let owed = -points;
+      entry.redeemed += owed;
+
+      // Oldest first, which is the customer-friendly order: it spends the
+      // points closest to lapsing before the ones with months left on them.
+      // Points that had already expired when the redemption happened are not
+      // available to it.
+      for (const lot of lots) {
+        if (owed <= 0) break;
+        if (lot.remaining <= 0) continue;
+        if (lot.expiresAt && row.created_at && lot.expiresAt <= row.created_at) continue;
+
+        const taken = Math.min(lot.remaining, owed);
+        lot.remaining -= taken;
+        owed -= taken;
+      }
+      unmatched += owed;
     }
 
-    entry.lastActivity = laterOf(entry.lastActivity, row.created_at);
-    byPhone.set(key, entry);
+    for (const lot of lots) {
+      if (lot.remaining <= 0) continue;
+
+      if (lot.expiresAt && lot.expiresAt <= nowIso) {
+        entry.expired += lot.remaining;
+        lot.remaining = 0;
+        continue;
+      }
+
+      entry.balance += lot.remaining;
+      if (lot.expiresAt && (!entry.nextExpiryAt || lot.expiresAt < entry.nextExpiryAt)) {
+        entry.nextExpiryAt = lot.expiresAt;
+      }
+    }
+
+    entry.balance -= unmatched;
+    byPhone.set(phone, entry);
   }
 
   return byPhone;

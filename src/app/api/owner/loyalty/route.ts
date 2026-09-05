@@ -73,7 +73,7 @@ export async function GET(request: NextRequest) {
   // this keeps the migration free of views to maintain. The arithmetic itself
   // lives in lib/ledgerTotals so it can be tested - neither ledger has ever had
   // a row in production, so tests are the only check this has had.
-  const byPhone = summariseLoyaltyLedger(rows);
+  const byPhone = summariseLoyaltyLedger(rows, new Date(), settings.pointsExpiryDays);
 
   const members = [...byPhone.values()]
     .map((entry) => ({
@@ -155,6 +155,10 @@ export async function PUT(request: NextRequest) {
     pointsPerDay: Math.min(1000, Math.max(0, Math.round(Number(body.pointsPerDay) || 0))),
     rupeesPerPoint: Math.min(100, Math.max(0, Number(body.rupeesPerPoint) || 0)),
     minRedeemPoints: Math.min(100000, Math.max(0, Math.round(Number(body.minRedeemPoints) || 0))),
+    // Clamped to five years. Anything longer is indistinguishable from never,
+    // and a stray keystroke turning 90 into 900 should not silently keep a
+    // liability on the books for a decade.
+    pointsExpiryDays: Math.min(1825, Math.max(0, Math.round(Number(body.pointsExpiryDays) || 0))),
   };
 
   const { error } = await supabase.from("loyalty_settings").upsert(
@@ -165,6 +169,7 @@ export async function PUT(request: NextRequest) {
       points_per_day: settings.pointsPerDay,
       rupees_per_point: settings.rupeesPerPoint,
       min_redeem_points: settings.minRedeemPoints,
+      points_expiry_days: settings.pointsExpiryDays,
       updated_at: new Date().toISOString(),
     },
     { onConflict: "cafe_id" }
