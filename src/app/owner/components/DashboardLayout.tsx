@@ -3,7 +3,6 @@
 import { ReactNode, useEffect, useState } from 'react';
 import {
     RefreshCw,
-    Bell,
     LayoutDashboard,
     CreditCard,
     CalendarCheck,
@@ -11,6 +10,7 @@ import {
     Menu as MenuIcon,
 } from 'lucide-react';
 import { MobileMenuButton, Sidebar } from './Sidebar';
+import { NotificationBell } from './NotificationBell';
 
 interface DashboardLayoutProps {
     children: ReactNode;
@@ -35,6 +35,10 @@ interface DashboardLayoutProps {
      * the rail open, then snap it shut in front of whoever is working.
      */
     initialCollapsed?: boolean;
+    /** The café whose waiting customers the bell shows. */
+    cafeId?: string | null;
+    /** Called after a request is approved from the bell. */
+    onRequestApproved?: () => void;
 }
 
 const MOBILE_PRIMARY_TABS = [
@@ -90,6 +94,8 @@ export function DashboardLayout({
     navBadges,
     onNewSnackSale,
     initialCollapsed = false,
+    cafeId,
+    onRequestApproved,
 }: DashboardLayoutProps) {
     const [spinning, setSpinning] = useState(false);
     const [collapsed, setCollapsed] = useState(initialCollapsed);
@@ -218,18 +224,12 @@ export function DashboardLayout({
                             </button>
                         )}
 
-                        <button
-                            onClick={() => onTabChange('payments')}
-                            title="Payments waiting"
-                            className="relative flex h-[38px] w-[38px] items-center justify-center border border-[#f2f0ea]/[0.14] text-[#f2f0ea]/50 transition-colors hover:border-[#f2f0ea]/35 hover:text-[#f2f0ea]"
-                        >
-                            <Bell size={17} />
-                            {(navBadges?.payments ?? 0) > 0 && (
-                                <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center bg-[#ff5c2b] px-1 font-mono text-[9.5px] font-semibold text-[#0b0b0c]">
-                                    {navBadges?.payments}
-                                </span>
-                            )}
-                        </button>
+                        <NotificationBell
+                            cafeId={cafeId}
+                            paymentsWaiting={navBadges?.payments ?? 0}
+                            onOpenPayments={() => onTabChange('payments')}
+                            onApproved={onRequestApproved}
+                        />
 
                         {onNewSnackSale && (
                             <button
@@ -263,6 +263,13 @@ export function DashboardLayout({
                         </div>
 
                         <div className="flex shrink-0 items-center gap-1.5">
+                            <NotificationBell
+                                compact
+                                cafeId={cafeId}
+                                paymentsWaiting={navBadges?.payments ?? 0}
+                                onOpenPayments={() => onTabChange('payments')}
+                                onApproved={onRequestApproved}
+                            />
                             {onRefresh && (
                                 <button
                                     onClick={handleRefresh}

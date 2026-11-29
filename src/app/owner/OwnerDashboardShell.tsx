@@ -62,6 +62,8 @@ function OwnerDashboardView({ railCollapsed }: { railCollapsed: boolean }) {
         onRefresh={refreshData}
         onNewSnackSale={() => setSnackSaleModalOpen(true)}
         initialCollapsed={railCollapsed}
+        cafeId={currentCafe?.id}
+        onRequestApproved={refreshData}
         navBadges={{
           payments: ownerSummary?.payments.waiting ?? 0,
           reviews: ownerSummary?.reviews.needsReply ?? 0,
