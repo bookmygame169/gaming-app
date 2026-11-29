@@ -165,6 +165,25 @@ export async function PUT(request: NextRequest) {
   const read = readFields(body, true);
   if ("error" in read) return NextResponse.json({ error: read.error }, { status: 400 });
 
+  // A game's machine is fixed once it is added - GTA 6 stays a PS5 game. The
+  // dashboard no longer offers the choice; this holds even if something else
+  // sends one. To offer a game on another machine, add it again for that one.
+  if (read.fields.console_type !== undefined) {
+    const { data: existing } = await supabase
+      .from("cafe_game_pricing")
+      .select("console_type")
+      .eq("id", id)
+      .maybeSingle();
+
+    if (existing && existing.console_type !== read.fields.console_type) {
+      return NextResponse.json(
+        { error: "A game's machine cannot be changed. Add it again for the other machine instead." },
+        { status: 400 }
+      );
+    }
+    delete read.fields.console_type;
+  }
+
   const { data, error } = await supabase
     .from("cafe_game_pricing")
     .update({ ...read.fields, updated_at: new Date().toISOString() })

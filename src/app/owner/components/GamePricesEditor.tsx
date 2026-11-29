@@ -161,7 +161,15 @@ export function GamePricesEditor({ cafeId }: Props) {
         }
     };
 
-    const fieldsFor = (draft: Draft, onChange: <K extends keyof Draft>(key: K, value: Draft[K]) => void) => (
+    // The machine is chosen once, when a game is added, and fixed after that:
+    // GTA 6 is a PS5 game, and moving it to a PC by a slip of the dropdown
+    // would quietly change what customers can book. To offer a game on another
+    // machine, add it again for that machine.
+    const fieldsFor = (
+        draft: Draft,
+        onChange: <K extends keyof Draft>(key: K, value: Draft[K]) => void,
+        machineLocked = false
+    ) => (
         <>
             <div className="grid gap-2 sm:grid-cols-[1.4fr_1fr_1fr_1fr]">
                 <label className="flex flex-col gap-1">
@@ -176,17 +184,30 @@ export function GamePricesEditor({ cafeId }: Props) {
                 </label>
                 <label className="flex flex-col gap-1">
                     <span className="font-mono text-[9.5px] tracking-[0.16em] text-[#f2f0ea]/40">PLAYED ON</span>
-                    <select
-                        value={draft.consoleType}
-                        onChange={(e) => onChange('consoleType', e.target.value)}
-                        className={INPUT_CLASS}
-                    >
-                        {CONSOLE_CHOICES.map((choice) => (
-                            <option key={choice.id} value={choice.id} className="bg-[#111113]">
-                                {choice.label}
-                            </option>
-                        ))}
-                    </select>
+                    {machineLocked ? (
+                        <span
+                            title="Fixed once a game is added. To offer it on another machine, add it again."
+                            className="flex items-center gap-1.5 border border-[#f2f0ea]/10 bg-[#f2f0ea]/[0.03] px-3 py-2 text-sm font-bold text-[#f2f0ea]/80"
+                        >
+                            {CONSOLE_CHOICES.find((choice) => choice.id === draft.consoleType)?.label ??
+                                draft.consoleType.toUpperCase()}
+                            <span className="font-mono text-[9px] font-normal tracking-[0.14em] text-[#f2f0ea]/35">
+                                ONLY
+                            </span>
+                        </span>
+                    ) : (
+                        <select
+                            value={draft.consoleType}
+                            onChange={(e) => onChange('consoleType', e.target.value)}
+                            className={INPUT_CLASS}
+                        >
+                            {CONSOLE_CHOICES.map((choice) => (
+                                <option key={choice.id} value={choice.id} className="bg-[#111113]">
+                                    {choice.label}
+                                </option>
+                            ))}
+                        </select>
+                    )}
                 </label>
                 <label className="flex flex-col gap-1">
                     <span className="font-mono text-[9.5px] tracking-[0.16em] text-[#f2f0ea]/40">30 MIN (₹)</span>
@@ -272,7 +293,7 @@ export function GamePricesEditor({ cafeId }: Props) {
 
                 {games.map((game) => (
                     <div key={game.id} className="border border-[#f2f0ea]/10 bg-[#111113] p-4">
-                        {fieldsFor(current(game), (key, value) => editField(game, key, value))}
+                        {fieldsFor(current(game), (key, value) => editField(game, key, value), true)}
 
                         <div className="mt-3 flex flex-wrap gap-2">
                             <button
