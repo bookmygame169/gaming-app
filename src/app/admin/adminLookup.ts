@@ -66,6 +66,27 @@ export function fetchAdminBookings<T>(limit = 200): Promise<T[]> {
   return lookup<T[]>({ shape: "bookings-list", limit }, rows, []);
 }
 
+export type AdminProfile = {
+  id: string;
+  first_name: string | null;
+  last_name: string | null;
+  phone: string | null;
+  role: string | null;
+  created_at: string;
+};
+
+export function fetchAdminProfiles(): Promise<AdminProfile[]> {
+  return lookup<AdminProfile[]>({ shape: "profiles" }, rows, []);
+}
+
+export function fetchAdminProfileCounts(): Promise<{ totalUsers: number; totalOwners: number }> {
+  return lookup(
+    { shape: "profile-counts" },
+    (json) => ({ totalUsers: Number(json.totalUsers) || 0, totalOwners: Number(json.totalOwners) || 0 }),
+    { totalUsers: 0, totalOwners: 0 }
+  );
+}
+
 export function fetchAdminCustomers<T>(): Promise<T[]> {
   return lookup<T[]>({ shape: "customers" }, rows, []);
 }

@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
-import { supabase } from "@/lib/supabaseClient";
 import {
   X, Plus, Minus, ShoppingCart, Search, Loader2, Check,
   Coffee, Cookie, Gift, GlassWater, Banknote, Smartphone, User, Lock, ChevronRight,
@@ -72,25 +71,13 @@ export default function SnackSaleModal({ isOpen, onClose, cafeId, onSaleComplete
 
   const searchCustomers = useCallback(async (query: string) => {
     if (query.trim().length < 2) { setSuggestions([]); setShowSuggestions(false); return; }
-    const [bookingMatches, profilesRes] = await Promise.all([
-      searchCustomersByName<{ customer_name: string | null; customer_phone: string | null }>(cafeId, query),
-      supabase
-        .from("profiles")
-        .select("first_name, last_name, phone")
-        .or(`first_name.ilike.%${query}%,last_name.ilike.%${query}%`)
-        .limit(5),
-    ]);
+    // Only this café's own customers. This used to also search every user
+    // profile on the platform from the browser, handing any owner the names
+    // and phone numbers of people who had never visited their café.
+    const bookingMatches = await searchCustomersByName<{ customer_name: string | null; customer_phone: string | null }>(cafeId, query);
 
     const seen = new Set<string>();
     const results: { name: string; phone: string | null }[] = [];
-
-    profilesRes.data?.forEach((p) => {
-      const name = [p.first_name, p.last_name].filter(Boolean).join(" ");
-      if (name && !seen.has(name.toLowerCase())) {
-        seen.add(name.toLowerCase());
-        results.push({ name, phone: p.phone || null });
-      }
-    });
 
     bookingMatches.forEach((b) => {
       if (b.customer_name && !seen.has(b.customer_name.toLowerCase())) {

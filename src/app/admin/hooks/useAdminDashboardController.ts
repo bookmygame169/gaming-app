@@ -13,6 +13,8 @@ import {
   fetchAdminBookings,
   fetchAdminCoupons,
   fetchAdminCustomers,
+  fetchAdminProfileCounts,
+  fetchAdminProfiles,
   fetchAdminSubscriptions,
   fetchBookingStats,
   fetchCafeRollup,
@@ -321,15 +323,14 @@ export function useAdminDashboardController(activeTab: AdminRouteTab) {
           { count: totalCafes },
           { count: activeCafes },
           { count: pendingCafes },
-          { count: totalUsers },
-          { count: totalOwners },
+          { totalUsers, totalOwners },
           bookingStats,
         ] = await Promise.all([
           supabase.from("cafes").select("id", { count: "exact", head: true }),
           supabase.from("cafes").select("id", { count: "exact", head: true }).eq("is_active", true),
           supabase.from("cafes").select("id", { count: "exact", head: true }).eq("is_active", false),
-          supabase.from("profiles").select("id", { count: "exact", head: true }),
-          supabase.from("profiles").select("id", { count: "exact", head: true }).eq("role", "owner"),
+          // Profiles are no longer readable from the browser.
+          fetchAdminProfileCounts(),
           // Every booking figure in one server call. The browser may no longer
           // read this table, and these were four separate scans of it besides.
           fetchBookingStats(todayStr, weekStr, monthStr),
@@ -402,15 +403,12 @@ export function useAdminDashboardController(activeTab: AdminRouteTab) {
 
         // Counts and revenue for every café in one server call, instead of two
         // browser round trips per café.
-        const cafeRollup = await fetchCafeRollup();
+        const [cafeRollup, profiles] = await Promise.all([fetchCafeRollup(), fetchAdminProfiles()]);
+        const profileById = new Map(profiles.map((p) => [p.id, p]));
 
         const enrichedCafes = await Promise.all(
           (data || []).map(async (cafe) => {
-            const { data: owner } = await supabase
-              .from("profiles")
-              .select("first_name, last_name, phone, email")
-              .eq("id", cafe.owner_id)
-              .maybeSingle();
+            const owner = profileById.get(cafe.owner_id);
 
             const bookingCount = cafeRollup[cafe.id]?.bookings ?? 0;
             const totalRevenue = cafeRollup[cafe.id]?.revenue ?? 0;
@@ -422,8 +420,9 @@ export function useAdminDashboardController(activeTab: AdminRouteTab) {
             return {
               ...cafe,
               owner_name: ownerName,
-              owner_email: owner?.email || null,
-              owner_phone: owner?.phone || null,
+              // Email lives in auth.users, not profiles.
+              owner_email: undefined,
+              owner_phone: owner?.phone || undefined,
               total_bookings: bookingCount || 0,
               total_revenue: totalRevenue,
             };
@@ -452,17 +451,8 @@ export function useAdminDashboardController(activeTab: AdminRouteTab) {
         setError(null);
 
         // Fetch profiles with role - email comes from auth.users, not profiles table
-        const { data, error } = await supabase
-          .from("profiles")
-          .select("id, first_name, last_name, phone, role, created_at")
-          .order("created_at", { ascending: false });
-
-        if (error) {
-          console.error("Profiles query error details:", error);
-          setError(`Failed to load users: ${error.message || 'Unknown error'}`);
-          setLoadingData(false);
-          return;
-        }
+        // Read on the server: the browser may no longer read profiles.
+        const data = await fetchAdminProfiles();
 
         // Same again for users: one pass server-side rather than three queries
         // per person in a browser loop.
@@ -518,7 +508,11 @@ export function useAdminDashboardController(activeTab: AdminRouteTab) {
       try {
         setLoadingData(true);
 
-        const data = await fetchAdminBookings<BookingRow>(100);
+        const [data, profiles] = await Promise.all([
+          fetchAdminBookings<BookingRow>(100),
+          fetchAdminProfiles(),
+        ]);
+        const profileById = new Map(profiles.map((p) => [p.id, p]));
 
         const enrichedBookings = await Promise.all(
           (data || []).map(async (booking) => {
@@ -530,11 +524,7 @@ export function useAdminDashboardController(activeTab: AdminRouteTab) {
 
             let userName = booking.customer_name || "Walk-in";
             if (booking.user_id) {
-              const { data: user } = await supabase
-                .from("profiles")
-                .select("first_name, last_name")
-                .eq("id", booking.user_id)
-                .maybeSingle();
+              const user = profileById.get(booking.user_id);
               userName = user
                 ? [user.first_name, user.last_name].filter(Boolean).join(" ") || "Online User"
                 : "Online User";

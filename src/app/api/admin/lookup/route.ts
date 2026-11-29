@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminContext } from "@/lib/adminAuth";
+import { fetchAllRows } from "@/lib/db/pagination";
 
 export const dynamic = "force-dynamic";
 
@@ -130,6 +131,31 @@ export async function POST(request: NextRequest) {
 
         if (error) throw error;
         return NextResponse.json({ rows: data || [] });
+      }
+
+      // Profiles used to be read straight from the browser, which only worked
+      // because the table was readable by anyone on the internet. The password
+      // columns are never selected here.
+      case "profiles": {
+        const { rows, error, truncated } = await fetchAllRows(() => supabase
+          .from("profiles")
+          .select("id, first_name, last_name, phone, role, created_at")
+          .order("created_at", { ascending: false })
+          .order("id"));
+
+        if (error) throw new Error(error);
+        if (truncated) throw new Error("Profile list exceeds the row limit");
+        return NextResponse.json({ rows });
+      }
+
+      case "profile-counts": {
+        const [all, owners] = await Promise.all([
+          supabase.from("profiles").select("id", { count: "exact", head: true }),
+          supabase.from("profiles").select("id", { count: "exact", head: true }).eq("role", "owner"),
+        ]);
+        if (all.error) throw all.error;
+        if (owners.error) throw owners.error;
+        return NextResponse.json({ totalUsers: all.count ?? 0, totalOwners: owners.count ?? 0 });
       }
 
       case "customers": {
