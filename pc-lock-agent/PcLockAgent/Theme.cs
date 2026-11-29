@@ -530,7 +530,11 @@ internal static class Arena
 
     private static Bitmap RenderArena(Size size)
     {
-        var bitmap = new Bitmap(size.Width, size.Height);
+        // Premultiplied alpha. It is the format GDI+ composites in, so a bitmap
+        // already in it is copied straight to the screen; a plain ARGB one is
+        // converted pixel by pixel on every draw, and this one is drawn behind
+        // every animation frame.
+        var bitmap = new Bitmap(size.Width, size.Height, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
         using var graphics = Graphics.FromImage(bitmap);
         graphics.SmoothingMode = SmoothingMode.AntiAlias;
 

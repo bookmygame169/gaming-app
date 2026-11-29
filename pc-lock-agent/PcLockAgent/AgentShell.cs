@@ -162,6 +162,8 @@ internal sealed class AgentShell : ApplicationContext
 
             ReportState(locked: true, sessionId: null);
         }
+
+        PrepareLockScreenWindows();
     }
 
     // -----------------------------------------------------------------------
@@ -265,6 +267,11 @@ internal sealed class AgentShell : ApplicationContext
     /// </remarks>
     private void OpenPayNow()
     {
+        _ = EnsurePayNow().StartAsync();
+    }
+
+    private PayNowForm EnsurePayNow()
+    {
         if (_payNow is null || _payNow.IsDisposed)
         {
             _payNow = new PayNowForm(_config, _playRequests);
@@ -277,7 +284,43 @@ internal sealed class AgentShell : ApplicationContext
             };
         }
 
-        _ = _payNow.StartAsync();
+        return _payNow;
+    }
+
+    /// <summary>
+    /// Builds the Pay Now window while nobody is waiting for it.
+    /// </summary>
+    /// <remarks>
+    /// It is the biggest window in the app, and building it on the first tap
+    /// was a pause on the one button a paying customer presses - long enough
+    /// that people tapped again. Built once the lock screen is up and the
+    /// machine has nothing else to do, so the tap only has to show it.
+    /// </remarks>
+    private void PrepareLockScreenWindows()
+    {
+        void OnIdle(object? sender, EventArgs e)
+        {
+            Application.Idle -= OnIdle;
+
+            if (_exiting)
+            {
+                return;
+            }
+
+            try
+            {
+                // The handle is what costs: asking for it builds the window
+                // without putting it on screen.
+                _ = EnsurePayNow().Handle;
+            }
+            catch (Exception ex)
+            {
+                // Only a head start. The tap builds it as before if this fails.
+                AgentLog.Warn($"Could not prepare the Pay Now window early: {ex.Message}");
+            }
+        }
+
+        Application.Idle += OnIdle;
     }
 
     /// <summary>
@@ -786,22 +829,11 @@ internal sealed class AgentShell : ApplicationContext
     }
 
     /// <summary>
-    /// Asks for the exit password, and closes the agent if it is right.
-    /// </summary>
-    /// <remarks>
-    /// The session is deliberately not stopped on the way out. Somebody exiting
-    /// to fix a machine mid-session should not cost the customer the rest of the
-    /// hour they paid for — the saved state is left alone, so restarting the
-    /// agent resumes it.
-    /// </remarks>
-    /// <summary>
-    /// Restart, on a confirmation only.
+    /// Restart, on one confirmation and nothing else.
     /// </summary>
     /// <remarks>
     /// Open to anyone at the machine because a restart repairs itself: the PC
     /// comes back and the agent comes back with it through its startup task.
-    /// The worst a bored customer achieves is making a locked PC unavailable
-    /// for a minute.
     /// </remarks>
     private void AskToRestart()
     {
@@ -810,27 +842,25 @@ internal sealed class AgentShell : ApplicationContext
             return;
         }
 
-        var answer = AskOverLockScreen(
-            "Restart this PC?\r\n\r\nIt will come back in a minute or two and stay locked.",
-            "Restart");
-
-        if (answer == DialogResult.Yes)
+        if (ConfirmForm.Ask(
+                _lockedScreen,
+                "Restart this PC?",
+                "It will be back in a minute or two, locked and ready.",
+                "Restart"))
         {
             PowerControl.Restart();
         }
     }
 
     /// <summary>
-    /// Shutting down, behind the staff password.
+    /// Shut down, on one confirmation and nothing else.
     /// </summary>
     /// <remarks>
-    /// Not symmetrical with restart, and that is the point. A PC that has been
-    /// shut down needs somebody to walk over and press the power button, so it
-    /// is worth more than one tap from whoever happens to be sitting there.
-    /// <para>
-    /// A café with no exit password set gets a plain confirmation instead of
-    /// being locked out of its own machines.
-    /// </para>
+    /// This used to ask for the staff password, and the café asked for it not
+    /// to: closing up at night meant typing a password at every machine. A PC
+    /// that has been shut down is still locked when it next starts, so nothing
+    /// is given away - the cost of a stray press is somebody walking over to
+    /// the power button.
     /// </remarks>
     private void AskToShutDown()
     {
@@ -839,83 +869,25 @@ internal sealed class AgentShell : ApplicationContext
             return;
         }
 
-        if (!_config.HasExitPassword)
+        if (ConfirmForm.Ask(
+                _lockedScreen,
+                "Shut down this PC?",
+                "Somebody will need to press the power button to turn it back on.",
+                "Shut down"))
         {
-            var answer = AskOverLockScreen(
-                "Shut down this PC?\r\n\r\nSomebody will need to press the power button to turn it back on.",
-                "Shut down");
-
-            if (answer == DialogResult.Yes)
-            {
-                PowerControl.ShutDown();
-            }
-
-            return;
+            PowerControl.ShutDown();
         }
-
-        WithLockScreenLowered(() =>
-        {
-            using var prompt = new ExitPasswordForm(_config.ExitPasswordHash);
-            prompt.ShowDialog();
-
-            if (prompt.Accepted)
-            {
-                PowerControl.ShutDown();
-            }
-        });
     }
 
     /// <summary>
-    /// Asks a yes/no question that the lock screen cannot hide.
-    /// </summary>
-    private DialogResult AskOverLockScreen(string message, string title)
-    {
-        var answer = DialogResult.No;
-
-        WithLockScreenLowered(() =>
-        {
-            answer = MessageBox.Show(
-                message,
-                title,
-                MessageBoxButtons.YesNo,
-                MessageBoxIcon.Question,
-                MessageBoxDefaultButton.Button2);
-        });
-
-        return answer;
-    }
-
-    /// <summary>
-    /// Drops this agent's own always-on-top windows for the length of a dialog.
+    /// Asks for the exit password, and closes the agent if it is right.
     /// </summary>
     /// <remarks>
-    /// Everything this agent shows is TopMost, so a dialog opened underneath
-    /// them is invisible and the machine looks frozen. Restored in a finally,
-    /// because leaving them down is a hole straight to the desktop.
+    /// The session is deliberately not stopped on the way out. Somebody exiting
+    /// to fix a machine mid-session should not cost the customer the rest of the
+    /// hour they paid for — the saved state is left alone, so restarting the
+    /// agent resumes it.
     /// </remarks>
-    private void WithLockScreenLowered(Action show)
-    {
-        var wasTopMost = _lockedScreen.TopMost;
-
-        _lockedScreen.TopMost = false;
-        _gameMenu.TopMost = false;
-        _screenBlanker.SetTopMost(false);
-
-        try
-        {
-            show();
-        }
-        finally
-        {
-            if (!_exiting)
-            {
-                _lockedScreen.TopMost = wasTopMost;
-                _gameMenu.TopMost = wasTopMost;
-                _screenBlanker.SetTopMost(!_lockService.Passthrough);
-            }
-        }
-    }
-
     private void AskForExitPassword()
     {
         if (_exiting || !_config.HasExitPassword)

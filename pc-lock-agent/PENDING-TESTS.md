@@ -21,6 +21,12 @@ Last updated: 2026-08-14
 
 ### Written but never exercised
 
+- [ ] **Restart / Shut down from the lock screen** - each asks once in a dark
+      box over the lock screen (no Windows message box, no password) and the
+      taskbar never shows while it is up. Esc and Cancel back out.
+- [ ] **Lock screen smoothness** - the moving ticker should now slide rather
+      than step, and the first tap on Pay Now should open straight away.
+
 - [ ] **Win+D back to the menu** - start a game, press Win+D. The menu should
       come up over it with the game still running, and the game should be in
       the strip along the bottom. Tap it to go back. Try it with a fullscreen

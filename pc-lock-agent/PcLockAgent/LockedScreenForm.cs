@@ -220,14 +220,16 @@ internal sealed class LockedScreenForm : Form
         _clockTimer.Tick += (_, _) => Invalidate(FootArea());
         _clockTimer.Start();
 
-        // Fifteen frames a second, and only over the parts that actually move.
+        // Thirty frames a second, and only over the parts that actually move.
         //
-        // The whole screen at this rate would be tens of millions of pixels a
-        // second on a machine whose graphics card is meant for the game, not
-        // for this. Three small rectangles is a rounding error by comparison,
-        // and it stops the moment the screen is hidden - a session must never
-        // be paying for a lock screen nobody can see.
-        _motionTimer = new System.Windows.Forms.Timer { Interval = 66 };
+        // Fifteen was chosen to keep the cost down, and it showed: the ticker
+        // stepped rather than slid. The cost was never the frame rate, though,
+        // it was what each frame redrew - and that is already only the top bar
+        // and the button, over a background that is now stored in the format
+        // the screen draws fastest. Doubling the rate on that is still a
+        // rounding error, and it still stops the moment the screen is hidden -
+        // a session must never pay for a lock screen nobody can see.
+        _motionTimer = new System.Windows.Forms.Timer { Interval = 33 };
         _motionTimer.Tick += (_, _) => AdvanceMotion();
 
         VisibleChanged += (_, _) =>
