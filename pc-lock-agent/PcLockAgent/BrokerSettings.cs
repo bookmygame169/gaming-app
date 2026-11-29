@@ -4,7 +4,8 @@ using System.Text.Json;
 namespace PcLockAgent;
 
 /// <summary>
-/// Asks the website which MQTT broker to use, and remembers the answer.
+/// Asks the website which MQTT broker to use - and the café's current staff
+/// exit code - and remembers the answer.
 /// </summary>
 /// <remarks>
 /// The broker used to be fixed into each PC at enrolment. That held until the
@@ -20,6 +21,21 @@ namespace PcLockAgent;
 /// broker of somebody's choosing simply hears nothing it will obey.
 /// </para>
 /// </remarks>
+/// <summary>
+/// What one check of the website returned.
+/// </summary>
+/// <param name="Mqtt">Where to connect, or null if the answer was unusable.</param>
+/// <param name="ExitCodeKnown">
+/// Whether the answer said anything about the exit code. False for a site older
+/// than this build or a database hiccup - the code on hand is then kept, rather
+/// than taken to mean "removed".
+/// </param>
+/// <param name="ExitPasswordHash">The café's exit code hash; null when it has none.</param>
+internal sealed record StationSettings(
+    AgentConfig.MqttConfig? Mqtt,
+    bool ExitCodeKnown,
+    string? ExitPasswordHash);
+
 internal static class BrokerSettings
 {
     private static string CacheFile => Path.Combine(AgentPaths.DataFolder, "broker-cache.json");
@@ -50,7 +66,7 @@ internal static class BrokerSettings
     /// The broker the website says to use right now, or null if it could not
     /// be asked. Remembered on success.
     /// </summary>
-    public static async Task<AgentConfig.MqttConfig?> FetchAsync(AgentConfig config)
+    public static async Task<StationSettings?> FetchAsync(AgentConfig config)
     {
         var heartbeat = config.Heartbeat;
         if (string.IsNullOrWhiteSpace(heartbeat.Url)
@@ -82,20 +98,30 @@ internal static class BrokerSettings
             var body = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
             using var document = JsonDocument.Parse(body);
 
-            if (!document.RootElement.TryGetProperty("mqtt", out var mqtt))
+            var root = document.RootElement;
+
+            AgentConfig.MqttConfig? broker = null;
+            if (root.TryGetProperty("mqtt", out var mqtt))
             {
-                return null;
+                broker = JsonSerializer.Deserialize<AgentConfig.MqttConfig>(mqtt.GetRawText());
+                if (IsUsable(broker))
+                {
+                    Remember(broker!);
+                }
+                else
+                {
+                    AgentLog.Warn("Broker check returned settings that cannot be used. Keeping the current broker.");
+                    broker = null;
+                }
             }
 
-            var broker = JsonSerializer.Deserialize<AgentConfig.MqttConfig>(mqtt.GetRawText());
-            if (!IsUsable(broker))
-            {
-                AgentLog.Warn("Broker check returned settings that cannot be used. Keeping the current broker.");
-                return null;
-            }
+            var exitCodeKnown = root.TryGetProperty("exitPasswordHash", out var hashElement)
+                && hashElement.ValueKind is JsonValueKind.String or JsonValueKind.Null;
+            var exitHash = exitCodeKnown && hashElement.ValueKind == JsonValueKind.String
+                ? hashElement.GetString()
+                : null;
 
-            Remember(broker!);
-            return broker;
+            return new StationSettings(broker, exitCodeKnown, string.IsNullOrWhiteSpace(exitHash) ? null : exitHash);
         }
         catch (Exception ex)
         {

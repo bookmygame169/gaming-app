@@ -1,7 +1,7 @@
 import { pbkdf2Sync, randomBytes, timingSafeEqual } from "node:crypto";
 
 /**
- * The password an administrator types to close a station's lock screen.
+ * The 5-digit code staff type to close a station's lock screen.
  *
  * Stored as a hash and nothing else. This value is served to every station, so
  * it ends up in a file on a PC a customer is signed into — and this repository
@@ -48,9 +48,24 @@ export function verifyExitPassword(password: string, stored: string | null | und
   }
 }
 
-/** Whether a password is long enough to be worth setting. */
-export function exitPasswordProblem(password: string): string | null {
-  if (password.length < 6) return "Use at least 6 characters.";
-  if (password.length > 128) return "That is too long — 128 characters at most.";
+/** How many digits the staff exit code has. Matches ExitCodeForm on the agent. */
+export const EXIT_CODE_LENGTH = 5;
+
+/**
+ * Whether this is a usable exit code: exactly five digits, nothing else.
+ *
+ * A number because it is typed at a lock screen, often on a number pad, by
+ * staff in a hurry - a password with letters was being mistyped. Five digits
+ * is a hundred thousand possibilities, which on its own is not much, so the
+ * agent makes guessing slow: a pause after every few wrong tries that grows
+ * each time.
+ */
+export function exitPasswordProblem(code: string): string | null {
+  if (!/^\d+$/.test(code)) return "Use numbers only.";
+  if (code.length !== EXIT_CODE_LENGTH) return `The code must be exactly ${EXIT_CODE_LENGTH} digits.`;
+  if (/^(\d)\1+$/.test(code)) return "Pick a code that is not one digit repeated.";
+  if ("0123456789".includes(code) || "9876543210".includes(code)) {
+    return "Pick a code that is not a run like 12345.";
+  }
   return null;
 }

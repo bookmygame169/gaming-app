@@ -12,7 +12,8 @@ export const dynamic = "force-dynamic";
 /**
  * GET /api/stations/broker?cafeId=...&stationName=...
  *
- * Where this PC should connect for its commands, and with which login.
+ * Where this PC should connect for its commands, with which login, and the
+ * café's current staff exit code (as a hash).
  *
  * Asked at startup and every few minutes after, so a move to a different
  * broker reaches every PC on its own: change the Vercel settings, redeploy,
@@ -38,7 +39,8 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "cafeId and stationName are required" }, { status: 400 });
     }
 
-    const unknown = await requireKnownStation(getSupabaseAdmin(), identity);
+    const supabase = getSupabaseAdmin();
+    const unknown = await requireKnownStation(supabase, identity);
     if (unknown) return unknown;
 
     const broker = stationBrokerSettings();
@@ -47,8 +49,22 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "Not configured" }, { status: 503 });
     }
 
+    // The café's staff exit code travels here too, so a new code reaches
+    // every PC within one check instead of waiting for each to restart. A
+    // hash only - see stationExitPassword.ts. Undefined (rather than null) on
+    // a read failure, so the agent keeps the code it has instead of losing it.
+    const { data: cafe, error: cafeError } = await supabase
+      .from("cafes")
+      .select("station_exit_password_hash")
+      .eq("id", identity.cafeId)
+      .maybeSingle();
+
+    const exitPasswordHash = cafeError
+      ? undefined
+      : ((cafe?.station_exit_password_hash as string | null | undefined) ?? null);
+
     return NextResponse.json(
-      { mqtt: broker.settings },
+      { mqtt: broker.settings, exitPasswordHash },
       { headers: { "Cache-Control": "no-store" } }
     );
   } catch (err: unknown) {

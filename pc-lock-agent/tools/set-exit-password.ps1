@@ -66,7 +66,7 @@ if ($Remove) {
 
 # --- Ask twice, never echoed -------------------------------------------------
 
-$first = Read-Host "New exit password" -AsSecureString
+$first = Read-Host "New 5-digit exit code" -AsSecureString
 $second = Read-Host "Type it again" -AsSecureString
 
 function ConvertTo-PlainText {
@@ -87,8 +87,10 @@ if ($plainFirst -ne $plainSecond) {
     exit 1
 }
 
-if ($plainFirst.Length -lt 6) {
-    Write-Host "Use at least 6 characters." -ForegroundColor Red
+# Digits only, exactly five: the lock screen asks on a number pad and
+# cannot type anything else.
+if ($plainFirst -notmatch '^\d{5}$') {
+    Write-Host "The exit code must be exactly 5 digits, numbers only." -ForegroundColor Red
     exit 1
 }
 

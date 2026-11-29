@@ -7,14 +7,17 @@ type Props = {
     cafeId: string;
 };
 
+/** Digits only, at most five: what the field keeps of whatever is typed. */
+const asCode = (value: string) => value.replace(/\D/g, '').slice(0, 5);
+
 /**
- * Sets the password that closes a station's lock screen.
+ * Sets the 5-digit code that closes a station's lock screen.
  *
  * One value for the whole café, because the alternative was running a script on
  * every PC — three chances to mistype it and no way to change it later without
  * walking to each desk.
  *
- * The password is sent once, hashed on the server and stored as a hash. It is
+ * The code is sent once, hashed on the server and stored as a hash. It is
  * never sent back: this only ever learns whether one exists, which is all it
  * needs in order to say "Set" or "Change".
  */
@@ -49,7 +52,7 @@ export function StationExitPassword({ cafeId }: Props) {
 
     const save = async () => {
         if (password !== confirmation) {
-            setMessage({ tone: 'bad', text: 'Those two do not match.' });
+            setMessage({ tone: 'bad', text: 'Those two codes do not match.' });
             return;
         }
 
@@ -81,7 +84,7 @@ export function StationExitPassword({ cafeId }: Props) {
     };
 
     const remove = async () => {
-        if (!window.confirm('Remove the exit password? Ctrl+Alt+Shift+Q will then do nothing.')) return;
+        if (!window.confirm('Remove the exit code? Ctrl+Alt+Shift+Q will then do nothing.')) return;
 
         setSaving(true);
         try {
@@ -92,7 +95,7 @@ export function StationExitPassword({ cafeId }: Props) {
             const data = await res.json().catch(() => ({}));
             setMessage(
                 res.ok
-                    ? { tone: 'ok', text: 'Removed. Stations pick this up when their agent next starts.' }
+                    ? { tone: 'ok', text: 'Removed. Each PC picks this up within 10 minutes.' }
                     : { tone: 'bad', text: data.error || 'Could not remove it.' }
             );
             await load();
@@ -108,18 +111,18 @@ export function StationExitPassword({ cafeId }: Props) {
                     <KeyRound size={16} className="text-[#ff5c2b]" />
                 </div>
                 <div className="min-w-0 flex-1">
-                    <h3 className="text-sm font-bold text-[#f2f0ea]">Staff exit password</h3>
+                    <h3 className="text-sm font-bold text-[#f2f0ea]">Staff exit code</h3>
                     <p className="mt-0.5 text-[11px] leading-relaxed text-[#f2f0ea]/40">
                         At a locked PC, press <span className="font-mono text-[#f2f0ea]/50">Ctrl+Alt+Shift+Q</span> and
-                        type this to close the lock screen — for fixing a machine without signing the customer out.
+                        type this 5-digit code to close the lock screen — for fixing a machine without signing the customer out.
                         Their remaining time is not lost.
                     </p>
 
                     {isSet !== null && !migrationNeeded && (
                         <p className="mt-2 text-[11px] font-semibold" style={{ color: isSet ? '#d8ff3c' : 'rgba(242,240,234,.45)' }}>
                             {isSet
-                                ? 'A password is set. Typing a new one replaces it everywhere.'
-                                : 'No password set — the shortcut currently does nothing.'}
+                                ? 'A code is set. Typing a new one replaces it on every PC.'
+                                : 'No code set — the shortcut currently does nothing.'}
                         </p>
                     )}
 
@@ -135,16 +138,22 @@ export function StationExitPassword({ cafeId }: Props) {
                     <div className="mt-4 grid gap-2 sm:grid-cols-2">
                         <input
                             type="password"
+                            inputMode="numeric"
+                            pattern="[0-9]*"
+                            maxLength={5}
                             value={password}
-                            onChange={(e) => setPassword(e.target.value)}
-                            placeholder={isSet ? 'New password' : 'Password'}
+                            onChange={(e) => setPassword(asCode(e.target.value))}
+                            placeholder={isSet ? 'New 5-digit code' : '5-digit code'}
                             autoComplete="new-password"
                             className="w-full border border-[#f2f0ea]/10 bg-[#f2f0ea]/[0.06] px-3 py-2.5 text-sm text-[#f2f0ea] outline-none placeholder:text-[#f2f0ea]/40 focus:border-[#ff5c2b]/50"
                         />
                         <input
                             type="password"
+                            inputMode="numeric"
+                            pattern="[0-9]*"
+                            maxLength={5}
                             value={confirmation}
-                            onChange={(e) => setConfirmation(e.target.value)}
+                            onChange={(e) => setConfirmation(asCode(e.target.value))}
                             placeholder="Type it again"
                             autoComplete="new-password"
                             className="w-full border border-[#f2f0ea]/10 bg-[#f2f0ea]/[0.06] px-3 py-2.5 text-sm text-[#f2f0ea] outline-none placeholder:text-[#f2f0ea]/40 focus:border-[#ff5c2b]/50"
@@ -155,10 +164,10 @@ export function StationExitPassword({ cafeId }: Props) {
                         <button
                             type="button"
                             onClick={save}
-                            disabled={saving || password.length === 0 || migrationNeeded}
+                            disabled={saving || password.length !== 5 || confirmation.length !== 5 || migrationNeeded}
                             className=" bg-[#ff5c2b]/15 px-4 py-2 text-xs font-bold text-[#ff5c2b] transition-colors hover:bg-[#ff5c2b]/25 disabled:opacity-40"
                         >
-                            {saving ? 'Saving…' : isSet ? 'Replace password' : 'Set password'}
+                            {saving ? 'Saving…' : isSet ? 'Replace code' : 'Set code'}
                         </button>
 
                         {isSet && (
@@ -186,6 +195,7 @@ export function StationExitPassword({ cafeId }: Props) {
                     <p className="mt-3 text-[11px] leading-relaxed text-[#f2f0ea]/30">
                         Stored scrambled, never as text — nobody can read it back, here or on the PCs.
                         Write it down somewhere safe; the only way to recover it is to set a new one.
+                        Avoid obvious ones like 12345 or a birthday.
                     </p>
                 </div>
             </div>

@@ -38,10 +38,19 @@ internal sealed class AgentShell : ApplicationContext
     private readonly System.Windows.Forms.Timer _brokerCheckTimer;
 
     private bool _exiting;
+    private bool _askingExitCode;
+
+    /// <summary>
+    /// The café's staff exit code, as a hash. Starts as whatever this PC was
+    /// started with and follows the dashboard from then on, so a new code
+    /// arrives within one check rather than at the next restart.
+    /// </summary>
+    private string? _exitPasswordHash;
 
     public AgentShell(AgentConfig config)
     {
         _config = config;
+        _exitPasswordHash = config.ExitPasswordHash;
         _lockService = new SystemLockService(AgentSettings.AllowDevExit, config.HasExitPassword);
         // Where the website last said to connect, if it has ever said, before
         // what this PC was enrolled with: after a move between brokers the
@@ -773,13 +782,34 @@ internal sealed class AgentShell : ApplicationContext
     /// </summary>
     private async Task CheckBrokerAsync()
     {
-        var broker = await BrokerSettings.FetchAsync(_config).ConfigureAwait(true);
-        if (broker is null || _exiting)
+        var settings = await BrokerSettings.FetchAsync(_config).ConfigureAwait(true);
+        if (settings is null || _exiting)
         {
             return;
         }
 
-        _mqttService.Reconfigure(broker);
+        if (settings.Mqtt is { } broker)
+        {
+            _mqttService.Reconfigure(broker);
+        }
+
+        if (settings.ExitCodeKnown
+            && !string.Equals(settings.ExitPasswordHash, _exitPasswordHash, StringComparison.Ordinal))
+        {
+            _exitPasswordHash = settings.ExitPasswordHash;
+            _lockService.SetPasswordExitAllowed(_exitPasswordHash is not null);
+
+            if (_exitPasswordHash is null)
+            {
+                GameCatalogSync.ClearExitPasswordCache();
+                AgentLog.Info("The café removed its staff exit code. Ctrl+Alt+Shift+Q now does nothing.");
+            }
+            else
+            {
+                GameCatalogSync.SaveExitPasswordCache(_exitPasswordHash);
+                AgentLog.Info("The café's staff exit code changed. Using the new one.");
+            }
+        }
     }
 
     private void OnDevChordPressed(object? sender, DevChord chord)
@@ -916,40 +946,38 @@ internal sealed class AgentShell : ApplicationContext
     /// </remarks>
     private void AskForExitPassword()
     {
-        if (_exiting || !_config.HasExitPassword)
+        if (_exiting || _askingExitCode || string.IsNullOrWhiteSpace(_exitPasswordHash))
         {
             return;
         }
 
-        // Dropped so the dialog is not covered by our own fullscreen windows.
-        var wasTopMost = _lockedScreen.TopMost;
-        _lockedScreen.TopMost = false;
-        _gameMenu.TopMost = false;
-        _screenBlanker.SetTopMost(false);
+        _askingExitCode = true;
 
         try
         {
-            using var prompt = new ExitPasswordForm(_config.ExitPasswordHash);
-            prompt.ShowDialog();
+            // Owned by whatever is in front, so it shows above it without
+            // anything being lowered - lowering is what let the taskbar flash
+            // up while the old password box was open.
+            var front = _lockedScreen.Visible ? (Form)_lockedScreen : _gameMenu;
+
+            using var prompt = new ExitCodeForm(_exitPasswordHash);
+            prompt.ShowDialog(front);
 
             if (prompt.Accepted)
             {
                 Shutdown();
                 return;
             }
-        }
-        finally
-        {
+
             if (!_exiting)
             {
-                _lockedScreen.TopMost = wasTopMost;
-                _gameMenu.TopMost = wasTopMost;
-                _screenBlanker.SetTopMost(!_lockService.Passthrough);
-
-                var front = _lockedScreen.Visible ? (Form)_lockedScreen : _gameMenu;
                 front.BringToFront();
                 front.Activate();
             }
+        }
+        finally
+        {
+            _askingExitCode = false;
         }
     }
 

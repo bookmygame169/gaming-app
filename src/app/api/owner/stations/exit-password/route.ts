@@ -89,7 +89,7 @@ export async function POST(request: NextRequest) {
     success: true,
     // Said plainly, because an owner who changes this and walks away expecting
     // it to have taken effect would be wrong.
-    note: "Each station picks this up the next time its agent starts.",
+    note: "Saved. Each PC picks up the new code within 10 minutes.",
   });
 }
 

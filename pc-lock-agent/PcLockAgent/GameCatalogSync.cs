@@ -136,7 +136,7 @@ internal static class GameCatalogSync
     /// working. The hash is no more sensitive on disk than it is in the
     /// settings file it replaces.
     /// </remarks>
-    private static void SaveExitPasswordCache(string hash)
+    internal static void SaveExitPasswordCache(string hash)
     {
         try
         {
@@ -145,6 +145,20 @@ internal static class GameCatalogSync
         catch (Exception ex)
         {
             AgentLog.Warn($"Could not cache the exit password: {ex.Message}");
+        }
+    }
+
+    /// <summary>Forgets the cached code, after the café removed it.</summary>
+    internal static void ClearExitPasswordCache()
+    {
+        try
+        {
+            var path = Path.Combine(AgentPaths.DataFolder, "exit-password.cache");
+            if (File.Exists(path)) File.Delete(path);
+        }
+        catch (Exception ex)
+        {
+            AgentLog.Warn($"Could not clear the cached exit code: {ex.Message}");
         }
     }
 

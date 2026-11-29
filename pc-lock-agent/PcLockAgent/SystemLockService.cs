@@ -59,7 +59,7 @@ internal sealed class SystemLockService : IDisposable
     private readonly bool _allowDevExit;
 
     /// <summary>Whether a password has been set for this station's exit chord.</summary>
-    private readonly bool _passwordExitAllowed;
+    private volatile bool _passwordExitAllowed;
 
     /// <summary>
     /// When true the hook stays installed but stops swallowing keys.
@@ -427,6 +427,13 @@ internal sealed class SystemLockService : IDisposable
 
     /// <summary>Raised when Ctrl+Alt+Shift+Q is pressed and a password is set.</summary>
     public event EventHandler? PasswordExitRequested;
+
+    /// <summary>
+    /// Turns the Ctrl+Alt+Shift+Q exit on or off, as the café sets or removes
+    /// its exit code. Without a code there is nothing to check, so the chord
+    /// does nothing at all rather than open a prompt nobody can pass.
+    /// </summary>
+    public void SetPasswordExitAllowed(bool allowed) => _passwordExitAllowed = allowed;
 
     /// <summary>
     /// Win+D (or Ctrl+Alt+D) was pressed: the customer wants the menu back.
