@@ -7,6 +7,7 @@ import { parseTimeToMinutes } from "@/lib/timeUtils";
 import { ConsoleId, CONSOLE_LABELS } from '@/lib/constants';
 import { getBookingItemDurationMinutes, isBookingActiveNow, isBookingItemActiveNow } from '@/lib/bookingFilters';
 import { getBookingRevenueTotal } from '@/lib/ownerRevenue';
+import { getOccupiedUnitCountForConsole } from '@/lib/ownerStationAssignments';
 import { useOwnerClock } from '../context/OwnerDashboardContext';
 
 interface SessionEndedInfo {
@@ -47,7 +48,7 @@ interface ActiveSessionsProps {
     /** Opens the booking behind this session, as the design's ✎ EDIT does. */
     onEdit?: (booking: any) => void;
     onSessionEnded?: (info: SessionEndedInfo) => void;
-    onEndCollect?: (bookingId: string, paymentMode: 'cash' | 'upi') => void;
+    onEndCollect?: (bookingId: string, paymentMode: 'cash' | 'upi') => Promise<boolean>;
     onEndMembership?: (subscriptionId: string) => Promise<void> | void;
     /** Unlocks or locks the physical machine(s) attached to this booking. */
     onStationCommand?: (bookingId: string, action: 'unlock' | 'lock') => Promise<void> | void;
@@ -88,6 +89,7 @@ export function ActiveSessions({
     // Track which card has the End & Collect panel open
     const [endCollectId, setEndCollectId] = useState<string | null>(null);
     const [endCollectPayment, setEndCollectPayment] = useState<'cash' | 'upi'>('cash');
+    const [collectingBookingId, setCollectingBookingId] = useState<string | null>(null);
     const [endingMembershipId, setEndingMembershipId] = useState<string | null>(null);
     const currentMinutes = currentTime.getHours() * 60 + currentTime.getMinutes();
 
@@ -97,6 +99,7 @@ export function ActiveSessions({
     );
 
     const activeMemberships = subscriptions.filter((sub) => activeTimers.has(sub.id));
+    const activeBookingsById = new Map(activeBookings.map((booking) => [booking.id, booking]));
 
 
     const flattenedBookings = activeBookings.flatMap((booking) => {
@@ -295,6 +298,12 @@ export function ActiveSessions({
                 const isShowingEndCollect = endCollectId === booking.id;
                 const isUnpaid = (booking.status || '').toLowerCase() === 'pending';
                 const amount = getBookingRevenueTotal(booking);
+                const wholeBooking = activeBookingsById.get(bookingId) ?? booking;
+                const isGroupCheckout = (wholeBooking.booking_items?.reduce((count: number, item: any) => (
+                    count + getOccupiedUnitCountForConsole(item.console ?? '', item.quantity)
+                ), 0) ?? 0) > 1;
+                const checkoutAmount = getBookingRevenueTotal(wholeBooking).toLocaleString('en-IN');
+                const isCollecting = collectingBookingId === bookingId;
                 const elapsedPct = itemDuration
                     ? Math.min(100, Math.max(0, ((itemDuration - timeRemaining) / itemDuration) * 100))
                     : 0;
@@ -452,6 +461,7 @@ export function ActiveSessions({
 
                                 {onEndCollect && (
                                     <button
+                                        disabled={collectingBookingId !== null}
                                         onClick={(e) => {
                                             e.stopPropagation();
                                             setEndCollectId(booking.id);
@@ -459,7 +469,7 @@ export function ActiveSessions({
                                         }}
                                         className="bg-[#d8ff3c] py-3.5 font-mono text-[11px] font-semibold tracking-[0.16em] text-[#0b0b0c] transition-transform hover:-translate-y-px"
                                     >
-                                        END &amp; CHECKOUT · ₹{amount.toLocaleString('en-IN')}
+                                        {isGroupCheckout ? 'END GROUP & CHECKOUT' : 'END & CHECKOUT'} · ₹{checkoutAmount}
                                     </button>
                                 )}
                             </>
@@ -469,9 +479,10 @@ export function ActiveSessions({
                             <div className="border-t border-[#f2f0ea]/10 px-4 pb-4 pt-3.5">
                                 <div className="flex items-center justify-between">
                                     <span className="font-mono text-[10px] tracking-[0.2em] text-[#f2f0ea]/50">
-                                        TAKE PAYMENT
+                                        {isGroupCheckout ? 'END ALL SESSIONS IN THIS BOOKING' : 'TAKE PAYMENT'}
                                     </span>
                                     <button
+                                        disabled={isCollecting}
                                         onClick={() => setEndCollectId(null)}
                                         className="font-mono text-[10px] tracking-[0.14em] text-[#f2f0ea]/40 transition-colors hover:text-[#f2f0ea]"
                                     >
@@ -483,6 +494,7 @@ export function ActiveSessions({
                                     {(['cash', 'upi'] as const).map((mode) => (
                                         <button
                                             key={mode}
+                                            disabled={isCollecting}
                                             onClick={() => setEndCollectPayment(mode)}
                                             className="border py-2.5 font-mono text-[10.5px] font-semibold tracking-[0.14em] transition-colors"
                                             style={
@@ -497,13 +509,18 @@ export function ActiveSessions({
                                 </div>
 
                                 <button
-                                    onClick={() => {
-                                        onEndCollect(bookingId, endCollectPayment);
-                                        setEndCollectId(null);
+                                    disabled={collectingBookingId !== null}
+                                    onClick={async () => {
+                                        setCollectingBookingId(bookingId);
+                                        try {
+                                            if (await onEndCollect(bookingId, endCollectPayment)) setEndCollectId(null);
+                                        } finally {
+                                            setCollectingBookingId(null);
+                                        }
                                     }}
-                                    className="mt-2.5 w-full bg-[#d8ff3c] py-3 font-mono text-[11px] font-semibold tracking-[0.16em] text-[#0b0b0c] transition-transform hover:-translate-y-px"
+                                    className="mt-2.5 w-full bg-[#d8ff3c] py-3 font-mono text-[11px] font-semibold tracking-[0.16em] text-[#0b0b0c] transition-transform hover:-translate-y-px disabled:opacity-60"
                                 >
-                                    COLLECT ₹{amount.toLocaleString('en-IN')} · {endCollectPayment.toUpperCase()}
+                                    {isCollecting ? 'SAVING…' : `COLLECT ₹${checkoutAmount} · ${endCollectPayment.toUpperCase()}`}
                                 </button>
                             </div>
                         )}

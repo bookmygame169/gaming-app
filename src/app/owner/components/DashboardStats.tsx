@@ -11,8 +11,11 @@ import {
 import {
   getBookingDurationMinutes,
   isBookingActiveNow,
+  isBookingItemActiveNow,
   parseBookingStartMinutes,
 } from '@/lib/bookingFilters';
+import { getAssignedStations, getOccupiedUnitCountForConsole } from '@/lib/ownerStationAssignments';
+import { normaliseStationName } from '@/lib/stationNames';
 import { getLocalDateString } from '../utils';
 
 const REVENUE_VISIBILITY_KEY = 'owner-dashboard-revenue-visible';
@@ -26,6 +29,7 @@ interface DashboardStatsProps {
 }
 
 interface DashboardBooking {
+  cafe_id?: string | null;
   booking_date?: string | null;
   deleted_at?: string | null;
   payment_mode?: string | null;
@@ -34,11 +38,20 @@ interface DashboardBooking {
   start_time?: string | null;
   duration?: number | null;
   total_amount?: number | string | null;
-  booking_items?: Array<{ id: string; console?: string | null; price?: number | string | null }> | null;
+  booking_items?: Array<{
+    id: string;
+    console?: string | null;
+    price?: number | string | null;
+    quantity?: number | null;
+    title?: string | null;
+    station_names?: string[] | null;
+  }> | null;
   booking_orders?: Array<{ id: string; quantity?: number | null; total_price: number | null }>;
 }
 
 interface DashboardSubscription {
+  cafe_id?: string | null;
+  assigned_console_station?: string | null;
   amount_paid?: number | string | null;
   id: string;
   payment_mode?: string | null;
@@ -161,10 +174,23 @@ export function DashboardStats({ bookings, subscriptions, activeTimers, loadingD
   // still owed on the machines running now.
   const liveBookings = billableSessionBookings.filter((booking) => isBookingActiveNow(booking));
 
-  const stationsBusy = liveBookings.reduce(
-    (count, booking) => count + (booking.booking_items?.length || 0),
-    0
-  );
+  const occupiedStations = new Set<string>();
+  let unnamedStations = 0;
+  const now = new Date();
+  for (const booking of bookings) {
+    if (booking.deleted_at || !isBookingActiveNow(booking, now)) continue;
+    for (const item of booking.booking_items ?? []) {
+      if (!isBookingItemActiveNow(booking, item, now)) continue;
+      const assigned = getAssignedStations(item);
+      assigned.forEach((station) => occupiedStations.add(`${booking.cafe_id}:${station}`));
+      unnamedStations += Math.max(0, getOccupiedUnitCountForConsole(item.console ?? '', item.quantity) - assigned.length);
+    }
+  }
+  for (const subscription of subscriptions) {
+    const station = normaliseStationName(subscription.assigned_console_station);
+    if (station && activeTimers.has(subscription.id)) occupiedStations.add(`${subscription.cafe_id}:${station}`);
+  }
+  const stationsBusy = occupiedStations.size + unnamedStations;
 
   const clockLabel = (minutesOfDay: number) => {
     const wrapped = ((minutesOfDay % 1440) + 1440) % 1440;

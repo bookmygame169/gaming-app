@@ -222,6 +222,16 @@ describe("loyalty points expiry", () => {
     expect(entry.balance).toBe(0);
   });
 
+  it("expires points at the exact cutoff when the ledger timestamp uses a UTC offset", () => {
+    const totals = summariseLoyaltyLedger([
+      { ...member(100, 0), created_at: "2026-01-01T00:00:00+00:00" },
+      { ...member(50, 0), created_at: "2026-01-30T00:00:00+00:00" },
+      { ...member(-50, 0), created_at: "2026-01-31T00:00:00+00:00" },
+    ], new Date("2026-01-31T00:00:00Z"), 30);
+
+    expect(totals.get("9876543210")).toMatchObject({ balance: 0, expired: 100 });
+  });
+
   it("still reports the whole history however much has lapsed", () => {
     // The owner needs "earned 500, lost 300 to expiry", not a balance with no
     // explanation for where the rest went.

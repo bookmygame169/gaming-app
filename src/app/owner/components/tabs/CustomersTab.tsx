@@ -10,6 +10,7 @@ import { buildWhatsAppUrl } from '../../utils';
 type CustomerSortBy = 'name' | 'sessions' | 'totalSpent' | 'lastVisit';
 
 type CustomerSubscription = {
+  cafe_id?: string | null;
   amount_paid?: number | string | null;
   customer_name?: string | null;
   customer_phone?: string | null;
@@ -34,7 +35,6 @@ type Customer = {
   firstVisit: string;
   id: string;
   lastVisit: string;
-  membershipSpendIncluded: boolean;
   name: string;
   phone: string | null;
   sessions: number;
@@ -158,6 +158,7 @@ export default function CustomersTab({
 
   const allCustomers = useMemo(() => {
     const customerMap = new Map<string, Customer>();
+    const billedMemberships = new Map<string, number>();
 
     bookings.forEach((booking) => {
       if (!isBillableRevenueBooking(booking)) return;
@@ -172,15 +173,17 @@ export default function CustomersTab({
       const customerEmail = booking.user_email || null;
       const bookingDate = booking.booking_date || '';
       const isMembershipBooking = booking.source === 'membership';
+      const amount = getBookingRevenueTotal(booking);
+      if (isMembershipBooking) {
+        const key = JSON.stringify([customerId, booking.cafe_id, bookingDate, amount]);
+        billedMemberships.set(key, (billedMemberships.get(key) ?? 0) + 1);
+      }
 
       if (customerMap.has(customerId)) {
         const existing = customerMap.get(customerId)!;
         if (!isMembershipBooking) existing.sessions += 1;
-        existing.totalSpent += getBookingRevenueTotal(booking);
-        if (isMembershipBooking) {
-          existing.hasMembership = true;
-          if (getBookingRevenueTotal(booking) > 0) existing.membershipSpendIncluded = true;
-        }
+        existing.totalSpent += amount;
+        if (isMembershipBooking) existing.hasMembership = true;
         if (bookingDate && new Date(bookingDate) > new Date(existing.lastVisit || 0)) {
           existing.lastVisit = bookingDate;
         }
@@ -202,14 +205,13 @@ export default function CustomersTab({
           hasMembership: isMembershipBooking,
           id: customerId,
           lastVisit: bookingDate,
-          membershipSpendIncluded: isMembershipBooking && getBookingRevenueTotal(booking) > 0,
           name: customerName,
           phone: customerPhone,
           sessions: isMembershipBooking ? 0 : 1,
           source: isMembershipBooking
             ? 'membership'
             : isWalkInSource(booking.source) ? 'walk-in' : 'online',
-          totalSpent: getBookingRevenueTotal(booking),
+          totalSpent: amount,
         });
       }
     });
@@ -224,18 +226,24 @@ export default function CustomersTab({
         ? getLocalDateString(new Date(subscription.purchase_date))
         : '';
       const membershipAmount = getSubscriptionAmount(subscription);
+      // Checkout writes both a booking and a subscription for the same sale.
+      // Match each booking at most once to retain older sales without a booking.
+      const key = JSON.stringify([customerId, subscription.cafe_id, purchaseDate, membershipAmount]);
+      const matchedBookings = billedMemberships.get(key) ?? 0;
+      if (matchedBookings > 0) billedMemberships.set(key, matchedBookings - 1);
+      const unbookedAmount = matchedBookings > 0 ? 0 : membershipAmount;
 
       if (customerMap.has(customerId)) {
         const existing = customerMap.get(customerId)!;
         existing.hasMembership = true;
         existing.hasActiveSubscription = existing.hasActiveSubscription || Boolean(activeSubscription);
-        if (!existing.membershipSpendIncluded && membershipAmount > 0) {
-          existing.totalSpent += membershipAmount;
-          existing.membershipSpendIncluded = true;
-        }
+        existing.totalSpent += unbookedAmount;
         if (!existing.phone && subscription.customer_phone) existing.phone = subscription.customer_phone;
         if ((!existing.lastVisit || (purchaseDate && new Date(purchaseDate) > new Date(existing.lastVisit))) && purchaseDate) {
           existing.lastVisit = purchaseDate;
+        }
+        if (purchaseDate && (!existing.firstVisit || purchaseDate < existing.firstVisit)) {
+          existing.firstVisit = purchaseDate;
         }
         if (existing.name === 'Unknown' && subscription.customer_name) {
           existing.name = subscription.customer_name;
@@ -252,12 +260,11 @@ export default function CustomersTab({
           hasMembership: true,
           id: customerId,
           lastVisit: purchaseDate,
-          membershipSpendIncluded: membershipAmount > 0,
           name: subscription.customer_name || 'Unknown',
           phone: subscription.customer_phone || null,
           sessions: 0,
           source: 'membership',
-          totalSpent: membershipAmount,
+          totalSpent: unbookedAmount,
         });
       }
     });

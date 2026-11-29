@@ -23,6 +23,7 @@ export function DashboardTab() {
     handleOpenTimeAdjustment,
     handleStationCommand,
     handlePaymentModeChange,
+    handleEndCollect,
     handleBookingStatusChange,
     handleEditBooking,
     refreshData,
@@ -163,10 +164,7 @@ export function DashboardTab() {
                     setSessionEndedPopupOpen(true);
                     refreshData();
                   }}
-                  onEndCollect={async (bookingId, paymentMode) => {
-                    await handlePaymentModeChange(bookingId, paymentMode);
-                    await handleBookingStatusChange(bookingId, 'completed');
-                  }}
+                  onEndCollect={handleEndCollect}
                   onEndMembership={handleStopTimer}
                 />
               </section>

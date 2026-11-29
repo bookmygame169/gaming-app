@@ -48,6 +48,9 @@ const SKELETON_EXCLUDED: OwnerRouteTab[] = ["billing", "reports", "coupons"];
 export function OwnerTabContent() {
   const { activeTab, loadingData, bookings } = useOwnerDashboard();
   const TabComponent = TAB_COMPONENTS[activeTab as OwnerRouteTab];
+  if (loadingData && (activeTab === 'stations' || activeTab === 'memberships')) {
+    return <TabSkeleton cards={4} tableRows={6} />;
+  }
 
   return (
     <>

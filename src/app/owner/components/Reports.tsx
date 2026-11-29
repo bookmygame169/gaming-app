@@ -213,12 +213,11 @@ export function Reports({ cafeId, cafeName, isMobile, openingHours }: ReportsPro
             dayBeforeCurrent30.setDate(now.getDate() - 30);
             prevEndDate = formatLocalDate(dayBeforeCurrent30);
         } else if (range === '12m') {
-            const firstDayThisMonth = new Date(now.getFullYear(), now.getMonth(), 1);
             const twelveMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 11, 1);
             startDate = formatLocalDate(twelveMonthsAgo);
             endDate = todayStr;
             const prevStart = new Date(twelveMonthsAgo.getFullYear(), twelveMonthsAgo.getMonth() - 12, 1);
-            const prevEnd = new Date(firstDayThisMonth.getTime() - 1);
+            const prevEnd = new Date(twelveMonthsAgo.getFullYear(), twelveMonthsAgo.getMonth(), 0);
             prevStartDate = formatLocalDate(prevStart);
             prevEndDate = formatLocalDate(prevEnd);
         } else if (range === 'month') {

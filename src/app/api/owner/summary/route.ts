@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireOwnerCafeAccess, requireOwnerContext } from "@/lib/ownerAuth";
-import { pointsToRupees, getLoyaltySettings } from "@/lib/loyalty";
+import { pointsToRupees, getLoyaltySettings, readLoyaltyLedger } from "@/lib/loyalty";
+import { summariseLoyaltyLedger } from "@/lib/ledgerTotals";
 import { summarise } from "@/lib/reviews";
 import { getIndiaDateString } from "@/lib/bookingFilters";
 
@@ -95,24 +96,14 @@ export async function GET(request: NextRequest) {
     const zero = { enabled: false, outstandingPoints: 0, outstandingRupees: 0, members: 0 };
 
     try {
-      const settings = await getLoyaltySettings(supabase, cafeId!);
+      const settings = await getLoyaltySettings(supabase, cafeId!, { throwOnError: true });
 
-      const { data, error } = await supabase
-        .from("loyalty_ledger")
-        .select("customer_phone, points")
-        .eq("cafe_id", cafeId);
-
+      const { rows, error } = await readLoyaltyLedger(supabase, cafeId!);
       if (error) return unavailable(zero);
 
-      const balances = new Map<string, number>();
-      for (const row of data ?? []) {
-        balances.set(
-          row.customer_phone,
-          (balances.get(row.customer_phone) ?? 0) + (Number(row.points) || 0)
-        );
-      }
-
-      const outstandingPoints = [...balances.values()].reduce(
+      const balances = [...summariseLoyaltyLedger(rows, new Date(), settings.pointsExpiryDays).values()]
+        .map((member) => member.balance);
+      const outstandingPoints = balances.reduce(
         (sum, balance) => sum + Math.max(0, balance),
         0
       );
@@ -124,7 +115,7 @@ export async function GET(request: NextRequest) {
         // What the café owes in free play if everyone redeemed today. The
         // number an owner actually needs to see.
         outstandingRupees: pointsToRupees(outstandingPoints, settings),
-        members: [...balances.values()].filter((balance) => balance > 0).length,
+        members: balances.filter((balance) => balance > 0).length,
       };
     } catch {
       return unavailable(zero);

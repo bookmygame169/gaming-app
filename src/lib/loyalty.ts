@@ -2,6 +2,8 @@ import { phoneKey } from "@/lib/phone";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getIndiaDateString } from "@/lib/bookingFilters";
+import { fetchAllRows } from "@/lib/db/pagination";
+import { summariseLoyaltyLedger, type LoyaltyRow } from "@/lib/ledgerTotals";
 
 /**
  * Loyalty points: earning, balances, and the rules behind both.
@@ -97,7 +99,8 @@ export function pointsToRupees(points: number, settings: LoyaltySettings): numbe
 
 export async function getLoyaltySettings(
   supabase: SupabaseClient,
-  cafeId: string
+  cafeId: string,
+  { throwOnError = false }: { throwOnError?: boolean } = {}
 ): Promise<LoyaltySettings> {
   try {
     const { data, error } = await supabase
@@ -106,6 +109,7 @@ export async function getLoyaltySettings(
       .eq("cafe_id", cafeId)
       .maybeSingle();
 
+    if (error && throwOnError) throw new Error(error.message);
     if (error || !data) {
       // A café that has never opened the settings page has no row. Defaults are
       // "off", so nothing accrues until an owner deliberately enables it.
@@ -130,7 +134,8 @@ export async function getLoyaltySettings(
       // reading, since the alternative is expiring points on a guess.
       pointsExpiryDays: Math.max(0, Number(data.points_expiry_days) || 0),
     };
-  } catch {
+  } catch (error) {
+    if (throwOnError) throw error;
     return DEFAULT_LOYALTY_SETTINGS;
   }
 }
@@ -257,24 +262,40 @@ export async function getRewards(
   }
 }
 
+type LoyaltyLedgerEntry = LoyaltyRow & {
+  id: string;
+  customer_phone: string;
+  points: number;
+  reason: string;
+  note: string | null;
+  created_at: string;
+};
+
+export async function readLoyaltyLedger(supabase: SupabaseClient, cafeId: string, phone?: string) {
+  const { rows, error, truncated } = await fetchAllRows<LoyaltyLedgerEntry>(() => {
+    const query = supabase.from("loyalty_ledger")
+      .select("id, customer_phone, points, reason, note, created_at")
+      .eq("cafe_id", cafeId)
+      .order("created_at", { ascending: false })
+      .order("id");
+    return phone ? query.eq("customer_phone", phone) : query;
+  });
+  return { rows, error: error ?? (truncated ? "Loyalty history exceeds the row limit" : null) };
+}
+
 /** Current balance for one customer at one café. */
 export async function getBalance(
   supabase: SupabaseClient,
   cafeId: string,
-  phone: string
+  phone: string,
+  expiryDays: number
 ): Promise<number> {
   const key = phoneKey(phone);
   if (!key) return 0;
 
-  const { data, error } = await supabase
-    .from("loyalty_ledger")
-    .select("points")
-    .eq("cafe_id", cafeId)
-    .eq("customer_phone", key);
-
-  if (error || !data) return 0;
-
-  return data.reduce((sum, row) => sum + (Number(row.points) || 0), 0);
+  const { rows, error } = await readLoyaltyLedger(supabase, cafeId, key);
+  if (error) throw new Error(error);
+  return summariseLoyaltyLedger(rows, new Date(), expiryDays).get(key)?.balance ?? 0;
 }
 
 /**

@@ -10,8 +10,10 @@ import { getBookingGamingTotal } from "@/lib/ownerRevenue";
 import { BookingRow, NavTab } from "../types";
 import { getLocalDateString, normaliseConsoleType } from "../utils";
 import { getInitialOwnerBookingStatus, isBookingActiveNow } from "@/lib/bookingFilters";
+import { getAssignedStations } from "@/lib/ownerStationAssignments";
+import { parseBookingStartIst } from "@/lib/sessionPolicy";
 import { uploadCafeImage, deleteCafeImage } from "../utils/uploads";
-import { calcBillingPrice } from "../utils/pricing";
+import { calcBillingPrice, type ConsolePricingMap, type StationPricingMap } from "../utils/pricing";
 import { useOwnerAuth } from "../hooks/useOwnerAuth";
 import { useOwnerData } from "../hooks/useOwnerData";
 import { useToast } from "../hooks/useToast";
@@ -118,6 +120,7 @@ function useOwnerDashboardValue({ activeTab }: { activeTab: OwnerRouteTab }) {
   const {
     cafes,
     bookings,
+    customerHistory,
     loadingData,
     error,
     membershipPlans,
@@ -312,10 +315,11 @@ function useOwnerDashboardValue({ activeTab }: { activeTab: OwnerRouteTab }) {
 
   // Prices the edit-booking modal's auto-calculation. The Billing component owns
   // its own form state and prices its own items, so nothing else is shared.
+  const editCafeId = editingBooking?.cafe_id || selectedCafeId;
   const getBillingPrice = useCallback(
     (consoleType: string, quantity: number, duration: number) =>
-      calcBillingPrice(consoleType, quantity, duration, selectedCafeId, consolePricing, stationPricing),
-    [selectedCafeId, consolePricing, stationPricing]
+      calcBillingPrice(consoleType, quantity, duration, editCafeId, consolePricing, stationPricing),
+    [editCafeId, consolePricing, stationPricing]
   );
 
 
@@ -553,31 +557,26 @@ function useOwnerDashboardValue({ activeTab }: { activeTab: OwnerRouteTab }) {
   // Mutations call refreshData() directly to keep UI in sync
 
   const handleEndSessionNow = useStableHandler(() => {
-    if (!editingBooking?.start_time || !editingBooking?.booking_date) return;
+    if (!editingBooking || editItems.length === 0) return;
+    if (editingBookingItemId && (editingBooking.booking_items?.length ?? 0) > 1) return;
 
-    // Build a full start datetime from booking_date + start_time to handle cross-midnight correctly
-    const timeMatch = editingBooking.start_time.match(/(\d{1,2}):(\d{2})(?::\d{2})?\s*(am|pm)?/i);
-    if (!timeMatch) return;
+    const start = parseBookingStartIst(editDate, editStartTime);
+    if (!start || start.getTime() > Date.now()) {
+      toast.error('Enter a valid session start time before ending the session.');
+      return;
+    }
 
-    let h = parseInt(timeMatch[1]);
-    const m = parseInt(timeMatch[2]);
-    const period = timeMatch[3]?.toLowerCase();
-    if (period === 'pm' && h !== 12) h += 12;
-    else if (period === 'am' && h === 12) h = 0;
-
-    const [y, mo, d] = editingBooking.booking_date.split('-').map(Number);
-    const startDate = new Date(y, mo - 1, d, h, m, 0);
-    const now = new Date();
-
-    const elapsedMinutes = Math.max(0, Math.floor((now.getTime() - startDate.getTime()) / 60000));
-
-    // Round up to nearest 30 mins (minimum 30 mins) — always favours the cafe
+    const elapsedMinutes = (Date.now() - start.getTime()) / 60_000;
     const roundedDuration = Math.max(30, Math.ceil(elapsedMinutes / 30) * 30);
-
-    setEditDuration(roundedDuration);
+    const items = editItems.map((item) => ({ ...item, duration: Math.min(item.duration, roundedDuration) }));
+    const duration = Math.max(...items.map((item) => item.duration));
+    setEditItems(items);
+    setEditDuration(duration);
     setEditStatus('completed');
-    setEditAmountManuallyEdited(false);
-    return roundedDuration;
+    if (items.some((item, index) => item.duration !== editItems[index].duration)) {
+      setEditAmountManuallyEdited(false);
+    }
+    return duration;
   });
 
   // Fetch pricing on-demand when edit modal opens and pricing not yet loaded (e.g. from dashboard tab)
@@ -756,6 +755,22 @@ function useOwnerDashboardValue({ activeTab }: { activeTab: OwnerRouteTab }) {
     }
   });
 
+  const handleEndCollect = useStableHandler(async (bookingId: string, paymentMode: 'cash' | 'upi') => {
+    const booking = { payment_mode: paymentMode, status: 'completed' };
+    try {
+      await ownerApi('/api/owner/billing', { method: 'PUT', body: { bookingId, booking, checkout: true } });
+      setBookings((prev) => prev.map((row) => row.id === bookingId ? { ...row, ...booking } : row));
+      setBookingsMgmtRefreshKey((key) => key + 1);
+      dispatchOwnerBookingsChanged({ action: 'updated', bookingId });
+      refreshData();
+      toast.success('Checkout complete.');
+      return true;
+    } catch (err) {
+      toast.error(`Could not complete checkout: ${err instanceof Error ? err.message : String(err)}`);
+      return false;
+    }
+  });
+
   /**
    * Unlocks or locks the physical machine(s) attached to a booking.
    *
@@ -886,14 +901,22 @@ function useOwnerDashboardValue({ activeTab }: { activeTab: OwnerRouteTab }) {
       setSavingTimeAdjustment(true);
 
       const booking = timeAdjustment.booking;
-      const nextBookingItems = (booking.booking_items || []).map((item: any) => {
+      const cafeId = booking.cafe_id || selectedCafeId;
+      const pricing = await ownerApi<{ consolePricing: ConsolePricingMap; stationPricing: StationPricingMap }>(
+        '/api/owner/data', { body: { tab: 'billing', cafeId }, fallbackMessage: 'Could not load current pricing' }
+      );
+      const nextBookingItems = (booking.booking_items || []).map((item) => {
         const shouldUpdate = timeAdjustment.bookingItemId ? item.id === timeAdjustment.bookingItemId : true;
         const itemDuration = shouldUpdate
           ? nextDuration
           : getBookingItemDuration(item, booking.duration || 60);
-        const consoleType = normaliseConsoleType(item.console || '') as ConsoleId;
+        const assignedStations = getAssignedStations(item);
         const nextPrice = shouldUpdate
-          ? (getBillingPrice(consoleType, item.quantity || 1, itemDuration) || Number(item.price) || 0)
+          ? calcBillingPrice(item.console || '', item.quantity || 1, itemDuration,
+            cafeId, pricing.consolePricing, pricing.stationPricing, {
+              stationName: assignedStations.length === 1 ? assignedStations[0] : undefined,
+              requireConfiguredRate: true,
+            })
           : (Number(item.price) || 0);
 
         return {
@@ -1238,31 +1261,20 @@ function useOwnerDashboardValue({ activeTab }: { activeTab: OwnerRouteTab }) {
         price: toWholeRupees(Number(item.price) || 0),
       });
 
-      // Auto-restore in-progress if a completed booking is extended into the future
       const newDuration = forcedMembershipDuration || nextBookingItems.reduce((max, item) => (
         Math.max(max, getBookingItemDuration(item, editingBooking.duration || 60))
       ), 0);
       let resolvedStatus = editStatus;
-      if (isMembershipBooking) {
-        resolvedStatus = editStatus;
-      } else if (editStatus === 'in-progress') {
-        resolvedStatus = getInitialOwnerBookingStatus(editDate, startTime12h);
-      } else if (editStatus === 'completed') {
-        const initialStatus = getInitialOwnerBookingStatus(editDate, startTime12h);
-        if (initialStatus === 'confirmed') {
-          resolvedStatus = 'confirmed';
-        }
-        const timeParts = startTime12h.match(/(\d{1,2}):(\d{2})\s*(am|pm)?/i);
-        if (resolvedStatus === 'completed' && timeParts) {
-          let h = parseInt(timeParts[1]);
-          const m = parseInt(timeParts[2]);
-          const period = timeParts[3];
-          if (period?.toLowerCase() === 'pm' && h !== 12) h += 12;
-          else if (period?.toLowerCase() === 'am' && h === 12) h = 0;
-          const endMins = h * 60 + m + newDuration;
-          const nowMins = new Date().getHours() * 60 + new Date().getMinutes();
-          if (endMins > nowMins) resolvedStatus = 'in-progress';
-        }
+      const originalStart = parseBookingStartIst(editingBooking.booking_date || '', editingBooking.start_time || '');
+      const nextStart = parseBookingStartIst(editDate, startTime12h);
+      const scheduleChanged = originalStart?.getTime() !== nextStart?.getTime()
+        || newDuration !== editingBooking.duration;
+      const rescheduled = editStatus === 'completed' && editingBooking.status === 'completed' && scheduleChanged;
+      if (!isMembershipBooking && nextStart && (editStatus === 'in-progress' || rescheduled)) {
+        const now = Date.now();
+        const start = nextStart.getTime();
+        if (start > now) resolvedStatus = 'confirmed';
+        else resolvedStatus = start + newDuration * 60_000 > now ? 'in-progress' : 'completed';
       }
 
       // Update booking via server API route (bypasses ISP block)
@@ -2310,6 +2322,7 @@ function useOwnerDashboardValue({ activeTab }: { activeTab: OwnerRouteTab }) {
       removeToast,
       cafes,
       bookings,
+      customerHistory,
       loadingData,
       error,
       membershipPlans,
@@ -2487,6 +2500,7 @@ function useOwnerDashboardValue({ activeTab }: { activeTab: OwnerRouteTab }) {
       handleOrdersUpdated,
       handlePaymentModeChange,
       handleBookingStatusChange,
+      handleEndCollect,
       handleStationCommand,
       handleOpenTimeAdjustment,
       handleSaveTimeAdjustment,
@@ -2517,6 +2531,7 @@ function useOwnerDashboardValue({ activeTab }: { activeTab: OwnerRouteTab }) {
       toasts,
       cafes,
       bookings,
+      customerHistory,
       loadingData,
       error,
       membershipPlans,
@@ -2609,6 +2624,7 @@ function useOwnerDashboardValue({ activeTab }: { activeTab: OwnerRouteTab }) {
       getBillingPrice,
       handleAddStation,
       handleBookingStatusChange,
+      handleEndCollect,
       handleDeleteBooking,
       handleDeleteStation,
       handleEditBooking,

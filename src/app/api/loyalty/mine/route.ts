@@ -10,6 +10,7 @@ import {
   type LoyaltySettings,
 } from "@/lib/loyalty";
 import { summariseLoyaltyLedger } from "@/lib/ledgerTotals";
+import { fetchAllRows } from "@/lib/db/pagination";
 
 export const dynamic = "force-dynamic";
 
@@ -65,15 +66,15 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    const { data, error } = await supabase
+    const { rows, error, truncated } = await fetchAllRows(() => supabase
       .from("loyalty_ledger")
       .select("id, cafe_id, points, reason, note, created_at, cafes(name)")
       .eq("customer_phone", myKey)
       .order("created_at", { ascending: false })
-      .limit(200);
+      .order("id"));
 
-    if (error) {
-      console.error("Could not read loyalty ledger:", error.message);
+    if (error || truncated) {
+      console.error("Could not read loyalty ledger:", error ?? "History exceeds the row limit");
       return NextResponse.json(
         {
           error:
@@ -84,8 +85,6 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const rows = (data ?? []) as unknown as LedgerRow[];
-
     if (rows.length === 0) {
       return NextResponse.json({ cafes: [], needsPhone: false });
     }
@@ -94,10 +93,11 @@ export async function GET(request: NextRequest) {
     // list every café on the platform.
     const cafeIds = [...new Set(rows.map((row) => row.cafe_id))];
 
-    const { data: settingsRows } = await supabase
+    const { data: settingsRows, error: settingsError } = await supabase
       .from("loyalty_settings")
       .select("cafe_id, enabled, min_daily_spend, points_per_day, rupees_per_point, min_redeem_points, points_expiry_days")
       .in("cafe_id", cafeIds);
+    if (settingsError) throw new Error(settingsError.message);
 
     const settingsByCafe = new Map<string, LoyaltySettings>();
     for (const row of (settingsRows ?? []) as unknown as SettingsRow[]) {
@@ -138,7 +138,7 @@ export async function GET(request: NextRequest) {
       }
     >();
 
-    for (const row of rows) {
+    for (const row of rows as unknown as LedgerRow[]) {
       const existing = byCafe.get(row.cafe_id) ?? {
         cafeId: row.cafe_id,
         cafeName: row.cafes?.name ?? "Café",

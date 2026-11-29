@@ -499,7 +499,7 @@ export function EditBookingModal({
                   <label className="text-[11px] font-semibold text-[#f2f0ea]/40 uppercase tracking-wide">
                     End Time <span className="text-[#f2f0ea]/30 normal-case">(auto-calculated)</span>
                   </label>
-                  {status === 'in-progress' && (
+                  {status === 'in-progress' && (!isSingleItemEdit || bookingItemsCount <= 1) && (
                     <button
                       type="button"
                       onClick={() => {

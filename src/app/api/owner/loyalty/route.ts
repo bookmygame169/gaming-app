@@ -2,23 +2,16 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireOwnerCafeAccess, requireOwnerContext } from "@/lib/ownerAuth";
 import {
   DEFAULT_LOYALTY_SETTINGS,
+  getBalance,
   phoneKey,
   pointsToRupees,
   getLoyaltySettings,
+  readLoyaltyLedger,
   type LoyaltySettings,
 } from "@/lib/loyalty";
 import { summariseLoyaltyLedger } from "@/lib/ledgerTotals";
 
 export const dynamic = "force-dynamic";
-
-type LedgerRow = {
-  id: string;
-  customer_phone: string;
-  points: number;
-  reason: string;
-  note: string | null;
-  created_at: string;
-};
 
 function missingTableResponse(message: string) {
   // The owner sees this before they have run the migration, so it names the
@@ -54,25 +47,19 @@ export async function GET(request: NextRequest) {
   const accessError = await requireOwnerCafeAccess(supabase, ownerId, cafeId);
   if (accessError) return accessError;
 
-  const settings = await getLoyaltySettings(supabase, cafeId);
-
-  const { data, error } = await supabase
-    .from("loyalty_ledger")
-    .select("id, customer_phone, points, reason, note, created_at")
-    .eq("cafe_id", cafeId)
-    .order("created_at", { ascending: false })
-    .limit(2000);
-
-  if (error) {
-    return missingTableResponse(error.message);
+  let settings: LoyaltySettings;
+  try {
+    settings = await getLoyaltySettings(supabase, cafeId, { throwOnError: true });
+  } catch (error) {
+    return missingTableResponse(error instanceof Error ? error.message : 'Could not read loyalty settings');
   }
 
-  const rows = (data ?? []) as LedgerRow[];
+  const { rows, error } = await readLoyaltyLedger(supabase, cafeId);
 
-  // Summed here rather than in SQL: the ledger for a single café is small, and
-  // this keeps the migration free of views to maintain. The arithmetic itself
-  // lives in lib/ledgerTotals so it can be tested - neither ledger has ever had
-  // a row in production, so tests are the only check this has had.
+  if (error) {
+    return missingTableResponse(error);
+  }
+
   const byPhone = summariseLoyaltyLedger(rows, new Date(), settings.pointsExpiryDays);
 
   const members = [...byPhone.values()]
@@ -214,8 +201,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Enter a valid 10-digit phone number" }, { status: 400 });
   }
 
-  const settings = await getLoyaltySettings(supabase, cafeId);
-
   let reason = ["redeemed", "manual", "bonus"].includes(body.reason) ? body.reason : "manual";
   let amount = Math.round(Number(body.points) || 0);
   let rewardId: string | null = null;
@@ -255,18 +240,16 @@ export async function POST(request: NextRequest) {
 
   // Read the balance before spending it. Without this an owner could hand out
   // free play against points the customer does not have.
+  let rupeesOff = 0;
   if (reason === "redeemed") {
-    const { data: balanceRows, error: balanceError } = await supabase
-      .from("loyalty_ledger")
-      .select("points")
-      .eq("cafe_id", cafeId)
-      .eq("customer_phone", key);
-
-    if (balanceError) {
-      return missingTableResponse(balanceError.message);
+    let balance: number;
+    let settings: LoyaltySettings;
+    try {
+      settings = await getLoyaltySettings(supabase, cafeId, { throwOnError: true });
+      balance = await getBalance(supabase, cafeId, key, settings.pointsExpiryDays);
+    } catch (error) {
+      return missingTableResponse(error instanceof Error ? error.message : 'Could not read the points balance');
     }
-
-    const balance = (balanceRows ?? []).reduce((sum, row) => sum + (Number(row.points) || 0), 0);
 
     if (amount > balance) {
       return NextResponse.json(
@@ -286,6 +269,7 @@ export async function POST(request: NextRequest) {
           { status: 400 }
         );
       }
+      rupeesOff = pointsToRupees(amount, settings);
     }
   }
 
@@ -310,6 +294,6 @@ export async function POST(request: NextRequest) {
     success: true,
     points: signedPoints,
     reward: rewardNote,
-    rupeesOff: reason === "redeemed" && !rewardId ? pointsToRupees(amount, settings) : 0,
+    rupeesOff,
   });
 }

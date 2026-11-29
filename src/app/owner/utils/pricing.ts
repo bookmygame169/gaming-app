@@ -28,6 +28,7 @@ export type ConsolePricingMap = Record<string, Record<string, PricingTier>>;
 
 type PricingLookupOptions = {
   stationName?: string | null;
+  requireConfiguredRate?: boolean;
 };
 
 function getConsolePricingTier(
@@ -98,14 +99,18 @@ function calculatePriceFromStationPricing(
   station: StationPricingRecord,
   normType: string,
   quantity: number,
-  duration: number
-): number {
+  duration: number,
+  requireConfiguredRate: boolean
+): number | null {
   const calculateFromRates = (halfHourRate: number | null | undefined, hourlyRate: number | null | undefined) => {
     const safeDuration = Math.max(0, Number(duration) || 0);
-    if (safeDuration <= 0 || safeDuration % 30 !== 0) return 0;
+    if (safeDuration <= 0 || safeDuration % 30 !== 0) return null;
 
     const fullHourBlocks = Math.floor(safeDuration / 60);
     const hasHalfHourRemainder = safeDuration % 60 === 30;
+    if (requireConfiguredRate && ((fullHourBlocks > 0 && hourlyRate == null) || (hasHalfHourRemainder && halfHourRate == null))) {
+      return null;
+    }
     return ((Number(hourlyRate || 0) * fullHourBlocks) + (hasHalfHourRemainder ? Number(halfHourRate || 0) : 0));
   };
 
@@ -119,19 +124,17 @@ function calculatePriceFromStationPricing(
   if (normType === "ps4") {
     const isSinglePlayer = quantity === 1;
     const halfHour = isSinglePlayer
-      ? station.single_player_half_hour_rate || 0
-      : station.multi_player_half_hour_rate || 0;
+      ? station.single_player_half_hour_rate
+      : station.multi_player_half_hour_rate;
     const fullHour = isSinglePlayer
-      ? station.single_player_rate || 0
-      : station.multi_player_rate || 0;
+      ? station.single_player_rate
+      : station.multi_player_rate;
 
     return calculateFromRates(halfHour, fullHour);
   }
 
-  const halfHour = station.half_hour_rate || 0;
-  const fullHour = station.hourly_rate || 0;
-
-  return calculateFromRates(halfHour, fullHour) * quantity;
+  const price = calculateFromRates(station.half_hour_rate, station.hourly_rate);
+  return price === null ? null : price * quantity;
 }
 
 /**
@@ -148,13 +151,14 @@ export function calcBillingPrice(
   options?: PricingLookupOptions
 ): number {
   const normType = normaliseConsoleType(consoleType);
+  const requireConfiguredRate = options?.requireConfiguredRate ?? false;
 
   // --- Station-based pricing override (station_pricing table) ---
   // Station pricing is treated as the most specific source of truth.
   const matchedStation = getStationPricingCandidate(normType, cafeId, stationPricing, options?.stationName);
   if (matchedStation) {
-    const stationPrice = calculatePriceFromStationPricing(matchedStation, normType, quantity, duration);
-    if (stationPrice > 0) return stationPrice;
+    const stationPrice = calculatePriceFromStationPricing(matchedStation, normType, quantity, duration, requireConfiguredRate);
+    if (stationPrice !== null && (stationPrice > 0 || requireConfiguredRate)) return stationPrice;
   }
 
   // --- Tier-based pricing (console_pricing table) ---
@@ -168,21 +172,21 @@ export function calcBillingPrice(
 
     const safeDuration = Math.max(0, Number(duration) || 0);
     if (safeDuration > 0 && safeDuration % 30 === 0) {
-      const halfHourRate = pricingTier[`qty${quantity}_30min` as keyof PricingTier] ?? (isPerStationType ? pricingTier.qty1_30min : null) ?? 50;
-      const hourlyRate = pricingTier[`qty${quantity}_60min` as keyof PricingTier] ?? (isPerStationType ? pricingTier.qty1_60min : null) ?? 100;
+      const useSingleStationRate = isPerStationType && quantity > 1;
+      const pricedQuantity = useSingleStationRate ? 1 : quantity;
+      const halfHourRate = pricingTier[`qty${pricedQuantity}_30min` as keyof PricingTier];
+      const hourlyRate = pricingTier[`qty${pricedQuantity}_60min` as keyof PricingTier];
       const fullHourBlocks = Math.floor(safeDuration / 60);
       const hasHalfHourRemainder = safeDuration % 60 === 30;
-      const calculated = ((Number(hourlyRate || 0) * fullHourBlocks) + (hasHalfHourRemainder ? Number(halfHourRate || 0) : 0));
-
-      if (isPerStationType && quantity > 1) {
-        const baseHalfHourRate = pricingTier.qty1_30min ?? 50;
-        const baseHourlyRate = pricingTier.qty1_60min ?? 100;
-        return ((Number(baseHourlyRate || 0) * fullHourBlocks) + (hasHalfHourRemainder ? Number(baseHalfHourRate || 0) : 0)) * quantity;
+      const hasRequiredRates = (fullHourBlocks === 0 || hourlyRate != null) && (!hasHalfHourRemainder || halfHourRate != null);
+      if (!requireConfiguredRate || hasRequiredRates) {
+        const calculated = Number(hourlyRate ?? 100) * fullHourBlocks + (hasHalfHourRemainder ? Number(halfHourRate ?? 50) : 0);
+        return calculated * (useSingleStationRate ? quantity : 1);
       }
-
-      return calculated;
     }
   }
+
+  if (requireConfiguredRate) throw new Error(`No configured ${consoleType.toUpperCase()} price for ${duration} minutes.`);
 
   // Neither station pricing nor console pricing had a match — returning fallback ₹100
   console.warn(

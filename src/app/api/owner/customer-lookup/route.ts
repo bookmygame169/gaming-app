@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireOwnerCafeAccess, requireOwnerContext } from "@/lib/ownerAuth";
-import { phoneKey, pointsToRupees, getLoyaltySettings } from "@/lib/loyalty";
+import { getBalance, phoneKey, pointsToRupees, getLoyaltySettings } from "@/lib/loyalty";
 import { getIndiaDateString } from "@/lib/bookingFilters";
 import { getWalletBalance } from "@/lib/wallet";
 
@@ -59,20 +59,8 @@ export async function GET(request: NextRequest) {
 
     async function loadLoyalty() {
       try {
-        const settings = await getLoyaltySettings(supabase, cafeId!);
-
-        const { data, error } = await supabase
-          .from("loyalty_ledger")
-          .select("points")
-          .eq("cafe_id", cafeId)
-          .eq("customer_phone", key);
-
-        if (error) return null;
-
-        const balance = (data ?? []).reduce(
-          (sum, row) => sum + (Number(row.points) || 0),
-          0
-        );
+        const settings = await getLoyaltySettings(supabase, cafeId!, { throwOnError: true });
+        const balance = await getBalance(supabase, cafeId!, key!, settings.pointsExpiryDays);
 
         return {
           enabled: settings.enabled,

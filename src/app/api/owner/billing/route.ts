@@ -137,7 +137,7 @@ export async function PUT(request: NextRequest) {
     }
 
     const { ownerId, supabase } = auth.context;
-    const { bookingId, bookingItemId, booking, item, items, updatedAtCheck } = await request.json();
+    const { bookingId, bookingItemId, booking, item, items, updatedAtCheck, checkout } = await request.json();
 
     if (!bookingId) {
       return NextResponse.json({ error: "bookingId is required" }, { status: 400 });
@@ -145,6 +145,10 @@ export async function PUT(request: NextRequest) {
 
     if (booking?.customer_phone && !validatePhone(booking.customer_phone)) {
       return NextResponse.json({ error: "Invalid phone number format" }, { status: 400 });
+    }
+
+    if (checkout && (booking?.status !== 'completed' || !['cash', 'upi'].includes(booking?.payment_mode) || bookingItemId || items)) {
+      return NextResponse.json({ error: "Checkout requires completion and a payment method for the whole booking" }, { status: 400 });
     }
 
     const ownedCafeId = await getOwnedCafeIdForBooking(supabase, bookingId, ownerId);
@@ -380,14 +384,20 @@ export async function PUT(request: NextRequest) {
       if (Object.keys(safeBooking).length === 0 && !resolvedItemsForWrite) {
         return NextResponse.json({ error: "No valid fields to update" }, { status: 400 });
       }
-      const { error: bookingError } = await supabase
+      const update = supabase
         .from("bookings")
         .update(safeBooking)
         .eq("id", bookingId);
+      const { data: updated, error: bookingError } = checkout
+        ? await update.eq("status", "in-progress").is("deleted_at", null).select("id").maybeSingle()
+        : await update;
 
       if (bookingError) {
         console.error("Error updating booking fields:", { bookingId, ownerId }, bookingError.message);
         return NextResponse.json({ error: bookingError.message }, { status: 500 });
+      }
+      if (checkout && !updated) {
+        return NextResponse.json({ error: "This booking is no longer active. Refresh before checking it out." }, { status: 409 });
       }
     }
 

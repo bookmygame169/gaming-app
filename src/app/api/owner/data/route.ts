@@ -6,6 +6,7 @@ import { normalizeRealtimeBookingStatus } from "@/lib/bookingFilters";
 import { getIndiaDateDaysAgo, getIndiaDateString } from "@/lib/indiaTime";
 import { buildStationPricingMap, dedupeStationPricingRows } from "@/lib/stationNames";
 import { loadOwnerRevenueStats } from "@/lib/ownerDashboardStats";
+import { chunked, fetchAllRows } from "@/lib/db/pagination";
 
 export const dynamic = 'force-dynamic';
 
@@ -41,27 +42,25 @@ function isMissingBookingsUpdatedAtError(error: { message?: string | null } | nu
   return message.includes("bookings.updated_at") && message.includes("does not exist");
 }
 
-async function getRequestedScope(request: NextRequest): Promise<{ scope: OwnerDataScope; tab: string }> {
+async function getRequestedScope(request: NextRequest): Promise<{ scope: OwnerDataScope; tab: string; cafeId?: string }> {
   try {
     const body = await request.json();
     return {
       scope: body?.scope === "full" ? "full" : "dashboard",
       tab: body?.tab || "",
+      cafeId: typeof body?.cafeId === "string" ? body.cafeId : undefined,
     };
   } catch {
     return { scope: "dashboard", tab: "" };
   }
 }
 
-// Customers skip station/console pricing, not subscriptions (membership spend).
-// Note: 'bookings' is not in this set so pricing still loads for the edit modal.
-const BOOKINGS_ONLY_TABS = new Set(['customers']);
 // Tabs that only need pricing — skip bookings, subscriptions, profiles
 const PRICING_ONLY_TABS = new Set(['billing']);
 
 export async function POST(request: NextRequest) {
   try {
-    const { scope, tab } = await getRequestedScope(request);
+    const { scope, tab, cafeId } = await getRequestedScope(request);
     const auth = await requireOwnerContext(request);
     if (auth.response) {
       return auth.response;
@@ -71,13 +70,12 @@ export async function POST(request: NextRequest) {
     const todayStr = getIndiaDateString();
     const dashboardStartDate = getIndiaDateDaysAgo(DASHBOARD_BOOKING_LOOKBACK_DAYS);
 
-    // bookings/customers tabs only need bookings data — skip everything else
-    const isBookingsOnlyTab = scope === "full" && BOOKINGS_ONLY_TABS.has(tab);
+    const isCustomerHistory = scope === "full" && tab === "customers";
     // billing tab only needs pricing data — skip bookings, subscriptions, profiles
     const isPricingOnlyTab = PRICING_ONLY_TABS.has(tab);
 
     // 1. Fetch Cafes
-    const { data: cafeRows, error: cafesError } = await supabase
+    const cafeQuery = supabase
       .from("cafes")
       .select(`
         id, name, slug, address, description, phone, email, opening_hours, hourly_price,
@@ -89,12 +87,15 @@ export async function POST(request: NextRequest) {
       `)
       .eq("owner_id", ownerId)
       .order("created_at", { ascending: false });
+    if (isPricingOnlyTab && cafeId) cafeQuery.eq("id", cafeId);
+    const { data: cafeRows, error: cafesError } = await cafeQuery;
 
     if (cafesError) throw cafesError;
 
     const ownerCafes = cafeRows ?? [];
 
     if (!ownerCafes.length) {
+      if (isPricingOnlyTab && cafeId) return NextResponse.json({ error: "Café not found" }, { status: 404 });
       return NextResponse.json({
         cafes: [], bookings: [], stationPricing: {}, consolePricing: {},
         cafeConsoles: [], availableConsoleTypes: [], membershipPlans: [],
@@ -106,7 +107,7 @@ export async function POST(request: NextRequest) {
     const cafeIds = ownerCafes.map((c: any) => c.id);
 
     // 2. Start parallel fetches
-    const shouldLoadPricing = (scope === "full" && !isBookingsOnlyTab) || isPricingOnlyTab;
+    const shouldLoadPricing = (scope === "full" && !isCustomerHistory) || isPricingOnlyTab;
 
     const stationPricingPromise = shouldLoadPricing
       ? supabase
@@ -130,6 +131,18 @@ export async function POST(request: NextRequest) {
       const bookingSelect = includeUpdatedAt
         ? BOOKING_SELECT_WITH_UPDATED_AT
         : BOOKING_SELECT_BASE;
+
+      if (isCustomerHistory) {
+        const { rows, error, truncated } = await fetchAllRows(() => supabase
+          .from("bookings")
+          .select(bookingSelect)
+          .in("cafe_id", cafeIds)
+          .is("deleted_at", null)
+          .order("created_at", { ascending: false })
+          .order("id"));
+        const message = error ?? (truncated ? "Customer booking history exceeds the row limit" : null);
+        return { data: rows, count: rows.length, error: message ? { message } : null };
+      }
 
       if (scope === "full") {
         return supabase
@@ -163,29 +176,37 @@ export async function POST(request: NextRequest) {
           .order('price')
       : Promise.resolve({ data: [], error: null });
 
-    // Customers still skip station pricing, but spend and the Members filter
-    // need subscriptions. Membership checkout is billed on the subscription
-    // (and a source=membership booking); omitting this list left Spent at ₹0.
-    const subscriptionsPromise =
-      isPricingOnlyTab
-        ? Promise.resolve({ data: [], error: null })
-        : scope === "full"
-        ? supabase
-            .from('subscriptions')
-            .select('*, membership_plans(*)')
-            .in('cafe_id', cafeIds)
-            .gte('purchase_date', `${getIndiaDateDaysAgo(FULL_BOOKING_LOOKBACK_DAYS)}T00:00:00+05:30`)
-            .order('created_at', { ascending: false })
-        : supabase
-            .from('subscriptions')
-            .select(`
-              id, cafe_id, amount_paid, purchase_date, expiry_date, payment_mode, customer_name,
-              customer_phone, status, assigned_console_station, timer_active, timer_start_time,
-              hours_purchased, hours_remaining, membership_plans(name, console_type, plan_type, hours, validity_days)
-            `)
-            .in('cafe_id', cafeIds)
-            .or(`timer_active.eq.true,and(purchase_date.gte.${todayStr}T00:00:00+05:30,purchase_date.lte.${todayStr}T23:59:59+05:30)`)
-            .order('created_at', { ascending: false });
+    const subscriptionsPromise = (async () => {
+      if (isPricingOnlyTab) return { data: [], error: null };
+      if (isCustomerHistory) {
+        const { rows, error, truncated } = await fetchAllRows(() => supabase
+          .from('subscriptions')
+          .select('id, cafe_id, amount_paid, customer_name, customer_phone, purchase_date, expiry_date, status, hours_purchased, hours_remaining, membership_plans(name, hours, price)')
+          .in('cafe_id', cafeIds)
+          .order('created_at', { ascending: false })
+          .order('id'));
+        const message = error ?? (truncated ? "Customer membership history exceeds the row limit" : null);
+        return { data: rows, error: message ? { message } : null };
+      }
+      if (scope === "full") {
+        return supabase
+          .from('subscriptions')
+          .select('*, membership_plans(*)')
+          .in('cafe_id', cafeIds)
+          .gte('purchase_date', `${getIndiaDateDaysAgo(FULL_BOOKING_LOOKBACK_DAYS)}T00:00:00+05:30`)
+          .order('created_at', { ascending: false });
+      }
+      return supabase
+        .from('subscriptions')
+        .select(`
+          id, cafe_id, amount_paid, purchase_date, expiry_date, payment_mode, customer_name,
+          customer_phone, status, assigned_console_station, timer_active, timer_start_time,
+          hours_purchased, hours_remaining, membership_plans(name, console_type, plan_type, hours, validity_days)
+        `)
+        .in('cafe_id', cafeIds)
+        .or(`timer_active.eq.true,and(purchase_date.gte.${todayStr}T00:00:00+05:30,purchase_date.lte.${todayStr}T23:59:59+05:30)`)
+        .order('created_at', { ascending: false });
+    })();
 
     // Await all parallel fetches — use allSettled so one failure doesn't blank the dashboard
     const results = await Promise.allSettled([
@@ -198,6 +219,7 @@ export async function POST(request: NextRequest) {
 
     const getValue = <T,>(result: PromiseSettledResult<T>, fallback: T, label: string): T => {
       if (result.status === 'rejected') {
+        if (isCustomerHistory || isPricingOnlyTab) throw result.reason;
         console.error(`[owner/data] ${label} fetch failed:`, result.reason);
         return fallback;
       }
@@ -209,6 +231,11 @@ export async function POST(request: NextRequest) {
     const bookingsRes      = getValue(results[2], { data: [], error: null, count: null }, 'bookings');
     const plansRes         = getValue(results[3], { data: [], error: null }, 'membershipPlans');
     const subscriptionsRes = getValue(results[4], { data: [], error: null }, 'subscriptions');
+
+    if (isPricingOnlyTab && (stationPricingRes.error || consolePricingRes.error || plansRes.error)) {
+      throw stationPricingRes.error || consolePricingRes.error || plansRes.error;
+    }
+    if (isCustomerHistory && subscriptionsRes.error) throw subscriptionsRes.error;
 
     let bookingsResult: BookingQueryResult = bookingsRes;
     if (isMissingBookingsUpdatedAtError(bookingsRes.error)) {
@@ -256,7 +283,7 @@ export async function POST(request: NextRequest) {
     const endedIds: string[] = [];
     const confirmedIds: string[] = [];
 
-    ownerBookings = ownerBookings.map((b: any) => {
+    if (!isCustomerHistory) ownerBookings = ownerBookings.map((b: any) => {
       const normalized = normalizeRealtimeBookingStatus(b);
       if (normalized.status !== b.status) {
         if (normalized.status === "completed") endedIds.push(b.id);
@@ -298,11 +325,13 @@ export async function POST(request: NextRequest) {
 
     if (!isPricingOnlyTab) {
       const userIds = [...new Set(ownerBookings.map((b: any) => b.user_id).filter(Boolean))];
-      if (userIds.length > 0) {
-        const { data: profiles } = await supabase
+      for (const ids of chunked(userIds)) {
+        const { data: profiles, error: profilesError } = await supabase
           .from("profiles")
           .select("id, first_name, last_name, phone")
-          .in("id", userIds);
+          .in("id", ids);
+
+        if (isCustomerHistory && profilesError) throw profilesError;
 
         profiles?.forEach((p: any) => {
           const fullName = [p.first_name, p.last_name].filter(Boolean).join(" ") || null;
@@ -327,7 +356,7 @@ export async function POST(request: NextRequest) {
       ? { count: bookingsResult.count ?? 0 }
       : { count: bookingsResult.count ?? enrichedBookings.length };
 
-    const dashboardStats = isPricingOnlyTab
+    const dashboardStats = isPricingOnlyTab || isCustomerHistory
       ? null
       : await loadOwnerRevenueStats(supabase, cafeIds);
 

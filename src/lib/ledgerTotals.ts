@@ -12,7 +12,7 @@
  * same balance and tell the owner completely different things.
  */
 
-import { phoneKey } from "./loyalty";
+import { phoneKey } from "./phone";
 
 export type WalletRow = {
   customer_phone?: string | null;
@@ -64,7 +64,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 type Lot = {
   remaining: number;
   /** null when expiry is switched off. */
-  expiresAt: string | null;
+  expiresAt: number | null;
 };
 
 /**
@@ -120,8 +120,8 @@ export function summariseLoyaltyLedger(
   now: Date = new Date(),
   expiryDays = 0
 ): Map<string, LoyaltyTotals> {
-  const cutoff = new Date(now.getTime() - THIRTY_DAYS_MS).toISOString();
-  const nowIso = now.toISOString();
+  const nowMs = now.getTime();
+  const cutoff = nowMs - THIRTY_DAYS_MS;
   const expires = expiryDays > 0;
 
   // Grouped first, then walked oldest to newest. Order matters once points can
@@ -139,9 +139,10 @@ export function summariseLoyaltyLedger(
   const byPhone = new Map<string, LoyaltyTotals>();
 
   for (const [phone, unordered] of rowsByPhone) {
-    const ordered = [...unordered].sort((a, b) =>
-      (a.created_at ?? "").localeCompare(b.created_at ?? "")
-    );
+    const ordered = unordered.map((row) => {
+      const time = Date.parse(row.created_at ?? "");
+      return { row, time: Number.isFinite(time) ? time : -Infinity };
+    }).sort((a, b) => a.time - b.time);
 
     const entry: LoyaltyTotals = {
       phone,
@@ -155,28 +156,26 @@ export function summariseLoyaltyLedger(
     };
 
     const lots: Lot[] = [];
+    let firstAvailableLot = 0;
     // Redemptions with nothing left to take them from - a manual deduction, or
     // points taken off after they lapsed. Carried so the balance still matches
     // the plain sum of the ledger when nothing is expiring.
     let unmatched = 0;
 
-    for (const row of ordered) {
+    for (const { row, time } of ordered) {
       const points = toAmount(row.points);
       entry.lastActivity = laterOf(entry.lastActivity, row.created_at);
 
       if (points >= 0) {
         entry.earned += points;
-        if (row.created_at && row.created_at >= cutoff) entry.earned30d += points;
+        if (time >= cutoff) entry.earned30d += points;
         if (points === 0) continue;
 
         lots.push({
           remaining: points,
           // No timestamp means nothing to count from, so those points stay.
           // Better to keep points the café cannot date than to delete them.
-          expiresAt:
-            expires && row.created_at
-              ? new Date(new Date(row.created_at).getTime() + expiryDays * DAY_MS).toISOString()
-              : null,
+          expiresAt: expires && Number.isFinite(time) ? time + expiryDays * DAY_MS : null,
         });
         continue;
       }
@@ -188,33 +187,34 @@ export function summariseLoyaltyLedger(
       // points closest to lapsing before the ones with months left on them.
       // Points that had already expired when the redemption happened are not
       // available to it.
-      for (const lot of lots) {
-        if (owed <= 0) break;
-        if (lot.remaining <= 0) continue;
-        if (lot.expiresAt && row.created_at && lot.expiresAt <= row.created_at) continue;
-
+      while (owed > 0 && firstAvailableLot < lots.length) {
+        const lot = lots[firstAvailableLot];
+        if (lot.expiresAt !== null && lot.expiresAt <= time) {
+          firstAvailableLot++;
+          continue;
+        }
         const taken = Math.min(lot.remaining, owed);
         lot.remaining -= taken;
         owed -= taken;
+        if (lot.remaining === 0) firstAvailableLot++;
       }
       unmatched += owed;
     }
 
+    let nextExpiryAt = Infinity;
     for (const lot of lots) {
       if (lot.remaining <= 0) continue;
 
-      if (lot.expiresAt && lot.expiresAt <= nowIso) {
+      if (lot.expiresAt !== null && lot.expiresAt <= nowMs) {
         entry.expired += lot.remaining;
-        lot.remaining = 0;
         continue;
       }
 
       entry.balance += lot.remaining;
-      if (lot.expiresAt && (!entry.nextExpiryAt || lot.expiresAt < entry.nextExpiryAt)) {
-        entry.nextExpiryAt = lot.expiresAt;
-      }
+      if (lot.expiresAt !== null) nextExpiryAt = Math.min(nextExpiryAt, lot.expiresAt);
     }
 
+    if (Number.isFinite(nextExpiryAt)) entry.nextExpiryAt = new Date(nextExpiryAt).toISOString();
     entry.balance -= unmatched;
     byPhone.set(phone, entry);
   }

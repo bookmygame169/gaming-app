@@ -6,6 +6,7 @@ import { OwnerStats, CafeRow, BookingRow, NavTab } from '../types';
 import { getLocalDateString } from '../utils';
 
 type OwnerDataScope = 'dashboard' | 'full';
+type CustomerHistory = { bookings: BookingRow[]; subscriptions: any[] };
 
 const FULL_BOOKING_TABS = new Set<NavTab>(['bookings', 'customers', 'stations', 'memberships']);
 const PRICING_ONLY_TABS = new Set<NavTab>(['billing']);
@@ -13,9 +14,9 @@ const AUTO_REFRESH_TABS = new Set<NavTab>(['dashboard']);
 
 // Compute a stable "fetch key" so switching between same-scope tabs
 // does NOT trigger a re-fetch (prevents race conditions on stations/bookings).
-// Only billing gets a unique key so it always fetches fresh pricing.
 function getFetchKey(scope: OwnerDataScope, tab: NavTab): string {
   if (PRICING_ONLY_TABS.has(tab)) return `pricing:${tab}`;
+  if (tab === 'customers') return 'customer-history';
   return scope;
 }
 
@@ -26,6 +27,7 @@ function getOwnerDataScope(activeTab: NavTab): OwnerDataScope {
 export function useOwnerData(canFetch: boolean, canAutoRefresh: boolean, activeTab: NavTab) {
   const [cafes, setCafes] = useState<CafeRow[]>([]);
   const [bookings, setBookings] = useState<BookingRow[]>([]);
+  const [customerHistory, setCustomerHistory] = useState<CustomerHistory | null>(null);
   const [loadingData, setLoadingData] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [membershipPlans, setMembershipPlans] = useState<any[]>([]);
@@ -38,7 +40,7 @@ export function useOwnerData(canFetch: boolean, canAutoRefresh: boolean, activeT
   const [totalBookingsCount, setTotalBookingsCount] = useState(0);
   const [serverStats, setServerStats] = useState<Partial<OwnerStats> | null>(null);
 
-  const [loadedScope, setLoadedScope] = useState<OwnerDataScope>('dashboard');
+  const [loadedScope, setLoadedScope] = useState<OwnerDataScope | null>(null);
   const [hasLoadedData, setHasLoadedData] = useState(false);
 
   const refreshData = useCallback(() => setRefreshTrigger(prev => prev + 1), []);
@@ -118,8 +120,10 @@ export function useOwnerData(canFetch: boolean, canAutoRefresh: boolean, activeT
 
     async function loadData() {
       try {
-        // Show spinner only on first load or when upgrading from dashboard→full scope
-        const needsSpinner = !hasLoadedData || (dataScope === 'full' && loadedScope !== 'full');
+        const isPricingOnly = PRICING_ONLY_TABS.has(activeTab);
+        const isCustomerHistory = activeTab === 'customers';
+        const needsSpinner = isCustomerHistory ? !customerHistory
+          : !hasLoadedData || (!isPricingOnly && dataScope !== loadedScope);
         if (needsSpinner) setLoadingData(true);
         setError(null);
 
@@ -143,10 +147,10 @@ export function useOwnerData(canFetch: boolean, canAutoRefresh: boolean, activeT
         if (!res.ok) throw new Error(data.error || 'Failed to load data');
         if (cancelled) return;
 
-        const isPricingOnly = PRICING_ONLY_TABS.has(activeTab);
         setCafes(data.cafes as CafeRow[]);
-        // Don't overwrite bookings/subscriptions on billing-only fetches (avoids state poisoning)
-        if (!isPricingOnly) {
+        if (isCustomerHistory) {
+          setCustomerHistory({ bookings: data.bookings, subscriptions: data.subscriptions });
+        } else if (!isPricingOnly) {
           setBookings(((data.bookings as BookingRow[]) || []).filter((booking) => !booking.deleted_at));
           if (Array.isArray(data.subscriptions)) {
             setSubscriptions(data.subscriptions);
@@ -155,11 +159,13 @@ export function useOwnerData(canFetch: boolean, canAutoRefresh: boolean, activeT
           setServerStats(data.dashboardStats || null);
           setLoadedScope(dataScope);
         }
-        setStationPricing(data.stationPricing);
-        setConsolePricing(data.consolePricing);
-        setCafeConsoles(data.cafeConsoles);
-        setAvailableConsoleTypes(data.availableConsoleTypes);
-        setMembershipPlans(data.membershipPlans);
+        if (isPricingOnly || (dataScope === 'full' && !isCustomerHistory)) {
+          setStationPricing(data.stationPricing);
+          setConsolePricing(data.consolePricing);
+          setCafeConsoles(data.cafeConsoles);
+          setAvailableConsoleTypes(data.availableConsoleTypes);
+          setMembershipPlans(data.membershipPlans);
+        }
         lastFetchTimeRef.current = Date.now();
         setHasLoadedData(true);
         setLoadingData(false);
@@ -179,7 +185,7 @@ export function useOwnerData(canFetch: boolean, canAutoRefresh: boolean, activeT
     // activeTab and dataScope are already inside fetchKey, so the rule is
     // asking for them twice.
     //
-    // hasLoadedData and loadedScope are the reason this stays suppressed. They
+    // The cached data and loaded scope are the reason this stays suppressed. They
     // are read once, to decide whether to show a spinner, and this effect sets
     // both — so naming them would re-run it the moment they change and fetch
     // the whole dashboard a second time on every visit. A redundant spinner
@@ -198,6 +204,9 @@ export function useOwnerData(canFetch: boolean, canAutoRefresh: boolean, activeT
         setBookings((prev) => prev.filter((booking) => (
           booking.id !== deletedId && (booking as any).originalBookingId !== deletedId
         )));
+        setCustomerHistory((prev) => prev && {
+          ...prev, bookings: prev.bookings.filter((booking) => booking.id !== deletedId),
+        });
         return;
       }
 
@@ -211,6 +220,7 @@ export function useOwnerData(canFetch: boolean, canAutoRefresh: boolean, activeT
     stats,
     cafes,
     bookings,
+    customerHistory,
     loadingData,
     error,
     membershipPlans,

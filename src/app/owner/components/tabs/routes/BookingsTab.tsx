@@ -18,6 +18,7 @@ export function BookingsTab() {
     handleOpenTimeAdjustment,
     handleStationCommand,
     handlePaymentModeChange,
+    handleEndCollect,
     refreshData,
     bookingsMgmtRefreshKey,
     setViewOrdersBookingId,
@@ -67,10 +68,7 @@ export function BookingsTab() {
           setSessionEndedPopupOpen(true);
           refreshData();
         }}
-        onEndCollect={async (bookingId, paymentMode) => {
-          await handlePaymentModeChange(bookingId, paymentMode);
-          await handleBookingStatusChange(bookingId, "completed");
-        }}
+        onEndCollect={handleEndCollect}
         onStartTimer={handleStartTimer}
         onStopTimer={handleStopTimer}
       />

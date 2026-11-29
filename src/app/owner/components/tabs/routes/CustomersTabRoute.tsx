@@ -9,7 +9,7 @@ const CustomersTab = dynamic(() => import("../CustomersTab"), { ssr: false });
 
 export function CustomersTabRoute() {
   const {
-    bookings,
+    customerHistory,
     customerSearch,
     setCustomerSearch,
     hasSubscription,
@@ -20,15 +20,16 @@ export function CustomersTabRoute() {
     setCustomerSortBy,
     customerSortOrder,
     setCustomerSortOrder,
-    subscriptions,
     handleViewCustomer,
   } = useOwnerDashboard();
+
+  if (!customerHistory) return null;
 
   return (
     <ErrorBoundary>
       <CustomersTab
         theme={theme}
-        bookings={bookings}
+        bookings={customerHistory.bookings}
         customerSearch={customerSearch}
         setCustomerSearch={setCustomerSearch}
         hasSubscription={hasSubscription}
@@ -39,7 +40,7 @@ export function CustomersTabRoute() {
         setCustomerSortBy={setCustomerSortBy}
         customerSortOrder={customerSortOrder}
         setCustomerSortOrder={setCustomerSortOrder}
-        subscriptions={subscriptions}
+        subscriptions={customerHistory.subscriptions}
         handleViewCustomer={handleViewCustomer}
       />
     </ErrorBoundary>
