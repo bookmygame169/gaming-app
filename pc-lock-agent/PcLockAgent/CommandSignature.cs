@@ -39,12 +39,11 @@ internal static class CommandSignature
     /// means generating a new pair, putting the private half on Vercel and
     /// shipping a new build with this value changed.
     /// </remarks>
-    private const string PublicKeyPem = """
-        -----BEGIN PUBLIC KEY-----
-        MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE1uqy4hVSy/gqCTWHnktHiVgmcQnl
-        T+w+Dc5i+8sk22pY/5jDRxsZICbXYi7DR6AiLIUDp1lRkl63vd2r9ObueA==
-        -----END PUBLIC KEY-----
-        """;
+    private const string PublicKeyPem =
+        "-----BEGIN PUBLIC KEY-----\n" +
+        "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE1uqy4hVSy/gqCTWHnktHiVgmcQnl\n" +
+        "T+w+Dc5i+8sk22pY/5jDRxsZICbXYi7DR6AiLIUDp1lRkl63vd2r9ObueA==\n" +
+        "-----END PUBLIC KEY-----\n";
 
     private static readonly Lazy<ECDsa> PublicKey = new(() =>
     {
