@@ -82,48 +82,242 @@ Filename: "{sysnative}\WindowsPowerShell\v1.0\powershell.exe"; \
 
 [Code]
 var
-  AccountPage: TInputQueryWizardPage;
-  CreateAccountCheck: TInputOptionWizardPage;
+  // The account the lock runs on is picked from a list of the PC's own
+  // accounts, rather than typed. Typing it is how a cafe can end up with
+  // "GamingUser" created next to the "GamingUserPC-01" account customers
+  // actually sign in to, and the lock guarding an account nobody uses.
+  UserPage: TInputOptionWizardPage;
+  NewUserPage: TInputQueryWizardPage;
+  LocalUsers: TStringList;
+
+const
+  AgentTaskName = 'BookMyGame PC Lock Agent';
+
+// Accounts Windows makes for itself. Never somebody a customer signs in as.
+function IsSystemAccount(const Name: String): Boolean;
+var
+  Lower: String;
+begin
+  Lower := LowerCase(Name);
+  Result := (Lower = 'defaultaccount') or (Lower = 'wdagutilityaccount') or
+            (Lower = 'guest') or (Lower = 'defaultuser0');
+end;
+
+// The PC's enabled local accounts, through WMI rather than by reading the
+// output of "net user", whose layout changes with the Windows language.
+procedure LoadLocalUsers;
+var
+  Locator, Service, Users, User: Variant;
+  I: Integer;
+  Name: String;
+begin
+  LocalUsers := TStringList.Create;
+  LocalUsers.Sorted := True;
+  LocalUsers.Duplicates := dupIgnore;
+
+  try
+    Locator := CreateOleObject('WbemScripting.SWbemLocator');
+    Service := Locator.ConnectServer('.', 'root\CIMV2');
+    Users := Service.ExecQuery(
+      'SELECT Name FROM Win32_UserAccount WHERE LocalAccount = True AND Disabled = False');
+
+    for I := 0 to Users.Count - 1 do
+    begin
+      User := Users.ItemIndex(I);
+      Name := User.Name;
+      Name := Trim(Name);
+      if (Name <> '') and not IsSystemAccount(Name) then
+        LocalUsers.Add(Name);
+    end;
+  except
+    Log('Could not list the local accounts: ' + GetExceptionMessage);
+  end;
+end;
+
+// Whether this account is in the local Administrators group. Found by the
+// group's SID, because its name is translated on non-English Windows.
+function IsLocalAdmin(const Name: String): Boolean;
+var
+  Locator, Service, Groups, Group, Members, Member: Variant;
+  I: Integer;
+  GroupName, GroupDomain, MemberName: String;
+begin
+  Result := False;
+
+  try
+    Locator := CreateOleObject('WbemScripting.SWbemLocator');
+    Service := Locator.ConnectServer('.', 'root\CIMV2');
+    Groups := Service.ExecQuery(
+      'SELECT Name, Domain FROM Win32_Group WHERE LocalAccount = True AND SID = ''S-1-5-32-544''');
+
+    if Groups.Count = 0 then
+      Exit;
+
+    Group := Groups.ItemIndex(0);
+    GroupName := Group.Name;
+    GroupDomain := Group.Domain;
+    Members := Service.ExecQuery(
+      'ASSOCIATORS OF {Win32_Group.Domain=''' + GroupDomain + ''',Name=''' + GroupName + '''} ' +
+      'WHERE AssocClass=Win32_GroupUser Role=GroupComponent ResultClass=Win32_UserAccount');
+
+    for I := 0 to Members.Count - 1 do
+    begin
+      Member := Members.ItemIndex(I);
+      MemberName := Member.Name;
+      if CompareText(MemberName, Name) = 0 then
+      begin
+        Result := True;
+        Exit;
+      end;
+    end;
+  except
+    Log('Could not check whether ' + Name + ' is an administrator: ' + GetExceptionMessage);
+  end;
+end;
+
+// The account an earlier install set the lock up for, read off its startup
+// task. Lets an install that remembers nothing - one from before this page
+// existed - keep the lock on the account it was already on.
+function UserFromExistingTask: String;
+var
+  OutFile: String;
+  ResultCode: Integer;
+  Text: AnsiString;
+  Slash: Integer;
+begin
+  Result := '';
+  OutFile := ExpandConstant('{tmp}\lock-task-user.txt');
+
+  Exec(ExpandConstant('{sysnative}\WindowsPowerShell\v1.0\powershell.exe'),
+    '-ExecutionPolicy Bypass -NoProfile -Command "' +
+    '(Get-ScheduledTask -TaskName ''' + AgentTaskName + ''' -ErrorAction SilentlyContinue).Principal.UserId ' +
+    '| Out-File -Encoding ascii -FilePath ''' + OutFile + '''"',
+    '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+
+  if LoadStringFromFile(OutFile, Text) then
+  begin
+    Result := Trim(String(Text));
+
+    // "PC-03\GamingUser" - only the account name is wanted.
+    Slash := Pos('\', Result);
+    while Slash > 0 do
+    begin
+      Result := Copy(Result, Slash + 1, Length(Result));
+      Slash := Pos('\', Result);
+    end;
+  end;
+end;
 
 procedure InitializeWizard;
+var
+  I, Preselect: Integer;
+  Previous: String;
 begin
-  AccountPage := CreateInputQueryPage(wpSelectDir,
+  LoadLocalUsers;
+
+  UserPage := CreateInputOptionPage(wpSelectDir,
     'Customer account',
-    'Which Windows account will customers use?',
-    'The lock runs only for this account, so your own account keeps a normal' + #13#10 +
-    'Windows and you can always sign in to manage this PC.' + #13#10 + #13#10 +
-    'You do not need to choose a station name here - that comes from the setup' + #13#10 +
-    'code you will enter after installing.');
+    'Which Windows account should the lock run on?',
+    'Pick the account customers sign in to. The lock runs only for that account,' + #13#10 +
+    'so your own account keeps a normal Windows and you can always manage this PC.' + #13#10 + #13#10 +
+    'Do not pick your own administrator account.',
+    True, False);
 
-  AccountPage.Add('Customer Windows account:', False);
-  AccountPage.Values[0] := 'GamingUser';
+  for I := 0 to LocalUsers.Count - 1 do
+    UserPage.Add(LocalUsers[I]);
 
-  CreateAccountCheck := CreateInputOptionPage(AccountPage.ID,
+  UserPage.Add('Create a new account...');
+
+  NewUserPage := CreateInputQueryPage(UserPage.ID,
     'Customer account',
-    'Create the Windows account if it does not exist?',
-    'Leave this ticked unless you have already made the account yourself.' + #13#10 +
-    'It is created as a standard (non-administrator) account, which is what' + #13#10 +
-    'stops customers installing software or getting past the lock.',
-    False, False);
+    'Name the new account',
+    'It is created as a standard (non-administrator) account with no password,' + #13#10 +
+    'which is what stops customers installing software or getting past the lock.');
+  NewUserPage.Add('New account name:', False);
+  NewUserPage.Values[0] := 'GamingUser';
 
-  CreateAccountCheck.Add('Create the account if missing');
-  CreateAccountCheck.Values[0] := True;
+  // Which one starts selected. This is also the answer for a silent install -
+  // the self-updater's - which never shows this page, so it has to be the
+  // account the lock is already on, never a guess.
+  //   1. what this installer was told last time
+  //   2. whoever the existing startup task runs as
+  //   3. an account called GamingUser
+  //   4. otherwise, a new one
+  Previous := GetPreviousData('GamingUser', '');
+  if Previous = '' then
+    Previous := UserFromExistingTask;
+  if Previous = '' then
+    Previous := 'GamingUser';
+
+  Preselect := LocalUsers.Count;
+  for I := 0 to LocalUsers.Count - 1 do
+    if CompareText(LocalUsers[I], Previous) = 0 then
+      Preselect := I;
+
+  UserPage.SelectedValueIndex := Preselect;
+
+  if Preselect = LocalUsers.Count then
+    NewUserPage.Values[0] := Previous;
+end;
+
+function CreatingNewUser: Boolean;
+begin
+  Result := UserPage.SelectedValueIndex >= LocalUsers.Count;
 end;
 
 function GamingUser: String;
 begin
-  Result := Trim(AccountPage.Values[0]);
+  if CreatingNewUser then
+    Result := Trim(NewUserPage.Values[0])
+  else
+    Result := LocalUsers[UserPage.SelectedValueIndex];
+end;
+
+function ShouldSkipPage(PageID: Integer): Boolean;
+begin
+  Result := (PageID = NewUserPage.ID) and not CreatingNewUser;
+end;
+
+// Characters Windows refuses in an account name.
+function IsValidAccountName(const Name: String): Boolean;
+var
+  I: Integer;
+begin
+  Result := (Name <> '') and (Length(Name) <= 20);
+  for I := 1 to Length(Name) do
+    if Pos(Name[I], '"/\[]:;|=,+*?<>@') > 0 then
+      Result := False;
 end;
 
 function NextButtonClick(CurPageID: Integer): Boolean;
 begin
   Result := True;
 
-  if (CurPageID = AccountPage.ID) and (GamingUser = '') then
+  if (CurPageID = NewUserPage.ID) and not IsValidAccountName(Trim(NewUserPage.Values[0])) then
   begin
-    MsgBox('Please enter the Windows account customers will use.', mbError, MB_OK);
+    MsgBox('Please enter an account name of up to 20 letters or numbers, without' + #13#10 +
+           'any of these: " / \ [ ] : ; | = , + * ? < > @', mbError, MB_OK);
     Result := False;
+    Exit;
   end;
+
+  // An administrator can switch the lock off, so a customer on one is not
+  // really locked. And if it is the owner's own account, the owner gets the
+  // lock screen every time they sign in.
+  if (CurPageID = UserPage.ID) and not CreatingNewUser and IsLocalAdmin(GamingUser) then
+  begin
+    Result := MsgBox('"' + GamingUser + '" is an administrator account.' + #13#10 + #13#10 +
+                     'Anyone using it can remove the lock, and if it is your own account' + #13#10 +
+                     'you will see the lock screen every time you sign in.' + #13#10 + #13#10 +
+                     'Use it anyway?', mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES;
+  end;
+end;
+
+// Remembered for the next install, so the self-updater - which runs silently
+// and never shows the account page - keeps the lock on the same account.
+procedure RegisterPreviousData(PreviousDataKey: Integer);
+begin
+  SetPreviousData(PreviousDataKey, 'GamingUser', GamingUser);
 end;
 
 { Runs a command and waits, returning False if it could not be started. }
@@ -225,9 +419,7 @@ procedure EnsureGamingAccount;
 var
   ResultCode: Integer;
 begin
-  if not CreateAccountCheck.Values[0] then
-    Exit;
-
+  // An account picked from the list already exists; only a new one is made.
   if AccountExists(GamingUser) then
     Exit;
 
