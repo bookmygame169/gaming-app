@@ -85,3 +85,27 @@ describe("loadSigningKey", () => {
     expect(loadSigningKey("")).toBeNull();
   });
 });
+
+describe("loadSigningKey forgiving pastes", () => {
+  const der = privateKey.export({ format: "der", type: "pkcs8" }).toString("base64");
+
+  it("ignores quotes and a copied NAME= prefix", () => {
+    expect(loadSigningKey(`STATION_COMMAND_SIGNING_KEY="${der}"`)).not.toBeNull();
+  });
+
+  it("ignores spaces and line breaks inside the value", () => {
+    expect(loadSigningKey(`${der.slice(0, 50)} \n${der.slice(50)}`)).not.toBeNull();
+  });
+
+  it("explains a wrong value without echoing any of it", () => {
+    let message = "";
+    try {
+      loadSigningKey("hunter2-not-a-key-at-all");
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    expect(message).toContain("not a valid signing key");
+    expect(message).toContain("24 characters");
+    expect(message).not.toContain("hunter2");
+  });
+});

@@ -79,13 +79,37 @@ let cached: { raw: string; key: KeyObject } | null = null;
  * not load.
  */
 export function loadSigningKey(raw = process.env.STATION_COMMAND_SIGNING_KEY): KeyObject | null {
-  const value = raw?.trim();
+  // Forgives what pasting into a dashboard tends to add: surrounding quotes,
+  // the "STATION_COMMAND_SIGNING_KEY=" prefix copied along with the value, and
+  // spaces or line breaks in the middle of the one-line form.
+  let value = raw?.trim() ?? "";
+  value = value.replace(/^STATION_COMMAND_SIGNING_KEY\s*=\s*/, "").replace(/^["']|["']$/g, "").trim();
   if (!value) return null;
   if (cached?.raw === value) return cached.key;
 
-  const key = value.includes("-----BEGIN")
-    ? createPrivateKey(value.replace(/\\n/g, "\n"))
-    : createPrivateKey({ key: Buffer.from(value, "base64"), format: "der", type: "pkcs8" });
+  let key: KeyObject;
+  try {
+    key = value.includes("-----BEGIN")
+      ? createPrivateKey(value.replace(/\\n/g, "\n"))
+      : createPrivateKey({
+          key: Buffer.from(value.replace(/\s+/g, ""), "base64"),
+          format: "der",
+          type: "pkcs8",
+        });
+  } catch {
+    // The raw OpenSSL message ("asn1 encoding routines::too long") reached the
+    // owner's dashboard and told them nothing. This says what was found and
+    // what was expected. Only the length and a yes/no on the opening are
+    // shown: if the wrong thing was pasted it may be a password, and none of
+    // it should reach a dashboard.
+    const compact = value.replace(/\s+/g, "");
+    const looksLikeKey = compact.startsWith("MIGH");
+    throw new Error(
+      `STATION_COMMAND_SIGNING_KEY on the server is not a valid signing key ` +
+        `(it is ${compact.length} characters${looksLikeKey ? "" : " and does not start like a key"}; ` +
+        `expected 184 characters starting "MIGH"). Paste it again from .env.local and redeploy.`
+    );
+  }
 
   cached = { raw: value, key };
   return key;
