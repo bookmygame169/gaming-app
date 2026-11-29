@@ -1,7 +1,6 @@
 'use client';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-import { StationExitPassword } from './StationExitPassword';
 import { StationPlayRequests } from './StationPlayRequests';
 import React, { useState } from 'react';
 import { getBookingItemDurationMinutes, isBookingActiveNow, isBookingItemActiveNow } from '@/lib/bookingFilters';
@@ -23,6 +22,13 @@ interface StationsTabProps {
     onAddStation: () => void;
     onSetupLock?: (station: { name: string; displayName: string; type: string }) => void;
     theme: any;
+    /**
+     * Which half of this page to show. "floor" is the stations themselves and
+     * anyone waiting at one; "earnings" is how each kind of machine pays its
+     * way. They were one long page with the PC-lock tools in between, which is
+     * what made the Stations tab hard to find anything in.
+     */
+    view?: 'floor' | 'earnings';
 }
 
 function parseStartMinutes(startTime: string): number | null {
@@ -76,6 +82,7 @@ export function StationsTab({
     onDeleteStation,
     onAddStation,
     onSetupLock,
+    view = 'floor',
 }: StationsTabProps) {
     const [stationSearch, setStationSearch] = useState('');
     const [stationTypeFilter, setStationTypeFilter] = useState('all');
@@ -442,6 +449,65 @@ export function StationsTab({
         },
     ];
 
+    // Which kind of machine earns per hour it is open. Counts and even
+    // revenue flatter whatever there is most of; this does not.
+    const renderYield = () =>
+        yieldByType.length > 0 && (
+                <section>
+                    <div className="mb-3 flex items-center gap-3">
+                        <span className="whitespace-nowrap font-mono text-[10px] tracking-[0.2em] text-[#f2f0ea]/50">
+                            YIELD BY TYPE · ₹ PER OPEN HOUR
+                        </span>
+                        <span className="h-px flex-1 bg-[#f2f0ea]/10" />
+                        <span className="whitespace-nowrap font-mono text-[10px] text-[#f2f0ea]/40">
+                            last 7 days
+                        </span>
+                    </div>
+                    <div className="flex flex-col gap-px border border-[#f2f0ea]/10 bg-[#f2f0ea]/10">
+                        {yieldByType.map((row) => {
+                            const tone = row.perOpenHour >= 20 ? '#d8ff3c' : row.perOpenHour >= 8 ? 'rgba(242,240,234,.7)' : '#ff5c2b';
+                            return (
+                                <div
+                                    key={row.type}
+                                    className="grid items-center gap-3 bg-[#111113] px-4 py-3"
+                                    style={{ gridTemplateColumns: 'minmax(0,1fr) minmax(0,100px) 96px' }}
+                                >
+                                    <div className="flex min-w-0 flex-col gap-[3px]">
+                                        <span className="truncate text-[13px] font-bold text-[#f2f0ea]">{row.label}</span>
+                                        <span className="truncate font-mono text-[10px] text-[#f2f0ea]/35">
+                                            {row.count} {row.count === 1 ? 'station' : 'stations'} · ₹{Math.round(row.revenue).toLocaleString('en-IN')} in 7d
+                                        </span>
+                                    </div>
+                                    <div className="h-1.5 bg-[#f2f0ea]/[0.08]">
+                                        <div
+                                            className="h-1.5"
+                                            style={{ width: `${Math.min(100, (row.perOpenHour / bestYield) * 100)}%`, background: tone }}
+                                        />
+                                    </div>
+                                    <span className="whitespace-nowrap text-right font-mono text-[11.5px]" style={{ color: tone }}>
+                                        ₹{Math.round(row.perOpenHour)}/hr
+                                    </span>
+                                </div>
+                            );
+                        })}
+                    </div>
+                </section>
+            );
+
+    if (view === 'earnings') {
+        return (
+            <div className="flex flex-col gap-[18px]">
+                {yieldByType.length === 0 && insights.length === 0 && (
+                    <p className="border border-[#f2f0ea]/10 bg-[#111113] px-4 py-6 text-center text-[12px] text-[#f2f0ea]/40">
+                        Nothing to show yet. This fills in once stations have a week of bookings.
+                    </p>
+                )}
+                {renderYield()}
+                <WhatToFix items={insights} />
+            </div>
+        );
+    }
+
     return (
         <div className="flex flex-col gap-[18px]">
             {/* First on the page: everything else here can wait, and a person
@@ -728,56 +794,6 @@ export function StationsTab({
                     </button>
                 </div>
             </div>
-
-            {/* Which kind of machine earns per hour it is open. Counts and even
-                revenue flatter whatever there is most of; this does not. */}
-            {yieldByType.length > 0 && (
-                <section>
-                    <div className="mb-3 flex items-center gap-3">
-                        <span className="whitespace-nowrap font-mono text-[10px] tracking-[0.2em] text-[#f2f0ea]/50">
-                            YIELD BY TYPE · ₹ PER OPEN HOUR
-                        </span>
-                        <span className="h-px flex-1 bg-[#f2f0ea]/10" />
-                        <span className="whitespace-nowrap font-mono text-[10px] text-[#f2f0ea]/40">
-                            last 7 days
-                        </span>
-                    </div>
-                    <div className="flex flex-col gap-px border border-[#f2f0ea]/10 bg-[#f2f0ea]/10">
-                        {yieldByType.map((row) => {
-                            const tone = row.perOpenHour >= 20 ? '#d8ff3c' : row.perOpenHour >= 8 ? 'rgba(242,240,234,.7)' : '#ff5c2b';
-                            return (
-                                <div
-                                    key={row.type}
-                                    className="grid items-center gap-3 bg-[#111113] px-4 py-3"
-                                    style={{ gridTemplateColumns: 'minmax(0,1fr) minmax(0,100px) 96px' }}
-                                >
-                                    <div className="flex min-w-0 flex-col gap-[3px]">
-                                        <span className="truncate text-[13px] font-bold text-[#f2f0ea]">{row.label}</span>
-                                        <span className="truncate font-mono text-[10px] text-[#f2f0ea]/35">
-                                            {row.count} {row.count === 1 ? 'station' : 'stations'} · ₹{Math.round(row.revenue).toLocaleString('en-IN')} in 7d
-                                        </span>
-                                    </div>
-                                    <div className="h-1.5 bg-[#f2f0ea]/[0.08]">
-                                        <div
-                                            className="h-1.5"
-                                            style={{ width: `${Math.min(100, (row.perOpenHour / bestYield) * 100)}%`, background: tone }}
-                                        />
-                                    </div>
-                                    <span className="whitespace-nowrap text-right font-mono text-[11.5px]" style={{ color: tone }}>
-                                        ₹{Math.round(row.perOpenHour)}/hr
-                                    </span>
-                                </div>
-                            );
-                        })}
-                    </div>
-                </section>
-            )}
-
-            <WhatToFix items={insights} />
-
-            {/* One password for every station here, rather than a script run
-                at each PC. Café-level, so it sits below the grid. */}
-            {currentCafe?.id && <StationExitPassword cafeId={currentCafe.id} />}
         </div>
     );
 }

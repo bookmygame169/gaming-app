@@ -6,6 +6,7 @@ import { theme } from "../../../utils/theme";
 import { ErrorBoundary } from "../../ErrorBoundary";
 import { useOwnerDashboard } from "../../../context/OwnerDashboardContext";
 import { DiscoveredGames } from "../../DiscoveredGames";
+import { StationExitPassword } from "../../StationExitPassword";
 
 const StationsTab = dynamic(() => import("../../StationsTab").then((mod) => mod.StationsTab), { ssr: false });
 const StationLiveStatus = dynamic(() => import("../../StationLiveStatus").then((mod) => mod.StationLiveStatus), { ssr: false });
@@ -31,6 +32,25 @@ type SetupStation = {
   displayName: string;
 };
 
+type StationsView = "floor" | "lock" | "games" | "earnings";
+
+/**
+ * The Stations tab, in four parts.
+ *
+ * It had grown into one long page: the station grid, then live lock status,
+ * games found on the PCs, the menu editor, unlock history, earnings per type,
+ * a to-do list and the exit code, one after another. Each part is used at a
+ * different moment - the grid all day, the lock tools when a PC misbehaves,
+ * games when something is installed, earnings once a week - so each gets its
+ * own tab inside the page rather than a place in a scroll.
+ */
+const VIEWS: { id: StationsView; label: string; hint: string }[] = [
+  { id: "floor", label: "Stations", hint: "Machines, rates and who is waiting" },
+  { id: "lock", label: "PC Lock", hint: "Lock, unlock, updates and the exit code" },
+  { id: "games", label: "Games", hint: "What the PCs show on their menu" },
+  { id: "earnings", label: "Earnings", hint: "What each kind of machine earns" },
+];
+
 export function StationsTabRoute() {
   const {
     cafes,
@@ -51,6 +71,7 @@ export function StationsTabRoute() {
   } = useOwnerDashboard();
 
   const [setupStation, setSetupStation] = useState<SetupStation | null>(null);
+  const [view, setView] = useState<StationsView>("floor");
   const [liveStations, setLiveStations] = useState<LiveStationRow[]>([]);
 
   const loadLiveStatus = useCallback(async () => {
@@ -84,35 +105,82 @@ export function StationsTabRoute() {
 
   if (cafes.length === 0) return null;
 
+  const stationsTab = (stationsView: "floor" | "earnings") => (
+    <StationsTab
+      view={stationsView}
+      currentCafe={currentCafe}
+      bookings={bookings}
+      stationPricing={stationPricing}
+      poweredOffStations={poweredOffStations}
+      maintenanceStations={maintenanceStations}
+      isMobile={isMobile}
+      onTogglePower={handleTogglePower}
+      onToggleMaintenance={handleToggleMaintenance}
+      onEditPricing={(station) => setEditingStation(station)}
+      onDeleteStation={(station) => setStationToDelete(station)}
+      onSetupLock={(station) =>
+        setSetupStation({ name: station.name, displayName: station.displayName })
+      }
+      onAddStation={() => {
+        setNewStationType("ps5");
+        setNewStationCount(1);
+        setShowAddStationModal(true);
+      }}
+      theme={theme}
+    />
+  );
+
+  const activeView = VIEWS.find((item) => item.id === view) ?? VIEWS[0];
+
   return (
     <ErrorBoundary>
-      <StationsTab
-        currentCafe={currentCafe}
-        bookings={bookings}
-        stationPricing={stationPricing}
-        poweredOffStations={poweredOffStations}
-        maintenanceStations={maintenanceStations}
-        isMobile={isMobile}
-        onTogglePower={handleTogglePower}
-        onToggleMaintenance={handleToggleMaintenance}
-        onEditPricing={(station) => setEditingStation(station)}
-        onDeleteStation={(station) => setStationToDelete(station)}
-        onSetupLock={(station) =>
-          setSetupStation({ name: station.name, displayName: station.displayName })
-        }
-        onAddStation={() => {
-          setNewStationType("ps5");
-          setNewStationCount(1);
-          setShowAddStationModal(true);
-        }}
-        theme={theme}
-      />
-      <div className="mt-4 flex flex-col gap-4">
-        <StationLiveStatus cafeId={selectedCafeId || undefined} />
-        {selectedCafeId && <DiscoveredGames cafeId={selectedCafeId} />}
-        <CafePcGamesEditor cafeId={selectedCafeId || undefined} />
-        <UnlockHistory cafeId={selectedCafeId || undefined} />
+      <div className="mb-5">
+        <div
+          role="tablist"
+          aria-label="Stations sections"
+          className="flex gap-px overflow-x-auto border border-[#f2f0ea]/10 bg-[#f2f0ea]/10"
+        >
+          {VIEWS.map((item) => {
+            const active = item.id === view;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setView(item.id)}
+                className={`flex-1 whitespace-nowrap px-4 py-3 font-mono text-[11px] font-semibold tracking-[0.14em] transition-colors ${
+                  active
+                    ? "bg-[#d8ff3c] text-[#0b0b0c]"
+                    : "bg-[#111113] text-[#f2f0ea]/55 hover:bg-[#18181b] hover:text-[#f2f0ea]"
+                }`}
+              >
+                {item.label.toUpperCase()}
+              </button>
+            );
+          })}
+        </div>
+        <p className="mt-2 font-mono text-[10.5px] text-[#f2f0ea]/40">{activeView.hint}</p>
       </div>
+
+      {view === "floor" && stationsTab("floor")}
+
+      {view === "lock" && (
+        <div className="flex flex-col gap-4">
+          <StationLiveStatus cafeId={selectedCafeId || undefined} />
+          <UnlockHistory cafeId={selectedCafeId || undefined} />
+          {selectedCafeId && <StationExitPassword cafeId={selectedCafeId} />}
+        </div>
+      )}
+
+      {view === "games" && (
+        <div className="flex flex-col gap-4">
+          <CafePcGamesEditor cafeId={selectedCafeId || undefined} />
+          {selectedCafeId && <DiscoveredGames cafeId={selectedCafeId} />}
+        </div>
+      )}
+
+      {view === "earnings" && stationsTab("earnings")}
 
       {setupStation && selectedCafeId && (
         <StationLockSetupModal
