@@ -87,8 +87,6 @@ export function GamePricesEditor({ cafeId }: Props) {
     }, [cafeId]);
 
     useEffect(() => {
-        // load() sets state only after `await fetch(...)`.
-        // eslint-disable-next-line react-hooks/set-state-in-effect
         if (cafeId) void load();
     }, [cafeId, load]);
 
