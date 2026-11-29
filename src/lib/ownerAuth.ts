@@ -226,7 +226,8 @@ type TableWithCafeId =
   | "cafe_images"
   | "inventory_items"
   | "tournaments"
-  | "expenses";
+  | "expenses"
+  | "cafe_game_pricing";
 
 export async function getOwnedCafeIdForRecord(
   supabase: SupabaseClient,

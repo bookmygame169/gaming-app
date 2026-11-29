@@ -7,6 +7,7 @@ import { ErrorBoundary } from "../../ErrorBoundary";
 import { useOwnerDashboard } from "../../../context/OwnerDashboardContext";
 import { DiscoveredGames } from "../../DiscoveredGames";
 import { StationExitPassword } from "../../StationExitPassword";
+import { GamePricesEditor } from "../../GamePricesEditor";
 
 const StationsTab = dynamic(() => import("../../StationsTab").then((mod) => mod.StationsTab), { ssr: false });
 const StationLiveStatus = dynamic(() => import("../../StationLiveStatus").then((mod) => mod.StationLiveStatus), { ssr: false });
@@ -47,7 +48,7 @@ type StationsView = "floor" | "lock" | "games" | "earnings";
 const VIEWS: { id: StationsView; label: string; hint: string }[] = [
   { id: "floor", label: "Stations", hint: "Machines, rates and who is waiting" },
   { id: "lock", label: "PC Lock", hint: "Lock, unlock, updates and the exit code" },
-  { id: "games", label: "Games", hint: "What the PCs show on their menu" },
+  { id: "games", label: "Games", hint: "Special game prices like GTA 6, and what the PCs show on their menu" },
   { id: "earnings", label: "Earnings", hint: "What each kind of machine earns" },
 ];
 
@@ -204,6 +205,7 @@ export function StationsTabRoute() {
 
       {view === "games" && (
         <div className="flex flex-col gap-4">
+          {selectedCafeId && <GamePricesEditor cafeId={selectedCafeId} />}
           <CafePcGamesEditor cafeId={selectedCafeId || undefined} />
           {selectedCafeId && <DiscoveredGames cafeId={selectedCafeId} />}
         </div>
