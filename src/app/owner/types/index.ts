@@ -80,6 +80,8 @@ export type BookingRow = {
     quantity: number | null;
     price: number | null;
     title?: string | null;
+    /** A game priced above its console, e.g. "GTA 6". Null for a normal session. */
+    game_title?: string | null;
   }>;
   booking_orders?: Array<{
     id: string;

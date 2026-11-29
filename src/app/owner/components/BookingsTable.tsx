@@ -134,7 +134,7 @@ export function BookingsTable({
     const getWhatsAppUrl = (booking: any) => {
         const phone = booking.customer_phone || booking.user_phone;
         if (!phone) return null;
-        const itemsLabel = booking.booking_items?.map((it: any) => `${it.quantity}x ${it.console?.toUpperCase()}`).join(', ') || 'Gaming Session';
+        const itemsLabel = booking.booking_items?.map((it: any) => `${it.quantity}x ${it.console?.toUpperCase()}${it.game_title ? ` (${it.game_title})` : ''}`).join(', ') || 'Gaming Session';
         const isAdvancePending = booking.source === 'advance' && (booking.status || '').toLowerCase() === 'pending';
         const paymentLink = typeof window === 'undefined'
             ? `/bookings/${booking.id}`
@@ -324,7 +324,7 @@ export function BookingsTable({
                                         {booking.source === 'membership'
                                             ? `★ ${booking.booking_items?.[0]?.console || 'Membership'}`
                                             : hasBookingItems(booking)
-                                                ? booking.booking_items.map((item: any) => `${item.quantity}× ${item.console}`).join(' · ')
+                                                ? booking.booking_items.map((item: any) => `${item.quantity}× ${item.console}${item.game_title ? ` · ${item.game_title}` : ''}`).join(' · ')
                                                 : 'No items'}
                                     </span>
                                     <span
@@ -473,6 +473,9 @@ export function BookingsTable({
                                         {hasBookingItems(booking) ? booking.booking_items.map((item: any, idx: number) => (
                                             <span key={idx} className="block truncate">
                                                 {item.quantity}x {item.console}
+                                                {item.game_title && (
+                                                    <span className="ml-1.5 text-[#ff5c2b]">· {item.game_title}</span>
+                                                )}
                                             </span>
                                         )) : "No items"}
                                     </div>

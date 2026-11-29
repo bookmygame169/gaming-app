@@ -24,7 +24,7 @@ export const BOOKING_LIST_COLUMNS =
 
 /** The list columns plus the items that carry price and station assignment. */
 export const BOOKING_WITH_ITEMS_COLUMNS =
-  `${BOOKING_LIST_COLUMNS}, booking_items(id, console, quantity, price, title)`;
+  `${BOOKING_LIST_COLUMNS}, booking_items(id, console, quantity, price, title, game_title)`;
 
 /**
  * The two methods these filters call.

@@ -51,7 +51,7 @@ function getWhatsAppUrl(booking: BookingRow): string | null {
     const phone = booking.customer_phone || booking.user_phone;
     if (!phone) return null;
 
-    const itemsLabel = booking.booking_items?.map((item) => `${item.quantity}x ${item.console?.toUpperCase()}`).join(', ') || 'Gaming Session';
+    const itemsLabel = booking.booking_items?.map((item) => `${item.quantity}x ${item.console?.toUpperCase()}${item.game_title ? ` (${item.game_title})` : ''}`).join(', ') || 'Gaming Session';
     const isAdvancePending = booking.source === 'advance' && (booking.status || '').toLowerCase() === 'pending';
     const paymentLink = typeof window === 'undefined'
         ? `/bookings/${booking.id}`
@@ -92,7 +92,9 @@ function describeItems(booking: BookingRow): string {
     if (items.length > 0) {
         const counts = new Map<string, number>();
         for (const item of items) {
-            const key = (item.console || 'station').toLowerCase();
+            // A game line counts apart from a normal one on the same
+            // console: "1× ps5 · 1× ps5 GTA 6", not "2× ps5".
+            const key = (item.console || 'station').toLowerCase() + (item.game_title ? ` ${item.game_title}` : '');
             counts.set(key, (counts.get(key) || 0) + 1);
         }
         return Array.from(counts.entries())

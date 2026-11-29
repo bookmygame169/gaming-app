@@ -94,6 +94,8 @@ export interface BookingItemRow {
   price: number;
   quantity: number;
   created_at: string;
+  /** A game priced above its console, e.g. "GTA 6". Null for a normal session. */
+  game_title?: string | null;
 }
 
 // ============ USER/PROFILE TYPES ============

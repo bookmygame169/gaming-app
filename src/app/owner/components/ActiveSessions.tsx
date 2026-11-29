@@ -325,6 +325,9 @@ export function ActiveSessions({
                             <span className="flex-1" />
                             <span className="font-mono text-[9px] tracking-[0.16em]" style={{ color: accent }}>
                                 {getConsoleLabel(consoleInfo?.console || '').toUpperCase()}
+                                {consoleInfo?.game_title && (
+                                    <span className="ml-1.5 text-[#ff5c2b]">· {consoleInfo.game_title.toUpperCase()}</span>
+                                )}
                             </span>
                         </div>
 
