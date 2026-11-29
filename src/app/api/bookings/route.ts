@@ -10,6 +10,7 @@ import {
   parseBookingStartMinutes,
 } from "@/lib/bookingFilters";
 import { determinePriceForTier, calculateConsoleMaxQuantity } from "@/lib/ticketService";
+import { findGame, gameSessionPrice, loadCafeGames } from "@/lib/gamePricing";
 import {
   encodeAssignedStationsTitle,
   findConflictingStations,
@@ -42,7 +43,7 @@ export const dynamic = "force-dynamic";
 
 const VALID_DURATIONS = new Set([30, 60, 90]);
 
-type ItemPayload = { console: string; quantity: number };
+type ItemPayload = { console: string; quantity: number; game?: string | null };
 
 type CafeRow = {
   id: string;
@@ -177,8 +178,14 @@ export async function POST(request: NextRequest) {
 
     // -------------------------------------------------- price, server-side only
 
-    const pricedItems: Array<{ console: string; quantity: number; price: number }> = [];
+    const pricedItems: Array<{ console: string; quantity: number; price: number; game: string | null }> = [];
     let serverTotal = 0;
+
+    // Games priced above their console (GTA 6 on PS5). Only read when somebody
+    // asked for one, so a normal booking costs no extra query.
+    const cafeGames = rawItems.some((raw) => typeof raw.game === "string" && raw.game.trim())
+      ? await loadCafeGames(supabase, cafe.id)
+      : [];
 
     for (const raw of rawItems) {
       const consoleId = String(raw.console || "").trim().toLowerCase();
@@ -205,18 +212,32 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      // The client sends what it wants, never what it costs.
-      const price = Math.round(
-        determinePriceForTier(
-          pricingByConsole.get(consoleId) ?? null,
-          quantity,
-          durationMinutes as 30 | 60 | 90,
-          fallbackPrice,
-          consoleId as ConsoleId
-        )
-      );
+      // A named game must be one this café prices on this console. A name it
+      // does not know is refused rather than billed at the normal price, so
+      // nobody is told "GTA 6" and charged for something else.
+      const requestedGame = typeof raw.game === "string" ? raw.game.trim() : "";
+      const game = requestedGame ? findGame(cafeGames, consoleId, requestedGame) : null;
+      if (requestedGame && !game) {
+        return NextResponse.json(
+          { error: `${requestedGame} is not offered on ${consoleId.toUpperCase()} here any more. Go back and pick again.` },
+          { status: 400 }
+        );
+      }
 
-      pricedItems.push({ console: consoleId, quantity, price });
+      // The client sends what it wants, never what it costs.
+      const price = game
+        ? gameSessionPrice(game, quantity, durationMinutes)
+        : Math.round(
+            determinePriceForTier(
+              pricingByConsole.get(consoleId) ?? null,
+              quantity,
+              durationMinutes as 30 | 60 | 90,
+              fallbackPrice,
+              consoleId as ConsoleId
+            )
+          );
+
+      pricedItems.push({ console: consoleId, quantity, price, game: game?.name ?? null });
       serverTotal += price;
     }
 
@@ -241,6 +262,7 @@ export async function POST(request: NextRequest) {
       console: string;
       quantity: number;
       price: number;
+      game: string | null;
       stations: string[];
     }> = [];
 
@@ -387,6 +409,8 @@ export async function POST(request: NextRequest) {
         // The station names ride in the title, the same encoding the owner
         // side writes, so one booking looks identical whoever created it.
         title: encodeAssignedStationsTitle(durationMinutes, item.stations),
+        // Only when set, so a database without the column still books.
+        ...(item.game ? { game_title: item.game } : {}),
       }))
     );
 

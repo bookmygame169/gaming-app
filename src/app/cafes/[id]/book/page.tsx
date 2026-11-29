@@ -13,6 +13,7 @@ import type {
 } from "@/types/booking";
 import { fetchLiveAvailability } from "@/lib/availabilityService";
 import { generateTickets } from "@/lib/ticketService";
+import { findGame, gameSessionPrice, gamesForConsole, type CafeGame } from "@/lib/gamePricing";
 import { getOpeningWindow, type OpeningWindow } from "@/lib/openingHours";
 import {
   DatePicker,
@@ -169,6 +170,10 @@ export default function BookCafePage() {
   const [duration, setDuration] = useState<30 | 60 | 90>(60);
   const [selectedConsole, setSelectedConsole] = useState<ConsoleId>("ps5");
   const [quantities, setQuantities] = useState<Partial<Record<ConsoleId, number>>>({});
+  // Games priced above their console (GTA 6 on PS5), and which one - if any -
+  // the customer picked for each kind of machine.
+  const [games, setGames] = useState<CafeGame[]>([]);
+  const [gameChoice, setGameChoice] = useState<Partial<Record<ConsoleId, string>>>({});
   const [availability, setAvailability] = useState<Partial<Record<ConsoleId, ConsoleAvailability>>>({});
 
   // The café's real hours, falling back to a sensible day if the free-text
@@ -209,6 +214,15 @@ export default function BookCafePage() {
 
         const row = data as unknown as CafeRow;
         setCafe(row);
+
+        // Through the server, like availability: some providers block the
+        // database host from the browser. No games is a fine answer.
+        fetch(`/api/cafes/${encodeURIComponent(row.id)}/games`)
+          .then((res) => (res.ok ? res.json() : { games: [] }))
+          .then((body) => {
+            if (!cancelled) setGames(Array.isArray(body.games) ? body.games : []);
+          })
+          .catch(() => undefined);
 
         const { data: pricingRows } = await supabase
           .from("console_pricing")
@@ -321,10 +335,13 @@ export default function BookCafePage() {
 
   const priceFor = useCallback(
     (consoleId: ConsoleId, qty: number) => {
+      const game = findGame(games, consoleId, gameChoice[consoleId]);
+      if (game) return gameSessionPrice(game, qty, duration);
+
       const tickets = generateTickets(consoleId, pricing[consoleId] ?? null, fallbackPrice, duration);
       return tickets.find((t) => t.players === qty)?.price ?? fallbackPrice;
     },
-    [pricing, fallbackPrice, duration]
+    [pricing, fallbackPrice, duration, games, gameChoice]
   );
 
   const totalAmount = useMemo(
@@ -376,9 +393,14 @@ export default function BookCafePage() {
       tickets: Object.entries(quantities).map(([consoleId, qty]) => ({
         ticketId: `${consoleId}_${qty}_${Date.now()}`,
         console: consoleId as ConsoleId,
-        title: `${CONSOLE_LABELS[consoleId as ConsoleId] || consoleId} | ${qty} Console${qty! > 1 ? "s" : ""}`,
+        title:
+          `${CONSOLE_LABELS[consoleId as ConsoleId] || consoleId}` +
+          (gameChoice[consoleId as ConsoleId] ? ` · ${gameChoice[consoleId as ConsoleId]}` : "") +
+          ` | ${qty} Console${qty! > 1 ? "s" : ""}`,
         price: priceFor(consoleId as ConsoleId, qty!),
         quantity: qty!,
+        // The server re-prices from this, never from the price above.
+        game: findGame(games, consoleId, gameChoice[consoleId as ConsoleId])?.name ?? null,
       })),
       totalAmount,
     };
@@ -482,6 +504,41 @@ export default function BookCafePage() {
                     {" · ₹"}
                     {priceFor(selectedConsole, Math.max(1, quantities[selectedConsole] || 1))}
                   </div>
+
+                  {/* A game priced above this machine, e.g. GTA 6 on PS5. */}
+                  {gamesForConsole(games, selectedConsole).length > 0 && (
+                    <div className="mt-3 flex flex-wrap gap-1.5">
+                      {[null, ...gamesForConsole(games, selectedConsole)].map((game) => {
+                        const selected = (gameChoice[selectedConsole] ?? null) === (game?.name ?? null);
+                        return (
+                          <button
+                            key={game?.id ?? "normal"}
+                            type="button"
+                            onClick={() =>
+                              setGameChoice((prev) => {
+                                const next = { ...prev };
+                                if (game) next[selectedConsole] = game.name;
+                                else delete next[selectedConsole];
+                                return next;
+                              })
+                            }
+                            className="border px-3 py-1.5 font-mono text-[11px] tracking-[0.08em] transition-colors"
+                            style={
+                              selected
+                                ? game
+                                  ? { borderColor: "#ff5c2b", background: "rgba(255,92,43,.12)", color: "#ff5c2b" }
+                                  : { borderColor: "#d8ff3c", background: "rgba(216,255,60,.12)", color: "#d8ff3c" }
+                                : { borderColor: "rgba(242,240,234,.14)", color: "rgba(242,240,234,.6)" }
+                            }
+                          >
+                            {game
+                              ? `${game.name} · ₹${game.hourPrice}/HR${game.perPlayer ? " EACH" : ""}`
+                              : "ANY GAME"}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-4">
@@ -517,7 +574,9 @@ export default function BookCafePage() {
                         className="flex items-baseline justify-between gap-4 py-1.5"
                       >
                         <span className="font-mono text-xs tracking-[0.14em] text-[#f2f0ea]/45">
-                          {(CONSOLE_LABELS[consoleId as ConsoleId] || consoleId).toUpperCase()} × {qty}
+                          {(CONSOLE_LABELS[consoleId as ConsoleId] || consoleId).toUpperCase()}
+                          {gameChoice[consoleId as ConsoleId] ? ` · ${gameChoice[consoleId as ConsoleId]!.toUpperCase()}` : ""}
+                          {" "}× {qty}
                         </span>
                         <span className="text-[15px] font-bold">
                           ₹{priceFor(consoleId as ConsoleId, qty!)}

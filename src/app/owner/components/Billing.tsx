@@ -17,6 +17,7 @@ import type { InventoryItem } from '@/types/inventory';
 import { getLocalDateString, normaliseConsoleType, buildWhatsAppUrl, buildBookingTicketMessage, formatDurationLabel } from '../utils';
 import { fetchInventory } from '../ownerLookup';
 import { calcBillingPrice, type ConsolePricingMap } from '../utils/pricing';
+import { findGame, gameSessionPrice, gamesForConsole, type CafeGame } from '@/lib/gamePricing';
 import { ownerApi } from '../ownerApi';
 
 interface MembershipPlan {
@@ -58,6 +59,12 @@ type BillingItem = {
      * difference between the right PC unlocking and the wrong one.
      */
     station?: string;
+    /**
+     * A game priced above its console, e.g. "GTA 6" on PS5, or undefined for
+     * a normal session. Picking one replaces the console price with the
+     * game's; see src/lib/gamePricing.ts.
+     */
+    game?: string;
 };
 
 type CustomerSuggestion = {
@@ -226,6 +233,7 @@ export function Billing({
     const [pricing, setPricing] = useState<ConsolePricingMap[string] | null>(pricingData || null);
     const [stationPricingData, setStationPricingData] = useState<StationPricingRecord[]>(stationPricingList || []);
     const [availableConsoles, setAvailableConsoles] = useState<string[]>([]);
+    const [games, setGames] = useState<CafeGame[]>([]);
 
     // Autocomplete State
     const [suggestions, setSuggestions] = useState<CustomerSuggestion[]>([]);
@@ -339,13 +347,37 @@ export function Billing({
         [cafeId, pricing]
     );
 
-    const calculatePrice = useCallback((type: string, qty: number, duration: number) =>
-        calcBillingPrice(type, qty, duration, cafeId, consolePricingMap, stationPricingMap),
-        [cafeId, consolePricingMap, stationPricingMap]);
+    // This café's game prices (GTA 6 on PS5 at Playtime). Fetched through the
+    // server: some providers block the database host from the browser.
+    useEffect(() => {
+        if (!cafeId) return;
+        let cancelled = false;
+
+        fetch(`/api/cafes/${encodeURIComponent(cafeId)}/games`)
+            .then((res) => (res.ok ? res.json() : { games: [] }))
+            .then((data) => {
+                if (!cancelled) setGames(Array.isArray(data.games) ? data.games : []);
+            })
+            .catch(() => {
+                // No game prices is the safe failure: every line bills at the
+                // console's own price.
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [cafeId]);
+
+    const calculatePrice = useCallback((type: string, qty: number, duration: number, gameName?: string) => {
+        const game = findGame(games, normaliseConsoleType(type), gameName);
+        return game
+            ? gameSessionPrice(game, qty, duration)
+            : calcBillingPrice(type, qty, duration, cafeId, consolePricingMap, stationPricingMap);
+    }, [cafeId, consolePricingMap, stationPricingMap, games]);
 
     useEffect(() => {
         setItems(prevItems => prevItems.map(item => {
-            const nextPrice = calculatePrice(item.console, item.quantity, item.duration);
+            const nextPrice = calculatePrice(item.console, item.quantity, item.duration, item.game);
 
             return nextPrice === item.price ? item : { ...item, price: nextPrice };
         }));
@@ -430,8 +462,14 @@ export function Billing({
             if (item.id === id) {
                 const updated = { ...item, [field]: value };
 
-                if (['console', 'quantity', 'duration'].includes(field)) {
-                    updated.price = calculatePrice(updated.console, updated.quantity, updated.duration);
+                // A game belongs to one console; moving the line to another
+                // drops it rather than billing GTA 6 prices on a PC.
+                if (field === 'console' && !findGame(games, normaliseConsoleType(updated.console), updated.game)) {
+                    updated.game = undefined;
+                }
+
+                if (['console', 'quantity', 'duration', 'game'].includes(field)) {
+                    updated.price = calculatePrice(updated.console, updated.quantity, updated.duration, updated.game);
                 }
 
                 // A pinned machine belongs to one console type, and a quantity
@@ -614,6 +652,7 @@ export function Billing({
                         title: it.station
                             ? `${it.duration}|${it.station}`
                             : String(it.duration),
+                        game_title: it.game ?? null,
                     })),
                 }),
             });
@@ -646,7 +685,9 @@ export function Billing({
             }
 
             const cafeName = cafes.find(c => c.id === cafeId)?.name || '';
-            const itemsLabel = items.map(it => `${it.quantity}x ${it.console.toUpperCase()}`).join(', ');
+            const itemsLabel = items
+                .map(it => `${it.quantity}x ${it.console.toUpperCase()}${it.game ? ` (${it.game})` : ''}`)
+                .join(', ');
             const paymentLink = result.bookingId ? getBookingPaymentLink(result.bookingId) : undefined;
             setLastBooking({
                 name: customerName,
@@ -1171,6 +1212,9 @@ export function Billing({
                                                     </span>
                                                     <span className="text-[15px] font-extrabold tracking-[-0.01em] text-[#f2f0ea]">
                                                         {CONSOLE_LABELS[item.console as keyof typeof CONSOLE_LABELS] || item.console.toUpperCase()}
+                                                        {item.game && (
+                                                            <span className="ml-1.5 text-[#ff5c2b]">· {item.game}</span>
+                                                        )}
                                                     </span>
                                                     <span className="truncate font-mono text-[11px] text-[#f2f0ea]/[0.42]">
                                                         {item.quantity}P · {formatDurationLabel(item.duration)} ·{' '}
@@ -1227,6 +1271,41 @@ export function Billing({
                                                         })}
                                                         </div>
                                                 </div>
+
+                                                {/* Game - only for a console that has a game priced
+                                                    above it, e.g. GTA 6 on PS5. */}
+                                                {gamesForConsole(games, normaliseConsoleType(item.console)).length > 0 && (
+                                                    <div className={CONTROL_ROW_CLASS}>
+                                                        <div className={CONTROL_LABEL_CLASS}>GAME</div>
+                                                        <div className="flex flex-wrap gap-1.5">
+                                                            {[null, ...gamesForConsole(games, normaliseConsoleType(item.console))].map((game) => {
+                                                                const selected = (item.game ?? null) === (game?.name ?? null);
+                                                                return (
+                                                                    <button
+                                                                        key={game?.id ?? 'normal'}
+                                                                        type="button"
+                                                                        onClick={() => updateItem(item.id, 'game', game?.name)}
+                                                                        className="flex items-center gap-[7px] px-[11px] py-2 font-mono text-[11px] transition-colors"
+                                                                        style={
+                                                                            selected
+                                                                                ? game
+                                                                                    ? { border: '1px solid #ff5c2b', background: 'rgba(255,92,43,.12)', color: '#ff5c2b' }
+                                                                                    : { border: '1px solid #d8ff3c', background: 'rgba(216,255,60,.12)', color: '#d8ff3c' }
+                                                                                : { border: '1px solid rgba(242,240,234,.14)', background: 'transparent', color: 'rgba(242,240,234,.6)' }
+                                                                        }
+                                                                    >
+                                                                        {game ? game.name : 'Normal'}
+                                                                        {game && (
+                                                                            <span className="text-[9.5px] opacity-70">
+                                                                                ₹{game.hourPrice}/hr{game.perPlayer ? ' each' : ''}
+                                                                            </span>
+                                                                        )}
+                                                                    </button>
+                                                                );
+                                                            })}
+                                                        </div>
+                                                    </div>
+                                                )}
 
                                                 {/* Players */}
                                                 <div className={CONTROL_ROW_CLASS}>

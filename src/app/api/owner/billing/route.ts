@@ -87,6 +87,8 @@ type BookingItemPayload = {
   price: number;
   title?: string | null;
   duration?: number;
+  /** A game priced above its console, e.g. "GTA 6". Null for a normal session. */
+  game_title?: string | null;
 };
 
 type BookingItemRecord = {
@@ -115,6 +117,10 @@ function normalizeBookingItemPayload(raw: Partial<BookingItemPayload>, fallback?
     price: toDbInteger(raw.price ?? fallback?.price ?? 0, 0),
     title: raw.title ?? fallback?.title ?? null,
     duration: raw.duration == null ? undefined : toPositiveDbInteger(raw.duration, 60),
+    game_title:
+      typeof raw.game_title === "string" && raw.game_title.trim()
+        ? raw.game_title.trim().slice(0, 60)
+        : null,
   };
 }
 
@@ -655,6 +661,9 @@ export async function POST(request: NextRequest) {
       quantity: item.quantity,
       price: toDbInteger(item.price, 0),
       title: normalizeBookingItemTitle(item),
+      // Only sent when set, so a database without the column (migration
+      // 20261129150000 not yet run) still takes every normal booking.
+      ...(item.game_title ? { game_title: item.game_title } : {}),
     }));
 
     const { error: itemsError } = await supabase

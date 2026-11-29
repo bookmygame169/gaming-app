@@ -1,6 +1,7 @@
 // src/app/cafes/[id]/page.tsx
 
 import { supabase } from "@/lib/supabaseClient";
+import { loadCafeGames } from "@/lib/gamePricing";
 import Image from "next/image";
 import dynamicImport from "next/dynamic";
 import Link from "next/link";
@@ -145,7 +146,7 @@ export default async function CafePage({ params }: CafePageProps) {
     return <NotFound message="This café doesn't exist anymore or could not be loaded." />;
   }
 
-  const [{ data: galleryRows }, { data: pricingRows }, { data: planRows }] = await Promise.all([
+  const [{ data: galleryRows }, { data: pricingRows }, { data: planRows }, games] = await Promise.all([
     supabase.from("cafe_images").select("id, image_url, cafe_id").eq("cafe_id", cafe.id),
     supabase
       .from("console_pricing")
@@ -157,6 +158,7 @@ export default async function CafePage({ params }: CafePageProps) {
       .eq("cafe_id", cafe.id)
       .eq("is_active", true)
       .order("price", { ascending: true }),
+    loadCafeGames(supabase, cafe.id),
   ]);
 
   const galleryImages =
@@ -194,6 +196,17 @@ export default async function CafePage({ params }: CafePageProps) {
       price: hourlyByType.get(entry.pricingKey) ?? null,
     }))
     .filter((rate) => rate.price !== null);
+
+  // Games priced above their console, e.g. GTA 6 on PS5. Listed with the
+  // console rates because they are a rate - a customer choosing between a
+  // normal PS5 hour and a GTA 6 hour needs both in front of them. Only for a
+  // machine the café actually has.
+  const gameRates = games
+    .map((game) => {
+      const machine = availableConsoles.find((entry) => entry.pricingKey === game.consoleType);
+      return machine ? { ...game, consoleLabel: machine.label } : null;
+    })
+    .filter((game): game is NonNullable<typeof game> => game !== null);
 
   const plans = planRows ?? [];
   const cheapestPlan = plans[0] ?? null;
@@ -303,6 +316,29 @@ export default async function CafePage({ params }: CafePageProps) {
               </div>
             </div>
           )}
+
+          {gameRates.map((game) => (
+            <div
+              key={game.id}
+              className="flex flex-1 items-center justify-between gap-4 border-b border-[#f2f0ea]/10 bg-[#ff5c2b]/[0.05] px-6 py-[22px] sm:px-8"
+            >
+              <div className="min-w-0">
+                <div className="whitespace-nowrap text-base font-extrabold">{game.name.toUpperCase()}</div>
+                <div className="mt-1 font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/40">
+                  ON {game.consoleLabel} · ₹{game.halfHourPrice} / 30 MIN
+                  {game.perPlayer ? " · PER PLAYER" : ""}
+                </div>
+              </div>
+              <div className="shrink-0 text-right">
+                <div className="whitespace-nowrap text-2xl font-black tracking-[-0.02em] text-[#ff5c2b]">
+                  ₹{game.hourPrice}
+                </div>
+                <div className="font-mono text-[10px] tracking-[0.14em] text-[#f2f0ea]/35">
+                  PER HOUR
+                </div>
+              </div>
+            </div>
+          ))}
 
           {plans.length > 0 && (
             <Link href="/membership" className="bg-[#d8ff3c]/[0.06] px-6 py-6 sm:px-8">

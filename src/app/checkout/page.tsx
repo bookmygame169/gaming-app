@@ -33,6 +33,8 @@ type CheckoutTicket = {
   title: string;
   price: number;
   quantity: number;
+  /** A game priced above its console, e.g. "GTA 6". Re-priced by the server. */
+  game?: string | null;
 };
 
 type CheckoutDraft = {
@@ -290,7 +292,7 @@ export default function CheckoutPage() {
           bookingDate,
           startTime: timeSlot,
           durationMinutes: draft.durationMinutes,
-          items: tickets.map((t) => ({ console: t.console, quantity: t.quantity })),
+          items: tickets.map((t) => ({ console: t.console, quantity: t.quantity, game: t.game ?? null })),
           couponCode: appliedCoupon?.code || undefined,
           // The server decides how much the wallet actually covers; this only
           // says whether to try.
