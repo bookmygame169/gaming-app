@@ -2,7 +2,6 @@
 
 import { supabase } from "@/lib/supabaseClient";
 import { loadCafeGames } from "@/lib/gamePricing";
-import Image from "next/image";
 import dynamicImport from "next/dynamic";
 import Link from "next/link";
 
@@ -357,19 +356,6 @@ export default async function CafePage({ params }: CafePageProps) {
           )}
         </div>
       </section>
-
-      {cafe.cover_url && (
-        <div className="relative h-[240px] w-full border-b border-[#f2f0ea]/[0.12] sm:h-[360px]">
-          <Image
-            src={cafe.cover_url}
-            alt={cafe.name}
-            fill
-            sizes="100vw"
-            className="object-cover"
-            priority
-          />
-        </div>
-      )}
 
       <section className="border-b border-[#f2f0ea]/[0.12] px-5 py-10 sm:px-8 lg:px-12">
         <div className="flex items-baseline gap-[18px]">
