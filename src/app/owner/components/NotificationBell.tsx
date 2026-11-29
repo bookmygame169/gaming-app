@@ -4,18 +4,22 @@ import { useEffect, useRef, useState } from 'react';
 import { Bell, Check, X, Clock, IndianRupee, ChevronRight } from 'lucide-react';
 import {
     PLAY_REQUEST_TYPE_LABEL,
-    usePlayRequests,
     waitedFor,
     whatTheyAskedFor,
+    type usePlayRequests,
 } from '../hooks/usePlayRequests';
 
 type Props = {
-    cafeId: string | null | undefined;
+    /**
+     * The waiting queue, from usePlayRequests in the layout. Passed in rather
+     * than fetched here because the page holds two bells - one in the desktop
+     * header, one in the phone header, one of them hidden - and each fetching
+     * its own copy doubled the polling.
+     */
+    queue: ReturnType<typeof usePlayRequests>;
     /** Payments waiting in the Payments tab, shown as a link at the bottom. */
     paymentsWaiting: number;
     onOpenPayments: () => void;
-    /** Called after an approval, so the rest of the dashboard catches up. */
-    onApproved?: () => void;
     /** Smaller button for the phone header. */
     compact?: boolean;
 };
@@ -31,8 +35,8 @@ type Props = {
  *
  * The badge counts both, so it means "something is waiting on you".
  */
-export function NotificationBell({ cafeId, paymentsWaiting, onOpenPayments, onApproved, compact }: Props) {
-    const { requests, busyId, error, answer } = usePlayRequests(cafeId, onApproved);
+export function NotificationBell({ queue, paymentsWaiting, onOpenPayments, compact }: Props) {
+    const { requests, busyId, error, answer } = queue;
     const [open, setOpen] = useState(false);
     const root = useRef<HTMLDivElement>(null);
 

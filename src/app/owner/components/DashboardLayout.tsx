@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { MobileMenuButton, Sidebar } from './Sidebar';
 import { NotificationBell } from './NotificationBell';
+import { usePlayRequests } from '../hooks/usePlayRequests';
 
 interface DashboardLayoutProps {
     children: ReactNode;
@@ -98,6 +99,7 @@ export function DashboardLayout({
     onRequestApproved,
 }: DashboardLayoutProps) {
     const [spinning, setSpinning] = useState(false);
+    const playRequests = usePlayRequests(cafeId, onRequestApproved);
     const [collapsed, setCollapsed] = useState(initialCollapsed);
 
     const isMobileMoreActive = !MOBILE_PRIMARY_TABS.some((tab) => tab.id === activeTab);
@@ -225,10 +227,9 @@ export function DashboardLayout({
                         )}
 
                         <NotificationBell
-                            cafeId={cafeId}
+                            queue={playRequests}
                             paymentsWaiting={navBadges?.payments ?? 0}
                             onOpenPayments={() => onTabChange('payments')}
-                            onApproved={onRequestApproved}
                         />
 
                         {onNewSnackSale && (
@@ -265,10 +266,9 @@ export function DashboardLayout({
                         <div className="flex shrink-0 items-center gap-1.5">
                             <NotificationBell
                                 compact
-                                cafeId={cafeId}
+                                queue={playRequests}
                                 paymentsWaiting={navBadges?.payments ?? 0}
                                 onOpenPayments={() => onTabChange('payments')}
-                                onApproved={onRequestApproved}
                             />
                             {onRefresh && (
                                 <button
