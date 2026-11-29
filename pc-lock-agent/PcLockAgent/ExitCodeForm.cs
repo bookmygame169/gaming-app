@@ -1,12 +1,17 @@
 namespace PcLockAgent;
 
 /// <summary>
-/// Asks staff for the 5-digit exit code, on a number pad.
+/// Asks staff for the 5-digit exit code, in one box.
 /// </summary>
 /// <remarks>
-/// Replaces a free-text password box. The code is digits only, typed on the
-/// keyboard's number keys or on the buttons here, and it checks itself the
-/// moment the fifth digit goes in - there is nothing to press afterwards.
+/// A single text box that takes digits only, shows dots rather than the digits
+/// so nobody standing behind can read the code, and checks itself the moment
+/// the fifth digit goes in - there is nothing to press afterwards.
+/// <para>
+/// The first version drew a phone-style keypad under the box. The café asked
+/// for just the box: staff type on the keyboard, and the buttons were only in
+/// the way.
+/// </para>
 /// <para>
 /// Five digits is a hundred thousand codes, which a patient customer could
 /// work through if every try were free. They are not: see
@@ -15,7 +20,7 @@ namespace PcLockAgent;
 /// <para>
 /// Owned by whichever screen is in front, so Windows keeps it above that
 /// screen without anything being taken out of always-on-top - which is what
-/// briefly showed the taskbar with the old box.
+/// briefly showed the taskbar with the old password box.
 /// </para>
 /// </remarks>
 internal sealed class ExitCodeForm : Form
@@ -23,12 +28,11 @@ internal sealed class ExitCodeForm : Form
     public const int CodeLength = 5;
 
     private readonly string? _storedHash;
+    private readonly TextBox _code;
     private readonly Label _message;
-    private readonly Panel _dots;
-    private readonly List<Button> _keys = [];
     private readonly System.Windows.Forms.Timer _lockoutTimer;
 
-    private string _entered = string.Empty;
+    private bool _checking;
 
     public bool Accepted { get; private set; }
 
@@ -43,7 +47,7 @@ internal sealed class ExitCodeForm : Form
         KeyPreview = true;
         DoubleBuffered = true;
         BackColor = Palette.Surface;
-        Size = new Size(380, 560);
+        Size = new Size(380, 290);
 
         var title = new Label
         {
@@ -65,12 +69,20 @@ internal sealed class ExitCodeForm : Form
             Bounds = new Rectangle(0, 62, Width, 24),
         };
 
-        _dots = new Panel
+        _code = new TextBox
         {
-            Bounds = new Rectangle(40, 100, Width - 80, 44),
-            BackColor = Color.Transparent,
+            Font = Arena.Mono(26f),
+            ForeColor = Palette.TextPrimary,
+            BackColor = Palette.Background,
+            BorderStyle = BorderStyle.FixedSingle,
+            TextAlign = HorizontalAlignment.Center,
+            MaxLength = CodeLength,
+            UseSystemPasswordChar = true,
+            ShortcutsEnabled = false,
+            Bounds = new Rectangle(80, 100, Width - 160, 50),
         };
-        _dots.Paint += (_, e) => PaintDots(e.Graphics);
+        _code.KeyPress += OnCodeKeyPress;
+        _code.TextChanged += (_, _) => OnCodeChanged();
 
         _message = new Label
         {
@@ -79,15 +91,8 @@ internal sealed class ExitCodeForm : Form
             ForeColor = Palette.Accent,
             AutoSize = false,
             TextAlign = ContentAlignment.MiddleCenter,
-            Bounds = new Rectangle(10, 150, Width - 20, 22),
+            Bounds = new Rectangle(10, 160, Width - 20, 22),
         };
-
-        Controls.Add(title);
-        Controls.Add(hint);
-        Controls.Add(_dots);
-        Controls.Add(_message);
-
-        BuildKeypad(top: 184);
 
         var cancel = new Button
         {
@@ -96,15 +101,19 @@ internal sealed class ExitCodeForm : Form
             ForeColor = Palette.TextMuted,
             BackColor = Palette.Surface,
             FlatStyle = FlatStyle.Flat,
-            Bounds = new Rectangle(40, Height - 66, Width - 80, 44),
+            Bounds = new Rectangle(40, Height - 74, Width - 80, 44),
             Cursor = Cursors.Hand,
+            TabStop = false,
             DialogResult = DialogResult.Cancel,
             FlatAppearance = { BorderSize = 1, BorderColor = Color.FromArgb(46, 242, 240, 234) },
         };
+
+        Controls.Add(title);
+        Controls.Add(hint);
+        Controls.Add(_code);
+        Controls.Add(_message);
         Controls.Add(cancel);
         CancelButton = cancel;
-
-        KeyDown += OnKeyDown;
 
         _lockoutTimer = new System.Windows.Forms.Timer { Interval = 500 };
         _lockoutTimer.Tick += (_, _) => RefreshLockout();
@@ -113,6 +122,7 @@ internal sealed class ExitCodeForm : Form
         {
             RefreshLockout();
             _lockoutTimer.Start();
+            _code.Focus();
         };
     }
 
@@ -135,150 +145,52 @@ internal sealed class ExitCodeForm : Form
         base.Dispose(disposing);
     }
 
-    // -----------------------------------------------------------------------
-    // Keypad
-    // -----------------------------------------------------------------------
-
-    private void BuildKeypad(int top)
+    /// <summary>Digits and Backspace get in; everything else is dropped.</summary>
+    private void OnCodeKeyPress(object? sender, KeyPressEventArgs e)
     {
-        // 1 2 3 / 4 5 6 / 7 8 9 / clear 0 back - the phone layout, which is
-        // what people reach for on a screen, rather than the calculator one.
-        string[] labels = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "CLEAR", "0", "BACK"];
-
-        const int columns = 3;
-        const int gap = 10;
-        var keyWidth = (Width - 80 - gap * (columns - 1)) / columns;
-        const int keyHeight = 62;
-
-        for (var i = 0; i < labels.Length; i++)
+        if (!char.IsDigit(e.KeyChar) && e.KeyChar != (char)Keys.Back)
         {
-            var label = labels[i];
-            var row = i / columns;
-            var column = i % columns;
-
-            var isDigit = label.Length == 1 && char.IsDigit(label[0]);
-
-            var key = new Button
-            {
-                Text = label,
-                Font = isDigit ? Arena.Mono(20f) : Arena.Display(11f, FontStyle.Bold),
-                ForeColor = isDigit ? Palette.TextPrimary : Palette.TextMuted,
-                BackColor = Palette.Background,
-                FlatStyle = FlatStyle.Flat,
-                Bounds = new Rectangle(
-                    40 + column * (keyWidth + gap),
-                    top + row * (keyHeight + gap),
-                    keyWidth,
-                    keyHeight),
-                Cursor = Cursors.Hand,
-                TabStop = false,
-                FlatAppearance =
-                {
-                    BorderSize = 1,
-                    BorderColor = Color.FromArgb(36, 242, 240, 234),
-                    MouseOverBackColor = Palette.SurfaceHover,
-                },
-            };
-
-            key.Click += (_, _) =>
-            {
-                if (isDigit)
-                {
-                    AddDigit(label[0]);
-                }
-                else if (label == "CLEAR")
-                {
-                    ClearEntry();
-                }
-                else
-                {
-                    RemoveDigit();
-                }
-            };
-
-            _keys.Add(key);
-            Controls.Add(key);
+            e.Handled = true;
         }
     }
 
-    private void OnKeyDown(object? sender, KeyEventArgs e)
+    private void OnCodeChanged()
     {
-        var digit = e.KeyCode switch
+        // KeyPress cannot stop everything (an input method, a paste that got
+        // past ShortcutsEnabled), so the text itself is cleaned as well.
+        var digits = new string(_code.Text.Where(char.IsDigit).Take(CodeLength).ToArray());
+        if (digits != _code.Text)
         {
-            >= Keys.D0 and <= Keys.D9 when !e.Shift => (char)('0' + (e.KeyCode - Keys.D0)),
-            >= Keys.NumPad0 and <= Keys.NumPad9 => (char)('0' + (e.KeyCode - Keys.NumPad0)),
-            _ => '\0',
-        };
-
-        if (digit != '\0')
-        {
-            AddDigit(digit);
-            e.Handled = e.SuppressKeyPress = true;
+            _code.Text = digits;
+            _code.SelectionStart = digits.Length;
             return;
         }
 
-        if (e.KeyCode == Keys.Back)
+        if (digits.Length > 0 && !_message.Text.StartsWith("Too many", StringComparison.Ordinal))
         {
-            RemoveDigit();
-            e.Handled = e.SuppressKeyPress = true;
-        }
-        else if (e.KeyCode == Keys.Delete)
-        {
-            ClearEntry();
-            e.Handled = e.SuppressKeyPress = true;
-        }
-    }
-
-    // -----------------------------------------------------------------------
-    // Entry
-    // -----------------------------------------------------------------------
-
-    private void AddDigit(char digit)
-    {
-        if (ExitCodeLockout.IsLockedOut(out _) || _entered.Length >= CodeLength)
-        {
-            return;
+            _message.Text = string.Empty;
         }
 
-        _entered += digit;
-        _message.Text = string.Empty;
-        _dots.Invalidate();
-
-        if (_entered.Length == CodeLength)
+        if (digits.Length == CodeLength && !_checking)
         {
-            // After this paint, so the fifth dot is seen to fill before the
+            // After this paint, so the fifth dot is seen to land before the
             // check - which takes a moment, on purpose - runs.
             BeginInvoke(new Action(CheckCode));
         }
     }
 
-    private void RemoveDigit()
-    {
-        if (_entered.Length == 0)
-        {
-            return;
-        }
-
-        _entered = _entered[..^1];
-        _dots.Invalidate();
-    }
-
-    private void ClearEntry()
-    {
-        _entered = string.Empty;
-        _dots.Invalidate();
-    }
-
     private void CheckCode()
     {
-        if (_entered.Length != CodeLength)
+        if (_code.Text.Length != CodeLength || IsDisposed)
         {
             return;
         }
 
+        _checking = true;
         UseWaitCursor = true;
-        var correct = ExitPassword.Verify(_entered, _storedHash);
+        var correct = ExitPassword.Verify(_code.Text, _storedHash);
         UseWaitCursor = false;
+        _checking = false;
 
         if (correct)
         {
@@ -293,26 +205,30 @@ internal sealed class ExitCodeForm : Form
         ExitCodeLockout.RecordFailure();
         AgentLog.Warn("Wrong staff exit code entered.");
 
-        _entered = string.Empty;
-        _dots.Invalidate();
+        _code.Clear();
 
         if (!RefreshLockout())
         {
             _message.Text = "Wrong code. Try again.";
+            _code.Focus();
         }
     }
 
     /// <summary>
-    /// Disables the keypad while guessing is paused, and says for how long.
+    /// Disables the box while guessing is paused, and says for how long.
     /// </summary>
     /// <returns>Whether a pause is in force.</returns>
     private bool RefreshLockout()
     {
         var locked = ExitCodeLockout.IsLockedOut(out var remaining);
 
-        foreach (var key in _keys)
+        if (_code.Enabled == locked)
         {
-            key.Enabled = !locked;
+            _code.Enabled = !locked;
+            if (!locked)
+            {
+                _code.Focus();
+            }
         }
 
         if (locked)
@@ -328,33 +244,6 @@ internal sealed class ExitCodeForm : Form
         }
 
         return locked;
-    }
-
-    private void PaintDots(Graphics g)
-    {
-        g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-
-        const int size = 22;
-        const int gap = 22;
-        var total = CodeLength * size + (CodeLength - 1) * gap;
-        var left = (_dots.Width - total) / 2;
-        var top = (_dots.Height - size) / 2;
-
-        using var filled = new SolidBrush(Palette.Accent);
-        using var empty = new Pen(Color.FromArgb(110, 242, 240, 234), 2f);
-
-        for (var i = 0; i < CodeLength; i++)
-        {
-            var rect = new Rectangle(left + i * (size + gap), top, size, size);
-            if (i < _entered.Length)
-            {
-                g.FillEllipse(filled, rect);
-            }
-            else
-            {
-                g.DrawEllipse(empty, rect);
-            }
-        }
     }
 }
 
