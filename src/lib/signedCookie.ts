@@ -28,12 +28,18 @@ export function resolveSessionSecret(envName: string, purpose: string): string {
   const dedicated = process.env[envName]?.trim();
   if (dedicated) return dedicated;
 
-  const fallback =
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  // Only the private service-role key may stand in for a dedicated secret.
+  // The anon key used to be a fallback too, but it ships in every browser:
+  // a secret derived from it is a secret anyone can compute, so anyone could
+  // forge an owner or admin login cookie. Refuse rather than sign with it.
+  // Not trimmed: the derived secret must stay byte-identical to what signed
+  // today's cookies, or every owner and admin is logged out.
+  const fallback = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
   if (!fallback) {
-    throw new Error(`Missing ${envName} (and no Supabase key to derive one from).`);
+    throw new Error(
+      `Missing ${envName}. Set it (or SUPABASE_SERVICE_ROLE_KEY) so login cookies can be signed.`
+    );
   }
 
   if (process.env.NODE_ENV === "production") {
