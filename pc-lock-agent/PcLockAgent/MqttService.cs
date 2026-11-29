@@ -43,7 +43,8 @@ internal sealed class MqttService : IAsyncDisposable
 
     private readonly AgentConfig _config;
     private readonly IMqttClient _client;
-    private readonly MqttClientOptions _options;
+    private volatile MqttClientOptions _options;
+    private AgentConfig.MqttConfig _broker;
     private readonly string _commandTopic;
     private readonly string? _scopedCommandTopic;
     private readonly string _statusTopic;
@@ -65,9 +66,10 @@ internal sealed class MqttService : IAsyncDisposable
     private volatile string _reportedStatus = "locked";
     private volatile string? _currentSessionId;
 
-    public MqttService(AgentConfig config)
+    public MqttService(AgentConfig config, AgentConfig.MqttConfig broker)
     {
         _config = config;
+        _broker = broker;
         _commandTopic = $"cafe/station/{config.StationId}/command";
         _scopedCommandTopic = string.IsNullOrWhiteSpace(config.Heartbeat.CafeId)
             ? null
@@ -78,19 +80,24 @@ internal sealed class MqttService : IAsyncDisposable
         _client.ApplicationMessageReceivedAsync += OnMessageReceivedAsync;
         _client.DisconnectedAsync += OnDisconnectedAsync;
 
+        _options = BuildOptions(broker);
+    }
+
+    private MqttClientOptions BuildOptions(AgentConfig.MqttConfig broker)
+    {
         var builder = new MqttClientOptionsBuilder()
-            .WithTcpServer(config.Mqtt.Host, config.Mqtt.Port)
+            .WithTcpServer(broker.Host, broker.Port)
             // Station id doubles as client id: unique per PC, and makes the
             // broker's connection list directly readable during debugging.
-            .WithClientId($"pc-lock-agent-{config.Heartbeat.CafeId ?? "cafe"}-{config.StationId}")
+            .WithClientId($"pc-lock-agent-{_config.Heartbeat.CafeId ?? "cafe"}-{_config.StationId}")
             .WithCleanSession();
 
-        if (!string.IsNullOrWhiteSpace(config.Mqtt.Username))
+        if (!string.IsNullOrWhiteSpace(broker.Username))
         {
-            builder = builder.WithCredentials(config.Mqtt.Username, config.Mqtt.Password ?? string.Empty);
+            builder = builder.WithCredentials(broker.Username, broker.Password ?? string.Empty);
         }
 
-        if (config.Mqtt.UseTls)
+        if (broker.UseTls)
         {
             // Certificate validation is left at the default, so a hosted
             // broker's certificate is properly checked. Do not add a
@@ -100,7 +107,37 @@ internal sealed class MqttService : IAsyncDisposable
             builder = builder.WithTlsOptions(tls => tls.UseTls());
         }
 
-        _options = builder.Build();
+        return builder.Build();
+    }
+
+    /// <summary>
+    /// Moves to a different broker, or the same one with a different login.
+    /// </summary>
+    /// <remarks>
+    /// How a change of broker reaches a PC without anybody visiting it: the
+    /// website says where to connect, and if that is not where this is
+    /// connected, the connection is dropped and the loop below makes the next
+    /// one with the new settings. Nothing about the lock changes while it
+    /// happens - a station is never unlocked by losing its broker.
+    /// </remarks>
+    public void Reconfigure(AgentConfig.MqttConfig broker)
+    {
+        if (broker.SameAs(_broker))
+        {
+            return;
+        }
+
+        AgentLog.Info(
+            $"Broker changed: {_broker.Host}:{_broker.Port} -> {broker.Host}:{broker.Port} " +
+            $"(user {broker.Username ?? "(none)"}). Reconnecting.");
+
+        _broker = broker;
+        _options = BuildOptions(broker);
+
+        if (_client.IsConnected)
+        {
+            _ = _client.DisconnectAsync();
+        }
     }
 
     public bool IsConnected => _client.IsConnected;
@@ -122,8 +159,8 @@ internal sealed class MqttService : IAsyncDisposable
         _heartbeatLoop = RunHeartbeatLoopAsync(_cts.Token);
 
         AgentLog.Info(
-            $"MQTT starting. Broker {_config.Mqtt.Host}:{_config.Mqtt.Port} " +
-            $"(TLS {(_config.Mqtt.UseTls ? "on" : "off")}), subscribing to {_commandTopic}");
+            $"MQTT starting. Broker {_broker.Host}:{_broker.Port} " +
+            $"(TLS {(_broker.UseTls ? "on" : "off")}), subscribing to {_commandTopic}");
     }
 
     /// <summary>

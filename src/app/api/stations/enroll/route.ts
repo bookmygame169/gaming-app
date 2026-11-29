@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { DEFAULT_CAFE_PC_GAMES, mapGameRowToAgentJson } from "@/lib/cafePcGames";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { ownStationToken } from "@/lib/stationAgentAuth";
+import { stationBrokerSettings } from "@/lib/stationBroker";
 
 export const dynamic = "force-dynamic";
 
@@ -12,29 +13,6 @@ type EnrollmentRow = {
   expires_at: string;
   redeemed_at: string | null;
 };
-
-/**
- * Splits MQTT_BROKER_URL into the parts the agent's config needs.
- *
- * The website stores one URL because its MQTT library takes one; the agent takes
- * host, port and a TLS flag separately. Converting here keeps that difference
- * out of the agent.
- */
-function parseBrokerUrl(url: string): { host: string; port: number; useTls: boolean } | null {
-  try {
-    const parsed = new URL(url);
-    const useTls = parsed.protocol === "mqtts:" || parsed.protocol === "wss:";
-    const port = parsed.port ? Number(parsed.port) : useTls ? 8883 : 1883;
-
-    if (!parsed.hostname || !Number.isFinite(port)) {
-      return null;
-    }
-
-    return { host: parsed.hostname, port, useTls };
-  } catch {
-    return null;
-  }
-}
 
 /**
  * POST /api/stations/enroll
@@ -61,41 +39,21 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "A setup code is required" }, { status: 400 });
     }
 
-    const brokerUrl = process.env.MQTT_BROKER_URL;
-
-    if (!brokerUrl) {
-      console.error("MQTT_BROKER_URL is not set; cannot enroll stations.");
-      return NextResponse.json(
-        { error: "This site is not set up for stations yet. Contact support." },
-        { status: 503 }
-      );
-    }
-
-    const broker = parseBrokerUrl(brokerUrl);
-    if (!broker) {
-      console.error(`MQTT_BROKER_URL is not a valid URL: ${brokerUrl}`);
-      return NextResponse.json({ error: "Server misconfigured" }, { status: 503 });
-    }
-
     // The PCs get a broker login of their own, never the website's. Whatever
     // is handed out here ends up in a file the customer's account can read,
     // and the website's login is the one that publishes unlocks.
     //
     // Checked before the code is looked at, so a missing setting does not use
     // up somebody's code on the way to an error.
-    const stationBrokerUsername = process.env.MQTT_STATION_USERNAME?.trim();
-    const stationBrokerPassword = process.env.MQTT_STATION_PASSWORD?.trim();
-
-    if (!stationBrokerUsername || !stationBrokerPassword) {
-      console.error(
-        "MQTT_STATION_USERNAME / MQTT_STATION_PASSWORD are not set; refusing to enroll. " +
-          "Create a separate broker login for the PCs rather than handing out the website's."
-      );
+    const brokerCheck = stationBrokerSettings();
+    if (!brokerCheck.ok) {
+      console.error(`Refusing to enroll: ${brokerCheck.problem}`);
       return NextResponse.json(
         { error: "This site is not set up for stations yet. Contact support." },
         { status: 503 }
       );
     }
+    const broker = brokerCheck.settings;
 
     const supabase = getSupabaseAdmin();
 
@@ -192,8 +150,8 @@ export async function POST(request: NextRequest) {
         host: broker.host,
         port: broker.port,
         useTls: broker.useTls,
-        username: stationBrokerUsername,
-        password: stationBrokerPassword,
+        username: broker.username,
+        password: broker.password,
       },
       heartbeat: heartbeatToken
         ? {

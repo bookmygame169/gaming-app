@@ -230,6 +230,14 @@ internal sealed class AgentConfig
 
         [JsonPropertyName("password")]
         public string? Password { get; init; }
+
+        /// <summary>Whether connecting with these would be the same connection.</summary>
+        public bool SameAs(MqttConfig other) =>
+            string.Equals(Host, other.Host, StringComparison.OrdinalIgnoreCase)
+            && Port == other.Port
+            && UseTls == other.UseTls
+            && string.Equals(Username, other.Username, StringComparison.Ordinal)
+            && string.Equals(Password, other.Password, StringComparison.Ordinal);
     }
 
     private const string FileName = "appsettings.json";

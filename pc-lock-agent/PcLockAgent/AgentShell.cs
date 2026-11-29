@@ -35,6 +35,7 @@ internal sealed class AgentShell : ApplicationContext
     private EndSessionForm? _endSession;
     private AddTimeForm? _addTime;
     private readonly System.Windows.Forms.Timer _foregroundWatchTimer;
+    private readonly System.Windows.Forms.Timer _brokerCheckTimer;
 
     private bool _exiting;
 
@@ -42,7 +43,10 @@ internal sealed class AgentShell : ApplicationContext
     {
         _config = config;
         _lockService = new SystemLockService(AgentSettings.AllowDevExit, config.HasExitPassword);
-        _mqttService = new MqttService(config);
+        // Where the website last said to connect, if it has ever said, before
+        // what this PC was enrolled with: after a move between brokers the
+        // enrolled one may no longer exist.
+        _mqttService = new MqttService(config, BrokerSettings.LoadCached() ?? config.Mqtt);
         _session = new SessionManager();
         _heartbeat = new HeartbeatReporter(config);
         _lockedScreen = new LockedScreenForm(config);
@@ -53,6 +57,11 @@ internal sealed class AgentShell : ApplicationContext
 
         _foregroundWatchTimer = new System.Windows.Forms.Timer { Interval = 1500 };
         _foregroundWatchTimer.Tick += (_, _) => CheckGameForeground();
+
+        // Ten minutes: a change of broker reaches every PC well inside the
+        // time it takes to walk round the room, and it is one small request.
+        _brokerCheckTimer = new System.Windows.Forms.Timer { Interval = 10 * 60 * 1000 };
+        _brokerCheckTimer.Tick += (_, _) => _ = CheckBrokerAsync();
 
         _session.SessionExpired += (_, _) => OnSessionExpired();
         _session.WarningDue += (_, secondsRemaining) => ShowSessionWarning(secondsRemaining);
@@ -138,6 +147,9 @@ internal sealed class AgentShell : ApplicationContext
         _screenBlanker.Show();
         _mqttService.Start();
         _heartbeat.Start();
+
+        _ = CheckBrokerAsync();
+        _brokerCheckTimer.Start();
 
         // A session that was still running when the agent last stopped resumes
         // here, so a crash — or someone killing the agent hoping for a fresh
@@ -756,6 +768,20 @@ internal sealed class AgentShell : ApplicationContext
     // Dev affordances
     // -----------------------------------------------------------------------
 
+    /// <summary>
+    /// Asks the website where to connect, and moves there if it has changed.
+    /// </summary>
+    private async Task CheckBrokerAsync()
+    {
+        var broker = await BrokerSettings.FetchAsync(_config).ConfigureAwait(true);
+        if (broker is null || _exiting)
+        {
+            return;
+        }
+
+        _mqttService.Reconfigure(broker);
+    }
+
     private void OnDevChordPressed(object? sender, DevChord chord)
     {
         switch (chord)
@@ -948,6 +974,7 @@ internal sealed class AgentShell : ApplicationContext
         _lockedScreen.AllowClose = true;
 
         _foregroundWatchTimer.Stop();
+        _brokerCheckTimer.Stop();
         _returnToGamePrompt.HidePrompt();
         _gameMenu.TerminateRunningGame();
 
@@ -966,6 +993,7 @@ internal sealed class AgentShell : ApplicationContext
 
         _unlockQr.Dispose();
         _foregroundWatchTimer.Dispose();
+        _brokerCheckTimer.Dispose();
         _screenBlanker.Dispose();
         _warningOverlay.Close();
         _returnToGamePrompt.Close();
