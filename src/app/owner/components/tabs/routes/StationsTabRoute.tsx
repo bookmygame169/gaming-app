@@ -51,6 +51,25 @@ const VIEWS: { id: StationsView; label: string; hint: string }[] = [
   { id: "earnings", label: "Earnings", hint: "What each kind of machine earns" },
 ];
 
+/** Where this browser remembers the last Stations section opened. */
+const VIEW_STORAGE_KEY = "owner.stations.view";
+
+/**
+ * The section this browser had open last, so coming back to Stations lands
+ * where the owner left off rather than always on the station list.
+ *
+ * Per browser, not per account: the counter PC and the owner's phone are
+ * usually doing different jobs, and each should keep its own.
+ */
+function readSavedView(): StationsView {
+  try {
+    const saved = typeof window === "undefined" ? null : window.localStorage.getItem(VIEW_STORAGE_KEY);
+    return VIEWS.some((item) => item.id === saved) ? (saved as StationsView) : "floor";
+  } catch {
+    return "floor";
+  }
+}
+
 export function StationsTabRoute() {
   const {
     cafes,
@@ -71,7 +90,17 @@ export function StationsTabRoute() {
   } = useOwnerDashboard();
 
   const [setupStation, setSetupStation] = useState<SetupStation | null>(null);
-  const [view, setView] = useState<StationsView>("floor");
+  const [view, setViewState] = useState<StationsView>(readSavedView);
+
+  const setView = (next: StationsView) => {
+    setViewState(next);
+    try {
+      window.localStorage.setItem(VIEW_STORAGE_KEY, next);
+    } catch {
+      // Private browsing or storage switched off: the tab still changes, it
+      // just will not be remembered next time.
+    }
+  };
   const [liveStations, setLiveStations] = useState<LiveStationRow[]>([]);
 
   const loadLiveStatus = useCallback(async () => {
