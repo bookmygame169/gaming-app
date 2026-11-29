@@ -72,6 +72,7 @@ internal sealed class AgentShell : ApplicationContext
 
         _lockService.DevExitRequested += (_, _) => Shutdown();
         _lockService.PasswordExitRequested += (_, _) => AskForExitPassword();
+        _lockService.HomeRequested += (_, _) => GoHome();
         _lockService.DevPassthroughToggleRequested += (_, _) => ToggleDevPassthrough();
         _lockService.DevSimulateUnlockRequested += (_, _) => SimulateUnlock();
         _lockService.DevSimulateShortSessionRequested += (_, _) => SimulateShortSession();
@@ -625,6 +626,17 @@ internal sealed class AgentShell : ApplicationContext
             return;
         }
 
+        // The customer asked for the menu (Win+D) and it is in front. Leave it
+        // there. Treating it like any other window would tuck the menu in
+        // behind itself and drop it off the top, which looks like the
+        // shortcut flickering.
+        if (_gameMenu.IsMenuForeground())
+        {
+            var runningName = _gameMenu.CurrentGameName ?? "your game";
+            _returnToGamePrompt.ShowForGame(runningName);
+            return;
+        }
+
         // Something other than the game is in front. The desktop gets covered
         // either way; what differs is how far the menu is raised.
         if (GameWindowFocus.IsDesktopForeground())
@@ -648,6 +660,42 @@ internal sealed class AgentShell : ApplicationContext
 
         var gameName = _gameMenu.CurrentGameName ?? "your game";
         _returnToGamePrompt.ShowForGame(gameName);
+    }
+
+    /// <summary>
+    /// Win+D during a session: the menu comes up over whatever is running.
+    /// </summary>
+    /// <remarks>
+    /// Nothing is closed. The game carries on behind the menu and is one tap
+    /// away in the strip along the bottom, and from here the customer can open
+    /// the browser, switch the sound output, or add time.
+    /// <para>
+    /// Ignored on the lock screen, which has nothing to go home to, and while
+    /// one of the session windows is open over the menu, which would be hidden
+    /// behind it.
+    /// </para>
+    /// </remarks>
+    private void GoHome()
+    {
+        if (_exiting || _lockedScreen.Visible || !_session.IsActive)
+        {
+            return;
+        }
+
+        if (_addTime is { IsDisposed: false, Visible: true }
+            || _endSession is { IsDisposed: false, Visible: true })
+        {
+            return;
+        }
+
+        AgentLog.Info(
+            _gameMenu.IsGameRunning
+                ? $"Customer pressed the home shortcut; showing the menu over {_gameMenu.CurrentGameName ?? "the game"}."
+                : "Customer pressed the home shortcut; showing the menu.");
+
+        // The time warning is left alone: hiding it hands the foreground back
+        // to the game, which would undo this a moment later.
+        _gameMenu.ShowHome();
     }
 
     private void OnReturnToGameClicked()

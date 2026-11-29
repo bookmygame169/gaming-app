@@ -111,6 +111,7 @@ internal sealed class GameMenuForm : Form
 
     private Process? _runningProcess;
     private TaskbarStrip _taskbar = null!;
+    private Button _soundButton = null!;
     private Label _statusLabel = null!;
 
     // Name-based watching, used when a game runs as a different process than the
@@ -1020,7 +1021,7 @@ internal sealed class GameMenuForm : Form
         // sell to the next person.
         var hint = new Label
         {
-            Text = "FINISHED EARLY? UNUSED TIME GOES BACK TO YOUR ACCOUNT",
+            Text = "IN A GAME? PRESS WIN + D TO COME BACK HERE",
             Font = Arena.Mono(8f, FontStyle.Regular),
             ForeColor = Palette.TextFaint,
             AutoSize = true,
@@ -1062,7 +1063,24 @@ internal sealed class GameMenuForm : Form
 
         addTime.Click += (_, _) => AddTimeRequested?.Invoke(this, EventArgs.Empty);
 
+        _soundButton = new Button
+        {
+            Text = "SOUND",
+            Font = Arena.Display(11f, FontStyle.Bold),
+            ForeColor = Palette.TextPrimary,
+            BackColor = Palette.Background,
+            FlatStyle = FlatStyle.Flat,
+            Width = 236,
+            Height = 46,
+            Cursor = Cursors.Hand,
+            AutoEllipsis = true,
+            FlatAppearance = { BorderSize = 1, BorderColor = Color.FromArgb(36, 255, 255, 255) },
+        };
+
+        _soundButton.Click += (_, _) => ShowSoundChoices();
+
         footer.Controls.Add(hint);
+        footer.Controls.Add(_soundButton);
         footer.Controls.Add(endSession);
         footer.Controls.Add(addTime);
 
@@ -1079,12 +1097,15 @@ internal sealed class GameMenuForm : Form
             endSession.Left = addTime.Left - 12 - endSession.Width;
             endSession.Top = (footer.Height - endSession.Height) / 2;
 
+            _soundButton.Left = endSession.Left - 12 - _soundButton.Width;
+            _soundButton.Top = (footer.Height - _soundButton.Height) / 2;
+
             hint.Left = 64;
             hint.Top = 46;
 
             // Hidden only when the buttons would sit on top of it: they are
             // the part that has to be reachable.
-            hint.Visible = endSession.Left > hint.Right + 24;
+            hint.Visible = _soundButton.Left > hint.Right + 24;
         }
 
         footer.Resize += (_, _) => PlaceRightHandSide();
@@ -2020,9 +2041,126 @@ internal sealed class GameMenuForm : Form
         TopMost = true;
         BringToFront();
         Activate();
+        RefreshSoundButton();
 
-        _statusLabel.Text = $"{gameName} is still running in the background.";
+        _statusLabel.Text = $"{gameName} is still running. Tap it below to go back.";
         _statusLabel.ForeColor = Palette.Accent;
+    }
+
+    /// <summary>
+    /// Brings the menu up over whatever is running, without closing it.
+    /// </summary>
+    /// <remarks>
+    /// What Win+D does during a session. The game keeps running; the strip
+    /// along the bottom is the way back to it, and the tiles are how the
+    /// customer opens the browser or anything else from here.
+    /// <para>
+    /// Forced to the front, not just shown: the keypress went to the game, so
+    /// Windows treats this process as being in the background and would
+    /// otherwise only flash it.
+    /// </para>
+    /// </remarks>
+    public void ShowHome()
+    {
+        if (IsDisposed)
+        {
+            return;
+        }
+
+        if (IsGameRunning && _currentGameName is { } gameName)
+        {
+            ShowReturnToGameMenu(gameName);
+        }
+        else
+        {
+            ShowMenu();
+        }
+
+        GameWindowFocus.TryBringToFront(Handle);
+    }
+
+    /// <summary>Whether this menu is the window in front right now.</summary>
+    public bool IsMenuForeground() =>
+        IsHandleCreated && GameWindowFocus.ForegroundWindow() == Handle;
+
+    /// <summary>
+    /// Puts the current sound output on the button.
+    /// </summary>
+    /// <remarks>
+    /// Read each time the menu comes up rather than watched, because a customer
+    /// plugging headphones in changes it and this is the moment they look.
+    /// </remarks>
+    private void RefreshSoundButton()
+    {
+        if (_soundButton is null || _soundButton.IsDisposed)
+        {
+            return;
+        }
+
+        var current = AudioDevices.CurrentOutput();
+        _soundButton.Text = current is null ? "SOUND" : $"SOUND: {ShortName(current.Name)}";
+    }
+
+    /// <summary>
+    /// "Headphones (Realtek(R) Audio)" becomes "Headphones". The part in
+    /// brackets is the chip, which tells a customer nothing.
+    /// </summary>
+    private static string ShortName(string name)
+    {
+        var bracket = name.IndexOf(" (", StringComparison.Ordinal);
+        var shortName = bracket > 0 ? name[..bracket] : name;
+        return shortName.ToUpperInvariant();
+    }
+
+    private void ShowSoundChoices()
+    {
+        var outputs = AudioDevices.ListOutputs();
+
+        var menu = new ContextMenuStrip
+        {
+            BackColor = Palette.Surface,
+            ForeColor = Palette.TextPrimary,
+            Font = Arena.Sans(12f, FontStyle.Regular),
+            ShowImageMargin = false,
+            ShowCheckMargin = true,
+        };
+
+        if (outputs.Count == 0)
+        {
+            menu.Items.Add(new ToolStripMenuItem("No speakers or headphones found") { Enabled = false });
+        }
+
+        foreach (var output in outputs)
+        {
+            var item = new ToolStripMenuItem(output.Name)
+            {
+                Checked = output.IsDefault,
+                ForeColor = Palette.TextPrimary,
+                Padding = new Padding(4, 8, 4, 8),
+            };
+
+            item.Click += (_, _) =>
+            {
+                if (output.IsDefault)
+                {
+                    return;
+                }
+
+                var switched = AudioDevices.SetDefaultOutput(output.Id);
+                _statusLabel.Text = switched
+                    ? $"Sound now plays through {output.Name}."
+                    : $"Could not switch to {output.Name}. Ask at the counter.";
+                _statusLabel.ForeColor = switched ? Palette.TextMuted : Palette.Accent;
+                RefreshSoundButton();
+            };
+
+            menu.Items.Add(item);
+        }
+
+        // Disposed once it closes: a fresh one is built per click so the list
+        // always matches what is plugged in right now.
+        menu.Closed += (_, _) => BeginInvoke(new Action(menu.Dispose));
+        menu.Show(_soundButton, new Point(0, -menu.PreferredSize.Height - 4));
     }
 
     /// <summary>
@@ -2100,6 +2238,7 @@ internal sealed class GameMenuForm : Form
         TopMost = true;
         BringToFront();
         Activate();
+        RefreshSoundButton();
 
         _statusLabel.Text = "Pick a game to start playing.";
         _statusLabel.ForeColor = Palette.TextMuted;

@@ -21,6 +21,18 @@ Last updated: 2026-08-14
 
 ### Written but never exercised
 
+- [ ] **Win+D back to the menu** - start a game, press Win+D. The menu should
+      come up over it with the game still running, and the game should be in
+      the strip along the bottom. Tap it to go back. Try it with a fullscreen
+      game and a windowed one, and try Ctrl+Alt+D too. Pressing D on its own
+      in-game must do nothing unusual. On the lock screen, Win+D must do nothing.
+- [ ] **Sound button** - on the menu, tap SOUND, pick headphones, check sound
+      moves. Do it as the customer account, not admin. Plug headphones in while
+      the menu is closed, then press Win+D: the button should show the new one.
+- [ ] **Signed commands** - Unlock/Lock from the dashboard still work after
+      the website has STATION_COMMAND_SIGNING_KEY; tools\unlock.bat no longer
+      does anything.
+
 - [ ] **Second monitor** — needs a two-screen PC. The covers are now rebuilt
       when displays change, so the case to try is plugging a monitor in *while*
       the PC is locked, not only booting with two.

@@ -91,6 +91,25 @@ internal sealed class SystemLockService : IDisposable
     private volatile bool _gameRunning;
 
     /// <summary>
+    /// Whether a Windows key is held, and when it last said so.
+    /// </summary>
+    /// <remarks>
+    /// Tracked here because the system cannot tell us. This hook swallows the
+    /// Windows key, and a swallowed key never reaches the keyboard state that
+    /// GetAsyncKeyState reads - so as far as Windows knows it is never down.
+    /// <para>
+    /// The time guards against the key-up being missed (it can be, around
+    /// Ctrl+Alt+Del). A flag stuck on would turn every D into "go home", and D
+    /// is a movement key in half the games here. Windows repeats a held key
+    /// about every 30 ms, so a real hold always looks fresh.
+    /// </para>
+    /// </remarks>
+    private volatile bool _winHeld;
+    private uint _winLastSeen;
+
+    private const uint WinHoldFreshMs = 1500;
+
+    /// <summary>
     /// Held in a field on purpose. <see cref="NativeMethods.SetWindowsHookEx"/>
     /// stores a raw function pointer, which the GC does not count as a
     /// reference — if the only reference to this delegate were the local
@@ -268,6 +287,15 @@ internal sealed class SystemLockService : IDisposable
 
         var message = (int)wParam;
 
+        if (message is NativeMethods.WM_KEYUP or NativeMethods.WM_SYSKEYUP)
+        {
+            var released = Marshal.PtrToStructure<NativeMethods.KBDLLHOOKSTRUCT>(lParam);
+            if ((Keys)released.vkCode is Keys.LWin or Keys.RWin)
+            {
+                _winHeld = false;
+            }
+        }
+
         // Alt+<key> combinations arrive as WM_SYSKEYDOWN rather than WM_KEYDOWN.
         // Checking only WM_KEYDOWN is why naive implementations fail to block
         // Alt+Tab and Alt+F4.
@@ -330,6 +358,25 @@ internal sealed class SystemLockService : IDisposable
                 }
             }
 
+            if (key is Keys.LWin or Keys.RWin)
+            {
+                _winHeld = true;
+                _winLastSeen = info.time;
+            }
+
+            // Back to the menu. Win+D because it is what everybody already
+            // presses to get to the desktop; Ctrl+Alt+D for gaming keyboards
+            // whose "game mode" switches the Windows key off.
+            //
+            // Still swallowed, so Windows never sees Win+D and the desktop is
+            // never shown - the menu is the desktop here.
+            var winHeldNow = _winHeld && unchecked(info.time - _winLastSeen) < WinHoldFreshMs;
+            if (!_passthrough && key == Keys.D && (winHeldNow || (ctrlDown && altDown && !shiftDown)))
+            {
+                RaiseOnUi(() => HomeRequested?.Invoke(this, EventArgs.Empty));
+                return NativeMethods.Suppress;
+            }
+
             if (!_passthrough && ShouldBlock(key, altDown, ctrlDown, _gameRunning))
             {
                 return NativeMethods.Suppress;
@@ -380,6 +427,15 @@ internal sealed class SystemLockService : IDisposable
 
     /// <summary>Raised when Ctrl+Alt+Shift+Q is pressed and a password is set.</summary>
     public event EventHandler? PasswordExitRequested;
+
+    /// <summary>
+    /// Win+D (or Ctrl+Alt+D) was pressed: the customer wants the menu back.
+    /// </summary>
+    /// <remarks>
+    /// Raised whatever is on screen; the shell decides whether it means
+    /// anything. On the lock screen it does not.
+    /// </remarks>
+    public event EventHandler? HomeRequested;
 
     private void RaiseDevExitRequested() =>
         RaiseOnUi(() => DevExitRequested?.Invoke(this, EventArgs.Empty));
@@ -527,6 +583,8 @@ internal sealed class SystemLockService : IDisposable
         public const int WH_KEYBOARD_LL = 13;
         public const int WM_KEYDOWN = 0x0100;
         public const int WM_SYSKEYDOWN = 0x0104;
+        public const int WM_KEYUP = 0x0101;
+        public const int WM_SYSKEYUP = 0x0105;
         public const uint LLKHF_ALTDOWN = 0x20;
 
         public const int VK_SHIFT = 0x10;
