@@ -286,11 +286,10 @@ internal sealed class MqttService : IAsyncDisposable
     /// Whether this command is a replay, or too old to act on.
     /// </summary>
     /// <remarks>
-    /// Both checks are skipped when the backend did not send the field. That is
-    /// deliberate: code ships to Vercel the moment it is pushed and this agent
-    /// updates on its own schedule, so for a while the two disagree about what
-    /// a command looks like. Refusing everything unsigned during that window
-    /// would lock every café PC out of being unlocked at all.
+    /// Both fields are guaranteed present by the time this runs:
+    /// <see cref="CommandSignature.IsGenuine"/> refuses a command without them,
+    /// and they are part of what is signed, so neither can be altered to dodge
+    /// these checks.
     /// </remarks>
     private bool IsStaleOrRepeated(StationCommand command)
     {
@@ -365,6 +364,15 @@ internal sealed class MqttService : IAsyncDisposable
             if (command?.Action is null)
             {
                 AgentLog.Warn("Ignoring command with no action.");
+                return Task.CompletedTask;
+            }
+
+            // Before anything else is believed, including the command id: an
+            // unsigned flood must not be able to push genuine ids out of the
+            // replay list below.
+            if (!CommandSignature.IsGenuine(command, _config.StationId, _config.Heartbeat.CafeId, out var problem))
+            {
+                AgentLog.Warn($"Ignoring a '{command.Action}' command: {problem}.");
                 return Task.CompletedTask;
             }
 

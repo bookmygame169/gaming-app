@@ -386,6 +386,15 @@ internal sealed class AgentConfig
             error = $"The website sent something unexpected: {ex.Message}";
             return false;
         }
+        catch (UnauthorizedAccessException)
+        {
+            // The expected failure now that the install folder is read-only to
+            // everyone but administrators - which is what keeps customers from
+            // editing this file. Linking a PC is an owner's job.
+            error = "Only an administrator can link this PC. Sign in to your own " +
+                "Windows account and run the BookMyGame installer again.";
+            return false;
+        }
         catch (Exception ex)
         {
             // Most likely the install folder is not writable, which on a café PC

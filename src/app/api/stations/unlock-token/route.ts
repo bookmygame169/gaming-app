@@ -32,7 +32,7 @@ export async function POST(request: NextRequest) {
     const stationName =
       typeof body.stationName === "string" ? body.stationName.trim().toLowerCase() : "";
 
-    const unauthorized = requireStationToken(request, cafeId || null);
+    const unauthorized = requireStationToken(request, cafeId || null, stationName || null);
     if (unauthorized) return unauthorized;
 
     if (!cafeId || !stationName) {

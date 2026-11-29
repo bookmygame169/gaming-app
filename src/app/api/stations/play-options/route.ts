@@ -54,7 +54,7 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json().catch(() => ({}));
     const identity = readStationIdentity(body);
-    const unauthorized = requireStationToken(request, identity?.cafeId);
+    const unauthorized = requireStationToken(request, identity?.cafeId, identity?.stationName);
     if (unauthorized) return unauthorized;
 
     if (!identity) {

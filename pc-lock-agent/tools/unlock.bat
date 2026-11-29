@@ -1,4 +1,7 @@
 @echo off
+REM NOTE: the agent now ignores any command the website did not sign, so this
+REM script no longer unlocks or locks anything. Use the owner dashboard, or the
+REM dev chords on a build with AllowDevExit = true.
 REM Sends an unlock command to the local station, as the backend eventually will.
 REM Run this while the agent is already running and connected to the broker.
 

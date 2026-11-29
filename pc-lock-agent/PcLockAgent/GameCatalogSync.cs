@@ -30,7 +30,7 @@ internal static class GameCatalogSync
 
         try
         {
-            var gamesUrl = BuildGamesUrl(heartbeatUrl, cafeId);
+            var gamesUrl = BuildGamesUrl(heartbeatUrl, cafeId, config.StationId);
             using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
 
             using var request = new HttpRequestMessage(HttpMethod.Get, gamesUrl);
@@ -89,11 +89,15 @@ internal static class GameCatalogSync
         }
     }
 
-    private static string BuildGamesUrl(string heartbeatUrl, string cafeId)
+    private static string BuildGamesUrl(string heartbeatUrl, string cafeId, string stationId)
     {
         var uri = new Uri(heartbeatUrl);
         var origin = uri.GetLeftPart(UriPartial.Authority);
-        return $"{origin}/api/stations/games?cafeId={Uri.EscapeDataString(cafeId)}";
+
+        // The station as well as the café: a token issued since per-station
+        // tokens is only accepted alongside the station it belongs to.
+        return $"{origin}/api/stations/games?cafeId={Uri.EscapeDataString(cafeId)}"
+            + $"&stationName={Uri.EscapeDataString(stationId)}";
     }
 
     private static List<GameEntry> LoadCachedGames(List<GameEntry> fallback)

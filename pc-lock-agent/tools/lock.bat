@@ -1,4 +1,7 @@
 @echo off
+REM NOTE: the agent now ignores any command the website did not sign, so this
+REM script no longer unlocks or locks anything. Use the owner dashboard, or the
+REM dev chords on a build with AllowDevExit = true.
 REM Sends a lock command to the local station. Any running game is closed and
 REM the lock screen returns.
 

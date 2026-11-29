@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { DEFAULT_CAFE_PC_GAMES, mapGameRowToAgentJson } from "@/lib/cafePcGames";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
-import { cafeStationToken } from "@/lib/stationAgentAuth";
+import { ownStationToken } from "@/lib/stationAgentAuth";
 
 export const dynamic = "force-dynamic";
 
@@ -75,6 +75,26 @@ export async function POST(request: NextRequest) {
     if (!broker) {
       console.error(`MQTT_BROKER_URL is not a valid URL: ${brokerUrl}`);
       return NextResponse.json({ error: "Server misconfigured" }, { status: 503 });
+    }
+
+    // The PCs get a broker login of their own, never the website's. Whatever
+    // is handed out here ends up in a file the customer's account can read,
+    // and the website's login is the one that publishes unlocks.
+    //
+    // Checked before the code is looked at, so a missing setting does not use
+    // up somebody's code on the way to an error.
+    const stationBrokerUsername = process.env.MQTT_STATION_USERNAME?.trim();
+    const stationBrokerPassword = process.env.MQTT_STATION_PASSWORD?.trim();
+
+    if (!stationBrokerUsername || !stationBrokerPassword) {
+      console.error(
+        "MQTT_STATION_USERNAME / MQTT_STATION_PASSWORD are not set; refusing to enroll. " +
+          "Create a separate broker login for the PCs rather than handing out the website's."
+      );
+      return NextResponse.json(
+        { error: "This site is not set up for stations yet. Contact support." },
+        { status: 503 }
+      );
     }
 
     const supabase = getSupabaseAdmin();
@@ -161,8 +181,9 @@ export async function POST(request: NextRequest) {
       .eq("id", enrollment.cafe_id)
       .maybeSingle();
 
-    const heartbeatToken =
-      cafeStationToken(enrollment.cafe_id) || process.env.STATION_HEARTBEAT_TOKEN?.trim();
+    // This station's own token, good for this station and nothing else. Never
+    // the master token: that one would open every café's routes.
+    const heartbeatToken = ownStationToken(enrollment.cafe_id, enrollment.station_name);
 
     return NextResponse.json({
       stationId: enrollment.station_name,
@@ -171,8 +192,8 @@ export async function POST(request: NextRequest) {
         host: broker.host,
         port: broker.port,
         useTls: broker.useTls,
-        username: process.env.MQTT_USERNAME || null,
-        password: process.env.MQTT_PASSWORD || null,
+        username: stationBrokerUsername,
+        password: stationBrokerPassword,
       },
       heartbeat: heartbeatToken
         ? {

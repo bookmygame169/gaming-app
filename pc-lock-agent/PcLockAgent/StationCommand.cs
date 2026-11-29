@@ -65,6 +65,20 @@ internal sealed record StationCommand
     /// </remarks>
     [JsonPropertyName("issued_at")]
     public long? IssuedAt { get; init; }
+
+    /// <summary>The café this command is for. Signed, and checked against our own.</summary>
+    [JsonPropertyName("cafe_id")]
+    public string? CafeId { get; init; }
+
+    /// <summary>
+    /// The website's signature over this command, base64.
+    /// </summary>
+    /// <remarks>
+    /// Required. See <see cref="CommandSignature"/> for what it covers and why
+    /// a command without one is ignored.
+    /// </remarks>
+    [JsonPropertyName("sig")]
+    public string? Signature { get; init; }
 }
 
 /// <summary>

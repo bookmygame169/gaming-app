@@ -65,9 +65,13 @@ Name: "{commonappdata}\BookMyGame\reports"; Permissions: users-modify
 ; Ticked by default: the agent needs running once to ask for the setup code, and
 ; until that happens it locks nothing. Starting it here means the person doing
 ; the install can finish the job while they are still at the machine.
+;
+; runascurrentuser: the install folder is read-only to everyone but
+; administrators (see LockDownInstallFolder), so saving the settings the setup
+; code fetches needs the elevated rights this installer already has.
 Filename: "{app}\{#AppExeName}"; \
   Description: "Enter the setup code now"; \
-  Flags: postinstall nowait skipifsilent
+  Flags: postinstall nowait skipifsilent runascurrentuser
 
 [UninstallRun]
 ; {sysnative} for the same reason as the install step: the uninstaller is a
@@ -315,10 +319,44 @@ begin
            mbInformation, MB_OK);
 end;
 
+// Makes the install folder read-only to customers.
+//
+// A folder made directly under C:\ inherits "Authenticated Users: Modify" from
+// the drive itself, so until this ran every signed-in account - the customer's
+// included - could edit appsettings.Local.json, swap the game list, or rename
+// PcLockAgent.exe and put something else in its place for the startup task to
+// run. The lock is only as strong as this folder.
+//
+// /inheritance:r drops what came from C:\, then the three grants put back what
+// is needed: SYSTEM (the updater) and Administrators can change anything, and
+// Users can read and run, which is all the agent needs while it is running as
+// the customer. Files inside follow the folder.
+//
+// Applied on every install, so an update fixes a PC installed before this.
+procedure LockDownInstallFolder;
+var
+  ResultCode: Integer;
+begin
+  RunViaCmd(
+    '"' + ExpandConstant('{sys}\icacls.exe') + '" "' + ExpandConstant('{app}') + '"' +
+    ' /inheritance:r' +
+    ' /grant:r *S-1-5-18:(OI)(CI)F' +
+    ' /grant:r *S-1-5-32-544:(OI)(CI)F' +
+    ' /grant:r *S-1-5-32-545:(OI)(CI)RX' +
+    ' /Q >> "' + SetupLogPath + '" 2>&1', ResultCode);
+
+  if ResultCode <> 0 then
+    MsgBox('Could not make the install folder read-only (code ' + IntToStr(ResultCode) + ').' + #13#10 +
+           'The lock works, but a customer account may be able to change its settings.' + #13#10 + #13#10 +
+           'What Windows said:' + #13#10 + #13#10 +
+           TailOfSetupLog(6), mbError, MB_OK);
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssPostInstall then
   begin
+    LockDownInstallFolder;
     EnsureGamingAccount;
     InstallStartupTask;
   end;

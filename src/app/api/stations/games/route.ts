@@ -16,7 +16,7 @@ type GameRow = {
 };
 
 /**
- * GET /api/stations/games?cafeId=...
+ * GET /api/stations/games?cafeId=...&stationName=...
  *
  * Called by the PC lock agent on startup. Authenticated with the same heartbeat
  * token — no owner session on the gaming PC.
@@ -24,7 +24,10 @@ type GameRow = {
 export async function GET(request: NextRequest) {
   try {
     const cafeId = request.nextUrl.searchParams.get("cafeId") || "";
-    const unauthorized = requireStationToken(request, cafeId || null);
+    // Sent by agents new enough to hold their own station's token. Older ones
+    // send only the café and still get in on the shared token.
+    const stationName = request.nextUrl.searchParams.get("stationName")?.trim().toLowerCase() || "";
+    const unauthorized = requireStationToken(request, cafeId || null, stationName || null);
     if (unauthorized) return unauthorized;
 
     if (!cafeId) {

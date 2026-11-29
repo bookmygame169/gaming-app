@@ -87,10 +87,10 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
     const cafeId = String(body?.cafeId || "");
-    const unauthorized = requireStationToken(request, cafeId || null);
+    const stationName = String(body?.stationName || "").trim().toLowerCase();
+    const unauthorized = requireStationToken(request, cafeId || null, stationName || null);
     if (unauthorized) return unauthorized;
 
-    const stationName = String(body?.stationName || "").trim().toLowerCase();
     const status = String(body?.status || "").trim().toLowerCase();
     const sessionId = body?.sessionId ? String(body.sessionId) : null;
 
