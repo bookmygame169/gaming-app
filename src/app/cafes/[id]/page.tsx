@@ -113,6 +113,8 @@ export default async function CafePage({ params }: CafePageProps) {
       description,
       hourly_price,
       google_maps_url,
+      instagram_url,
+      instagram_handle,
       cover_url,
       ps5_count,
       ps4_count,
@@ -172,6 +174,24 @@ export default async function CafePage({ params }: CafePageProps) {
     (cafe.address
       ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(cafe.address)}`
       : null);
+
+  // The café's Instagram, as set in the owner's Settings. Only an
+  // instagram.com address is linked: this is a link on a public page, and a
+  // typo or a pasted URL from elsewhere should not send customers anywhere
+  // else. The handle shown is the one saved, or else read off the address.
+  const instagram = (() => {
+    const raw = (cafe.instagram_url || "").trim();
+    if (!raw) return null;
+    try {
+      const url = new URL(raw.startsWith("http") ? raw : `https://${raw}`);
+      if (url.protocol !== "https:" || !/^(www\.)?instagram\.com$/i.test(url.hostname)) return null;
+      const fromPath = url.pathname.split("/").filter(Boolean)[0] || "";
+      const handle = (cafe.instagram_handle || fromPath).replace(/^@/, "").trim();
+      return { href: url.toString(), handle };
+    } catch {
+      return null;
+    }
+  })();
 
   const availableConsoles = CONSOLE_CONFIG.map((entry) => ({
     ...entry,
@@ -274,6 +294,17 @@ export default async function CafePage({ params }: CafePageProps) {
                 className="border border-[#f2f0ea]/20 px-[30px] py-[19px] font-mono text-[13px] font-semibold tracking-[0.18em] text-[#f2f0ea]/70 transition-colors hover:border-[#f2f0ea] hover:text-[#f2f0ea]"
               >
                 GET DIRECTIONS
+              </a>
+            )}
+            {instagram && (
+              <a
+                href={instagram.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2.5 border border-[#f2f0ea]/20 px-[30px] py-[19px] font-mono text-[13px] font-semibold tracking-[0.18em] text-[#f2f0ea]/70 transition-colors hover:border-[#ff5c2b] hover:text-[#ff5c2b]"
+              >
+                <InstagramIcon />
+                {instagram.handle ? `@${instagram.handle.toUpperCase()}` : "INSTAGRAM"}
               </a>
             )}
           </div>
@@ -422,16 +453,29 @@ export default async function CafePage({ params }: CafePageProps) {
               {cafe.address}
             </div>
           </div>
-          {mapsUrl && (
-            <a
-              href={mapsUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="border border-[#d8ff3c] px-7 py-4 font-mono text-xs font-semibold tracking-[0.2em] text-[#d8ff3c] transition-colors hover:bg-[#d8ff3c] hover:text-[#0b0b0c]"
-            >
-              OPEN IN MAPS
-            </a>
-          )}
+          <div className="flex flex-wrap gap-3">
+            {mapsUrl && (
+              <a
+                href={mapsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="border border-[#d8ff3c] px-7 py-4 font-mono text-xs font-semibold tracking-[0.2em] text-[#d8ff3c] transition-colors hover:bg-[#d8ff3c] hover:text-[#0b0b0c]"
+              >
+                OPEN IN MAPS
+              </a>
+            )}
+            {instagram && (
+              <a
+                href={instagram.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 border border-[#f2f0ea]/25 px-7 py-4 font-mono text-xs font-semibold tracking-[0.2em] text-[#f2f0ea]/80 transition-colors hover:border-[#ff5c2b] hover:text-[#ff5c2b]"
+              >
+                <InstagramIcon />
+                FOLLOW ON INSTAGRAM
+              </a>
+            )}
+          </div>
         </section>
       )}
     </main>
@@ -455,5 +499,16 @@ function NotFound({ message }: { message: string }) {
         BROWSE CAFÉS →
       </Link>
     </main>
+  );
+}
+
+/** The Instagram glyph, drawn inline so the page needs no icon library for one mark. */
+function InstagramIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+      <rect x="3" y="3" width="18" height="18" rx="5" />
+      <circle cx="12" cy="12" r="4" />
+      <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" />
+    </svg>
   );
 }
