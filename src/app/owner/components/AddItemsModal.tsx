@@ -69,11 +69,22 @@ export default function AddItemsModal({
   }, [cafeId]);
 
   // Load inventory
-  useEffect(() => {
+  // A fresh, empty form each time the modal opens (or the café changes while
+  // open). Noticed while rendering rather than in an effect, so the last
+  // cart is never drawn for a frame.
+  const [openedFor, setOpenedFor] = useState({ isOpen, cafeId });
+  if (openedFor.isOpen !== isOpen || openedFor.cafeId !== cafeId) {
+    setOpenedFor({ isOpen, cafeId });
     if (isOpen) {
-      loadInventory();
       setCart([]);
       setSearchQuery("");
+    }
+  }
+
+  useEffect(() => {
+    if (isOpen) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on open: state is set from the response; the rule cannot see past `await`
+      loadInventory();
     }
   }, [isOpen, cafeId, loadInventory]);
 

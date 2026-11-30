@@ -86,6 +86,179 @@ function getOccupiedUnits(consoleType: ConsoleId, quantity: number | null | unde
     return Math.max(1, quantity || 1);
 }
 
+// Pure: takes everything it needs as arguments. Was declared inside the
+// component below the callback that uses it.
+const buildConsoleSummaries = (cafe: CafeConsoleCounts, bookings: BookingData[], memberships: MembershipData[], stationPricing: StationPricingData[]): ConsoleSummary[] => {
+    const consoleTypes: Array<{ id: ConsoleId; key: string }> = [
+        { id: "ps5", key: "ps5_count" }, { id: "ps4", key: "ps4_count" },
+        { id: "xbox", key: "xbox_count" }, { id: "pc", key: "pc_count" },
+        { id: "pool", key: "pool_count" }, { id: "arcade", key: "arcade_count" },
+        { id: "snooker", key: "snooker_count" }, { id: "vr", key: "vr_count" },
+        { id: "steering", key: "steering_wheel_count" }, { id: "racing_sim", key: "racing_sim_count" },
+    ];
+
+    const summaries: ConsoleSummary[] = [];
+    const now = new Date();
+    const timeParts = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'Asia/Kolkata',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+    }).formatToParts(now);
+    const currentHours = Number(timeParts.find((part) => part.type === 'hour')?.value || '0');
+    const currentMins = Number(timeParts.find((part) => part.type === 'minute')?.value || '0');
+    const currentMinutes = currentHours * 60 + currentMins;
+
+    const parseTimeToMinutes = (timeStr: string): number => {
+        const [time, period] = timeStr.toLowerCase().split(" ");
+        const [hours, minutes] = time.split(":").map(Number);
+        let totalHours = hours;
+        if (period === "pm" && hours !== 12) totalHours += 12;
+        if (period === "am" && hours === 12) totalHours = 0;
+        return totalHours * 60 + minutes;
+    };
+
+    const formatEndTime = (startMinutes: number, duration: number): string => {
+        const endMinutes = startMinutes + duration;
+        const hours = Math.floor(endMinutes / 60) % 24;
+        const mins = endMinutes % 60;
+        const period = hours >= 12 ? "pm" : "am";
+        const displayHours = hours % 12 || 12;
+        return `${displayHours}:${mins.toString().padStart(2, "0")} ${period}`;
+    };
+
+    // Use all in-progress bookings from API (already filtered by status=in-progress)
+    const activeBookings = bookings.filter(b => b.start_time && b.duration && isBookingActiveNow(b));
+
+    const consoleTypeMap: Record<string, ConsoleId> = {
+        'PC': 'pc', 'PS5': 'ps5', 'PS4': 'ps4', 'Xbox': 'xbox',
+        'Pool': 'pool', 'Snooker': 'snooker', 'Arcade': 'arcade',
+        'VR': 'vr', 'Steering': 'steering', 'Racing Sim': 'racing_sim'
+    };
+
+    consoleTypes.forEach(({ id, key }) => {
+        const total = cafe[key as keyof CafeConsoleCounts] || 0;
+        if (total === 0) return;
+
+        const explicitStationBookings = new Map<string, BookingData & { quantity: number; controllerCount: number }>();
+        const fallbackBookings: Array<BookingData & { quantity: number; controllerCount: number }> = [];
+        activeBookings.forEach(b => {
+            const matchingItems = b.booking_items?.filter(item => {
+                const rawConsole = (item.console as string || '').toLowerCase();
+                const itemConsole = rawConsole === 'steering_wheel' ? 'steering' : rawConsole;
+                return itemConsole === id;
+            }) || [];
+            matchingItems.forEach(item => {
+                const controllerCount = item.quantity || 1;
+                const assignedStations = parseAssignedStations(item.title);
+
+                if (assignedStations.length > 0) {
+                    assignedStations.forEach((stationId) => {
+                        explicitStationBookings.set(stationId, { ...b, quantity: 1, controllerCount });
+                    });
+                    return;
+                }
+
+                fallbackBookings.push({
+                    ...b,
+                    quantity: getOccupiedUnits(id, item.quantity || 1),
+                    controllerCount,
+                });
+            });
+        });
+
+        const consoleMemberships = memberships.filter(m => {
+            const type = m.membership_plans?.console_type;
+            return type && consoleTypeMap[type] === id;
+        });
+
+        const statuses: ConsoleStatus[] = [];
+        let busyCount = 0;
+        let fallbackIndex = 0;
+        let fallbackRemaining = fallbackBookings[0]?.quantity || 0;
+
+        const buildBookingStatus = (
+            stationId: string,
+            consoleNumber: number,
+            booking: BookingData & { controllerCount: number }
+        ): ConsoleStatus => {
+            const startMinutes = parseTimeToMinutes(booking.start_time);
+            const endMinutes = startMinutes + booking.duration;
+            const timeRemaining = endMinutes - currentMinutes;
+            const hasStarted = currentMinutes >= startMinutes;
+
+            return {
+                id: stationId,
+                consoleNumber,
+                status: timeRemaining <= 15 ? 'ending_soon' : 'busy',
+                booking: {
+                    customerName: booking.customer_name || booking.profile?.name || 'Guest',
+                    startTime: booking.start_time,
+                    endTime: formatEndTime(startMinutes, booking.duration),
+                    timeRemaining: hasStarted ? timeRemaining : (startMinutes - currentMinutes),
+                    duration: booking.duration,
+                    controllerCount: booking.controllerCount
+                }
+            };
+        };
+
+        for (let unit = 1; unit <= total; unit++) {
+            const stationId = `${id}-${unit.toString().padStart(2, '0')}`;
+            const pricingInfo = stationPricing.find((p) => p.station_name === stationId);
+            const isInactive = pricingInfo && pricingInfo.is_active === false;
+
+            if (isInactive) {
+                statuses.push({ id: stationId, consoleNumber: unit, status: 'inactive' });
+                continue;
+            }
+
+            const membership = consoleMemberships.find(m => m.assigned_console_station === stationId);
+            if (membership) {
+                const startTime = new Date(membership.timer_start_time);
+                const elapsed = Math.floor((now.getTime() - startTime.getTime()) / 60000);
+                statuses.push({
+                    id: stationId, consoleNumber: unit, status: 'busy',
+                    booking: {
+                        customerName: (membership.customer_name || 'Member') + ' (Sub)',
+                        startTime: startTime.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }),
+                        endTime: 'Ongoing', timeRemaining: elapsed,
+                    }
+                });
+                busyCount++;
+            } else {
+                const explicitBooking = explicitStationBookings.get(stationId);
+                if (explicitBooking) {
+                    statuses.push(buildBookingStatus(stationId, unit, explicitBooking));
+                    busyCount++;
+                } else {
+                    while (fallbackIndex < fallbackBookings.length && fallbackRemaining <= 0) {
+                        fallbackIndex += 1;
+                        fallbackRemaining = fallbackBookings[fallbackIndex]?.quantity || 0;
+                    }
+
+                    const fallbackBooking =
+                        fallbackIndex < fallbackBookings.length ? fallbackBookings[fallbackIndex] : null;
+
+                    if (fallbackBooking) {
+                        statuses.push(buildBookingStatus(stationId, unit, fallbackBooking));
+                        fallbackRemaining -= 1;
+                        busyCount++;
+                    } else {
+                        statuses.push({ id: stationId, consoleNumber: unit, status: 'free' });
+                    }
+                }
+            }
+        }
+
+        summaries.push({
+            type: id, label: CONSOLE_LABELS[id] || id, icon: CONSOLE_ICONS[id] || "🎮",
+            total, free: total - busyCount, busy: busyCount, statuses
+        });
+    });
+
+    return summaries;
+};
+
 export function LiveStatus({ cafeId, isMobile = false }: LiveStatusProps) {
     const [consoleData, setConsoleData] = useState<ConsoleSummary[]>([]);
     const [loading, setLoading] = useState(true);
@@ -113,178 +286,9 @@ export function LiveStatus({ cafeId, isMobile = false }: LiveStatusProps) {
         }
     }, [cafeId]);
 
-    const buildConsoleSummaries = (cafe: CafeConsoleCounts, bookings: BookingData[], memberships: MembershipData[], stationPricing: StationPricingData[]): ConsoleSummary[] => {
-        const consoleTypes: Array<{ id: ConsoleId; key: string }> = [
-            { id: "ps5", key: "ps5_count" }, { id: "ps4", key: "ps4_count" },
-            { id: "xbox", key: "xbox_count" }, { id: "pc", key: "pc_count" },
-            { id: "pool", key: "pool_count" }, { id: "arcade", key: "arcade_count" },
-            { id: "snooker", key: "snooker_count" }, { id: "vr", key: "vr_count" },
-            { id: "steering", key: "steering_wheel_count" }, { id: "racing_sim", key: "racing_sim_count" },
-        ];
-
-        const summaries: ConsoleSummary[] = [];
-        const now = new Date();
-        const timeParts = new Intl.DateTimeFormat('en-US', {
-            timeZone: 'Asia/Kolkata',
-            hour: '2-digit',
-            minute: '2-digit',
-            hour12: false,
-        }).formatToParts(now);
-        const currentHours = Number(timeParts.find((part) => part.type === 'hour')?.value || '0');
-        const currentMins = Number(timeParts.find((part) => part.type === 'minute')?.value || '0');
-        const currentMinutes = currentHours * 60 + currentMins;
-
-        const parseTimeToMinutes = (timeStr: string): number => {
-            const [time, period] = timeStr.toLowerCase().split(" ");
-            const [hours, minutes] = time.split(":").map(Number);
-            let totalHours = hours;
-            if (period === "pm" && hours !== 12) totalHours += 12;
-            if (period === "am" && hours === 12) totalHours = 0;
-            return totalHours * 60 + minutes;
-        };
-
-        const formatEndTime = (startMinutes: number, duration: number): string => {
-            const endMinutes = startMinutes + duration;
-            const hours = Math.floor(endMinutes / 60) % 24;
-            const mins = endMinutes % 60;
-            const period = hours >= 12 ? "pm" : "am";
-            const displayHours = hours % 12 || 12;
-            return `${displayHours}:${mins.toString().padStart(2, "0")} ${period}`;
-        };
-
-        // Use all in-progress bookings from API (already filtered by status=in-progress)
-        const activeBookings = bookings.filter(b => b.start_time && b.duration && isBookingActiveNow(b));
-
-        const consoleTypeMap: Record<string, ConsoleId> = {
-            'PC': 'pc', 'PS5': 'ps5', 'PS4': 'ps4', 'Xbox': 'xbox',
-            'Pool': 'pool', 'Snooker': 'snooker', 'Arcade': 'arcade',
-            'VR': 'vr', 'Steering': 'steering', 'Racing Sim': 'racing_sim'
-        };
-
-        consoleTypes.forEach(({ id, key }) => {
-            const total = cafe[key as keyof CafeConsoleCounts] || 0;
-            if (total === 0) return;
-
-            const explicitStationBookings = new Map<string, BookingData & { quantity: number; controllerCount: number }>();
-            const fallbackBookings: Array<BookingData & { quantity: number; controllerCount: number }> = [];
-            activeBookings.forEach(b => {
-                const matchingItems = b.booking_items?.filter(item => {
-                    const rawConsole = (item.console as string || '').toLowerCase();
-                    const itemConsole = rawConsole === 'steering_wheel' ? 'steering' : rawConsole;
-                    return itemConsole === id;
-                }) || [];
-                matchingItems.forEach(item => {
-                    const controllerCount = item.quantity || 1;
-                    const assignedStations = parseAssignedStations(item.title);
-
-                    if (assignedStations.length > 0) {
-                        assignedStations.forEach((stationId) => {
-                            explicitStationBookings.set(stationId, { ...b, quantity: 1, controllerCount });
-                        });
-                        return;
-                    }
-
-                    fallbackBookings.push({
-                        ...b,
-                        quantity: getOccupiedUnits(id, item.quantity || 1),
-                        controllerCount,
-                    });
-                });
-            });
-
-            const consoleMemberships = memberships.filter(m => {
-                const type = m.membership_plans?.console_type;
-                return type && consoleTypeMap[type] === id;
-            });
-
-            const statuses: ConsoleStatus[] = [];
-            let busyCount = 0;
-            let fallbackIndex = 0;
-            let fallbackRemaining = fallbackBookings[0]?.quantity || 0;
-
-            const buildBookingStatus = (
-                stationId: string,
-                consoleNumber: number,
-                booking: BookingData & { controllerCount: number }
-            ): ConsoleStatus => {
-                const startMinutes = parseTimeToMinutes(booking.start_time);
-                const endMinutes = startMinutes + booking.duration;
-                const timeRemaining = endMinutes - currentMinutes;
-                const hasStarted = currentMinutes >= startMinutes;
-
-                return {
-                    id: stationId,
-                    consoleNumber,
-                    status: timeRemaining <= 15 ? 'ending_soon' : 'busy',
-                    booking: {
-                        customerName: booking.customer_name || booking.profile?.name || 'Guest',
-                        startTime: booking.start_time,
-                        endTime: formatEndTime(startMinutes, booking.duration),
-                        timeRemaining: hasStarted ? timeRemaining : (startMinutes - currentMinutes),
-                        duration: booking.duration,
-                        controllerCount: booking.controllerCount
-                    }
-                };
-            };
-
-            for (let unit = 1; unit <= total; unit++) {
-                const stationId = `${id}-${unit.toString().padStart(2, '0')}`;
-                const pricingInfo = stationPricing.find((p) => p.station_name === stationId);
-                const isInactive = pricingInfo && pricingInfo.is_active === false;
-
-                if (isInactive) {
-                    statuses.push({ id: stationId, consoleNumber: unit, status: 'inactive' });
-                    continue;
-                }
-
-                const membership = consoleMemberships.find(m => m.assigned_console_station === stationId);
-                if (membership) {
-                    const startTime = new Date(membership.timer_start_time);
-                    const elapsed = Math.floor((now.getTime() - startTime.getTime()) / 60000);
-                    statuses.push({
-                        id: stationId, consoleNumber: unit, status: 'busy',
-                        booking: {
-                            customerName: (membership.customer_name || 'Member') + ' (Sub)',
-                            startTime: startTime.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }),
-                            endTime: 'Ongoing', timeRemaining: elapsed,
-                        }
-                    });
-                    busyCount++;
-                } else {
-                    const explicitBooking = explicitStationBookings.get(stationId);
-                    if (explicitBooking) {
-                        statuses.push(buildBookingStatus(stationId, unit, explicitBooking));
-                        busyCount++;
-                    } else {
-                        while (fallbackIndex < fallbackBookings.length && fallbackRemaining <= 0) {
-                            fallbackIndex += 1;
-                            fallbackRemaining = fallbackBookings[fallbackIndex]?.quantity || 0;
-                        }
-
-                        const fallbackBooking =
-                            fallbackIndex < fallbackBookings.length ? fallbackBookings[fallbackIndex] : null;
-
-                        if (fallbackBooking) {
-                            statuses.push(buildBookingStatus(stationId, unit, fallbackBooking));
-                            fallbackRemaining -= 1;
-                            busyCount++;
-                        } else {
-                            statuses.push({ id: stationId, consoleNumber: unit, status: 'free' });
-                        }
-                    }
-                }
-            }
-
-            summaries.push({
-                type: id, label: CONSOLE_LABELS[id] || id, icon: CONSOLE_ICONS[id] || "🎮",
-                total, free: total - busyCount, busy: busyCount, statuses
-            });
-        });
-
-        return summaries;
-    };
 
     useEffect(() => {
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on open: state is set from the response; the rule cannot see past `await`
         loadConsoleStatus();
         const interval = setInterval(loadConsoleStatus, 5000);
         return () => clearInterval(interval);

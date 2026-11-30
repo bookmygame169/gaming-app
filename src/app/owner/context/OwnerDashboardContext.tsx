@@ -168,10 +168,14 @@ function useOwnerDashboardValue({ activeTab }: { activeTab: OwnerRouteTab }) {
   // Refetched whenever the tab changes: the mutations that move these numbers
   // happen inside the feature tabs, so coming back from one is exactly when the
   // count is stale.
+  // Bumped while rendering when the tab changes, rather than in an effect.
+  // The effect also bumped it once on first load, fetching the summary twice.
   const [summaryTick, setSummaryTick] = useState(0);
-  useEffect(() => {
+  const [summaryTab, setSummaryTab] = useState(activeTab);
+  if (summaryTab !== activeTab) {
+    setSummaryTab(activeTab);
     setSummaryTick((tick) => tick + 1);
-  }, [activeTab]);
+  }
   const ownerSummary = useOwnerSummary(currentCafeId || undefined, summaryTick);
 
   const hideDeletedBookingLocally = useStableHandler((bookingId: string) => {
@@ -362,8 +366,13 @@ function useOwnerDashboardValue({ activeTab }: { activeTab: OwnerRouteTab }) {
 
 
 
-  // Initialize pricing form when station is selected
-  useEffect(() => {
+  // Fill the pricing form when a station is opened for editing (or its saved
+  // prices reload). Noticed while rendering, React's "adjust state when a
+  // value changes" pattern, so the form never shows the last station's
+  // numbers for a frame.
+  const [pricingFormFor, setPricingFormFor] = useState({ editingStation, stationPricing });
+  if (pricingFormFor.editingStation !== editingStation || pricingFormFor.stationPricing !== stationPricing) {
+    setPricingFormFor({ editingStation, stationPricing });
     if (editingStation) {
       const savedPricing = stationPricing[editingStation.name];
       const isGamingConsole = ['PS5', 'PS4', 'Xbox'].includes(editingStation.type);
@@ -406,7 +415,7 @@ function useOwnerDashboardValue({ activeTab }: { activeTab: OwnerRouteTab }) {
         setFullHour(String(savedPricing?.hourly_rate || stationDefaults.full));
       }
     }
-  }, [editingStation, stationPricing]);
+  }
 
   // Redirect legacy ?tab= query bookmarks to route paths
   useEffect(() => {
@@ -428,8 +437,13 @@ function useOwnerDashboardValue({ activeTab }: { activeTab: OwnerRouteTab }) {
     }
   }, [activeTab]);
 
-  // Initialize poweredOffStations from stationPricing
-  useEffect(() => {
+  // Which stations are switched off, refreshed from saved pricing whenever it
+  // reloads. Kept in state because power toggles update it optimistically
+  // before the save lands. Refreshed while rendering instead of in an effect.
+  // Starts as null so the first render computes it too, as the effect did.
+  const [poweredOffSource, setPoweredOffSource] = useState<typeof stationPricing | null>(null);
+  if (poweredOffSource !== stationPricing) {
+    setPoweredOffSource(stationPricing);
     const offStations = new Set<string>();
     Object.values(stationPricing).forEach((pricing: any) => {
       if (pricing.is_active === false) {
@@ -437,7 +451,7 @@ function useOwnerDashboardValue({ activeTab }: { activeTab: OwnerRouteTab }) {
       }
     });
     setPoweredOffStations(offStations);
-  }, [stationPricing]);
+  }
 
   // Save membership sub-tab to localStorage when it changes
 
@@ -476,8 +490,12 @@ function useOwnerDashboardValue({ activeTab }: { activeTab: OwnerRouteTab }) {
 
 
 
-  // Populate editedCafe when cafes data loads
-  useEffect(() => {
+  // Fill the café settings form when the café (or its data) changes. Noticed
+  // while rendering instead of in an effect. Starts undefined so the first
+  // render fills it too, as the effect did.
+  const [editedCafeFor, setEditedCafeFor] = useState<typeof currentCafe | undefined>(undefined);
+  if (editedCafeFor !== currentCafe) {
+    setEditedCafeFor(currentCafe);
     if (currentCafe) {
       const cafe = currentCafe;
       // Parse opening_hours if it exists (format: "Mon-Sun: 10:00 AM - 11:00 PM")
@@ -509,18 +527,17 @@ function useOwnerDashboardValue({ activeTab }: { activeTab: OwnerRouteTab }) {
         accessories_details: cafe.accessories_details || '',
       });
     }
-  }, [currentCafe]);
+  }
 
-  // Initialize selected café when cafes load
-  useEffect(() => {
-    if (cafes.length === 0) return;
-    if (!selectedCafeId || !cafes.some(cafe => cafe.id === selectedCafeId)) {
-      if (selectedCafeId) {
-        console.warn('[selectedCafe] Saved cafeId not found in loaded cafes — falling back to first cafe:', cafes[0]?.id);
-      }
-      setSelectedCafeId(cafes[0].id);
+  // Pick a café once they load, or fall back if the saved one is gone. Done
+  // while rendering: it settles in one pass, since after it runs the
+  // selection is valid and the condition is false.
+  if (cafes.length > 0 && (!selectedCafeId || !cafes.some(cafe => cafe.id === selectedCafeId))) {
+    if (selectedCafeId) {
+      console.warn('[selectedCafe] Saved cafeId not found in loaded cafes — falling back to first cafe:', cafes[0]?.id);
     }
-  }, [cafes, selectedCafeId]);
+    setSelectedCafeId(cafes[0].id);
+  }
 
   // Fetch gallery images when cafes data loads
   useEffect(() => {
@@ -606,8 +623,16 @@ function useOwnerDashboardValue({ activeTab }: { activeTab: OwnerRouteTab }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editingBooking]);
 
-  // Auto-calculate editAmount when inputs change
-  useEffect(() => {
+  // Recalculate the amount when the edited items change, unless the owner
+  // typed one. Same triggers as the effect it replaces, but noticed while
+  // rendering so the old amount is never drawn beside the new items.
+  const amountInputs = { editItems, editDuration, editingBooking, editingBookingItemId, editAmountManuallyEdited, getBillingPrice };
+  const [amountInputsSeen, setAmountInputsSeen] = useState<typeof amountInputs | null>(null);
+  if (
+    !amountInputsSeen ||
+    (Object.keys(amountInputs) as (keyof typeof amountInputs)[]).some((key) => amountInputsSeen[key] !== amountInputs[key])
+  ) {
+    setAmountInputsSeen(amountInputs);
     if (editingBooking && !editAmountManuallyEdited) {
       const totalConsolesPrice = editingBookingItemId
         ? (() => {
@@ -630,7 +655,7 @@ function useOwnerDashboardValue({ activeTab }: { activeTab: OwnerRouteTab }) {
         setEditAmount(totalConsolesPrice.toString());
       }
     }
-  }, [editItems, editDuration, editingBooking, editingBookingItemId, editAmountManuallyEdited, getBillingPrice]);
+  }
 
   const handleOrdersUpdated = useStableHandler(({
     bookingId,
@@ -2068,22 +2093,6 @@ function useOwnerDashboardValue({ activeTab }: { activeTab: OwnerRouteTab }) {
     }
   });
 
-  // Handle toggle station power — shows confirmation before powering off
-  const handleTogglePower = useStableHandler((stationName: string) => {
-    const isCurrentlyOff = poweredOffStations.has(stationName);
-    if (isCurrentlyOff) {
-      // Powering back on — no confirmation needed
-      void executePowerToggle(stationName, true);
-      return;
-    }
-    const hasActiveSession = bookings.some(
-      b => b.status === 'in-progress' && b.booking_items?.some(
-        (bi: any) => getAssignedStationsFromItemTitle(bi.title).includes(stationName.toLowerCase())
-      )
-    );
-    setPendingPowerToggle({ name: stationName, hasActiveSession });
-  });
-
   const executePowerToggle = useStableHandler(async (stationName: string, isCurrentlyOff: boolean) => {
     // Optimistic update
     setPoweredOffStations(prev => {
@@ -2134,6 +2143,22 @@ function useOwnerDashboardValue({ activeTab }: { activeTab: OwnerRouteTab }) {
       });
       toast.error('Failed to update station power status. Please try again.');
     }
+  });
+
+  // Handle toggle station power — shows confirmation before powering off
+  const handleTogglePower = useStableHandler((stationName: string) => {
+    const isCurrentlyOff = poweredOffStations.has(stationName);
+    if (isCurrentlyOff) {
+      // Powering back on — no confirmation needed
+      void executePowerToggle(stationName, true);
+      return;
+    }
+    const hasActiveSession = bookings.some(
+      b => b.status === 'in-progress' && b.booking_items?.some(
+        (bi: any) => getAssignedStationsFromItemTitle(bi.title).includes(stationName.toLowerCase())
+      )
+    );
+    setPendingPowerToggle({ name: stationName, hasActiveSession });
   });
 
   const handleToggleMaintenance = (stationName: string) => {

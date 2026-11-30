@@ -78,7 +78,15 @@ export function OwnerWallet({ cafeId }: OwnerWalletProps) {
     const [reference, setReference] = useState('');
     const [mode, setMode] = useState<'topup' | 'spend'>('topup');
     const [saving, setSaving] = useState(false);
-    const [lookedUpBalance, setLookedUpBalance] = useState<number | null>(null);
+    // Stored with the number and café it is for, and shown only while they
+    // still match. Before, switching from one customer's number to another
+    // kept showing the first balance until the second lookup came back.
+    const [balanceLookup, setBalanceLookup] = useState<{ phone: string; cafeId: string; balance: number } | null>(null);
+    const lookupDigits = phone.replace(/\D/g, '');
+    const lookedUpBalance =
+        balanceLookup && cafeId && balanceLookup.cafeId === cafeId && balanceLookup.phone === lookupDigits
+            ? balanceLookup.balance
+            : null;
 
     const load = useCallback(async () => {
         if (!cafeId) return;
@@ -102,6 +110,7 @@ export function OwnerWallet({ cafeId }: OwnerWalletProps) {
     }, [cafeId]);
 
     useEffect(() => {
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on open: state is set from the response; the rule cannot see past `await`
         load();
     }, [load]);
 
@@ -109,10 +118,7 @@ export function OwnerWallet({ cafeId }: OwnerWalletProps) {
     // deducting blind.
     useEffect(() => {
         const digits = phone.replace(/\D/g, '');
-        if (!cafeId || digits.length < 10) {
-            setLookedUpBalance(null);
-            return;
-        }
+        if (!cafeId || digits.length < 10) return;
 
         let cancelled = false;
         const timer = setTimeout(async () => {
@@ -123,7 +129,7 @@ export function OwnerWallet({ cafeId }: OwnerWalletProps) {
                 );
                 if (!res.ok) return;
                 const data = await res.json();
-                if (!cancelled) setLookedUpBalance(Number(data.balance) || 0);
+                if (!cancelled) setBalanceLookup({ phone: digits, cafeId, balance: Number(data.balance) || 0 });
             } catch {
                 // A lookup problem must not stop the counter taking money.
             }

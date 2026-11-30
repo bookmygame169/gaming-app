@@ -1,10 +1,10 @@
 'use client';
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
+import { GrowthIndicator } from './GrowthIndicator';
 import { Card, Button, Select } from './ui';
 import {
   TrendingUp,
-  TrendingDown,
   Download,
   Package,
   DollarSign,
@@ -194,6 +194,7 @@ export default function InventoryAnalytics({ cafeId }: InventoryAnalyticsProps) 
   }, [cafeId, dateRange, getDateRange]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on open: state is set from the response; the rule cannot see past `await`
     fetchAnalyticsData();
   }, [fetchAnalyticsData]);
 
@@ -397,16 +398,6 @@ export default function InventoryAnalytics({ cafeId }: InventoryAnalyticsProps) 
   };
 
   // Growth indicator component
-  const GrowthIndicator = ({ value, suffix = '%' }: { value: number; suffix?: string }) => {
-    if (value === 0) return <span className="text-[#f2f0ea]/40 text-xs">No change</span>;
-    const isPositive = value > 0;
-    return (
-      <span className={`flex items-center gap-1 text-xs font-medium ${isPositive ? 'text-[#d8ff3c]' : 'text-[#ff5c2b]'}`}>
-        {isPositive ? <TrendingUp size={14} /> : <TrendingDown size={14} />}
-        {isPositive ? '+' : ''}{value.toFixed(1)}{suffix}
-      </span>
-    );
-  };
 
   const applyCustomRange = () => {
     if (customStart) {

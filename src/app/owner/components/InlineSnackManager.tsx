@@ -36,8 +36,14 @@ export default function InlineSnackManager({ bookingId, cafeId, existingOrders, 
   const [addedAnim, setAddedAnim]       = useState(false);
   const [showAddItems, setShowAddItems] = useState(false);
 
-  // Keep local orders in sync when parent updates
-  useEffect(() => { setOrders(existingOrders); }, [existingOrders]);
+  // Keep local orders in sync when the parent hands over a new list. Done
+  // while rendering (React's "adjust state when a prop changes" pattern)
+  // rather than in an effect, so the old list is never drawn first.
+  const [ordersSource, setOrdersSource] = useState(existingOrders);
+  if (ordersSource !== existingOrders) {
+    setOrdersSource(existingOrders);
+    setOrders(existingOrders);
+  }
 
   const loadInventory = useCallback(async () => {
     setLoading(true);
@@ -50,6 +56,7 @@ export default function InlineSnackManager({ bookingId, cafeId, existingOrders, 
     }
   }, [cafeId]);
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on open: state is set from the response; the rule cannot see past `await`
   useEffect(() => { if (showAddItems) loadInventory(); }, [showAddItems, loadInventory]);
 
   // ---- Cart helpers ----

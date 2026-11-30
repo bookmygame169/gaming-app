@@ -137,7 +137,8 @@ export function useOwnerData(canFetch: boolean, canAutoRefresh: boolean, activeT
 
         if (res.status === 401) {
           if (!cancelled && typeof window !== 'undefined') {
-            window.location.href = '/owner/login';
+            // Session expired: full reload to the login page, not back-able.
+            window.location.replace('/owner/login');
           }
           return;
         }

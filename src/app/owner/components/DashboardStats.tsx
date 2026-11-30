@@ -73,6 +73,7 @@ export function DashboardStats({ bookings, subscriptions, activeTimers, loadingD
   const [period] = useState<'today' | 'week'>('today');
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reads browser storage, which only exists after hydration; reading it during render would mismatch the server HTML
     try { setShowRevenue(localStorage.getItem(REVENUE_VISIBILITY_KEY) === 'true'); } catch { setShowRevenue(false); }
     finally { setLoadedPreference(true); }
   }, []);

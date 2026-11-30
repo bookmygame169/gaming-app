@@ -180,7 +180,7 @@ export default function BookingDetailsPage() {
     } catch {
       return data.booking_date;
     }
-  }, [data?.booking_date]);
+  }, [data]);
 
   const totalTickets = useMemo(() => {
     if (!data) return 0;
@@ -208,7 +208,7 @@ export default function BookingDetailsPage() {
     if (data.source === "walk_in" || data.source === "walk-in") return "Walk-in";
     if (data.source === "advance") return "Advance";
     return "Online";
-  }, [data?.source]);
+  }, [data]);
 
   const isWalkIn = useMemo(() => {
     return data?.source === "walk_in" || data?.source === "walk-in";

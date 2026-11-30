@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
+import { GrowthIndicator } from './GrowthIndicator';
 import { Card, Button } from './ui';
 import { Chips, GhostButton, Kpis, SectionBar, WhatToFix, type Insight } from './consoleUi';
 import { CONSOLE_LABELS } from '@/lib/constants';
@@ -20,8 +21,6 @@ import {
     ItemSalesData,
 } from '@/types/inventory';
 import {
-    TrendingUp,
-    TrendingDown,
     Download,
     ArrowUpRight,
     CreditCard,
@@ -538,6 +537,7 @@ export function Reports({ cafeId, cafeName, isMobile, openingHours }: ReportsPro
     // exactly the same changes.
     useEffect(() => {
         if (!cafeId) return;
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on open: state is set from the response; the rule cannot see past `await`
         fetchReportsData();
         fetchCafeHours();
         fetchPeakHoursData();
@@ -854,17 +854,6 @@ export function Reports({ cafeId, cafeName, isMobile, openingHours }: ReportsPro
     };
 
     // Growth indicator component
-    const GrowthIndicator = ({ value, suffix = '%' }: { value: number | null; suffix?: string }) => {
-        if (value === null) return <span className="text-[#f2f0ea]/40 text-xs">No prev. data</span>;
-        if (value === 0) return <span className="text-[#f2f0ea]/40 text-xs">No change</span>;
-        const isPositive = value > 0;
-        return (
-            <span className={`flex items-center gap-1 text-xs font-medium ${isPositive ? 'text-[#d8ff3c]' : 'text-[#ff5c2b]'}`}>
-                {isPositive ? <TrendingUp size={14} /> : <TrendingDown size={14} />}
-                {isPositive ? '+' : ''}{value.toFixed(1)}{suffix}
-            </span>
-        );
-    };
 
     // Apply custom date range
     const applyCustomRange = () => {

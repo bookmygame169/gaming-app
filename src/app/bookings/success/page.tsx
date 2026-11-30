@@ -75,6 +75,19 @@ const consoleIcons: Record<string, React.ReactNode> = {
   steering_wheel: <Car className="w-6 h-6" />,
 };
 
+// Rolled once, when the page loads. Rolling them during render made every
+// piece jump to a new spot whenever the page re-rendered mid-fall.
+const CONFETTI_COLORS = [colors.red, colors.cyan, colors.green, colors.orange, colors.purple];
+const CONFETTI_PIECES = Array.from({ length: 50 }, () => ({
+  left: Math.random() * 100,
+  width: Math.random() * 10 + 5,
+  height: Math.random() * 10 + 5,
+  color: CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)],
+  round: Math.random() > 0.5,
+  duration: Math.random() * 3 + 2,
+  delay: Math.random() * 2,
+}));
+
 function BookingSuccessContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -884,25 +897,19 @@ function BookingSuccessContent() {
         {/* Confetti */}
         {showConfetti && isConfirmed && (
           <div className="confetti-container">
-            {[...Array(50)].map((_, i) => (
+            {CONFETTI_PIECES.map((piece, i) => (
               <div
                 key={i}
                 style={{
                   position: "absolute",
                   top: "-10px",
-                  left: `${Math.random() * 100}%`,
-                  width: `${Math.random() * 10 + 5}px`,
-                  height: `${Math.random() * 10 + 5}px`,
-                  background: [
-                    colors.red,
-                    colors.cyan,
-                    colors.green,
-                    colors.orange,
-                    colors.purple,
-                  ][Math.floor(Math.random() * 5)],
-                  borderRadius: Math.random() > 0.5 ? "50%" : "2px",
-                  animation: `confetti-fall ${Math.random() * 3 + 2}s linear forwards`,
-                  animationDelay: `${Math.random() * 2}s`,
+                  left: `${piece.left}%`,
+                  width: `${piece.width}px`,
+                  height: `${piece.height}px`,
+                  background: piece.color,
+                  borderRadius: piece.round ? "50%" : "2px",
+                  animation: `confetti-fall ${piece.duration}s linear forwards`,
+                  animationDelay: `${piece.delay}s`,
                   opacity: 0.8,
                 }}
               />

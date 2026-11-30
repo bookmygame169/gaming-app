@@ -98,6 +98,9 @@ export function Memberships({
     // Subscribed here rather than passed down, so the once-a-second tick
     // re-renders this list alone instead of every tab above it.
     const clock = useOwnerClock();
+    // From the ticking clock rather than Date.now(), so "days left" stays
+    // current and drawing the list has no hidden dependency on the time.
+    const nowMs = clock.currentTime.getTime();
     const timerElapsed = timerElapsedProp ?? clock.timerElapsed;
     const [subTab, setSubTab] = useState<'subscriptions' | 'plans'>('subscriptions');
 
@@ -186,17 +189,24 @@ export function Memberships({
     // against a number nobody has registered goes nowhere - and nothing used to
     // say so. This is the only moment it can still be fixed: the customer is at
     // the counter and can be asked to install the app.
-    const [accountState, setAccountState] = useState<'idle' | 'checking' | 'yes' | 'no'>('idle');
+    // The answer is stored with the number it was for, and the state shown is
+    // worked out from that: idle under ten digits, checking until this
+    // number's answer arrives. Setting idle/checking inside the effect drew
+    // an extra frame on every keystroke.
+    const [accountCheck, setAccountCheck] = useState<{ phone: string; result: 'yes' | 'no' | 'idle' } | null>(null);
+    const accountDigits = subCustomerPhone.replace(/\D/g, '');
+    const accountState: 'idle' | 'checking' | 'yes' | 'no' =
+        accountDigits.length < 10
+            ? 'idle'
+            : accountCheck?.phone === accountDigits
+                ? accountCheck.result
+                : 'checking';
 
     useEffect(() => {
         const digits = subCustomerPhone.replace(/\D/g, '');
-        if (digits.length < 10) {
-            setAccountState('idle');
-            return;
-        }
+        if (digits.length < 10) return;
 
         let cancelled = false;
-        setAccountState('checking');
 
         // Debounced: this fires on every keystroke once ten digits are in, and
         // the owner is often still typing a longer number.
@@ -206,10 +216,10 @@ export function Memberships({
                     credentials: 'include',
                 });
                 const data = await res.json().catch(() => ({}));
-                if (!cancelled) setAccountState(data?.hasAccount ? 'yes' : 'no');
+                if (!cancelled) setAccountCheck({ phone: digits, result: data?.hasAccount ? 'yes' : 'no' });
             } catch {
                 // Silent: this sits beside a sale and must never block one.
-                if (!cancelled) setAccountState('idle');
+                if (!cancelled) setAccountCheck({ phone: digits, result: 'idle' });
             }
         }, 400);
 
@@ -301,7 +311,7 @@ export function Memberships({
     const expiringSoon = cafeSubscriptions
         .filter((sub) => {
             if (!sub.expiry_date || sub.status !== 'active') return false;
-            const days = Math.ceil((new Date(sub.expiry_date).getTime() - Date.now()) / 86400000);
+            const days = Math.ceil((new Date(sub.expiry_date).getTime() - nowMs) / 86400000);
             return days >= 0 && days <= 7;
         })
         .sort((a, b) => new Date(a.expiry_date || 0).getTime() - new Date(b.expiry_date || 0).getTime());
@@ -352,7 +362,7 @@ export function Memberships({
         return out;
     })();
 
-    const filteredSubscriptions = useMemo(() => {
+    const filteredSubscriptions = (() => {
         return cafeSubscriptions.filter(sub => {
             const matchesSearch = !search ||
                 sub.customer_name?.toLowerCase().includes(search.toLowerCase()) ||
@@ -362,7 +372,7 @@ export function Memberships({
 
             return matchesSearch && matchesStatus && matchesPlan;
         });
-    }, [cafeSubscriptions, search, statusFilter, planFilter]);
+    })();
 
     // Handlers
     const handleSavePlan = async () => {
@@ -573,7 +583,7 @@ export function Memberships({
                         const unlimited = active.filter((s) => s.is_unlimited);
                         const expiringSoon = active.filter((s) => {
                             if (!s.expiry_date) return false;
-                            const days = Math.ceil((new Date(s.expiry_date).getTime() - Date.now()) / 86400000);
+                            const days = Math.ceil((new Date(s.expiry_date).getTime() - nowMs) / 86400000);
                             return days >= 0 && days <= 7;
                         });
                         const hoursLeft = active
@@ -606,7 +616,7 @@ export function Memberships({
                                 RENEW WINDOW · {expiringSoon.length}
                             </span>
                             {expiringSoon.slice(0, 4).map((sub) => {
-                                const days = Math.ceil((new Date(sub.expiry_date || 0).getTime() - Date.now()) / 86400000);
+                                const days = Math.ceil((new Date(sub.expiry_date || 0).getTime() - nowMs) / 86400000);
                                 const phone = sub.customer_phone || '';
                                 const message = `Hi ${sub.customer_name || 'there'}, your ${sub.membership_plans?.name || 'pass'} at PlayTime ${days <= 0 ? 'expires today' : `expires in ${days} day${days === 1 ? '' : 's'}`} — want to renew it?`;
                                 return (
@@ -681,7 +691,7 @@ export function Memberships({
                                 const isDayPass = sub.membership_plans?.plan_type === 'day_pass';
                                 const isLowHours = sub.status === 'active' && !isUnlimited && currentRem < 1 && !isDayPass;
                                 const daysToExpiry = sub.expiry_date
-                                    ? Math.ceil((new Date(sub.expiry_date).getTime() - Date.now()) / 86400000)
+                                    ? Math.ceil((new Date(sub.expiry_date).getTime() - nowMs) / 86400000)
                                     : null;
                                 const isExpiringSoon =
                                     sub.status === 'active' && daysToExpiry !== null && daysToExpiry >= 0 && daysToExpiry <= 7;

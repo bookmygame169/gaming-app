@@ -69,10 +69,15 @@ export function OwnerPayments({ cafeId, upiId, upiDisplayName, cafeName }: Owner
     const [savingUpi, setSavingUpi] = useState(false);
     const [filter, setFilter] = useState('waiting');
 
-    useEffect(() => {
+    // Refill the form when the saved values change (after a save, or a café
+    // switch). Done while rendering, React's "adjust state when a prop
+    // changes" pattern, so the old values are never drawn first.
+    const [savedSource, setSavedSource] = useState({ upiId, upiDisplayName });
+    if (savedSource.upiId !== upiId || savedSource.upiDisplayName !== upiDisplayName) {
+        setSavedSource({ upiId, upiDisplayName });
         setUpi(upiId || '');
         setPayeeName(upiDisplayName || '');
-    }, [upiId, upiDisplayName]);
+    }
 
     const load = useCallback(async () => {
         if (!cafeId) return;
@@ -95,6 +100,7 @@ export function OwnerPayments({ cafeId, upiId, upiDisplayName, cafeName }: Owner
     }, [cafeId]);
 
     useEffect(() => {
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on open: state is set from the response; the rule cannot see past `await`
         load();
     }, [load]);
 

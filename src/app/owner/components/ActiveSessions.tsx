@@ -2,7 +2,7 @@
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { parseTimeToMinutes } from "@/lib/timeUtils";
 import { ConsoleId, CONSOLE_LABELS } from '@/lib/constants';
 import { getBookingItemDurationMinutes, isBookingActiveNow, isBookingItemActiveNow } from '@/lib/bookingFilters';
@@ -120,9 +120,11 @@ export function ActiveSessions({
         }));
     });
 
-    // Compute sort keys once per minute (not every second) so cards don't shuffle every tick
+    // Sort keys use the minute, not the second, so cards don't shuffle every
+    // tick. (This was wrapped in useMemo, but flattenedBookings is rebuilt each
+    // second, so the memo never hit; sorting a few cards is cheap.)
     const sortMinute = currentTime.getHours() * 60 + currentTime.getMinutes();
-    const sortedActiveBookings = useMemo(() => {
+    const sortedActiveBookings = (() => {
         return [...flattenedBookings].sort((a, b) => {
             const getTimeRemaining = (booking: typeof a) => {
                 if (!booking.start_time) return 999;
@@ -135,7 +137,7 @@ export function ActiveSessions({
             };
             return getTimeRemaining(a) - getTimeRemaining(b);
         });
-    }, [flattenedBookings, sortMinute]);
+    })();
 
     const getConsoleLabel = (consoleName: string) => {
         const key = consoleName?.toLowerCase() as ConsoleId;

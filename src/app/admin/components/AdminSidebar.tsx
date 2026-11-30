@@ -1,5 +1,6 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import {
   LayoutDashboard,
   Store,
@@ -55,6 +56,7 @@ export function AdminSidebar({
   onClose,
   onLogout,
 }: AdminSidebarProps) {
+  const router = useRouter();
   return (
     <>
       {/* Mobile Overlay */}
@@ -139,7 +141,7 @@ export function AdminSidebar({
         {/* Footer */}
         <div className="p-4 border-t border-white/[0.07] space-y-2">
           <button
-            onClick={() => (window.location.href = '/dashboard')}
+            onClick={() => router.push('/dashboard')}
             className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-slate-400 hover:text-white hover:bg-white/[0.05] transition-colors"
           >
             <Users size={20} />

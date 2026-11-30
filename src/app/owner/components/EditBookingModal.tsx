@@ -244,7 +244,14 @@ export function EditBookingModal({
   };
 
   const [localOrders, setLocalOrders] = useState<BookingOrder[]>((booking.booking_orders as unknown as BookingOrder[]) || []);
-  useEffect(() => { setLocalOrders((booking.booking_orders as unknown as BookingOrder[]) || []); }, [booking.booking_orders]);
+  // Reset the local copy when the parent hands over a different list. Done
+  // while rendering (React's "adjust state when a prop changes" pattern), so
+  // there is no extra frame showing the old orders.
+  const [ordersSource, setOrdersSource] = useState(booking.booking_orders);
+  if (ordersSource !== booking.booking_orders) {
+    setOrdersSource(booking.booking_orders);
+    setLocalOrders((booking.booking_orders as unknown as BookingOrder[]) || []);
+  }
 
   function handleOrdersUpdated({ orders }: { amountDelta: number; bookingId: string; orders: BookingOrder[]; updatedAt: string | null }) {
     setLocalOrders(orders);

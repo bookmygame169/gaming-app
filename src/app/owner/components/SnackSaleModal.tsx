@@ -54,9 +54,13 @@ export default function SnackSaleModal({ isOpen, onClose, cafeId, onSaleComplete
     }
   }, [cafeId]);
 
-  useEffect(() => {
+  // A fresh sale each time the modal opens (or the café changes while open).
+  // Noticed while rendering rather than in an effect, so the previous sale is
+  // never drawn for a frame.
+  const [openedFor, setOpenedFor] = useState({ isOpen, cafeId });
+  if (openedFor.isOpen !== isOpen || openedFor.cafeId !== cafeId) {
+    setOpenedFor({ isOpen, cafeId });
     if (isOpen) {
-      loadInventory();
       setCart([]);
       setSearchQuery("");
       setCustomerName("");
@@ -66,6 +70,13 @@ export default function SnackSaleModal({ isOpen, onClose, cafeId, onSaleComplete
       setPaymentMode("cash");
       setDone(false);
       setIsOwnerUse(false);
+    }
+  }
+
+  useEffect(() => {
+    if (isOpen) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on open: state is set from the response; the rule cannot see past `await`
+      loadInventory();
     }
   }, [isOpen, loadInventory]);
 

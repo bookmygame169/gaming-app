@@ -164,11 +164,15 @@ export default function BookCafePage() {
   const [error, setError] = useState<string | null>(null);
 
   const [step, setStep] = useState<1 | 2>(1);
-  const days = useMemo(buildDays, []);
+  // Built once when the page opens. useState's initializer is guaranteed to
+  // run once; useMemo is only a hint React may drop.
+  const [days] = useState(buildDays);
   const [selectedDate, setSelectedDate] = useState(days[0]?.key ?? "");
   const [selectedTime, setSelectedTime] = useState("");
   const [duration, setDuration] = useState<30 | 60 | 90>(60);
-  const [selectedConsole, setSelectedConsole] = useState<ConsoleId>("ps5");
+  // What the customer clicked. The console shown is derived from it below,
+  // falling back to one the café actually has.
+  const [pickedConsole, setSelectedConsole] = useState<ConsoleId>("ps5");
   const [quantities, setQuantities] = useState<Partial<Record<ConsoleId, number>>>({});
   // Games priced above their console (GTA 6 on PS5), and which one - if any -
   // the customer picked for each kind of machine.
@@ -301,12 +305,12 @@ export default function BookCafePage() {
     [availableConsoles]
   );
 
-  // Keeps the highlighted console on one the café actually has.
-  useEffect(() => {
-    if (availableConsoles.length > 0 && !availableConsoles.includes(selectedConsole)) {
-      setSelectedConsole(availableConsoles[0]);
-    }
-  }, [availableConsoles, selectedConsole]);
+  // Keeps the highlighted console on one the café actually has. Derived, not
+  // corrected in an effect, so there is never a frame showing the wrong one.
+  const selectedConsole: ConsoleId =
+    availableConsoles.length > 0 && !availableConsoles.includes(pickedConsole)
+      ? availableConsoles[0]
+      : pickedConsole;
 
   // --------------------------------------------------------- live availability
 
@@ -326,6 +330,7 @@ export default function BookCafePage() {
   }, [cafe, selectedDate, selectedTime, duration, availableConsoles, consoleLimits]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on open: state is set from the response; the rule cannot see past `await`
     loadAvailability();
   }, [loadAvailability]);
 
@@ -359,10 +364,12 @@ export default function BookCafePage() {
   );
 
   // Changing duration reprices everything, so stale selections are cleared
-  // rather than silently carrying the old price forward.
-  useEffect(() => {
+  // rather than silently carrying the old price forward. Done in the click
+  // handler, where the change happens, instead of an effect reacting to it.
+  const changeDuration = (next: 30 | 60 | 90) => {
+    setDuration(next);
     setQuantities({});
-  }, [duration]);
+  };
 
   const adjustQuantity = (consoleId: ConsoleId, delta: number) => {
     setQuantities((prev) => {
@@ -474,7 +481,7 @@ export default function BookCafePage() {
 
         {step === 2 && (
           <>
-            <DurationSelector selectedDuration={duration} onSelect={setDuration} />
+            <DurationSelector selectedDuration={duration} onSelect={changeDuration} />
 
             <ConsoleGrid
               consoles={consoleCards}

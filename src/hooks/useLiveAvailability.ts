@@ -79,6 +79,7 @@ export function useLiveAvailability(options: {
 
   // Initial fetch and refresh when dependencies change
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on open: state is set from the response; the rule cannot see past `await`
     refresh();
   }, [refresh]);
 

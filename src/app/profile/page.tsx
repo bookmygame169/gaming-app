@@ -127,12 +127,18 @@ function ProfilePageContent() {
     if (user) loadProfile();
   }, [user]);
 
-  useEffect(() => {
-    if (isPhoneRequired && !profileLoading && !loading) {
+  // Sent here to add a phone: open the form with a prompt once the profile has
+  // loaded. Noticed while rendering when it becomes ready, rather than in an
+  // effect, so the closed form is never drawn first.
+  const phonePromptReady = isPhoneRequired && !profileLoading && !loading;
+  const [phonePromptShown, setPhonePromptShown] = useState(false);
+  if (phonePromptReady !== phonePromptShown) {
+    setPhonePromptShown(phonePromptReady);
+    if (phonePromptReady) {
       setIsEditing(true);
       setSaveError("Please enter your phone number to continue.");
     }
-  }, [isPhoneRequired, profileLoading, loading]);
+  }
 
   const displayName = useMemo(() => {
     if (firstName || lastName) return `${firstName} ${lastName}`.trim();

@@ -68,7 +68,11 @@ export function usePlayRequests(cafeId: string | null | undefined, onApproved?: 
 
     const inFlight = useRef(false);
     const approvedRef = useRef(onApproved);
-    approvedRef.current = onApproved;
+    // Kept current after each render, not during it: writing a ref while
+    // rendering is unsafe if React renders and then discards the result.
+    useEffect(() => {
+        approvedRef.current = onApproved;
+    });
 
     const load = useCallback(async () => {
         if (!cafeId || inFlight.current) return;
@@ -95,6 +99,7 @@ export function usePlayRequests(cafeId: string | null | undefined, onApproved?: 
     useEffect(() => {
         if (!cafeId) return;
 
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on open: state is set from the response; the rule cannot see past `await`
         void load();
         const timer = setInterval(load, POLL_MS);
         return () => clearInterval(timer);

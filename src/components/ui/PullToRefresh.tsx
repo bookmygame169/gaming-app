@@ -36,6 +36,10 @@ interface PullToRefreshProps {
 export default function PullToRefresh({ onRefresh, children, disabled }: PullToRefreshProps) {
   const [pull, setPull] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
+  // Whether a finger is dragging right now. Drawn from state, not from the
+  // `active` ref: refs are not safe to read while rendering. Drag frames skip
+  // the CSS transition so the page tracks the finger; letting go animates.
+  const [dragging, setDragging] = useState(false);
 
   const startY = useRef(0);
   const startX = useRef(0);
@@ -63,6 +67,8 @@ export default function PullToRefresh({ onRefresh, children, disabled }: PullToR
     const pulled = active.current && decided.current && travelled > 0
       ? Math.min(MAX_PULL, Math.sqrt(travelled) * 6)
       : 0;
+
+    setDragging(false);
 
     if (pulled >= TRIGGER_DISTANCE && !refreshingRef.current) {
       refreshingRef.current = true;
@@ -109,6 +115,7 @@ export default function PullToRefresh({ onRefresh, children, disabled }: PullToR
       // scroll, so let go of it entirely.
       if (deltaY <= 0 || window.scrollY > 0) {
         active.current = false;
+        setDragging(false);
         setPull(0);
         return;
       }
@@ -131,6 +138,7 @@ export default function PullToRefresh({ onRefresh, children, disabled }: PullToR
 
       // Square-root easing: the first pixels move freely, the last barely
       // move at all.
+      setDragging(true);
       setPull(Math.min(MAX_PULL, Math.sqrt(deltaY) * 6));
     };
 
@@ -165,7 +173,7 @@ export default function PullToRefresh({ onRefresh, children, disabled }: PullToR
           zIndex: 40,
           // Rides down with the finger and sits just under the header.
           transform: `translateY(${pull > 0 ? pull * 0.6 + 8 : -60}px)`,
-          transition: active.current ? "none" : "transform 220ms ease",
+          transition: dragging ? "none" : "transform 220ms ease",
           opacity: pull > 0 ? 1 : 0,
         }}
       >
@@ -198,7 +206,7 @@ export default function PullToRefresh({ onRefresh, children, disabled }: PullToR
       <div
         style={{
           transform: pull > 0 ? `translateY(${pull * 0.35}px)` : undefined,
-          transition: active.current ? "none" : "transform 220ms ease",
+          transition: dragging ? "none" : "transform 220ms ease",
         }}
       >
         {children}

@@ -2,6 +2,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import Image from "next/image";
 import LiveAvailability from "@/components/LiveAvailability";
 import type { Cafe, CafeListItem } from "@/types/cafe";
@@ -33,6 +34,8 @@ type Props = {
 };
 
 export default function CafeList({ cafes }: Props) {
+  const router = useRouter();
+
   if (!cafes || cafes.length === 0) {
     return null;
   }
@@ -442,7 +445,7 @@ export default function CafeList({ cafes }: Props) {
                   className="book-btn rounded-2xl px-6 py-3.5 flex items-center gap-2 group"
                   onClick={(e) => {
                     e.preventDefault();
-                    window.location.href = `/cafes/${cafe.slug || cafe.id}`;
+                    router.push(`/cafes/${cafe.slug || cafe.id}`);
                   }}
                 >
                   <span
@@ -530,7 +533,7 @@ export default function CafeList({ cafes }: Props) {
                   className="mobile-book-btn"
                   onClick={(e) => {
                     e.preventDefault();
-                    window.location.href = `/cafes/${cafe.slug || cafe.id}`;
+                    router.push(`/cafes/${cafe.slug || cafe.id}`);
                   }}
                 >
                   Book

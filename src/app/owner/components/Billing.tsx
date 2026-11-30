@@ -171,6 +171,11 @@ function buildAdvancePaymentMessage({
     ].join('\n');
 }
 
+/** A key for a new bill line. Only called from click handlers. */
+function newBillingItemId(): string {
+    return Math.random().toString(36).slice(2, 11);
+}
+
 export function Billing({
     cafeId,
     cafes,
@@ -230,9 +235,12 @@ export function Billing({
     const [recentCustomers, setRecentCustomers] = useState<CustomerSuggestion[]>([]);
 
     // Data State — seeded from props, avoids direct Supabase calls on ISP-blocked networks
-    const [pricing, setPricing] = useState<ConsolePricingMap[string] | null>(pricingData || null);
-    const [stationPricingData, setStationPricingData] = useState<StationPricingRecord[]>(stationPricingList || []);
-    const [availableConsoles, setAvailableConsoles] = useState<string[]>([]);
+    // Read straight from props. These were copied into state and re-copied by
+    // effects on every change, which drew one frame with the old café's prices.
+    // Nothing here edits them locally. The memo keeps `[]` stable, so the
+    // reprice effect below does not see a new list on every render.
+    const pricing: ConsolePricingMap[string] | null = pricingData || null;
+    const stationPricingData = useMemo<StationPricingRecord[]>(() => stationPricingList || [], [stationPricingList]);
     const [games, setGames] = useState<CafeGame[]>([]);
 
     // Autocomplete State
@@ -288,43 +296,34 @@ export function Billing({
         return Array.from({ length: count }, (_, i) => `${normalizedConsoleType}-${String(i + 1).padStart(2, '0')}`);
     }, [cafeId, cafes, normalizedStationPricing]);
 
-    // Initialize time and available consoles
-    useEffect(() => {
-        const updateTime = () => {
-            setStartTime(getCurrentIndiaTimeInput());
-        };
-        updateTime();
-
-        // Find current cafe
+    // Console types this café has. Worked out from props each render rather
+    // than copied into state by an effect.
+    const availableConsoles = useMemo<string[]>(() => {
         const currentCafe = cafes.find(c => c.id === cafeId) || cafes[0];
-        if (currentCafe) {
-            const consoleTypes = [
-                { id: 'ps5', count: currentCafe.ps5_count },
-                { id: 'ps4', count: currentCafe.ps4_count },
-                { id: 'xbox', count: currentCafe.xbox_count },
-                { id: 'pc', count: currentCafe.pc_count },
-                { id: 'pool', count: currentCafe.pool_count },
-                { id: 'snooker', count: currentCafe.snooker_count },
-                { id: 'arcade', count: currentCafe.arcade_count },
-                { id: 'vr', count: currentCafe.vr_count },
-                { id: 'steering', count: currentCafe.steering_wheel_count },
-                { id: 'racing_sim', count: currentCafe.racing_sim_count },
-            ];
-
-            setAvailableConsoles(
-                consoleTypes.filter(c => (c.count ?? 0) > 0).map(c => c.id)
-            );
-        }
+        if (!currentCafe) return [];
+        const consoleTypes = [
+            { id: 'ps5', count: currentCafe.ps5_count },
+            { id: 'ps4', count: currentCafe.ps4_count },
+            { id: 'xbox', count: currentCafe.xbox_count },
+            { id: 'pc', count: currentCafe.pc_count },
+            { id: 'pool', count: currentCafe.pool_count },
+            { id: 'snooker', count: currentCafe.snooker_count },
+            { id: 'arcade', count: currentCafe.arcade_count },
+            { id: 'vr', count: currentCafe.vr_count },
+            { id: 'steering', count: currentCafe.steering_wheel_count },
+            { id: 'racing_sim', count: currentCafe.racing_sim_count },
+        ];
+        return consoleTypes.filter(c => (c.count ?? 0) > 0).map(c => c.id);
     }, [cafeId, cafes]);
 
-    // Sync pricing from props when they change (e.g. cafe switch)
-    useEffect(() => {
-        setPricing(pricingData || null);
-    }, [pricingData]);
-
-    useEffect(() => {
-        setStationPricingData(stationPricingList || []);
-    }, [stationPricingList]);
+    // Start time goes back to "now" whenever the café or its data changes, as
+    // before. Noticed while rendering (React's "adjust state when a prop
+    // changes" pattern) instead of in an effect.
+    const [timeSource, setTimeSource] = useState({ cafeId, cafes });
+    if (timeSource.cafeId !== cafeId || timeSource.cafes !== cafes) {
+        setTimeSource({ cafeId, cafes });
+        setStartTime(getCurrentIndiaTimeInput());
+    }
 
     // Everything sellable at the counter, so the bill can carry snacks. Stock
     // is shown rather than hidden: the design puts "6 left · low" on the item
@@ -375,17 +374,23 @@ export function Billing({
             : calcBillingPrice(type, qty, duration, cafeId, consolePricingMap, stationPricingMap);
     }, [cafeId, consolePricingMap, stationPricingMap, games]);
 
-    useEffect(() => {
+    // Reprice existing lines when prices change (café switch, pricing reload).
+    // Noticed while rendering, React's "adjust state when a value changes"
+    // pattern, so a line is never drawn with the old café's price. Kept in an
+    // object because useState would call a bare function as an initializer.
+    const [pricedWith, setPricedWith] = useState({ calculatePrice });
+    if (pricedWith.calculatePrice !== calculatePrice) {
+        setPricedWith({ calculatePrice });
         setItems(prevItems => prevItems.map(item => {
             const nextPrice = calculatePrice(item.console, item.quantity, item.duration, item.game);
 
             return nextPrice === item.price ? item : { ...item, price: nextPrice };
         }));
-    }, [calculatePrice]);
+    }
 
     const createItem = (consoleType: string) => {
         return {
-            id: Math.random().toString(36).substr(2, 9),
+            id: newBillingItemId(),
             console: consoleType,
             quantity: 1,
             duration: 60,
@@ -400,10 +405,15 @@ export function Billing({
         };
     }, []);
 
-    // Auto-reset countdown after successful booking
+    // Auto-reset countdown after successful booking. The starting number is set
+    // while rendering when a new booking lands; the effect only runs the timer.
+    const [countdownFor, setCountdownFor] = useState(lastBooking);
+    if (countdownFor !== lastBooking) {
+        setCountdownFor(lastBooking);
+        setAutoResetSecs(!lastBooking || lastBooking.kind === 'advance' ? null : 8);
+    }
     useEffect(() => {
-        if (!lastBooking || lastBooking.kind === 'advance') { setAutoResetSecs(null); return; }
-        setAutoResetSecs(8);
+        if (!lastBooking || lastBooking.kind === 'advance') return;
         const interval = setInterval(() => {
             setAutoResetSecs(s => {
                 if (s === null || s <= 1) {
@@ -418,10 +428,6 @@ export function Billing({
         return () => clearInterval(interval);
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [lastBooking]);
-
-    useEffect(() => {
-        if (mode === 'advance') setPaymentMode('upi');
-    }, [mode]);
 
     // Fetch recent customers for quick-pick
     useEffect(() => {
@@ -543,18 +549,26 @@ export function Billing({
     // a membership they have already paid for. Looked up as the number is
     // typed, because nobody stops mid-sale to open another tab, and a balance
     // nobody sees is a balance nobody offers.
-    const [customerInsight, setCustomerInsight] = useState<{
+    // Tagged with the phone and café it was looked up for, and shown only while
+    // they still match. Clearing it in the effect when the number changed was
+    // flagged, and it also missed a case: going from a known number to an
+    // unknown one left the first customer's points and wallet on screen,
+    // because a lookup that finds nobody never overwrote them.
+    const [insightResult, setCustomerInsight] = useState<{
+        phone: string;
+        cafeId: string;
         loyalty: { enabled: boolean; balance: number; worthRupees: number; canRedeem: boolean } | null;
         membership: { planName: string; hoursRemaining: number } | null;
         wallet: { balance: number } | null;
     } | null>(null);
+    const customerInsight =
+        insightResult && cafeId && insightResult.cafeId === cafeId && insightResult.phone === normalizePhone(customerPhone)
+            ? insightResult
+            : null;
 
     useEffect(() => {
         const digits = normalizePhone(customerPhone);
-        if (!cafeId || digits.length < 10) {
-            setCustomerInsight(null);
-            return;
-        }
+        if (!cafeId || digits.length < 10) return;
 
         let cancelled = false;
         // Debounced: this fires on every keystroke of the last digits.
@@ -568,6 +582,8 @@ export function Billing({
                 const data = await res.json();
                 if (!cancelled && data.found) {
                     setCustomerInsight({
+                        phone: digits,
+                        cafeId,
                         loyalty: data.loyalty,
                         membership: data.membership,
                         wallet: data.wallet ?? null,
@@ -958,7 +974,11 @@ export function Billing({
                             <button
                                 key={option.id}
                                 type="button"
-                                onClick={() => setMode(option.id)}
+                                onClick={() => {
+                                    setMode(option.id);
+                                    // Advance bookings are paid online, so default them to UPI.
+                                    if (option.id === 'advance') setPaymentMode('upi');
+                                }}
                                 className="whitespace-nowrap px-3.5 py-2.5 font-mono text-[10.5px] tracking-[0.12em] transition-colors"
                                 style={
                                     on

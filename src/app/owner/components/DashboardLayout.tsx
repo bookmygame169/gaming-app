@@ -155,7 +155,9 @@ export function DashboardLayout({
     const handleLogout = async () => {
         if (confirm('Are you sure you want to logout?')) {
             try { await fetch('/api/owner/login', { method: 'DELETE', credentials: 'include' }); } catch {}
-            window.location.href = '/owner/login';
+            // Full reload on purpose, to drop everything the dashboard held.
+            // replace() also stops Back from reopening the logged-out page.
+            window.location.replace('/owner/login');
         }
     };
 

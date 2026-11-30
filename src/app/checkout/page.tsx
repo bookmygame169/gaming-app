@@ -121,6 +121,7 @@ export default function CheckoutPage() {
           ? window.sessionStorage.getItem("checkoutDraft")
           : null;
       if (!raw) {
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- reads browser storage, which only exists after hydration; reading it during render would mismatch the server HTML
         setError("No booking in progress.");
         setLoading(false);
         return;

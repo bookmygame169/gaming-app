@@ -106,6 +106,7 @@ export default function Inventory({ cafeId }: InventoryProps) {
     }
   }, [cafeId]);
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on open: state is set from the response; the rule cannot see past `await`
   useEffect(() => { loadItems(); }, [loadItems]);
 
   // Seven days of counter sales, tallied per item. Failure is quiet on purpose:

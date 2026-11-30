@@ -70,12 +70,22 @@ export default function ViewOrdersModal({
     }
   }, [cafeId]);
 
-  useEffect(() => {
+  // Start clean each time the modal opens for a booking. Noticed while
+  // rendering rather than in an effect, so the last cart is never drawn.
+  const [openedFor, setOpenedFor] = useState({ isOpen, bookingId });
+  if (openedFor.isOpen !== isOpen || openedFor.bookingId !== bookingId) {
+    setOpenedFor({ isOpen, bookingId });
     if (isOpen && bookingId) {
-      loadOrders();
-      loadInventory();
       setCart([]);
       setShowAddSection(false);
+    }
+  }
+
+  useEffect(() => {
+    if (isOpen && bookingId) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on open: state is set from the response; the rule cannot see past `await`
+      loadOrders();
+      loadInventory();
     }
   }, [isOpen, bookingId, loadOrders, loadInventory]);
 

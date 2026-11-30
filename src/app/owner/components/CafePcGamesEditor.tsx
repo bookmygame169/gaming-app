@@ -65,6 +65,7 @@ export function CafePcGamesEditor({ cafeId }: CafePcGamesEditorProps) {
   }, [cafeId]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on open: state is set from the response; the rule cannot see past `await`
     load();
   }, [load]);
 

@@ -47,6 +47,7 @@ export function StationExitPassword({ cafeId }: Props) {
     }, [cafeId]);
 
     useEffect(() => {
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on open: state is set from the response; the rule cannot see past `await`
         if (cafeId) void load();
     }, [cafeId, load]);
 

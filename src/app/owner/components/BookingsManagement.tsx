@@ -354,6 +354,7 @@ export function BookingsManagement({ cafeId, loading: externalLoading, onUpdateS
     }, [cafeId]);
 
     useEffect(() => {
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on open: state is set from the response; the rule cannot see past `await`
         if (bookingSubTab === 'membership') fetchSubscriptions();
     }, [bookingSubTab, fetchSubscriptions]);
 
@@ -421,11 +422,14 @@ export function BookingsManagement({ cafeId, loading: externalLoading, onUpdateS
         ? `${activeFilterCount} active`
         : `${dateRangeLabelMap[dateRange] || 'Today'} · all statuses`;
 
-    useEffect(() => {
-        if (activeSessionCount > 0) {
-            setMobileSessionsOpen(true);
-        }
-    }, [activeSessionCount]);
+    // Reopen the sessions panel whenever the number of live sessions changes
+    // and some are running. Noticed while rendering, React's "adjust state
+    // when a value changes" pattern, rather than in an effect.
+    const [sessionCountSeen, setSessionCountSeen] = useState(activeSessionCount);
+    if (sessionCountSeen !== activeSessionCount) {
+        setSessionCountSeen(activeSessionCount);
+        if (activeSessionCount > 0) setMobileSessionsOpen(true);
+    }
 
     return (
         <div className="space-y-3 md:space-y-4">

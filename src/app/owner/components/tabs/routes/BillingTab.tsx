@@ -1,6 +1,6 @@
 "use client";
 
-import type { ComponentProps } from 'react';
+import { useMemo, type ComponentProps } from 'react';
 import dynamic from "next/dynamic";
 import { ErrorBoundary } from "../../ErrorBoundary";
 import { useOwnerDashboard } from "../../../context/OwnerDashboardContext";
@@ -29,6 +29,21 @@ export function BillingTab() {
     handleTabChange,
   } = useOwnerDashboard();
 
+  // Memoised so Billing receives the same objects until the data really
+  // changes. Billing reprices the bill when its prices change, and a fresh
+  // `{}` or filtered list on every render would look like a change each time.
+  const pricingData = useMemo(
+    () => consolePricing[currentCafeId] || {},
+    [consolePricing, currentCafeId]
+  );
+  const stationPricingList = useMemo(
+    () =>
+      (Object.values(stationPricing) as CafeScoped[]).filter(
+        (station) => !currentCafeId || station?.cafe_id === currentCafeId
+      ) as ComponentProps<typeof Billing>["stationPricingList"],
+    [stationPricing, currentCafeId]
+  );
+
   return (
     <ErrorBoundary>
       <div>
@@ -37,12 +52,8 @@ export function BillingTab() {
           cafes={cafes}
           isMobile={isMobile}
           onSnackOnlySale={() => setSnackSaleModalOpen(true)}
-          pricingData={consolePricing[currentCafeId] || {}}
-          stationPricingList={
-            (Object.values(stationPricing) as CafeScoped[]).filter(
-              (station) => !currentCafeId || station?.cafe_id === currentCafeId
-            ) as ComponentProps<typeof Billing>["stationPricingList"]
-          }
+          pricingData={pricingData}
+          stationPricingList={stationPricingList}
           membershipPlans={membershipPlans.filter(
             (plan: CafeScoped) => plan.cafe_id === currentCafeId
           )}
