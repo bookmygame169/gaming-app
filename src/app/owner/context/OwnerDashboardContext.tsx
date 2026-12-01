@@ -21,6 +21,7 @@ import { useStableHandler } from "../hooks/useStableHandler";
 import { useOwnerSummary } from "../components/NeedsAttention";
 import { ownerPathForTab } from "../navigation";
 import { ownerApi } from "../ownerApi";
+import { priceAfterTimeChange, type TimeAdjustPricing } from "../utils/timeAdjustPricing";
 import type { OwnerRouteTab } from "../navigation";
 import {
   debugLog,
@@ -38,6 +39,25 @@ import {
 } from "../utils/dashboardHelpers";
 
 const LAST_CAFE_KEY = 'ownerLastCafeId';
+
+/** The café's price list and game prices, for pricing added or removed time. */
+async function loadTimeAdjustPricing(cafeId: string): Promise<TimeAdjustPricing> {
+  const [pricing, games] = await Promise.all([
+    ownerApi<{ consolePricing: ConsolePricingMap; stationPricing: StationPricingMap }>(
+      '/api/owner/data', { body: { tab: 'billing', cafeId }, fallbackMessage: 'Could not load current pricing' }
+    ),
+    fetch(`/api/cafes/${encodeURIComponent(cafeId)}/games`)
+      .then((res) => (res.ok ? res.json() : { games: [] }))
+      .then((body) => (Array.isArray(body.games) ? body.games : []))
+      .catch(() => []),
+  ]);
+  return {
+    cafeId,
+    consolePricing: pricing.consolePricing || {},
+    stationPricing: pricing.stationPricing || {},
+    games,
+  };
+}
 
 /**
  * What the console's context actually holds.
@@ -942,7 +962,17 @@ function useOwnerDashboardValue({ activeTab }: { activeTab: OwnerRouteTab }) {
       nextDuration: currentDuration,
       customerName: actualBooking.customer_name || actualBooking.user_name || 'Guest',
       stationName: assignedStation || consoleName,
+      pricing: null,
     });
+
+    // Prices for the window's "new price" line; Save loads them itself if
+    // this has not arrived.
+    const pricingCafeId = actualBooking.cafe_id || selectedCafeId;
+    loadTimeAdjustPricing(pricingCafeId)
+      .then((pricing) => setTimeAdjustment((prev) => (
+        prev && prev.booking.id === actualBooking.id ? { ...prev, pricing } : prev
+      )))
+      .catch(() => undefined);
   });
 
   const handleSaveTimeAdjustment = useStableHandler(async () => {
@@ -959,21 +989,17 @@ function useOwnerDashboardValue({ activeTab }: { activeTab: OwnerRouteTab }) {
 
       const booking = timeAdjustment.booking;
       const cafeId = booking.cafe_id || selectedCafeId;
-      const pricing = await ownerApi<{ consolePricing: ConsolePricingMap; stationPricing: StationPricingMap }>(
-        '/api/owner/data', { body: { tab: 'billing', cafeId }, fallbackMessage: 'Could not load current pricing' }
-      );
+      const pricing = timeAdjustment.pricing ?? await loadTimeAdjustPricing(cafeId);
       const nextBookingItems = (booking.booking_items || []).map((item) => {
         const shouldUpdate = timeAdjustment.bookingItemId ? item.id === timeAdjustment.bookingItemId : true;
-        const itemDuration = shouldUpdate
-          ? nextDuration
-          : getBookingItemDuration(item, booking.duration || 60);
+        const currentItemDuration = getBookingItemDuration(item, booking.duration || 60);
+        const itemDuration = shouldUpdate ? nextDuration : currentItemDuration;
         const assignedStations = getAssignedStations(item);
+        // Only the added or removed minutes are priced, on top of what the
+        // item already costs - see priceAfterTimeChange.
         const nextPrice = shouldUpdate
-          ? calcBillingPrice(item.console || '', item.quantity || 1, itemDuration,
-            cafeId, pricing.consolePricing, pricing.stationPricing, {
-              stationName: assignedStations.length === 1 ? assignedStations[0] : undefined,
-              requireConfiguredRate: true,
-            })
+          ? priceAfterTimeChange(item, itemDuration - currentItemDuration, pricing,
+            assignedStations.length === 1 ? assignedStations[0] : undefined)
           : (Number(item.price) || 0);
 
         return {

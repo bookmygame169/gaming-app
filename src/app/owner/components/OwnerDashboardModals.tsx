@@ -6,6 +6,8 @@ import { ChevronRight, Clock3, Loader2, X } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { buildStationPricingMap } from '@/lib/stationNames';
 import { formatDurationLabel } from '../utils';
+import { priceAfterTimeChange } from '../utils/timeAdjustPricing';
+import { getAssignedStations } from '@/lib/ownerStationAssignments';
 import { getBookingRevenueTotal } from '@/lib/ownerRevenue';
 import { fonts } from '@/lib/constants';
 import { theme } from '../utils/theme';
@@ -184,6 +186,44 @@ export function OwnerDashboardModals() {
                   <span className="text-sm text-[#f2f0ea]/40">Change</span>
                   <span className={`text-sm font-bold ${diffTone}`}>{diffLabel}</span>
                 </div>
+
+                {/* What the session will cost after Save, so a price change is
+                    never a surprise at checkout. */}
+                {hasChange && (() => {
+                  const booking = timeAdjustment.booking;
+                  const items = (booking.booking_items || []).filter((item) => (
+                    timeAdjustment.bookingItemId ? item.id === timeAdjustment.bookingItemId : true
+                  ));
+                  const before = items.reduce((sum, item) => sum + (Number(item.price) || 0), 0);
+                  let after: number | null = null;
+                  let problem: string | null = null;
+                  if (timeAdjustment.pricing) {
+                    try {
+                      after = items.reduce((sum, item) => sum + priceAfterTimeChange(
+                        item,
+                        timeAdjustment.nextDuration - timeAdjustment.currentDuration,
+                        timeAdjustment.pricing!,
+                        getAssignedStations(item).length === 1 ? getAssignedStations(item)[0] : undefined
+                      ), 0);
+                    } catch (err) {
+                      problem = err instanceof Error ? err.message : 'No price set for this machine.';
+                    }
+                  }
+                  return (
+                    <div className="flex items-center justify-between border border-[#f2f0ea]/10 bg-white/[0.035] px-4 py-3">
+                      <span className="text-sm text-[#f2f0ea]/40">Price</span>
+                      <span className="text-right text-sm font-bold text-[#f2f0ea]">
+                        {problem ? (
+                          <span className="text-[#ff5c2b]">{problem}</span>
+                        ) : after === null ? (
+                          <span className="text-[#f2f0ea]/40">Working it out…</span>
+                        ) : (
+                          <>₹{before.toLocaleString('en-IN')} → <span className="text-[#d8ff3c]">₹{after.toLocaleString('en-IN')}</span></>
+                        )}
+                      </span>
+                    </div>
+                  );
+                })()}
               </div>
 
               <div className="grid grid-cols-2 gap-3 border-t border-[#f2f0ea]/10 bg-white/[0.025] px-5 py-4">

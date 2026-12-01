@@ -100,6 +100,8 @@ export type TimeAdjustmentTarget = {
   nextDuration: number;
   customerName: string;
   stationName: string;
+  /** Loaded when the window opens, so it can show the new price before Save. */
+  pricing?: import('./timeAdjustPricing').TimeAdjustPricing | null;
 };
 
 export function getIndiaParts(date: Date) {

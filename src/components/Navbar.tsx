@@ -37,6 +37,9 @@ export default function Navbar() {
     let cancelled = false;
 
     const load = async () => {
+      // The header is hidden on the owner and admin consoles; nothing to load.
+      if (isOwnerPage || isAdminPage) return;
+
       if (!user) {
         setUserRole(null);
         setWalletBalance(null);
@@ -58,7 +61,16 @@ export default function Navbar() {
       // The balance is the sum across cafés, which is what the chip means: money
       // this person can spend on BookMyGame, wherever they spend it.
       try {
-        const res = await fetch("/api/wallet/mine", { credentials: "include" });
+        // The route reads the login from the Authorization header, not a
+        // cookie: without the token it always said 401 and the chip never
+        // showed for anyone.
+        const { data: sessionData } = await supabase.auth.getSession();
+        const accessToken = sessionData?.session?.access_token;
+        if (!accessToken) return;
+
+        const res = await fetch("/api/wallet/mine", {
+          headers: { Authorization: `Bearer ${accessToken}` },
+        });
         if (!res.ok) return;
 
         const data = await res.json();
@@ -77,7 +89,7 @@ export default function Navbar() {
     return () => {
       cancelled = true;
     };
-  }, [user]);
+  }, [user, isOwnerPage, isAdminPage]);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -170,7 +182,7 @@ export default function Navbar() {
       {/* Not overflow-hidden: the profile menu hangs below this row, and
           clipping here cut it off entirely - tapping the avatar did nothing. */}
       <div className="flex min-w-0 flex-initial items-center gap-3.5">
-        {walletBalance !== null && (
+        {walletBalance !== null && walletBalance > 0 && (
           <Link
             href="/wallet"
             className="hidden whitespace-nowrap border border-[#f2f0ea]/[0.18] px-4 py-[11px] font-mono text-xs font-semibold tracking-[0.18em] text-[#f2f0ea]/70 transition-colors hover:border-[#d8ff3c] hover:text-[#d8ff3c] sm:block"

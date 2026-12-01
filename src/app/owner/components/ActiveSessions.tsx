@@ -9,6 +9,7 @@ import { getBookingItemDurationMinutes, isBookingActiveNow, isBookingItemActiveN
 import { getBookingRevenueTotal } from '@/lib/ownerRevenue';
 import { getOccupiedUnitCountForConsole } from '@/lib/ownerStationAssignments';
 import { useOwnerClock } from '../context/OwnerDashboardContext';
+import { formatDurationLabel } from '../utils';
 
 interface SessionEndedInfo {
     customerName: string;
@@ -384,7 +385,7 @@ export function ActiveSessions({
                                 {isUnpaid ? 'UNPAID' : `PAID · ${(booking.payment_mode || 'CASH').toUpperCase()}`}
                             </span>
                             <span className="bg-[#f2f0ea]/[0.07] px-2 py-1 font-mono text-[9.5px] tracking-[0.12em] text-[#f2f0ea]/60">
-                                {isWalkIn ? 'WALK-IN' : 'BOOKED'} · {itemDuration} MIN
+                                {isWalkIn ? 'WALK-IN' : 'BOOKED'} · {formatDurationLabel(itemDuration).toUpperCase()}
                             </span>
                             {amount > 0 && (
                                 <span className="bg-[#f2f0ea]/[0.07] px-2 py-1 font-mono text-[9.5px] tracking-[0.12em] text-[#f2f0ea]/60">
