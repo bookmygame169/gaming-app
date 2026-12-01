@@ -12,6 +12,7 @@ import {
 import { MobileMenuButton, Sidebar } from './Sidebar';
 import { NotificationBell } from './NotificationBell';
 import { usePlayRequests } from '../hooks/usePlayRequests';
+import { usePendingPayments } from '../hooks/usePendingPayments';
 
 interface DashboardLayoutProps {
     children: ReactNode;
@@ -100,6 +101,8 @@ export function DashboardLayout({
 }: DashboardLayoutProps) {
     const [spinning, setSpinning] = useState(false);
     const playRequests = usePlayRequests(cafeId, onRequestApproved);
+    // Online UPI bookings for the bell, shared by both bells like the queue.
+    const pendingBookings = usePendingPayments(cafeId, onRequestApproved);
     const [collapsed, setCollapsed] = useState(initialCollapsed);
 
     const isMobileMoreActive = !MOBILE_PRIMARY_TABS.some((tab) => tab.id === activeTab);
@@ -230,7 +233,7 @@ export function DashboardLayout({
 
                         <NotificationBell
                             queue={playRequests}
-                            paymentsWaiting={navBadges?.payments ?? 0}
+                            bookings={pendingBookings}
                             onOpenPayments={() => onTabChange('payments')}
                         />
 
@@ -269,7 +272,7 @@ export function DashboardLayout({
                             <NotificationBell
                                 compact
                                 queue={playRequests}
-                                paymentsWaiting={navBadges?.payments ?? 0}
+                                bookings={pendingBookings}
                                 onOpenPayments={() => onTabChange('payments')}
                             />
                             {onRefresh && (

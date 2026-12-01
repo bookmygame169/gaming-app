@@ -8,6 +8,7 @@ import {
     whatTheyAskedFor,
     type usePlayRequests,
 } from '../hooks/usePlayRequests';
+import type { usePendingPayments } from '../hooks/usePendingPayments';
 
 type Props = {
     /**
@@ -17,8 +18,8 @@ type Props = {
      * its own copy doubled the polling.
      */
     queue: ReturnType<typeof usePlayRequests>;
-    /** Payments waiting in the Payments tab, shown as a link at the bottom. */
-    paymentsWaiting: number;
+    /** Online UPI bookings waiting for the café to confirm the money came. */
+    bookings: ReturnType<typeof usePendingPayments>;
     onOpenPayments: () => void;
     /** Smaller button for the phone header. */
     compact?: boolean;
@@ -33,20 +34,26 @@ type Props = {
  * finding the request on the dashboard first. Waiting payments stay one tap
  * away at the bottom.
  *
+ * Online bookings paid by UPI are listed too, each with Confirm and Decline:
+ * confirming turns the booking confirmed, declining cancels it - the same as
+ * the Payments tab, which stays one tap away at the bottom.
+ *
  * The badge counts both, so it means "something is waiting on you".
  */
-export function NotificationBell({ queue, paymentsWaiting, onOpenPayments, compact }: Props) {
+export function NotificationBell({ queue, bookings, onOpenPayments, compact }: Props) {
     const { requests, busyId, error, answer } = queue;
+    const payments = bookings.payments;
+    const seenKeys = [...requests.map((request) => request.id), ...payments.map((payment) => payment.id)];
     const [open, setOpen] = useState(false);
     const root = useRef<HTMLDivElement>(null);
 
     // A request the owner has not looked at yet keeps the badge pulsing.
     // Everything on screen counts as seen once the panel is opened or closed.
     const [seen, setSeen] = useState<ReadonlySet<string>>(() => new Set());
-    const fresh = !open && requests.some((request) => !seen.has(request.id));
+    const fresh = !open && seenKeys.some((key) => !seen.has(key));
 
     const toggle = (next: boolean) => {
-        setSeen(new Set([...seen, ...requests.map((request) => request.id)]));
+        setSeen(new Set([...seen, ...seenKeys]));
         setOpen(next);
     };
 
@@ -68,7 +75,7 @@ export function NotificationBell({ queue, paymentsWaiting, onOpenPayments, compa
         };
     }, [open]);
 
-    const count = requests.length + paymentsWaiting;
+    const count = requests.length + payments.length;
     const size = compact ? 'h-9 w-9' : 'h-[38px] w-[38px]';
 
     return (
@@ -115,16 +122,90 @@ export function NotificationBell({ queue, paymentsWaiting, onOpenPayments, compa
                         </button>
                     </div>
 
-                    {error && (
+                    {(error || bookings.error) && (
                         <p className="border-b border-[#ff5c2b]/20 bg-[#ff5c2b]/10 px-4 py-2 text-[11px] font-semibold text-[#ff5c2b]">
-                            {error}
+                            {error || bookings.error}
                         </p>
                     )}
 
-                    <div className="max-h-[60vh] overflow-y-auto">
-                        {requests.length === 0 && (
+                    <div className="max-h-[65vh] overflow-y-auto">
+                        {count === 0 && (
                             <p className="px-4 py-6 text-center text-[12px] text-[#f2f0ea]/40">
-                                Nobody is waiting at a PC.
+                                Nothing waiting. New bookings and PC requests show up here.
+                            </p>
+                        )}
+
+                        {payments.length > 0 && (
+                            <p className="bg-[#f2f0ea]/[0.03] px-4 py-2 font-mono text-[10px] font-semibold tracking-[0.16em] text-[#f2f0ea]/45">
+                                NEW BOOKINGS · CHECK THE UPI PAYMENT
+                            </p>
+                        )}
+
+                        {payments.map((payment) => {
+                            const busy = bookings.busyId === payment.id;
+
+                            return (
+                                <div key={payment.id} className="border-b border-[#f2f0ea]/[0.07] px-4 py-3.5">
+                                    <div className="flex items-center justify-between gap-2">
+                                        <span className="min-w-0 truncate text-sm font-bold text-[#f2f0ea]">
+                                            {payment.customerName || 'Customer'}
+                                        </span>
+                                        <span className="shrink-0 text-base font-black text-[#f2f0ea]">
+                                            ₹{payment.amount.toLocaleString('en-IN')}
+                                        </span>
+                                    </div>
+
+                                    <p className="mt-1 text-[11.5px] font-semibold text-[#f2f0ea]/70">
+                                        {bookingWhen(payment.bookingDate, payment.startTime)}
+                                        <span className="font-mono text-[#f2f0ea]/40"> · REF {payment.shortId}</span>
+                                    </p>
+
+                                    <p className="mt-1 text-[11px] text-[#f2f0ea]/45">
+                                        {payment.customerPhone ? `${payment.customerPhone} · ` : ''}
+                                        waited {waitedFor(payment.createdAt)}
+                                    </p>
+
+                                    {!payment.amountMatches && payment.expectedAmount > 0 && (
+                                        <p className="mt-1 text-[11px] font-semibold text-[#ff5c2b]">
+                                            Booking total is ₹{payment.expectedAmount.toLocaleString('en-IN')} - check the amount.
+                                        </p>
+                                    )}
+
+                                    <p className="mt-1.5 text-[11px] text-[#f2f0ea]/40">
+                                        Check your UPI app for ₹{payment.amount.toLocaleString('en-IN')} first.
+                                    </p>
+
+                                    <div className="mt-3 flex gap-2">
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                if (window.confirm(`Decline ${payment.customerName || 'this'} booking? It will be cancelled.`)) {
+                                                    void bookings.answer(payment, 'reject');
+                                                }
+                                            }}
+                                            disabled={busy}
+                                            className="inline-flex flex-1 items-center justify-center gap-1.5 bg-[#f2f0ea]/[0.06] px-3 py-2 text-xs font-bold text-[#f2f0ea]/60 transition-colors hover:bg-[#ff5c2b]/15 hover:text-[#ff5c2b] disabled:opacity-40"
+                                        >
+                                            <X size={13} />
+                                            Not paid · decline
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => void bookings.answer(payment, 'verify')}
+                                            disabled={busy}
+                                            className="inline-flex flex-[1.3] items-center justify-center gap-1.5 bg-[#d8ff3c] px-3 py-2 text-xs font-bold text-[#0b0b0c] transition-opacity hover:opacity-90 disabled:opacity-40"
+                                        >
+                                            <Check size={13} />
+                                            {busy ? 'Saving…' : 'Paid · confirm'}
+                                        </button>
+                                    </div>
+                                </div>
+                            );
+                        })}
+
+                        {requests.length > 0 && (
+                            <p className="bg-[#f2f0ea]/[0.03] px-4 py-2 font-mono text-[10px] font-semibold tracking-[0.16em] text-[#f2f0ea]/45">
+                                WAITING AT A PC
                             </p>
                         )}
 
@@ -192,7 +273,7 @@ export function NotificationBell({ queue, paymentsWaiting, onOpenPayments, compa
                         })}
                     </div>
 
-                    {paymentsWaiting > 0 && (
+                    {payments.length > 0 && (
                         <button
                             type="button"
                             onClick={() => {
@@ -201,7 +282,7 @@ export function NotificationBell({ queue, paymentsWaiting, onOpenPayments, compa
                             }}
                             className="flex w-full items-center justify-between px-4 py-3 text-left text-[12px] font-semibold text-[#f2f0ea]/70 transition-colors hover:bg-[#f2f0ea]/[0.04] hover:text-[#f2f0ea]"
                         >
-                            {paymentsWaiting} payment{paymentsWaiting === 1 ? '' : 's'} waiting
+                            Open the Payments tab
                             <ChevronRight size={14} />
                         </button>
                     )}
@@ -209,4 +290,25 @@ export function NotificationBell({ queue, paymentsWaiting, onOpenPayments, compa
             )}
         </div>
     );
+}
+
+/** "Today 4:00 PM", "Tomorrow 1:30 PM" or "Thu 4 Dec 6:00 PM". */
+function bookingWhen(date: string | null, time: string | null): string {
+    if (!date) return time || '';
+    const key = (offset: number) => {
+        const d = new Date();
+        d.setDate(d.getDate() + offset);
+        return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(d);
+    };
+    const day =
+        date === key(0)
+            ? 'Today'
+            : date === key(1)
+                ? 'Tomorrow'
+                : new Date(`${date}T00:00:00`).toLocaleDateString('en-IN', {
+                      weekday: 'short',
+                      day: 'numeric',
+                      month: 'short',
+                  });
+    return time ? `${day} ${time}` : day;
 }
