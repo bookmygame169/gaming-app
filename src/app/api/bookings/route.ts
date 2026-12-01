@@ -527,8 +527,10 @@ export async function POST(request: NextRequest) {
     }
 
     // Tells the lock agent about the booking. It locks rather than unlocks for
-    // anything unpaid or not yet started, so this is safe to call here.
-    await syncStationsForBooking(supabase, bookingId);
+    // anything unpaid or not yet started, so this is safe to call here. Sent
+    // just after the customer has their answer: connecting to the broker took
+    // several seconds, which they spent staring at "Placing…".
+    after(() => syncStationsForBooking(supabase, bookingId));
 
     // A UPI booking goes straight to the café's queue. The customer is sent
     // to their UPI app and does not type anything back - there is no gateway,

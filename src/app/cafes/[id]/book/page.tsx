@@ -106,7 +106,10 @@ const MIN_SESSION_MINUTES = 30;
  * Slots already gone are dropped for today, so someone cannot book a session
  * that started an hour ago.
  */
-function buildSlots(dateKey: string, window: OpeningWindow): TimeSlot[] {
+/** A start time, and where it sits in the café's day (minutes from midnight, past 1440 after midnight). */
+type Slot = TimeSlot & { startMinutes: number };
+
+function buildSlots(dateKey: string, window: OpeningWindow): Slot[] {
   const now = new Date();
   const isToday = dateKey === indiaDateString(now);
 
@@ -123,7 +126,7 @@ function buildSlots(dateKey: string, window: OpeningWindow): TimeSlot[] {
       })()
     : -1;
 
-  const slots: TimeSlot[] = [];
+  const slots: Slot[] = [];
   const lastStart = window.closeMinutes - MIN_SESSION_MINUTES;
 
   for (let start = window.openMinutes; start <= lastStart; start += 30) {
@@ -144,6 +147,7 @@ function buildSlots(dateKey: string, window: OpeningWindow): TimeSlot[] {
       minutes,
       // Evening is busiest wherever the café's day ends.
       isPeak: hour >= 18 && hour < 22,
+      startMinutes: start,
     });
   }
 
@@ -167,7 +171,7 @@ export default function BookCafePage() {
   // Empty means "the soonest slot": the first one on the list, worked out
   // below, so it stays right when the day changes.
   const [pickedTime, setSelectedTime] = useState("");
-  const [duration, setDuration] = useState<30 | 60 | 90>(60);
+  const [pickedDuration, setDuration] = useState<30 | 60 | 90>(60);
   // What the customer clicked. The console shown is derived from it below,
   // falling back to one the café actually has.
   const [quantities, setQuantities] = useState<Partial<Record<ConsoleId, number>>>({});
@@ -188,6 +192,19 @@ export default function BookCafePage() {
 
   const selectedTime =
     pickedTime && slots.some((slot) => slot.label === pickedTime) ? pickedTime : slots[0]?.label ?? "";
+
+  // A session has to finish by closing time. Lengths that would run past it
+  // are greyed out, and a length the new start time cannot fit drops to the
+  // longest one that does - shown in the bar - instead of being refused at
+  // checkout.
+  const minutesToClose = (() => {
+    const slot = slots.find((entry) => entry.label === selectedTime);
+    return slot ? openingWindow.closeMinutes - slot.startMinutes : Infinity;
+  })();
+  const lengthFits = (minutes: number) => minutes <= minutesToClose;
+  const duration: 30 | 60 | 90 = lengthFits(pickedDuration)
+    ? pickedDuration
+    : (([90, 60, 30] as const).find(lengthFits) ?? 30);
 
   // ---------------------------------------------------------------- load café
 
@@ -672,12 +689,15 @@ export default function BookCafePage() {
           <div className="grid grid-cols-3 gap-2 sm:max-w-[420px]">
             {([30, 60, 90] as const).map((minutes) => {
               const on = duration === minutes;
+              const fits = lengthFits(minutes);
               return (
                 <button
                   key={minutes}
                   type="button"
                   onClick={() => setDuration(minutes)}
-                  className="border py-3 text-center text-sm font-extrabold transition-colors"
+                  disabled={!fits}
+                  title={fits ? undefined : "Runs past closing time"}
+                  className="border py-3 text-center text-sm font-extrabold transition-colors disabled:cursor-not-allowed disabled:opacity-30"
                   style={{
                     borderColor: on ? "#d8ff3c" : "rgba(242,240,234,.16)",
                     background: on ? "#d8ff3c" : "transparent",
@@ -689,6 +709,9 @@ export default function BookCafePage() {
               );
             })}
           </div>
+          {!lengthFits(60) && (
+            <p className="mt-2 font-mono text-[11px] text-[#f2f0ea]/45">The café closes soon after this time.</p>
+          )}
         </Section>
       </div>
 
