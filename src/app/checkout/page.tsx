@@ -34,6 +34,7 @@ type CheckoutTicket = {
   ticketId: string;
   console: ConsoleId;
   title: string;
+  /** What the whole line costs - all the seats together, not one. */
   price: number;
   quantity: number;
   /** A game priced above its console, e.g. "GTA 6". Re-priced by the server. */
@@ -72,7 +73,7 @@ export default function CheckoutPage() {
     if (!draft) return;
 
     const updatedTickets = draft.tickets.filter((t) => t.ticketId !== ticketId);
-    const newTotal = updatedTickets.reduce((sum, t) => sum + t.price * t.quantity, 0);
+    const newTotal = updatedTickets.reduce((sum, t) => sum + t.price, 0);
 
     const updatedDraft = {
       ...draft,
@@ -884,7 +885,9 @@ export default function CheckoutPage() {
 
           <div style={{ padding: "12px 16px 16px" }}>
             {draft.tickets.map((t) => {
-              const lineTotal = t.price * t.quantity;
+              // The booking screen prices the line as a whole (two PS5s can
+              // cost less than twice one), so it is not multiplied again.
+              const lineTotal = t.price;
               return (
                 <div
                   key={t.ticketId}
@@ -921,7 +924,7 @@ export default function CheckoutPage() {
                         gap: "8px",
                       }}
                     >
-                      <span>{t.quantity} × ₹{t.price}</span>
+                      <span>{t.quantity} {t.quantity === 1 ? "player" : "players"}</span>
                       <span style={{ color: colors.border }}>•</span>
                       <span>{CONSOLE_LABELS[t.console]}</span>
                     </div>

@@ -69,6 +69,13 @@ export default function MobileTabBar() {
     return null;
   }
 
+  // The booking screen has its own bar pinned to the bottom with the price
+  // and the Continue button; the tab bar would sit on top of it. Matched on
+  // the end so /bookings is not caught too.
+  if (pathname.endsWith("/book")) {
+    return null;
+  }
+
   const isActive = (href: string) =>
     href === "/" ? pathname === "/" : pathname.startsWith(href);
 

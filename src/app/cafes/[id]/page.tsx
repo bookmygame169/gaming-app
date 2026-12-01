@@ -249,7 +249,7 @@ export default async function CafePage({ params }: CafePageProps) {
             {cafe.opening_hours ? String(cafe.opening_hours).toUpperCase() : "OPEN TODAY"}
           </div>
 
-          <h1 className="mt-5 text-[clamp(38px,5.4vw,74px)] font-black uppercase leading-[0.92] tracking-[-0.04em]">
+          <h1 className="mt-5 text-[clamp(30px,5.4vw,74px)] font-black uppercase leading-[0.92] tracking-[-0.04em]">
             {cafe.name}
           </h1>
 
@@ -261,7 +261,7 @@ export default async function CafePage({ params }: CafePageProps) {
           </div>
 
           {cafe.description && (
-            <p className="mt-5 max-w-[600px] font-mono text-[15px] leading-[1.8] text-[#f2f0ea]/50">
+            <p className="mt-5 line-clamp-4 max-w-[600px] font-mono text-[13px] leading-[1.7] text-[#f2f0ea]/50 sm:line-clamp-none sm:text-[15px] sm:leading-[1.8]">
               {cafe.description}
             </p>
           )}
@@ -478,6 +478,17 @@ export default async function CafePage({ params }: CafePageProps) {
           </div>
         </section>
       )}
+      {/* On a phone the Book button scrolls away under the description and
+          the price list. This keeps it one tap away, just above the tab bar. */}
+      <div className="fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom,0px))] z-40 border-t border-[#f2f0ea]/[0.12] bg-[#0b0b0c]/95 px-4 py-2.5 backdrop-blur-[14px] md:hidden">
+        <Link
+          href={bookHref}
+          className="block bg-[#d8ff3c] py-3.5 text-center font-display text-[14px] font-black tracking-[0.12em] text-[#0b0b0c]"
+        >
+          BOOK A SEAT →
+        </Link>
+      </div>
+      <div className="h-[72px] md:hidden" />
     </main>
   );
 }

@@ -116,6 +116,16 @@ export default function Navbar() {
     { href: "/tournaments", label: "TOURNAMENTS", match: (path: string) => path.startsWith("/tournaments") },
     { href: "/membership", label: "MEMBERSHIP", match: (path: string) => path.startsWith("/membership") },
     { href: "/wallet", label: "WALLET", match: (path: string) => path.startsWith("/wallet") },
+    // Straight to the customer's bookings, without opening the profile menu.
+    ...(user
+      ? [
+          {
+            href: "/dashboard",
+            label: "MY BOOKINGS",
+            match: (path: string) => path.startsWith("/dashboard") || path.startsWith("/bookings"),
+          },
+        ]
+      : []),
   ];
 
   const menu = [
