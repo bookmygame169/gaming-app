@@ -98,46 +98,49 @@ export default function BookingDetailsPage() {
         setLoading(true);
         setErrorMsg(null);
 
-        // Fetch booking
-        const { data: booking, error: bookingError } = await supabase
-          .from("bookings")
-          .select("*")
-          .eq("id", bookingId)
-          .maybeSingle<BookingRow>();
+        // One request for the booking, its tickets and its café. It used to
+        // be four reads straight from the phone to the database, one after
+        // another. The login token is read from the device, no network.
+        const { data: sessionData } = await supabase.auth.getSession();
+        const accessToken = sessionData?.session?.access_token;
 
-        if (bookingError) throw bookingError;
-        if (!booking) {
-          setErrorMsg("Booking not found.");
+        if (!accessToken) {
+          // Back here after logging in.
+          try {
+            sessionStorage.setItem("redirectAfterLogin", `/bookings/${bookingId}`);
+          } catch {
+            // Storage blocked: they land on the home page after login instead.
+          }
+          router.replace("/login");
           return;
         }
 
-        const { data: userData } = await supabase.auth.getUser();
-        const currentUserId = userData?.user?.id ?? null;
-        if (!currentUserId || booking.user_id !== currentUserId) {
-          setErrorMsg("Booking not found.");
+        const res = await fetch(`/api/bookings/${encodeURIComponent(bookingId)}`, {
+          headers: { Authorization: `Bearer ${accessToken}` },
+          cache: "no-store",
+        });
+
+        if (res.status === 401) {
+          try {
+            sessionStorage.setItem("redirectAfterLogin", `/bookings/${bookingId}`);
+          } catch {
+            // As above.
+          }
+          router.replace("/login");
           return;
         }
 
-        // Fetch items
-        const { data: itemsRows, error: itemsError } = await supabase
-          .from("booking_items")
-          .select("*")
-          .eq("booking_id", bookingId);
-
-        if (itemsError) throw itemsError;
-        const items = (itemsRows || []) as BookingItemRow[];
-
-        // Fetch cafe
-        let cafe: CafeRow | null = null;
-        if (booking.cafe_id) {
-          const { data: cafeRow, error: cafeError } = await supabase
-            .from("cafes")
-            .select("id, name, google_maps_url, instagram_url, address, upi_id, upi_display_name")
-            .eq("id", booking.cafe_id)
-            .maybeSingle<CafeRow>();
-
-          if (!cafeError) cafe = cafeRow ?? null;
+        if (res.status === 404) {
+          if (!cancelled) setErrorMsg("Booking not found.");
+          return;
         }
+
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok || !body.booking) throw new Error(body.error || "Could not load booking");
+
+        const booking = body.booking as BookingRow;
+        const items = (body.items ?? []) as BookingItemRow[];
+        const cafe = (body.cafe ?? null) as CafeRow | null;
 
         if (!cancelled) {
           setData({
@@ -161,7 +164,7 @@ export default function BookingDetailsPage() {
     return () => {
       cancelled = true;
     };
-  }, [bookingId]);
+  }, [bookingId, router]);
 
   const totalTickets = useMemo(() => {
     if (!data) return 0;

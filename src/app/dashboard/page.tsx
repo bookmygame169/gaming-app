@@ -110,66 +110,32 @@ export default function DashboardPage() {
         setLoading(true);
         setErrorMsg(null);
 
-        const {
-          data: { user },
-          error: authError,
-        } = await supabase.auth.getUser();
+        // The login token is read from the device (no network), then one
+        // request brings the bookings with their cafés. It used to be three
+        // trips one after another, straight from the phone to the database.
+        const { data: sessionData } = await supabase.auth.getSession();
+        const accessToken = sessionData?.session?.access_token;
 
-        if (authError) {
-          console.error("[Dashboard] auth error:", authError);
-          throw authError;
-        }
-
-        if (!user) {
+        if (!accessToken) {
           router.replace("/login");
           return;
         }
 
-        const { data: bookingRows, error: bookingError } = await supabase
-          .from("bookings")
-          .select("*")
-          .eq("user_id", user.id)
-          .order("booking_date", { ascending: false })
-          .limit(50);
+        const res = await fetch("/api/bookings/mine", {
+          headers: { Authorization: `Bearer ${accessToken}` },
+          cache: "no-store",
+        });
 
-        if (bookingError) {
-          console.error("Supabase bookingError:", bookingError);
-          throw bookingError;
-        }
-
-        if (!bookingRows || bookingRows.length === 0) {
-          if (!cancelled) setBookings([]);
+        // An expired login is a reason to log in again, not an error.
+        if (res.status === 401) {
+          router.replace("/login");
           return;
         }
 
-        const cafeIds = Array.from(
-          new Set(
-            bookingRows.map((b: BookingRow) => b.cafe_id).filter((id): id is string => !!id)
-          )
-        );
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(body.error || "Could not load your bookings");
 
-        const cafeMap = new Map<string, CafeRow>();
-
-        if (cafeIds.length > 0) {
-          const { data: cafeRows, error: cafeError } = await supabase
-            .from("cafes")
-            .select("id, name, address, city, cover_url")
-            .in("id", cafeIds);
-
-          if (cafeError) {
-            console.error("Supabase cafeError:", cafeError);
-            throw cafeError;
-          }
-
-          (cafeRows || []).forEach((c: CafeRow) => cafeMap.set(c.id, c));
-        }
-
-        const merged: BookingWithCafe[] = (bookingRows as BookingRow[]).map((b) => ({
-          ...b,
-          cafe: b.cafe_id ? cafeMap.get(b.cafe_id) ?? null : null,
-        }));
-
-        if (!cancelled) setBookings(merged);
+        if (!cancelled) setBookings((body.bookings ?? []) as BookingWithCafe[]);
       } catch (err) {
         console.error("Error loading dashboard bookings:", err);
         if (!cancelled) setErrorMsg("Could not load your bookings. Please try again.");

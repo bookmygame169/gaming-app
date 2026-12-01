@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { supabase } from "@/lib/supabaseClient";
 import { CONSOLE_LABELS } from "@/lib/constants";
 import type { ConsoleId } from "@/lib/constants";
 import type {
@@ -213,44 +212,28 @@ export default function BookCafePage() {
 
     (async () => {
       try {
-        // The route accepts either the id or the SEO slug, matching how café
-        // pages are linked from elsewhere.
-        const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(cafeParam);
-
-        const { data, error: cafeError } = await supabase
-          .from("cafes")
-          .select(
-            "id, name, hourly_price, opening_hours, ps5_count, ps4_count, xbox_count, pc_count, " +
-              "pool_count, snooker_count, arcade_count, vr_count, steering_wheel_count, racing_sim_count"
-          )
-          .eq(isUuid ? "id" : "slug", cafeParam)
-          .maybeSingle();
+        // One trip, through the server: the café, its price list and its game
+        // prices together. It used to be two reads straight from the
+        // database, one after the other - slower, and blocked outright by some
+        // providers. The route accepts either the id or the SEO slug, matching
+        // how café pages are linked from elsewhere.
+        const res = await fetch(`/api/cafes/${encodeURIComponent(cafeParam)}/booking-setup`);
+        const body = await res.json().catch(() => ({}));
 
         if (cancelled) return;
 
-        if (cafeError || !data) {
+        if (!res.ok || !body.cafe) {
           setError("This café could not be found.");
           return;
         }
 
-        const row = data as unknown as CafeRow;
+        const row = body.cafe as CafeRow;
         setCafe(row);
+        // No games is a fine answer.
+        setGames(Array.isArray(body.games) ? body.games : []);
 
-        // Through the server, like availability: some providers block the
-        // database host from the browser. No games is a fine answer.
-        fetch(`/api/cafes/${encodeURIComponent(row.id)}/games`)
-          .then((res) => (res.ok ? res.json() : { games: [] }))
-          .then((body) => {
-            if (!cancelled) setGames(Array.isArray(body.games) ? body.games : []);
-          })
-          .catch(() => undefined);
-
-        const { data: pricingRows } = await supabase
-          .from("console_pricing")
-          .select("*")
-          .eq("cafe_id", row.id);
-
-        if (cancelled) return;
+        const pricingRows: { console_type: string; quantity: number | string; duration_minutes: number | string; price: number | string }[] =
+          Array.isArray(body.pricing) ? body.pricing : [];
 
         // console_pricing holds one row per (kind, how many, how long) — it has
         // no qty1_60min column and never did. Casting a row to a tier therefore
