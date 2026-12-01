@@ -1,8 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Star, Loader2, X, CheckCircle } from "lucide-react";
-import { colors, fonts } from "@/lib/constants";
+import { Star, Loader2, X } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 
 type Pending = {
@@ -105,78 +104,70 @@ export default function LeaveReviewPrompt() {
 
   if (dismissed || !current) return null;
 
-  const cardStyle = {
-    background: colors.darkCard,
-    border: `1px solid ${colors.border}`,
-    borderRadius: 16,
-    padding: 20,
-    marginBottom: 20,
-  } as const;
+  const playedOn = new Date(current.bookingDate).toLocaleDateString("en-IN", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  });
+  const shown = hovered || rating;
 
   if (justSaved) {
     return (
-      <div style={{ ...cardStyle, display: "flex", alignItems: "center", gap: 10 }}>
-        <CheckCircle size={18} color={colors.green} />
-        <span style={{ fontSize: 14, color: colors.textPrimary }}>
-          Thanks — that helps other gamers pick a café.
-        </span>
+      <div className="mb-5 flex items-center gap-3 border border-[#d8ff3c]/40 bg-[#d8ff3c]/[0.06] px-5 py-4">
+        <span className="font-mono text-[11px] font-semibold tracking-[0.16em] text-[#d8ff3c]">THANKS</span>
+        <span className="text-sm text-[#f2f0ea]/80">That helps other gamers pick a café.</span>
       </div>
     );
   }
 
   return (
-    <div style={cardStyle}>
-      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }}>
-        <div>
-          <h3
-            style={{
-              fontFamily: fonts.heading,
-              fontSize: 15,
-              fontWeight: 700,
-              color: colors.textPrimary,
-            }}
-          >
+    <div className="mb-5 border border-[#f2f0ea]/[0.14] bg-[#f2f0ea]/[0.02] px-5 py-5 sm:px-6">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="font-mono text-[10.5px] font-semibold tracking-[0.18em] text-[#facc15]">
+            RATE YOUR VISIT · {playedOn.toUpperCase()}
+          </div>
+          <h3 className="mt-2 text-[19px] font-black leading-tight tracking-[-0.01em] text-[#f2f0ea] sm:text-[21px]">
             How was {current.cafeName}?
           </h3>
-          <p style={{ fontSize: 12, color: colors.textMuted, marginTop: 2 }}>
-            Your session on{" "}
-            {new Date(current.bookingDate).toLocaleDateString("en-IN", {
-              day: "numeric",
-              month: "short",
-            })}
-          </p>
         </div>
 
         <button
+          type="button"
           onClick={() => setDismissed(true)}
-          aria-label="Dismiss"
-          style={{ background: "none", border: "none", color: colors.textMuted, cursor: "pointer" }}
+          aria-label="Not now"
+          className="-mr-1 -mt-1 shrink-0 p-1.5 text-[#f2f0ea]/45 transition-colors hover:text-[#f2f0ea]"
         >
-          <X size={16} />
+          <X size={18} />
         </button>
       </div>
 
-      <div style={{ display: "flex", gap: 6, marginTop: 14 }}>
+      <div className="mt-4 flex items-center gap-1.5" onMouseLeave={() => setHovered(0)}>
         {[1, 2, 3, 4, 5].map((star) => {
-          const active = star <= (hovered || rating);
-
+          const active = star <= shown;
           return (
             <button
               key={star}
+              type="button"
               onClick={() => setRating(star)}
               onMouseEnter={() => setHovered(star)}
-              onMouseLeave={() => setHovered(0)}
               aria-label={`${star} star${star > 1 ? "s" : ""}`}
-              style={{ background: "none", border: "none", padding: 2, cursor: "pointer" }}
+              aria-pressed={rating === star}
+              className="flex h-11 w-11 items-center justify-center border transition-colors"
+              style={{
+                borderColor: active ? "#facc15" : "rgba(242,240,234,.16)",
+                background: active ? "rgba(250,204,21,.1)" : "transparent",
+              }}
             >
-              <Star
-                size={28}
-                fill={active ? colors.orange : "none"}
-                color={active ? colors.orange : colors.textMuted}
-              />
+              <Star size={22} fill={active ? "#facc15" : "none"} color={active ? "#facc15" : "rgba(242,240,234,.4)"} />
             </button>
           );
         })}
+        {shown > 0 && (
+          <span className="ml-2 font-mono text-[11px] font-semibold tracking-[0.14em] text-[#f2f0ea]/60">
+            {["", "BAD", "NOT GREAT", "OKAY", "GOOD", "LOVED IT"][shown]}
+          </span>
+        )}
       </div>
 
       {/* The comment box only appears once a rating is chosen: asking for
@@ -186,51 +177,25 @@ export default function LeaveReviewPrompt() {
           <textarea
             value={comment}
             onChange={(e) => setComment(e.target.value)}
-            placeholder="Anything you want to add? (optional)"
+            placeholder="Anything to add? (optional)"
             maxLength={1000}
             rows={3}
-            style={{
-              width: "100%",
-              marginTop: 12,
-              padding: "10px 12px",
-              borderRadius: 12,
-              background: "rgba(255,255,255,0.03)",
-              border: `1px solid ${colors.border}`,
-              color: colors.textPrimary,
-              fontSize: 13,
-              fontFamily: fonts.body,
-              resize: "vertical",
-            }}
+            className="mt-4 w-full resize-y border border-[#f2f0ea]/[0.16] bg-transparent px-4 py-3 text-sm text-[#f2f0ea] outline-none placeholder:text-[#f2f0ea]/35 focus:border-[#d8ff3c]/60"
           />
 
           <button
+            type="button"
             onClick={submit}
             disabled={saving}
-            style={{
-              marginTop: 12,
-              padding: "10px 20px",
-              borderRadius: 12,
-              background: colors.cyan,
-              border: "none",
-              color: colors.dark,
-              fontSize: 13,
-              fontWeight: 700,
-              cursor: saving ? "default" : "pointer",
-              opacity: saving ? 0.6 : 1,
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 8,
-            }}
+            className="mt-3 inline-flex items-center gap-2 bg-[#d8ff3c] px-6 py-3 text-[13px] font-black tracking-[0.14em] text-[#0b0b0c] transition-[filter] hover:brightness-110 disabled:opacity-60"
           >
             {saving && <Loader2 size={14} className="animate-spin" />}
-            Post review
+            {saving ? "POSTING…" : "POST REVIEW →"}
           </button>
         </>
       )}
 
-      {error && (
-        <p style={{ fontSize: 12, color: colors.orange, marginTop: 10 }}>{error}</p>
-      )}
+      {error && <p className="mt-3 text-[13px] font-semibold text-[#ff5c2b]">{error}</p>}
     </div>
   );
 }
