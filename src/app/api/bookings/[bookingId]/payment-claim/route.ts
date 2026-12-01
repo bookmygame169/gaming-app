@@ -110,3 +110,51 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
     return NextResponse.json({ error: "Something went wrong." }, { status: 500 });
   }
 }
+
+/**
+ * GET /api/bookings/[bookingId]/payment-claim
+ *
+ * Where the customer's payment stands, for their own booking page:
+ * "none" (not sent yet), "claimed" (sent, waiting for the café),
+ * "verified" or "rejected". Without this the page forgot a sent payment on
+ * refresh and offered the UPI buttons again.
+ */
+export async function GET(request: NextRequest, { params }: RouteContext) {
+  try {
+    const { bookingId } = await params;
+    if (!bookingId) {
+      return NextResponse.json({ error: "Booking ID is required" }, { status: 400 });
+    }
+
+    const { userId, response: authResponse } = await requireUser(request);
+    if (authResponse) return authResponse;
+
+    const supabase = getSupabaseAdmin();
+
+    const { data: booking } = await supabase
+      .from("bookings")
+      .select("id, user_id, deleted_at")
+      .eq("id", bookingId)
+      .maybeSingle();
+
+    if (!booking || booking.user_id !== userId || booking.deleted_at) {
+      return NextResponse.json({ error: "Booking not found." }, { status: 404 });
+    }
+
+    const { data: claim } = await supabase
+      .from("booking_payment_claims")
+      .select("status, reference, created_at")
+      .eq("booking_id", bookingId)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    return NextResponse.json({
+      status: claim?.status ?? "none",
+      reference: claim?.reference ?? null,
+    });
+  } catch (err) {
+    console.error("Could not read payment claim:", err);
+    return NextResponse.json({ error: "Something went wrong." }, { status: 500 });
+  }
+}

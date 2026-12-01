@@ -218,6 +218,24 @@ export async function PUT(request: NextRequest) {
     // Payment is the gate on unlocking, so the machine is brought in line the
     // moment the money is confirmed rather than waiting for someone to notice.
     await syncStationsForBooking(supabase, claim.booking_id);
+  } else {
+    // Rejected: the café did not find the money. A customer's online booking
+    // is cancelled, freeing the seat, and their booking page says so. An
+    // owner's own advance booking stays as it is - the owner decides that
+    // one at the counter.
+    const { data: booking } = await supabase
+      .from("bookings")
+      .select("id, status, source")
+      .eq("id", claim.booking_id)
+      .maybeSingle();
+
+    if (booking && booking.source === "online" && (booking.status || "").toLowerCase() === "pending") {
+      await supabase
+        .from("bookings")
+        .update({ status: "cancelled" })
+        .eq("id", claim.booking_id)
+        .eq("status", "pending");
+    }
   }
 
   return NextResponse.json({ success: true });

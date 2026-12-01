@@ -148,10 +148,10 @@ export default function CheckoutPage() {
   const [walletBalance, setWalletBalance] = useState(0);
   const [useWallet, setUseWallet] = useState(true);
 
-  // How the customer pays what is left. "upi" goes straight to the café's own
-  // UPI id - no gateway - and the booking waits for the owner to confirm the
-  // money arrived. "venue" is paying at the counter, as before. UPI is only
-  // offered when the café has a UPI id saved, and is then the default.
+  // How the customer pays. Online by UPI, straight to the café's own UPI id -
+  // no gateway - with the booking waiting for the owner to confirm the money
+  // arrived. That is the only option offered. "venue" remains only for a café
+  // that has not saved a UPI id yet, which otherwise could take no bookings.
   const [upiAvailable, setUpiAvailable] = useState(false);
   const [payMethod, setPayMethod] = useState<"upi" | "venue">("venue");
 
@@ -1183,75 +1183,26 @@ export default function CheckoutPage() {
           </div>
         </section>
 
-        {/* How to pay. Only shown when there is a choice to make. */}
+        {/* How to pay: online by UPI, straight to the café. There is no
+            pay-at-the-café option any more - every online booking is paid
+            up front and waits for the café to confirm the money arrived. */}
         {upiAvailable && payableNow > 0 && (
-          <section style={{ marginBottom: "20px" }}>
-            <div
-              style={{
-                fontSize: "12px",
-                letterSpacing: "0.14em",
-                color: colors.textMuted,
-                marginBottom: "10px",
-                fontFamily: fonts.heading,
-              }}
-            >
-              HOW DO YOU WANT TO PAY?
-            </div>
-            <div style={{ display: "grid", gap: "10px" }}>
-              {([
-                {
-                  id: "upi" as const,
-                  title: "Pay now with UPI",
-                  detail: "GPay, PhonePe, Paytm or any UPI app. Your seat is confirmed once the café sees the payment.",
-                },
-                {
-                  id: "venue" as const,
-                  title: "Pay at the café",
-                  detail: "Cash or UPI at the counter when you arrive.",
-                },
-              ]).map((option) => {
-                const selected = payMethod === option.id;
-                return (
-                  <button
-                    key={option.id}
-                    type="button"
-                    onClick={() => setPayMethod(option.id)}
-                    style={{
-                      textAlign: "left",
-                      padding: "14px 16px",
-                      borderRadius: "14px",
-                      border: `1px solid ${selected ? "rgba(34,197,94,0.5)" : colors.border}`,
-                      background: selected ? "rgba(34,197,94,0.08)" : "rgba(255,255,255,0.03)",
-                      color: colors.textPrimary,
-                      cursor: "pointer",
-                      display: "flex",
-                      gap: "12px",
-                      alignItems: "flex-start",
-                    }}
-                  >
-                    <span
-                      aria-hidden="true"
-                      style={{
-                        marginTop: "3px",
-                        width: "16px",
-                        height: "16px",
-                        borderRadius: "50%",
-                        flexShrink: 0,
-                        border: `2px solid ${selected ? colors.green : colors.textMuted}`,
-                        background: selected ? colors.green : "transparent",
-                        boxShadow: selected ? `inset 0 0 0 3px ${colors.dark}` : "none",
-                      }}
-                    />
-                    <span>
-                      <span style={{ display: "block", fontWeight: 700, fontSize: "15px" }}>{option.title}</span>
-                      <span style={{ display: "block", marginTop: "3px", fontSize: "12.5px", color: colors.textSecondary, lineHeight: 1.5 }}>
-                        {option.detail}
-                      </span>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+          <section
+            style={{
+              marginBottom: "20px",
+              padding: "14px 16px",
+              borderRadius: "14px",
+              border: "1px solid rgba(34,197,94,0.5)",
+              background: "rgba(34,197,94,0.08)",
+            }}
+          >
+            <span style={{ display: "block", fontWeight: 700, fontSize: "15px", color: colors.textPrimary }}>
+              Pay online by UPI
+            </span>
+            <span style={{ display: "block", marginTop: "4px", fontSize: "12.5px", color: colors.textSecondary, lineHeight: 1.5 }}>
+              After you book, pay with GPay, PhonePe, Paytm or any UPI app and enter the transaction number.
+              Your booking is confirmed once the café checks the payment.
+            </span>
           </section>
         )}
 
@@ -1280,7 +1231,7 @@ export default function CheckoutPage() {
             <span>
               <strong style={{ color: colors.green }}>Note:</strong>{" "}
               {payMethod === "upi" && payableNow > 0
-                ? "After you book, pay by UPI and enter the transaction number. Your slot is held for 15 minutes while you pay."
+                ? "After you book, pay by UPI and enter the transaction number. Your slot is held for 15 minutes while you pay, and the booking is confirmed once the café checks the payment."
                 : "Your slot is booked now. Pay at the café when you arrive."}
             </span>
           </p>

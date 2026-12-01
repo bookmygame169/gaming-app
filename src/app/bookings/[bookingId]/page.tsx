@@ -86,6 +86,10 @@ export default function BookingDetailsPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isCancelling, setIsCancelling] = useState(false);
   const [paymentReference, setPaymentReference] = useState("");
+  // Where the customer's UPI payment stands, read from the server so a sent
+  // payment is remembered across a refresh: "none", "claimed" (waiting for
+  // the café), "verified" or "rejected". Null until known.
+  const [claimStatus, setClaimStatus] = useState<string | null>(null);
   const [claimSaving, setClaimSaving] = useState(false);
   const [claimSent, setClaimSent] = useState(false);
   const [claimError, setClaimError] = useState<string | null>(null);
@@ -249,6 +253,12 @@ export default function BookingDetailsPage() {
   // in that case: there is no platform-wide fallback payee any more, because
   // one shared account meant every café's money landed in the same place.
   const payee = data?.cafe ? getCafePayee(data.cafe) : null;
+
+  // Payment sent and the café has not answered yet.
+  const waitingForCafe = isPaymentPending && (claimSent || claimStatus === "claimed");
+  // The café checked and did not find the money; the booking was cancelled.
+  const paymentRejected =
+    (data?.status || "").toLowerCase() === "cancelled" && claimStatus === "rejected";
   const amountDue = Number(data?.total_amount || 0);
   const canPayOnline = Boolean(payee && bookingId && isPaymentPending && amountDue > 0);
 
@@ -259,6 +269,48 @@ export default function BookingDetailsPage() {
     ? buildUpiAppOptions(payee, amountDue, bookingId, data?.cafe?.name)
     : [];
   const isAndroid = typeof navigator !== "undefined" && /android/i.test(navigator.userAgent);
+
+  useEffect(() => {
+    if (!bookingId) return;
+    let cancelled = false;
+    let lastStatus: string | null = null;
+
+    const check = async () => {
+      try {
+        const { data: sessionData } = await supabase.auth.getSession();
+        const accessToken = sessionData?.session?.access_token;
+        if (!accessToken) return;
+
+        const res = await fetch(`/api/bookings/${bookingId}/payment-claim`, {
+          headers: { Authorization: `Bearer ${accessToken}` },
+        });
+        if (!res.ok) return;
+        const body = await res.json();
+        if (cancelled) return;
+
+        const status = String(body.status || "none");
+        // The café just answered: reload so the booking's own status and
+        // amount panel change with it.
+        if (lastStatus === "claimed" && (status === "verified" || status === "rejected")) {
+          window.location.reload();
+          return;
+        }
+        lastStatus = status;
+        setClaimStatus(status);
+      } catch {
+        // Unknown is fine: the page falls back to offering the payment.
+      }
+    };
+
+    void check();
+    // While waiting on the café, look again now and then so the customer sees
+    // "confirmed" or "rejected" without refreshing.
+    const timer = setInterval(check, 20000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [bookingId, claimSent]);
 
   // "I've paid" — records the customer's claim for the café to check.
   const submitPaymentClaim = async () => {
@@ -639,7 +691,27 @@ export default function BookingDetailsPage() {
               )}
             </div>
 
-            {canPayOnline && payee && (
+            {waitingForCafe && (
+              <div className="mt-6 rounded-2xl border border-yellow-500/30 bg-yellow-500/10 p-4 text-sm text-yellow-100">
+                <p className="font-bold">Payment sent — waiting for confirmation</p>
+                <p className="mt-1 text-yellow-100/80">
+                  {data.cafe?.name || "The café"} is checking your payment against their account. This page
+                  updates by itself once they confirm or reject it.
+                </p>
+              </div>
+            )}
+
+            {paymentRejected && (
+              <div className="mt-6 rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-100">
+                <p className="font-bold">Payment not confirmed — booking rejected</p>
+                <p className="mt-1 text-red-100/80">
+                  {data.cafe?.name || "The café"} could not find your payment, so this booking was cancelled.
+                  If money left your account, contact the café with your transaction number.
+                </p>
+              </div>
+            )}
+
+            {canPayOnline && payee && !waitingForCafe && (
               <div className="mt-6 space-y-4">
                 <div>
                   <div className="mb-3 flex items-end justify-between">
@@ -661,7 +733,7 @@ export default function BookingDetailsPage() {
                 nothing here can see that the money moved. The reference number
                 is what lets the café find it on their own statement in seconds
                 instead of taking the customer's word for it. */}
-            {canPayOnline && (
+            {canPayOnline && !waitingForCafe && (
               <div className="mt-6 rounded-2xl border border-white/10 bg-black/30 p-4">
                 {claimSent ? (
                   <div className="flex items-center gap-3 text-sm text-green-300">
