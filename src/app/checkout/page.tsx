@@ -8,6 +8,9 @@ import { supabase } from "@/lib/supabaseClient";
 import useUser from "@/hooks/useUser";
 import { ConsoleId, colors, fonts, CONSOLE_LABELS } from "@/lib/constants";
 import { getEndTime } from "@/lib/timeUtils";
+import { QRCodeSVG } from "qrcode.react";
+import { buildUpiAppOptions, buildUpiPaymentUrl, type UpiPayee } from "@/lib/upi";
+import { UpiAppGrid } from "@/components/UpiPayPanel";
 import {
   ArrowLeft,
   CheckCircle,
@@ -153,6 +156,14 @@ export default function CheckoutPage() {
   // arrived. That is the only option offered. "venue" remains only for a café
   // that has not saved a UPI id yet, which otherwise could take no bookings.
   const [upiAvailable, setUpiAvailable] = useState(false);
+  // Set once a UPI booking exists: the "Pay with" panel is open for it.
+  const [payNow, setPayNow] = useState<{
+    bookingId: string;
+    amount: number;
+    payee: UpiPayee;
+    cafeName: string | null;
+    androidChooser: string | null;
+  } | null>(null);
   const [payMethod, setPayMethod] = useState<"upi" | "venue">("venue");
 
   useEffect(() => {
@@ -354,19 +365,24 @@ export default function CheckoutPage() {
       // apps, the QR and the box for the transaction number. The booking is
       // only held for a short while unpaid, so there is no stop in between.
       if (result.paymentPending) {
-        // Straight into the phone's UPI apps: on Android the system "pay
-        // with" sheet, on iPhone the UPI app the phone opens upi:// links
-        // with. The booking page loads behind it, so coming back from the
-        // app shows "waiting for café confirmation". A laptop has no UPI app,
-        // so it just goes to the booking page, which shows a QR to scan.
-        const ua = typeof navigator !== "undefined" ? navigator.userAgent : "";
-        const isAndroid = /android/i.test(ua);
-        const isPhone = isAndroid || /iphone|ipad|ipod/i.test(ua);
-        const link = isAndroid ? result.upiLinks?.android : result.upiLinks?.generic;
+        if (typeof window !== "undefined") {
+          window.sessionStorage.removeItem("checkoutDraft");
+        }
 
-        if (isPhone && link) {
-          window.location.href = link;
-          window.setTimeout(() => router.push(`/bookings/${bookingId}`), 800);
+        // The booking exists and is waiting for the café. Now the customer
+        // picks how to pay: the "Pay with" panel lists the UPI apps by name,
+        // each opening with the amount and the café filled in, and a QR for a
+        // laptop. Without a payee (should not happen) it goes straight to the
+        // booking page, which explains what to do.
+        if (result.upiPayee) {
+          setPayNow({
+            bookingId,
+            amount: Number(result.totalAmount) || payableNow,
+            payee: result.upiPayee as UpiPayee,
+            cafeName: (result.cafeName as string) || null,
+            androidChooser: result.upiLinks?.android ?? null,
+          });
+          setPlacing(false);
         } else {
           router.push(`/bookings/${bookingId}`);
         }
@@ -1271,6 +1287,71 @@ export default function CheckoutPage() {
           </div>
         )}
       </div>
+
+      {/* "Pay with": opens after Book & pay. The booking already exists and
+          is waiting for the café, so closing this only moves on to it. */}
+      {payNow && (() => {
+        const ua = typeof navigator !== "undefined" ? navigator.userAgent : "";
+        const isAndroid = /android/i.test(ua);
+        const isPhone = isAndroid || /iphone|ipad|ipod/i.test(ua);
+        const apps = buildUpiAppOptions(payNow.payee, payNow.amount, payNow.bookingId, payNow.cafeName);
+        const anyAppUrl = buildUpiPaymentUrl(payNow.payee, payNow.amount, payNow.bookingId, payNow.cafeName);
+        const goToBooking = () => router.push(`/bookings/${payNow.bookingId}`);
+
+        return (
+          <div
+            role="dialog"
+            aria-label="Pay with UPI"
+            className="fixed inset-0 z-[100] flex items-end justify-center bg-black/70 sm:items-center"
+          >
+            <div className="w-full max-w-[460px] rounded-t-3xl border border-white/10 bg-[#0d0d14] p-5 sm:rounded-3xl">
+              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-green-400">Booking placed</p>
+              <p className="mt-1 text-2xl font-bold text-white">Pay ₹{payNow.amount.toLocaleString("en-IN")}</p>
+              <p className="mt-1 text-sm text-slate-400">
+                to {payNow.payee.displayName} · your booking stays pending until the café confirms the payment
+              </p>
+
+              {isPhone ? (
+                <>
+                  <p className="mb-3 mt-5 text-sm font-bold text-white">Pay with</p>
+                  <UpiAppGrid apps={apps} isAndroid={isAndroid} />
+                  <a
+                    href={isAndroid && payNow.androidChooser ? payNow.androidChooser : anyAppUrl}
+                    className="mt-3 block rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-center text-sm font-semibold text-slate-200"
+                  >
+                    Other UPI app
+                  </a>
+                </>
+              ) : (
+                <div className="mt-5 flex flex-col items-center">
+                  <p className="mb-3 text-sm font-bold text-white">Scan with any UPI app on your phone</p>
+                  <div className="rounded-2xl bg-white p-3">
+                    <QRCodeSVG value={anyAppUrl} size={190} level="M" includeMargin />
+                  </div>
+                  <p className="mt-3 text-xs text-slate-400">
+                    UPI ID: <span className="font-semibold text-slate-200">{payNow.payee.upiId}</span>
+                  </p>
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={goToBooking}
+                className="mt-5 w-full rounded-2xl bg-green-500 px-4 py-3.5 text-sm font-bold text-black transition hover:opacity-90"
+              >
+                I&apos;ve paid · show my booking
+              </button>
+              <button
+                type="button"
+                onClick={goToBooking}
+                className="mt-2 w-full px-4 py-2 text-xs font-semibold text-slate-500 hover:text-slate-300"
+              >
+                Pay later from the booking page
+              </button>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Fixed Bottom Bar */}
       <div

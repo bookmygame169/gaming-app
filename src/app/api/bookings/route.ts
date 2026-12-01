@@ -586,9 +586,11 @@ export async function POST(request: NextRequest) {
       payableAtVenue: payByUpi ? 0 : payableAtVenue,
       // Checkout sends the customer straight to the booking's page to pay.
       paymentPending: payByUpi,
-      // Opened by checkout the moment the booking exists, so tapping "Book &
-      // pay" lands the customer in their UPI app.
+      // Checkout shows a "Pay with" list built from these - Paytm, GPay,
+      // PhonePe and the rest - plus a QR for a laptop.
       upiLinks,
+      upiPayee: payByUpi ? getCafePayee(cafe) : null,
+      cafeName: cafe.name,
       stations: claimedStations,
     });
   } catch (err) {
