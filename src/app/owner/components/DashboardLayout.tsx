@@ -234,6 +234,7 @@ export function DashboardLayout({
                         <NotificationBell
                             queue={playRequests}
                             bookings={pendingBookings}
+                            cafeId={cafeId}
                             onOpenPayments={() => onTabChange('payments')}
                         />
 
@@ -273,6 +274,7 @@ export function DashboardLayout({
                                 compact
                                 queue={playRequests}
                                 bookings={pendingBookings}
+                            cafeId={cafeId}
                                 onOpenPayments={() => onTabChange('payments')}
                             />
                             {onRefresh && (

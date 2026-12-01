@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
 import { requireUser } from "@/lib/userAuth";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { sendBookingConfirmation } from "@/lib/email";
@@ -20,6 +20,7 @@ import {
   reserveStations,
 } from "@/lib/ownerStationAssignments";
 import { syncStationsForBooking } from "@/lib/stationSync";
+import { sendOwnerAlert } from "@/lib/ownerPush";
 import { getOpeningWindow, sessionFitsOpeningHours } from "@/lib/openingHours";
 import { getWalletBalance, isMissingWalletTable, toRupees } from "@/lib/wallet";
 import { insertBooking } from "@/lib/bookingInstants";
@@ -551,6 +552,25 @@ export async function POST(request: NextRequest) {
         };
       }
     }
+
+    // An alert on the owner's phone, sent after the customer has their answer
+    // so a slow push service never holds up the booking.
+    const alertWhat = itemsWithStations
+      .map((item) => {
+        const label = CONSOLE_LABELS[item.console as keyof typeof CONSOLE_LABELS] || item.console;
+        return `${label}${item.game ? ` ${item.game}` : ""}${item.quantity > 1 ? ` ×${item.quantity}` : ""}`;
+      })
+      .join(", ");
+    after(() =>
+      sendOwnerAlert(supabase, cafe.id, {
+        title: `New booking · ₹${finalAmount.toLocaleString("en-IN")}`,
+        body:
+          `${customerName || "A customer"} · ${alertWhat} · ${new Date(`${bookingDate}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" })} ${startTime}` +
+          (payByUpi ? "\nPaid by UPI - check the payment and confirm." : ""),
+        url: "/owner",
+        tag: `booking-${bookingId}`,
+      })
+    );
 
     const { data: userData } = await supabase.auth.admin.getUserById(userId);
     const authUser = userData?.user;

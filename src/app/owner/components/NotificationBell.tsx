@@ -9,6 +9,7 @@ import {
     type usePlayRequests,
 } from '../hooks/usePlayRequests';
 import type { usePendingPayments } from '../hooks/usePendingPayments';
+import { PhoneAlertsToggle } from './PhoneAlertsToggle';
 
 type Props = {
     /**
@@ -21,6 +22,8 @@ type Props = {
     /** Online UPI bookings waiting for the café to confirm the money came. */
     bookings: ReturnType<typeof usePendingPayments>;
     onOpenPayments: () => void;
+    /** For the "alert me on this phone" switch at the bottom of the panel. */
+    cafeId?: string | null;
     /** Smaller button for the phone header. */
     compact?: boolean;
 };
@@ -40,7 +43,7 @@ type Props = {
  *
  * The badge counts both, so it means "something is waiting on you".
  */
-export function NotificationBell({ queue, bookings, onOpenPayments, compact }: Props) {
+export function NotificationBell({ queue, bookings, onOpenPayments, cafeId, compact }: Props) {
     const { requests, busyId, error, answer } = queue;
     const payments = bookings.payments;
     const seenKeys = [...requests.map((request) => request.id), ...payments.map((payment) => payment.id)];
@@ -286,6 +289,8 @@ export function NotificationBell({ queue, bookings, onOpenPayments, compact }: P
                             <ChevronRight size={14} />
                         </button>
                     )}
+
+                    <PhoneAlertsToggle cafeId={cafeId} />
                 </div>
             )}
         </div>
