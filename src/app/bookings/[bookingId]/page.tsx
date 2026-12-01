@@ -13,6 +13,8 @@ import {
 } from "@/lib/upi";
 import { UpiAppGrid, UpiManualPay } from "@/components/UpiPayPanel";
 import { getIndiaDateString } from "@/lib/bookingFilters";
+import { CONSOLE_LABELS, type ConsoleId } from "@/lib/constants";
+import { parseAssignedStationsFromTitle } from "@/lib/ownerStationAssignments";
 import {
   ArrowLeft,
   Gamepad2,
@@ -59,7 +61,18 @@ type BookingItemRow = {
   title: string | null;
   price: number | null;
   quantity: number | null;
+  game_title?: string | null;
 };
+
+/**
+ * "Racing Sim · RACING_SIM-01" rather than the stored title, which is an
+ * encoding for the station sync ("60|racing_sim-01"), not something to show.
+ */
+function ticketLabel(item: BookingItemRow): string {
+  const machine = item.console ? CONSOLE_LABELS[item.console as ConsoleId] || item.console : "Gaming session";
+  const stations = parseAssignedStationsFromTitle(item.title).map((name) => name.toUpperCase());
+  return [machine, item.game_title, stations.join(", ")].filter(Boolean).join(" · ");
+}
 
 type CafeRow = {
   id: string;
@@ -590,7 +603,8 @@ export default function BookingDetailsPage() {
               </div>
             )}
 
-            {/* Review Section - BLACK/GREEN */}
+            {/* Review Section - BLACK/GREEN. Only once they have played. */}
+            {(data.status || "").toLowerCase() === "completed" && (
             <div className="bg-gradient-to-r from-green-500/10 to-green-700/10 border border-green-500/20 rounded-2xl p-6">
               <div className="flex items-center gap-2 mb-3">
                 {[...Array(5)].map((_, i) => (
@@ -602,6 +616,7 @@ export default function BookingDetailsPage() {
                 Leave a review and help other gamers!
               </p>
             </div>
+            )}
           </div>
         </div>
 
@@ -632,15 +647,16 @@ export default function BookingDetailsPage() {
                         <Gamepad2 className="w-6 h-6 text-red-400" />
                       </div>
                       <div>
-                        <h4 className="font-bold">{item.title || "Gaming Session"}</h4>
+                        <h4 className="font-bold">{ticketLabel(item)}</h4>
                         <p className="text-gray-400 text-sm">
-                          {item.quantity} × ₹{item.price}
+                          {/* price is the whole line, not one seat */}
+                          {item.quantity ?? 1} {(item.quantity ?? 1) === 1 ? "player" : "players"} · ₹{item.price}
                         </p>
                       </div>
                     </div>
                     <div className="text-right">
                       <p className="text-2xl font-bold text-red-400">
-                        ₹{(item.price ?? 0) * (item.quantity ?? 0)}
+                        ₹{item.price ?? 0}
                       </p>
                     </div>
                   </div>
