@@ -12,6 +12,7 @@ function OwnerDashboardView({ railCollapsed }: { railCollapsed: boolean }) {
     activeTab,
     handleTabChange,
     currentCafe,
+    currentCafeId,
     cafes,
     isMobile,
     mobileMenuOpen,
@@ -62,7 +63,7 @@ function OwnerDashboardView({ railCollapsed }: { railCollapsed: boolean }) {
         onRefresh={refreshData}
         onNewSnackSale={() => setSnackSaleModalOpen(true)}
         initialCollapsed={railCollapsed}
-        cafeId={currentCafe?.id}
+        cafeId={currentCafeId || undefined}
         onRequestApproved={refreshData}
         navBadges={{
           payments: ownerSummary?.payments.waiting ?? 0,

@@ -333,12 +333,13 @@ export async function POST(request: NextRequest) {
 
     if (!isPricingOnlyTab) {
       const userIds = [...new Set(ownerBookings.map((b: any) => b.user_id).filter(Boolean))];
-      for (const ids of chunked(userIds)) {
-        const { data: profiles, error: profilesError } = await supabase
-          .from("profiles")
-          .select("id, first_name, last_name, phone")
-          .in("id", ids);
-
+      // All chunks at once, not one after another.
+      const profileResults = await Promise.all(
+        chunked(userIds).map((ids) =>
+          supabase.from("profiles").select("id, first_name, last_name, phone").in("id", ids)
+        )
+      );
+      for (const { data: profiles, error: profilesError } of profileResults) {
         if (isCustomerHistory && profilesError) throw profilesError;
 
         profiles?.forEach((p: any) => {

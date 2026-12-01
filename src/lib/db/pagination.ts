@@ -44,22 +44,36 @@ export async function fetchAllRows<T>(
 
   const rows: T[] = [];
 
-  for (let from = 0; from < maxRows; from += pageSize) {
+  // Pages after the first are asked for a few at a time rather than one after
+  // another: a 4,000-row history was five round trips in a row. At most
+  // WAVE - 1 requests past the end are spent finding out where it is.
+  const WAVE = 4;
+
+  const read = async (from: number) => {
     const to = Math.min(from + pageSize, maxRows) - 1;
-
     const { data, error } = await build().range(from, to);
+    // "Short" against what was asked for: the last page before maxRows is
+    // asked for fewer rows, and filling it means there may be more.
+    return { page: (data ?? []) as T[], error, asked: to - from + 1 };
+  };
 
-    if (error) {
-      return { rows, error: error.message, truncated: false };
-    }
+  const first = await read(0);
+  if (first.error) return { rows, error: first.error.message, truncated: false };
+  rows.push(...first.page);
+  // Short page means the end. Equality with pageSize is ambiguous — it could
+  // be the last full page — so more are asked for to find out.
+  if (first.page.length < first.asked) return { rows, error: null, truncated: false };
 
-    const page = (data ?? []) as T[];
-    rows.push(...page);
+  for (let from = pageSize; from < maxRows; from += pageSize * WAVE) {
+    const starts = Array.from({ length: WAVE }, (_, i) => from + i * pageSize).filter((n) => n < maxRows);
+    const results = await Promise.all(starts.map(read));
 
-    // Short page means the end. Equality with pageSize is ambiguous — it could
-    // be the last full page — so one more request is spent to find out.
-    if (page.length < pageSize) {
-      return { rows, error: null, truncated: false };
+    // Taken in order, stopping at the first short page, so the rows are the
+    // same as reading one page at a time.
+    for (const result of results) {
+      if (result.error) return { rows, error: result.error.message, truncated: false };
+      rows.push(...result.page);
+      if (result.page.length < result.asked) return { rows, error: null, truncated: false };
     }
   }
 

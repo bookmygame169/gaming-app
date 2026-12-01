@@ -37,6 +37,8 @@ import {
   type TimeAdjustmentTarget,
 } from "../utils/dashboardHelpers";
 
+const LAST_CAFE_KEY = 'ownerLastCafeId';
+
 /**
  * What the console's context actually holds.
  *
@@ -114,7 +116,11 @@ function useOwnerDashboardValue({ activeTab }: { activeTab: OwnerRouteTab }) {
 
   const { allowed, checkingRole } = useOwnerAuth();
   const { toasts, toast, removeToast } = useToast();
-  const canFetchOwnerData = allowed && !checkingRole;
+  // Asked for while the login check is still running, not after it: the
+  // data route checks the login itself and answers 401, which sends the page
+  // to the login screen just as a failed check does. Waiting added a full
+  // round trip to every page.
+  const canFetchOwnerData = checkingRole || allowed;
   const canAutoRefreshOwnerData = allowed && !checkingRole;
 
   const {
@@ -158,11 +164,27 @@ function useOwnerDashboardValue({ activeTab }: { activeTab: OwnerRouteTab }) {
 
 
   // Multi-café support
+  // Starts from the café used last time on this device, so every tab can ask
+  // for its own data straight away instead of waiting for the full café list
+  // from /api/owner/data first - that wait was most of each tab's load time.
+  // The check below swaps it for the first real café if it is not theirs.
   const [selectedCafeId, setSelectedCafeId] = useState<string>('');
+  // Read after mount, not during the first render, so the server and the
+  // browser draw the same first frame.
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(LAST_CAFE_KEY);
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- one read of device storage on mount
+      if (saved) setSelectedCafeId((current) => current || saved);
+    } catch {
+      // Storage blocked: wait for the café list, as before.
+    }
+  }, []);
   // Incremented after any status/payment change to trigger BookingsManagement re-fetch
   const [bookingsMgmtRefreshKey, setBookingsMgmtRefreshKey] = useState(0);
   const currentCafe = cafes.find(c => c.id === selectedCafeId) || cafes[0] || null;
-  const currentCafeId = currentCafe?.id || '';
+  // Before the café list arrives, the remembered id stands in for it.
+  const currentCafeId = currentCafe?.id || (cafes.length === 0 ? selectedCafeId : '');
 
   // Cross-feature counts for the dashboard cards and the sidebar badges.
   // Refetched whenever the tab changes: the mutations that move these numbers
@@ -538,6 +560,16 @@ function useOwnerDashboardValue({ activeTab }: { activeTab: OwnerRouteTab }) {
     }
     setSelectedCafeId(cafes[0].id);
   }
+
+  // Remember the confirmed café for the next visit's head start.
+  useEffect(() => {
+    if (!currentCafe?.id) return;
+    try {
+      localStorage.setItem(LAST_CAFE_KEY, currentCafe.id);
+    } catch {
+      // Private mode or storage full: next visit just waits, as before.
+    }
+  }, [currentCafe?.id]);
 
   // Fetch gallery images when cafes data loads
   useEffect(() => {
