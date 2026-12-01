@@ -167,7 +167,9 @@ export default function Navbar() {
 
       <span className="min-w-[8px] flex-1" />
 
-      <div className="flex min-w-0 flex-initial items-center gap-3.5 overflow-hidden">
+      {/* Not overflow-hidden: the profile menu hangs below this row, and
+          clipping here cut it off entirely - tapping the avatar did nothing. */}
+      <div className="flex min-w-0 flex-initial items-center gap-3.5">
         {walletBalance !== null && (
           <Link
             href="/wallet"
@@ -200,7 +202,7 @@ export default function Navbar() {
             </button>
 
             {menuOpen && (
-              <div className="absolute right-0 top-[calc(100%+18px)] z-[60] w-[340px] border border-[#f2f0ea]/[0.14] bg-[#111113] shadow-[0_40px_80px_rgba(0,0,0,0.7)]">
+              <div className="absolute right-0 top-[calc(100%+14px)] z-[60] max-h-[calc(100dvh-100px)] w-[min(340px,calc(100vw-32px))] overflow-y-auto border border-[#f2f0ea]/[0.14] bg-[#111113] shadow-[0_40px_80px_rgba(0,0,0,0.7)]">
                 <div className="border-b border-[#f2f0ea]/10 px-6 py-5">
                   <div className="text-base font-extrabold text-[#f2f0ea]">{displayName(user)}</div>
                   <div className="mt-1 truncate font-mono text-xs text-[#f2f0ea]/45">{user.email}</div>
