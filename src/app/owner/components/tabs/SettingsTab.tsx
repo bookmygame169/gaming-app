@@ -199,7 +199,7 @@ export default function SettingsTab({
             </div>
 
             {/* Contact Information Grid */}
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20 }}>
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
               {/* Phone */}
               <div>
                 <label style={{
@@ -545,7 +545,7 @@ export default function SettingsTab({
                 Social Links
               </h3>
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20 }}>
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                 {/* Google Maps URL */}
                 <div>
                   <label style={{

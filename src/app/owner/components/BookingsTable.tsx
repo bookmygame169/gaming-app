@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Card, StatusBadge, Button } from './ui';
 import { Search, ChevronLeft, ChevronRight, X, CheckCircle, ShoppingBag, CalendarX } from 'lucide-react';
 import { getBookingRevenueTotal } from '@/lib/ownerRevenue';
+import { CONSOLE_LABELS } from '@/lib/constants';
 import { buildWhatsAppUrl, buildBookingTicketMessage, buildAdvanceBookingPaymentMessage, formatDurationLabel } from '../utils';
 
 interface BookingsTableProps {
@@ -472,7 +473,7 @@ export function BookingsTable({
                                     <div className="min-w-0 text-[11px]">
                                         {hasBookingItems(booking) ? booking.booking_items.map((item: any, idx: number) => (
                                             <span key={idx} className="block truncate">
-                                                {item.quantity}x {item.console}
+                                                {item.quantity}× {CONSOLE_LABELS[item.console as keyof typeof CONSOLE_LABELS] ?? item.console}
                                                 {item.game_title && (
                                                     <span className="ml-1.5 text-[#ff5c2b]">· {item.game_title}</span>
                                                 )}

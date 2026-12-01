@@ -168,7 +168,7 @@ export function StationsTabRoute() {
         <div
           role="tablist"
           aria-label="Stations sections"
-          className="flex gap-px overflow-x-auto border border-[#f2f0ea]/10 bg-[#f2f0ea]/10"
+          className="grid grid-cols-2 gap-px border border-[#f2f0ea]/10 bg-[#f2f0ea]/10 sm:flex"
         >
           {VIEWS.map((item) => {
             const active = item.id === view;

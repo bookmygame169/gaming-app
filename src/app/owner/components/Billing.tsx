@@ -963,7 +963,8 @@ export function Billing({
                 </span>
                 <span className="h-px min-w-[20px] flex-1 bg-[#f2f0ea]/10" />
 
-                <div className="flex gap-px border border-[#f2f0ea]/[0.12] bg-[#f2f0ea]/[0.12]">
+                {/* Two by two on a phone, so SNACK ONLY is not cut off the edge. */}
+                <div className="grid w-full grid-cols-2 gap-px border border-[#f2f0ea]/[0.12] bg-[#f2f0ea]/[0.12] sm:flex sm:w-auto">
                     {([
                         { id: 'gaming', label: 'WALK-IN' },
                         { id: 'advance', label: 'ADVANCE' },

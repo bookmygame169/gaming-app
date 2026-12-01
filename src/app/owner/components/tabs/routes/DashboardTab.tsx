@@ -127,13 +127,14 @@ export function DashboardTab() {
               <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_336px]">
               <section>
                 <div className="mb-3 flex items-center gap-3">
-                  <span className="font-mono text-[10px] tracking-[0.2em] text-[#f2f0ea]/50">
-                    FLOOR · ACTIVE SESSIONS
+                  <span className="whitespace-nowrap font-mono text-[10px] tracking-[0.2em] text-[#f2f0ea]/50">
+                    <span className="sm:hidden">ON THE FLOOR</span>
+                    <span className="hidden sm:inline">FLOOR · ACTIVE SESSIONS</span>
                   </span>
                   {(() => {
                     const count = bookings.filter((b) => !b.deleted_at && isBookingActiveNow(b)).length;
                     return count > 0 ? (
-                      <span className="flex items-center gap-1.5 font-mono text-[9.5px] tracking-[0.14em] text-[#d8ff3c]">
+                      <span className="flex items-center gap-1.5 whitespace-nowrap font-mono text-[9.5px] tracking-[0.14em] text-[#d8ff3c]">
                         <span className="h-1.5 w-1.5 animate-pulse bg-[#d8ff3c]" />
                         {count} LIVE
                       </span>
@@ -142,9 +143,9 @@ export function DashboardTab() {
                   <span className="h-px flex-1 bg-[#f2f0ea]/10" />
                   <button
                     onClick={() => handleTabChange('bookings')}
-                    className="font-mono text-[10.5px] tracking-[0.14em] text-[#f2f0ea]/50 transition-colors hover:text-[#d8ff3c]"
+                    className="whitespace-nowrap py-2 font-mono text-[10.5px] tracking-[0.14em] text-[#f2f0ea]/50 transition-colors hover:text-[#d8ff3c]"
                   >
-                    SESSION HISTORY →
+                    <span className="hidden sm:inline">SESSION </span>HISTORY →
                   </button>
                 </div>
                 <ActiveSessions

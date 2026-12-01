@@ -909,7 +909,7 @@ export function Reports({ cafeId, cafeName, isMobile, openingHours }: ReportsPro
                 growth pill each was the old layout; the figures are the same
                 ones, and the comparison rides on the sub-line instead. */}
             <Kpis
-                items={[
+                items={([
                     {
                         label: 'REVENUE',
                         value: `₹${stats.revenue.toLocaleString('en-IN')}`,
@@ -938,7 +938,11 @@ export function Reports({ cafeId, cafeName, isMobile, openingHours }: ReportsPro
                         tone: snackStats.totalRevenue > 0 ? 'lime' : 'ink',
                         sub: `${snackStats.totalOrders} order${snackStats.totalOrders === 1 ? '' : 's'} alongside play`,
                     },
-                ]}
+                ] as const).map((item) =>
+                    // Not ₹0 while the figures are still on their way: that
+                    // reads as "nothing sold" for the few seconds it takes.
+                    loading ? { ...item, value: '…', sub: 'Loading…' } : item
+                )}
             />
 
             {/* Charts Section - Row 1 */}

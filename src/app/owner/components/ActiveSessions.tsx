@@ -180,7 +180,7 @@ export function ActiveSessions({
     return (
         <div
             className="grid gap-3"
-            style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(340px,1fr))' }}
+            style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(min(340px,100%),1fr))' }}
         >
             {/* ── memberships on the clock ── */}
             {activeMemberships.map((sub: any) => {
