@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireOwnerCafeAccess, requireOwnerContext } from "@/lib/ownerAuth";
-import { sendOwnerAlert } from "@/lib/ownerPush";
+import { sendOwnerAlert, type OwnerAlert } from "@/lib/ownerPush";
 
 export const dynamic = "force-dynamic";
 
@@ -29,13 +29,37 @@ function missingTable(message: string) {
   );
 }
 
+/** Examples of each real alert, marked TEST so nobody acts on them. */
+const SAMPLES: Record<string, OwnerAlert> = {
+  booking: {
+    title: "TEST · New booking · ₹600",
+    body: "Rahul · PS5 GTA 6 ×2 · 1 Dec 4:00 PM\nPaid by UPI - check the payment and confirm.",
+    url: "/owner",
+    tag: "bmg-test-booking",
+  },
+  pc: {
+    title: "TEST · PC-03 wants to play · ₹100",
+    body: "Praveen · 1 hour · paying at the counter\nOpen the bell to approve or decline.",
+    url: "/owner",
+    tag: "bmg-test-pc",
+  },
+  ending: {
+    title: "TEST · PC-01 ends in 2 min",
+    body: "Suraj · ends 3:18 pm. Add time or get ready to check out.",
+    url: "/owner",
+    tag: "bmg-test-ending",
+  },
+};
+
 /**
  * POST /api/owner/push
  *
  * body: { cafeId, subscription: { endpoint, keys: { p256dh, auth } } }
  *   Saves this phone for the café's new-booking alerts and sends a test one.
- * body: { cafeId, action: "test" }
- *   Sends a test alert to every phone saved for the café.
+ * body: { cafeId, action: "test", sample?: "booking" | "pc" | "ending" }
+ *   Sends a test alert to every phone saved for the café - by default the
+ *   "alerts are on" one, or a made-up example of a real alert so the owner
+ *   can see what each kind looks like.
  */
 export async function POST(request: NextRequest) {
   const auth = await requireOwnerContext(request);
@@ -79,12 +103,18 @@ export async function POST(request: NextRequest) {
     if (error) return missingTable(error.message);
   }
 
-  await sendOwnerAlert(supabase, cafeId, {
-    title: "Booking alerts are on",
-    body: "New bookings will show up here, even with the dashboard closed.",
-    url: "/owner",
-    tag: "bmg-test",
-  });
+  const sample = body.action === "test" && typeof body.sample === "string" ? SAMPLES[body.sample] : undefined;
+
+  await sendOwnerAlert(
+    supabase,
+    cafeId,
+    sample ?? {
+      title: "Booking alerts are on",
+      body: "New bookings will show up here, even with the dashboard closed.",
+      url: "/owner",
+      tag: "bmg-test",
+    }
+  );
 
   return NextResponse.json({ success: true });
 }
