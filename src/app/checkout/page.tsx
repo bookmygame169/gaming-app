@@ -6,29 +6,11 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import useUser from "@/hooks/useUser";
-import { ConsoleId, colors, fonts, CONSOLE_LABELS } from "@/lib/constants";
+import { ConsoleId, CONSOLE_LABELS } from "@/lib/constants";
 import { getEndTime } from "@/lib/timeUtils";
 import { QRCodeSVG } from "qrcode.react";
 import { buildUpiAppOptions, buildUpiPaymentUrl, type UpiPayee } from "@/lib/upi";
 import { UpiAppGrid } from "@/components/UpiPayPanel";
-import {
-  ArrowLeft,
-  CheckCircle,
-  Gamepad2,
-  Ticket,
-  Calendar,
-  Clock,
-  ShieldCheck,
-  Edit2,
-  Trash2,
-  Home,
-  ExternalLink,
-  Loader2,
-  AlertCircle,
-  IndianRupee,
-  Check,
-  XCircle
-} from "lucide-react";
 
 type CheckoutTicket = {
   ticketId: string;
@@ -156,7 +138,6 @@ export default function CheckoutPage() {
   // no gateway - with the booking waiting for the owner to confirm the money
   // arrived. That is the only option offered. "venue" remains only for a café
   // that has not saved a UPI id yet, which otherwise could take no bookings.
-  const [upiAvailable, setUpiAvailable] = useState(false);
   // Set once a UPI booking exists: the "Pay with" panel is open for it.
   const [payNow, setPayNow] = useState<{
     bookingId: string;
@@ -176,7 +157,6 @@ export default function CheckoutPage() {
       .then((data) => {
         if (cancelled) return;
         const offered = Boolean(data.upi);
-        setUpiAvailable(offered);
         setPayMethod(offered ? "upi" : "venue");
       })
       .catch(() => undefined);
@@ -404,27 +384,11 @@ export default function CheckoutPage() {
 
   if (loading) {
     return (
-      <div
-        style={{
-          minHeight: "100vh",
-          background: colors.dark,
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          justifyContent: "center",
-          fontFamily: fonts.body,
-          color: colors.textSecondary,
-          gap: "16px",
-          padding: "20px",
-        }}
-      >
-        <Loader2 size={32} className="animate-spin" color={colors.cyan} />
-        <p style={{ fontSize: "14px" }}>Loading checkout...</p>
+      <div className="grid min-h-screen place-items-center bg-[#0b0b0c] font-mono text-xs tracking-[0.2em] text-[#f2f0ea]/40">
+        LOADING…
       </div>
     );
   }
-
-
 
   // What is left after the wallet, so the bottom bar and the button agree
   // with the breakdown above them.
@@ -437,77 +401,19 @@ export default function CheckoutPage() {
 
   if (bookingSuccess) {
     return (
-      <div
-        style={{
-          minHeight: "100vh",
-          background: `linear-gradient(180deg, ${colors.dark} 0%, #0a0a10 100%)`,
-          fontFamily: fonts.body,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          padding: "20px",
-        }}
-      >
-        <div
-          style={{
-            maxWidth: "500px",
-            width: "100%",
-            background: colors.darkCard,
-            border: `1px solid ${colors.border}`,
-            borderRadius: "24px",
-            padding: "32px 24px",
-            textAlign: "center",
-            boxShadow: "0 20px 60px rgba(0, 0, 0, 0.3)",
-          }}
-        >
-          <div
-            style={{
-              width: "80px",
-              height: "80px",
-              margin: "0 auto 24px",
-              borderRadius: "50%",
-              background: `linear-gradient(135deg, ${colors.green} 0%, #16a34a 100%)`,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <CheckCircle size={40} color="white" />
+      <div className="flex min-h-screen items-center justify-center bg-[#0b0b0c] px-4 py-10 font-display text-[#f2f0ea]">
+        <div className="w-full max-w-[460px] border border-[#f2f0ea]/[0.14] p-6 sm:p-8">
+          <div className="font-mono text-[11px] tracking-[0.2em] text-[#d8ff3c]">BOOKING CONFIRMED</div>
+          <h1 className="mt-3 text-[28px] font-black leading-none tracking-[-0.03em]">You&apos;re booked.</h1>
+
+          <div className="mt-5 border-y border-[#f2f0ea]/10 py-4">
+            <div className="font-mono text-[10px] tracking-[0.18em] text-[#f2f0ea]/40">BOOKING REF</div>
+            <div className="mt-1 font-mono text-xl font-semibold tracking-[0.1em]">
+              {successBookingId?.slice(0, 8).toUpperCase()}
+            </div>
           </div>
 
-          <h1
-            style={{
-              fontFamily: fonts.heading,
-              fontSize: "clamp(22px, 5vw, 28px)",
-              fontWeight: 700,
-              color: colors.textPrimary,
-              marginBottom: "12px",
-            }}
-          >
-            Booking Successful!
-          </h1>
-
-          <p
-            style={{
-              fontSize: "14px",
-              color: colors.textSecondary,
-              marginBottom: "24px",
-            }}
-          >
-            Booking ID:{" "}
-            <strong style={{ color: colors.cyan }}>
-              #{successBookingId?.slice(0, 8)}
-            </strong>
-          </p>
-
-          <p
-            style={{
-              fontSize: "13px",
-              color: colors.textMuted,
-              marginBottom: "32px",
-              lineHeight: 1.6,
-            }}
-          >
+          <p className="mt-4 text-sm leading-relaxed text-[#f2f0ea]/60">
             {/* This used to claim the payment had been received on every
                 booking, including pay-at-venue ones where nothing had been
                 taken. It now says what actually happened. */}
@@ -516,55 +422,23 @@ export default function CheckoutPage() {
               : settled.walletUsed > 0
                 ? `₹${settled.walletUsed} came out of your wallet. Pay the remaining ₹${settled.payableAtVenue} at the café.`
                 : `Your seat is reserved. Pay ₹${settled.payableAtVenue} at the café.`}{" "}
-            You will receive a confirmation email shortly.
+            A confirmation email is on its way.
           </p>
 
-          <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+          <div className="mt-6 flex flex-col gap-2">
             <button
-              onClick={() => router.push("/")}
-              style={{
-                width: "100%",
-                padding: "14px 20px",
-                background: `linear-gradient(135deg, ${colors.red} 0%, #ff3366 100%)`,
-                border: "none",
-                borderRadius: "12px",
-                color: "white",
-                fontFamily: fonts.heading,
-                fontSize: "14px",
-                fontWeight: 600,
-                letterSpacing: "0.5px",
-                cursor: "pointer",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: "8px",
-              }}
+              type="button"
+              onClick={() => router.push(`/bookings/${successBookingId}`)}
+              className="bg-[#d8ff3c] py-3.5 font-display text-[13px] font-black tracking-[0.12em] text-[#0b0b0c] transition-[filter] hover:brightness-110"
             >
-              <Home size={18} />
-              {isOwner ? "Create New Booking" : "Back to Home"}
+              VIEW MY BOOKING →
             </button>
-
             <button
-              onClick={() => router.push(`/bookings/success?ref=${successBookingId}`)}
-              style={{
-                width: "100%",
-                padding: "12px 20px",
-                background: "rgba(255, 255, 255, 0.05)",
-                border: `1px solid ${colors.border}`,
-                borderRadius: "12px",
-                color: colors.textSecondary,
-                fontFamily: fonts.body,
-                fontSize: "13px",
-                fontWeight: 500,
-                cursor: "pointer",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: "8px",
-              }}
+              type="button"
+              onClick={() => router.push("/")}
+              className="border border-[#f2f0ea]/20 py-3 font-mono text-[11px] tracking-[0.16em] text-[#f2f0ea]/60 transition-colors hover:border-[#f2f0ea] hover:text-[#f2f0ea]"
             >
-              View Booking Details
-              <ExternalLink size={14} />
+              {isOwner ? "CREATE NEW BOOKING" : "BACK TO HOME"}
             </button>
           </div>
         </div>
@@ -574,60 +448,30 @@ export default function CheckoutPage() {
 
   if (!draft) {
     return (
-      <div
-        style={{
-          minHeight: "100vh",
-          background: colors.dark,
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          justifyContent: "center",
-          fontFamily: fonts.body,
-          color: colors.textSecondary,
-          padding: "24px",
-          textAlign: "center",
-          gap: "16px",
-        }}
-      >
-        <AlertCircle size={48} color={colors.textMuted} />
-        <p style={{ fontSize: "16px" }}>
-          {error || "No booking found. Go back and start a new booking."}
-        </p>
-        <button
-          onClick={() => router.back()}
-          style={{
-            padding: "10px 20px",
-            background: colors.cyan,
-            border: "none",
-            borderRadius: "8px",
-            color: "white",
-            fontFamily: fonts.body,
-            fontSize: "14px",
-            fontWeight: 500,
-            cursor: "pointer",
-            display: "flex",
-            alignItems: "center",
-            gap: "6px",
-            marginTop: "12px",
-          }}
-        >
-          <ArrowLeft size={16} />
-          Go Back
-        </button>
+      <div className="min-h-screen bg-[#0b0b0c] px-4 py-16 font-display text-[#f2f0ea] sm:px-8">
+        <div className="mx-auto max-w-[560px]">
+          <div className="font-mono text-[11px] tracking-[0.2em] text-[#ff5c2b]">NOTHING TO CHECK OUT</div>
+          <p className="mt-3 text-lg font-extrabold">
+            {error || "No booking found. Go back and start a new booking."}
+          </p>
+          <button
+            type="button"
+            onClick={() => router.back()}
+            className="mt-6 bg-[#d8ff3c] px-6 py-3 font-display text-[13px] font-black tracking-[0.12em] text-[#0b0b0c]"
+          >
+            ← GO BACK
+          </button>
+        </div>
       </div>
     );
   }
 
-  const dateLabel = new Date(
-    `${draft.bookingDate}T00:00:00`
-  ).toLocaleDateString("en-IN", {
+  const dateLabel = new Date(`${draft.bookingDate}T00:00:00`).toLocaleDateString("en-IN", {
     weekday: "short",
     day: "numeric",
     month: "short",
-    year: "numeric",
   });
 
-  const totalTickets = draft.tickets.reduce((sum, t) => sum + t.quantity, 0);
   const durationMinutes = draft.durationMinutes || 60;
   const endTime = getEndTime(draft.timeSlot, durationMinutes);
 
@@ -636,657 +480,159 @@ export default function CheckoutPage() {
       durationMinutes === 60 ? "1 hour" :
         durationMinutes === 90 ? "1.5 hours" : `${durationMinutes} min`;
 
+  const fromWallet = walletApplies ? Math.min(walletBalance, dueAfterCoupon) : 0;
+
   return (
-    <div
-      style={{
-        minHeight: "100vh",
-        background: `linear-gradient(180deg, ${colors.dark} 0%, #0a0a10 100%)`,
-        fontFamily: fonts.body,
-        color: colors.textPrimary,
-      }}
-    >
-      <div
-        style={{
-          maxWidth: "600px",
-          margin: "0 auto",
-          padding: "16px 16px 120px",
-        }}
-      >
-        {/* Header */}
-        <header
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            marginBottom: "24px",
-            paddingTop: "8px",
-          }}
-        >
-          <button
-            onClick={() => router.back()}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "6px",
-              background: "transparent",
-              border: "none",
-              color: colors.textSecondary,
-              fontSize: "14px",
-              cursor: "pointer",
-              padding: "8px 0",
-            }}
-          >
-            <ArrowLeft size={18} />
-            <span style={{ fontSize: "14px" }}>Back</span>
+    <div className="min-h-screen bg-[#0b0b0c] pb-[130px] font-display text-[#f2f0ea]">
+      <div className="mx-auto max-w-[620px] px-4 sm:px-8">
+        <div className="flex items-center gap-3 pt-5 font-mono text-[11px] tracking-[0.16em] text-[#f2f0ea]/40 sm:pt-8">
+          <button type="button" onClick={editBooking} className="transition-colors hover:text-[#d8ff3c]">
+            ← CHANGE
           </button>
-
-          <div
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "6px",
-              padding: "6px 10px",
-              borderRadius: "20px",
-              background: "rgba(22,163,74,0.12)",
-              border: `1px solid rgba(22,163,74,0.4)`,
-              fontSize: "11px",
-              fontWeight: 500,
-              letterSpacing: "0.3px",
-            }}
-          >
-            <ShieldCheck size={12} color={colors.green} />
-            <span>Secure Checkout</span>
-          </div>
-        </header>
-
-        {/* Page Title */}
-        <div style={{ marginBottom: "24px" }}>
-          <h1
-            style={{
-              fontFamily: fonts.heading,
-              fontSize: "clamp(24px, 6vw, 28px)",
-              fontWeight: 700,
-              marginBottom: "8px",
-              lineHeight: 1.2,
-            }}
-          >
-            Order Summary
-          </h1>
-          <p
-            style={{
-              fontSize: "14px",
-              color: colors.textSecondary,
-            }}
-          >
-            Review your booking before confirmation
-          </p>
+          <span>/</span>
+          <span className="truncate text-[#f2f0ea]/70">{draft.cafeName?.toUpperCase()}</span>
         </div>
 
-        {/* Cafe & Time Card */}
-        <section
-          style={{
-            background: colors.darkCard,
-            borderRadius: "16px",
-            border: `1px solid ${colors.border}`,
-            padding: "16px",
-            marginBottom: "20px",
-            position: "relative",
-            overflow: "hidden",
-          }}
-        >
-          <div
-            style={{
-              position: "absolute",
-              top: 0,
-              left: 0,
-              right: 0,
-              height: "3px",
-              background: `linear-gradient(90deg, ${colors.green}, ${colors.cyan})`,
-            }}
-          />
+        <h1 className="m-0 pt-4 text-[26px] font-black leading-none tracking-[-0.03em] sm:text-[36px]">
+          Check and pay
+        </h1>
 
-          <div style={{ display: "flex", alignItems: "flex-start", gap: "12px" }}>
-            <div
-              style={{
-                width: "44px",
-                height: "44px",
-                borderRadius: "12px",
-                background: "rgba(34, 197, 94, 0.1)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                flexShrink: 0,
-              }}
-            >
-              <Gamepad2 size={22} color={colors.green} />
-            </div>
-
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <h2
-                style={{
-                  fontSize: "16px",
-                  fontWeight: 600,
-                  marginBottom: "8px",
-                  color: colors.textPrimary,
-                }}
-              >
-                {draft.cafeName}
-              </h2>
-
-              <div
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "6px",
-                  marginBottom: "12px",
-                }}
-              >
-                <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-                  <Calendar size={14} color={colors.textMuted} />
-                  <span style={{ fontSize: "13px", color: colors.textSecondary }}>
-                    {dateLabel}
-                  </span>
-                </div>
-
-                <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-                  <Clock size={14} color={colors.textMuted} />
-                  <span style={{ fontSize: "13px", color: colors.textSecondary }}>
-                    {draft.timeSlot} – {endTime}
-                    <span style={{ color: colors.textMuted, marginLeft: "4px" }}>
-                      ({durationText})
-                    </span>
-                  </span>
-                </div>
-              </div>
-
-              <div
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "4px",
-                  padding: "4px 10px",
-                  borderRadius: "12px",
-                  background: "rgba(59, 130, 246, 0.1)",
-                  border: `1px solid rgba(59, 130, 246, 0.3)`,
-                  fontSize: "11px",
-                  color: colors.cyan,
-                }}
-              >
-                <Clock size={10} />
-                <span>Online Booking</span>
-              </div>
-            </div>
+        {/* When and where */}
+        <section className="mt-6 border border-[#f2f0ea]/[0.14]">
+          <div className="grid grid-cols-3 divide-x divide-[#f2f0ea]/10">
+            <Fact label="DAY" value={dateLabel} />
+            <Fact label="TIME" value={`${draft.timeSlot} – ${endTime}`} />
+            <Fact label="LENGTH" value={durationText} />
           </div>
         </section>
 
-        {/* Tickets Section */}
-        <section
-          style={{
-            background: colors.darkCard,
-            borderRadius: "16px",
-            border: `1px solid ${colors.border}`,
-            marginBottom: "20px",
-            overflow: "hidden",
-          }}
-        >
-          <div
-            style={{
-              padding: "16px",
-              borderBottom: `1px solid ${colors.border}`,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-            }}
-          >
-            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+        {/* What */}
+        <section className="mt-3 border border-[#f2f0ea]/[0.14]">
+          {draft.tickets.map((t) => {
+            // The booking screen prices the line as a whole (two PS5s can
+            // cost less than twice one), so it is not multiplied again.
+            const lineTotal = t.price;
+            return (
               <div
-                style={{
-                  width: "32px",
-                  height: "32px",
-                  borderRadius: "8px",
-                  background: "rgba(234, 179, 8, 0.1)",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
+                key={t.ticketId}
+                className="flex items-center justify-between gap-3 border-b border-[#f2f0ea]/[0.08] px-4 py-3.5 last:border-b-0"
               >
-                <Ticket size={16} color="#eab308" />
-              </div>
-              <div>
-                <div style={{ fontSize: "14px", fontWeight: 600 }}>
-                  Your Tickets
-                </div>
-                <div style={{ fontSize: "12px", color: colors.textMuted }}>
-                  {totalTickets} ticket{totalTickets > 1 ? "s" : ""} • {durationText}
-                </div>
-              </div>
-            </div>
-
-            <button
-              onClick={editBooking}
-              style={{
-                background: "rgba(34, 197, 94, 0.1)",
-                border: `1px solid rgba(34, 197, 94, 0.3)`,
-                borderRadius: "8px",
-                padding: "6px 12px",
-                cursor: "pointer",
-                fontSize: "12px",
-                fontWeight: 500,
-                color: colors.green,
-                display: "flex",
-                alignItems: "center",
-                gap: "4px",
-              }}
-            >
-              <Edit2 size={12} />
-              Edit
-            </button>
-          </div>
-
-          <div style={{ padding: "12px 16px 16px" }}>
-            {draft.tickets.map((t) => {
-              // The booking screen prices the line as a whole (two PS5s can
-              // cost less than twice one), so it is not multiplied again.
-              const lineTotal = t.price;
-              return (
-                <div
-                  key={t.ticketId}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    padding: "12px",
-                    borderRadius: "12px",
-                    background: "rgba(15, 23, 42, 0.5)",
-                    marginBottom: "8px",
-                    border: `1px solid ${colors.border}`,
-                  }}
-                >
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div
-                      style={{
-                        fontSize: "14px",
-                        fontWeight: 600,
-                        marginBottom: "4px",
-                        whiteSpace: "nowrap",
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                      }}
-                    >
-                      {t.title}
-                    </div>
-                    <div
-                      style={{
-                        fontSize: "12px",
-                        color: colors.textMuted,
-                        display: "flex",
-                        alignItems: "center",
-                        gap: "8px",
-                      }}
-                    >
-                      <span>{t.quantity} {t.quantity === 1 ? "player" : "players"}</span>
-                      <span style={{ color: colors.border }}>•</span>
-                      <span>{CONSOLE_LABELS[t.console]}</span>
-                    </div>
+                <div className="min-w-0">
+                  <div className="truncate text-[15px] font-extrabold">
+                    {CONSOLE_LABELS[t.console] || t.console}
+                    {t.game ? <span className="text-[#ff5c2b]"> · {t.game}</span> : null}
                   </div>
-
-                  <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-                    <div
-                      style={{
-                        fontFamily: fonts.heading,
-                        fontSize: "15px",
-                        fontWeight: 600,
-                        color: colors.textPrimary,
-                        minWidth: "60px",
-                        textAlign: "right",
-                        display: "flex",
-                        alignItems: "center",
-                        gap: "2px",
-                      }}
-                    >
-                      <IndianRupee size={12} />
-                      {lineTotal}
-                    </div>
-                    <button
-                      onClick={() => removeTicket(t.ticketId)}
-                      style={{
-                        background: "rgba(239, 68, 68, 0.1)",
-                        border: `1px solid rgba(239, 68, 68, 0.3)`,
-                        borderRadius: "8px",
-                        padding: "6px",
-                        cursor: "pointer",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        width: "32px",
-                        height: "32px",
-                      }}
-                      title="Remove ticket"
-                    >
-                      <Trash2 size={16} color="#ef4444" />
-                    </button>
+                  <div className="mt-0.5 font-mono text-[11px] text-[#f2f0ea]/45">
+                    {t.quantity} {t.quantity === 1 ? "player" : "players"}
                   </div>
                 </div>
-              );
-            })}
-          </div>
-
-          {/* Coupon Section */}
-          <div style={{ padding: "0 16px 16px", borderBottom: `1px solid ${colors.border}`, background: colors.darkCard }}>
-            {!appliedCoupon ? (
-              <div style={{ display: "flex", gap: "8px" }}>
-                <div style={{ position: "relative", flex: 1 }}>
-                  <input
-                    type="text"
-                    placeholder="Have a coupon code?"
-                    value={couponCode}
-                    onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
-                    style={{
-                      width: "100%",
-                      padding: "10px 12px 10px 36px",
-                      background: "rgba(15, 23, 42, 0.5)",
-                      border: `1px solid ${couponError ? colors.red : colors.border}`,
-                      borderRadius: "8px",
-                      color: "white",
-                      fontSize: "14px",
-                      outline: "none"
-                    }}
-                  />
-                  <Ticket size={16} color={colors.textMuted} style={{ position: "absolute", left: "10px", top: "50%", transform: "translateY(-50%)" }} />
-                </div>
-                <button
-                  onClick={handleApplyCoupon}
-                  disabled={applyingCoupon || !couponCode}
-                  style={{
-                    padding: "0 16px",
-                    borderRadius: "8px",
-                    background: applyingCoupon || !couponCode ? "rgba(255,255,255,0.1)" : colors.cyan,
-                    color: applyingCoupon || !couponCode ? colors.textMuted : "white",
-                    border: "none",
-                    cursor: applyingCoupon || !couponCode ? "not-allowed" : "pointer",
-                    fontSize: "13px",
-                    fontWeight: 500
-                  }}
-                >
-                  {applyingCoupon ? <Loader2 size={14} className="animate-spin" /> : "Apply"}
-                </button>
-              </div>
-            ) : (
-              <div style={{
-                padding: "12px",
-                background: "rgba(22, 163, 74, 0.1)",
-                border: `1px solid rgba(22, 163, 74, 0.2)`,
-                borderRadius: "8px",
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center"
-              }}>
-                <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                  <div style={{ padding: "4px", background: colors.green, borderRadius: "50%" }}>
-                    <Check size={10} color="white" />
-                  </div>
-                  <div>
-                    <div style={{ color: colors.green, fontWeight: 600, fontSize: "13px" }}>
-                      '{appliedCoupon.code}' Applied
-                    </div>
-                    <div style={{ color: colors.textSecondary, fontSize: "11px" }}>
-                      You saved ₹{appliedCoupon.discountAmount}
-                      {appliedCoupon.bonusMinutes > 0 && ` + ${appliedCoupon.bonusMinutes}m free time`}
-                    </div>
-                  </div>
-                </div>
-                <button onClick={handleRemoveCoupon} style={{ background: "none", border: "none", cursor: "pointer", color: colors.textMuted }}>
-                  <XCircle size={16} />
-                </button>
-              </div>
-            )}
-            {couponError && (
-              <div style={{ marginTop: "8px", fontSize: "12px", color: colors.red, display: "flex", alignItems: "center", gap: "4px" }}>
-                <AlertCircle size={12} />
-                {couponError}
-              </div>
-            )}
-          </div>
-
-          {/* Price Summary */}
-          <div
-            style={{
-              // borderTop: `1px solid ${colors.border}`, // Removed duplicate border
-              padding: "16px",
-              background: "rgba(15, 23, 42, 0.5)",
-            }}
-          >
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                marginBottom: "8px",
-              }}
-            >
-              <span style={{ fontSize: "14px", color: colors.textSecondary }}>
-                Subtotal
-              </span>
-              <span style={{ fontSize: "14px", fontWeight: 500 }}>
-                ₹{draft.totalAmount}
-              </span>
-            </div>
-
-            {appliedCoupon && (
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  marginBottom: "8px",
-                }}
-              >
-                <span style={{ fontSize: "14px", color: colors.green }}>
-                  Discount ({appliedCoupon.code})
-                </span>
-                <span style={{ fontSize: "14px", fontWeight: 500, color: colors.green }}>
-                  -₹{appliedCoupon.discountAmount}
-                </span>
-              </div>
-            )}
-
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                marginBottom: "12px",
-              }}
-            >
-              <span style={{ fontSize: "14px", color: colors.textSecondary }}>
-                Taxes & Fees
-              </span>
-              <span style={{ fontSize: "14px", color: colors.textMuted }}>
-                Included
-              </span>
-            </div>
-
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                paddingTop: "12px",
-                borderTop: `1px solid ${colors.border}`,
-              }}
-            >
-              <span style={{ fontSize: "16px", fontWeight: 600 }}>
-                Total Amount
-              </span>
-              <span
-                style={{
-                  fontFamily: fonts.heading,
-                  fontSize: "20px",
-                  fontWeight: 700,
-                  color: colors.green,
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "2px",
-                }}
-              >
-                <IndianRupee size={16} />
-                {Math.max(0, draft.totalAmount - (appliedCoupon?.discountAmount || 0))}
-              </span>
-            </div>
-
-            {/* Money already paid to this café. Offered by default, because a
-                balance sitting unused is the customer paying twice. */}
-            {walletBalance > 0 && payMethod === "venue" && (
-              <div
-                style={{
-                  marginTop: "14px",
-                  padding: "12px 14px",
-                  borderRadius: "14px",
-                  background: useWallet ? "rgba(34,197,94,0.08)" : "rgba(255,255,255,0.03)",
-                  border: `1px solid ${useWallet ? "rgba(34,197,94,0.3)" : colors.border}`,
-                }}
-              >
-                <label
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "10px",
-                    cursor: "pointer",
-                  }}
-                >
-                  <input
-                    type="checkbox"
-                    checked={useWallet}
-                    onChange={(e) => setUseWallet(e.target.checked)}
-                    style={{ width: 18, height: 18, accentColor: colors.green }}
-                  />
-                  <span style={{ flex: 1 }}>
-                    <span
-                      style={{ display: "block", fontSize: "14px", fontWeight: 600, color: colors.textPrimary }}
-                    >
-                      Use my wallet
-                    </span>
-                    <span style={{ display: "block", fontSize: "12px", color: colors.textSecondary }}>
-                      ₹{walletBalance.toLocaleString("en-IN")} at {draft.cafeName}
-                    </span>
-                  </span>
-                </label>
-
-                {useWallet && (
-                  <div
-                    style={{
-                      marginTop: "10px",
-                      paddingTop: "10px",
-                      borderTop: `1px solid ${colors.border}`,
-                      fontSize: "13px",
-                    }}
+                <div className="flex items-center gap-3">
+                  <span className="text-base font-extrabold">₹{lineTotal.toLocaleString("en-IN")}</span>
+                  <button
+                    type="button"
+                    onClick={() => removeTicket(t.ticketId)}
+                    className="h-8 w-8 border border-[#f2f0ea]/15 font-mono text-sm text-[#f2f0ea]/40 transition-colors hover:border-[#ff5c2b] hover:text-[#ff5c2b]"
+                    aria-label={`Remove ${CONSOLE_LABELS[t.console] || t.console}`}
+                    title="Remove"
                   >
-                    {(() => {
-                      const due = Math.max(
-                        0,
-                        draft.totalAmount - (appliedCoupon?.discountAmount || 0)
-                      );
-                      const fromWallet = Math.min(walletBalance, due);
-                      const atVenue = due - fromWallet;
-
-                      return (
-                        <>
-                          <div style={{ display: "flex", justifyContent: "space-between", color: colors.green }}>
-                            <span>From wallet</span>
-                            <span style={{ fontWeight: 700 }}>−₹{fromWallet}</span>
-                          </div>
-                          <div
-                            style={{
-                              display: "flex",
-                              justifyContent: "space-between",
-                              marginTop: "6px",
-                              color: colors.textPrimary,
-                              fontWeight: 700,
-                            }}
-                          >
-                            <span>{atVenue > 0 ? "Pay at the café" : "Nothing left to pay"}</span>
-                            <span>₹{atVenue}</span>
-                          </div>
-                        </>
-                      );
-                    })()}
-                  </div>
-                )}
+                    ✕
+                  </button>
+                </div>
               </div>
-            )}
-          </div>
+            );
+          })}
         </section>
 
-        {/* How to pay: online by UPI, straight to the café. There is no
-            pay-at-the-café option any more - every online booking is paid
-            up front and waits for the café to confirm the money arrived. */}
-        {upiAvailable && payableNow > 0 && (
-          <section
-            style={{
-              marginBottom: "20px",
-              padding: "14px 16px",
-              borderRadius: "14px",
-              border: "1px solid rgba(34,197,94,0.5)",
-              background: "rgba(34,197,94,0.08)",
-            }}
-          >
-            <span style={{ display: "block", fontWeight: 700, fontSize: "15px", color: colors.textPrimary }}>
-              Pay online by UPI
+        {/* Coupon */}
+        <section className="mt-3">
+          {!appliedCoupon ? (
+            <div className="flex gap-2">
+              <input
+                type="text"
+                placeholder="Coupon code (optional)"
+                value={couponCode}
+                onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+                className="min-w-0 flex-1 border bg-transparent px-3.5 py-3 font-mono text-[13px] tracking-[0.06em] text-[#f2f0ea] outline-none placeholder:text-[#f2f0ea]/30 focus:border-[#d8ff3c]"
+                style={{ borderColor: couponError ? "#ff5c2b" : "rgba(242,240,234,.14)" }}
+              />
+              <button
+                type="button"
+                onClick={handleApplyCoupon}
+                disabled={applyingCoupon || !couponCode}
+                className="border border-[#f2f0ea]/20 px-4 font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/70 transition-colors enabled:hover:border-[#d8ff3c] enabled:hover:text-[#d8ff3c] disabled:opacity-40"
+              >
+                {applyingCoupon ? "…" : "APPLY"}
+              </button>
+            </div>
+          ) : (
+            <div className="flex items-center justify-between gap-3 border border-[#d8ff3c]/40 bg-[#d8ff3c]/[0.06] px-4 py-3">
+              <div>
+                <div className="font-mono text-[12px] font-semibold tracking-[0.1em] text-[#d8ff3c]">
+                  {appliedCoupon.code} APPLIED
+                </div>
+                <div className="mt-0.5 text-[12px] text-[#f2f0ea]/60">
+                  You save ₹{appliedCoupon.discountAmount}
+                  {appliedCoupon.bonusMinutes > 0 && ` + ${appliedCoupon.bonusMinutes} min free`}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleRemoveCoupon}
+                className="font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/45 hover:text-[#ff5c2b]"
+              >
+                REMOVE
+              </button>
+            </div>
+          )}
+          {couponError && <p className="mt-2 font-mono text-[11px] text-[#ff5c2b]">{couponError}</p>}
+        </section>
+
+        {/* Money already paid to this café. Offered by default, because a
+            balance sitting unused is the customer paying twice. */}
+        {walletBalance > 0 && payMethod === "venue" && (
+          <label className="mt-3 flex cursor-pointer items-center gap-3 border border-[#f2f0ea]/[0.14] px-4 py-3">
+            <input
+              type="checkbox"
+              checked={useWallet}
+              onChange={(e) => setUseWallet(e.target.checked)}
+              className="h-[18px] w-[18px] accent-[#d8ff3c]"
+            />
+            <span className="flex-1">
+              <span className="block text-sm font-extrabold">Use my wallet</span>
+              <span className="block font-mono text-[11px] text-[#f2f0ea]/45">
+                ₹{walletBalance.toLocaleString("en-IN")} at {draft.cafeName}
+              </span>
             </span>
-            <span style={{ display: "block", marginTop: "4px", fontSize: "12.5px", color: colors.textSecondary, lineHeight: 1.5 }}>
-              Tapping Book &amp; pay opens your UPI app (GPay, PhonePe, Paytm…). Pay there, and your booking
-              is confirmed once the café sees the payment.
-            </span>
-          </section>
+          </label>
         )}
 
-        {/* Note */}
-        <div
-          style={{
-            padding: "16px",
-            borderRadius: "12px",
-            background: "rgba(34, 197, 94, 0.05)",
-            border: `1px solid rgba(34, 197, 94, 0.2)`,
-            marginBottom: "20px",
-          }}
-        >
-          <p
-            style={{
-              fontSize: "13px",
-              color: colors.textSecondary,
-              lineHeight: 1.6,
-              margin: 0,
-              display: "flex",
-              alignItems: "flex-start",
-              gap: "8px",
-            }}
-          >
-            <CheckCircle size={16} color={colors.green} style={{ flexShrink: 0, marginTop: "2px" }} />
-            <span>
-              <strong style={{ color: colors.green }}>Note:</strong>{" "}
-              {payMethod === "upi" && payableNow > 0
-                ? "Pay in your UPI app. Your booking shows as pending until the café confirms the payment."
-                : "Your slot is booked now. Pay at the café when you arrive."}
+        {/* Bill */}
+        <section className="mt-3 border border-[#f2f0ea]/[0.14] px-4 py-3.5 text-sm">
+          <Row label="Subtotal" value={`₹${draft.totalAmount.toLocaleString("en-IN")}`} />
+          {appliedCoupon && (
+            <Row label={`Coupon ${appliedCoupon.code}`} value={`−₹${appliedCoupon.discountAmount}`} accent />
+          )}
+          {fromWallet > 0 && <Row label="From wallet" value={`−₹${fromWallet}`} accent />}
+          <div className="mt-2.5 flex items-baseline justify-between border-t border-[#f2f0ea]/10 pt-3">
+            <span className="font-extrabold">
+              {payableNow === 0 ? "Nothing to pay" : payMethod === "upi" ? "To pay by UPI" : "To pay at the café"}
             </span>
-          </p>
-        </div>
+            <span className="text-[22px] font-black tracking-[-0.02em]">₹{payableNow.toLocaleString("en-IN")}</span>
+          </div>
+        </section>
 
-        {/* Error Message */}
+        {/* How paying works, in one place. */}
+        <p className="mt-4 text-[13px] leading-relaxed text-[#f2f0ea]/55">
+          {payMethod === "upi" && payableNow > 0
+            ? "Tap Book & pay, then choose your UPI app (GPay, PhonePe, Paytm…). Your booking shows Waiting for café until they see the payment, then it turns Confirmed."
+            : payableNow > 0
+              ? "Your seat is held now. Pay at the café when you arrive."
+              : "Your seat is booked as soon as you confirm."}
+        </p>
+
         {error && (
-          <div
-            style={{
-              padding: "12px 16px",
-              borderRadius: "12px",
-              background: "rgba(239, 68, 68, 0.1)",
-              border: `1px solid rgba(239, 68, 68, 0.3)`,
-              marginBottom: "20px",
-              display: "flex",
-              alignItems: "flex-start",
-              gap: "8px",
-            }}
-          >
-            <AlertCircle size={18} color="#ef4444" style={{ flexShrink: 0, marginTop: "1px" }} />
-            <span style={{ fontSize: "13px", color: "#fecaca", lineHeight: 1.5 }}>{error}</span>
+          <div className="mt-4 border border-[#ff5c2b]/40 bg-[#ff5c2b]/10 px-4 py-3 text-[13px] text-[#ffb59c]">
+            {error}
           </div>
         )}
       </div>
@@ -1305,34 +651,36 @@ export default function CheckoutPage() {
           <div
             role="dialog"
             aria-label="Pay with UPI"
-            className="fixed inset-0 z-[100] flex items-end justify-center bg-black/70 sm:items-center"
+            className="fixed inset-0 z-[110] flex items-end justify-center bg-black/75 sm:items-center"
           >
-            <div className="w-full max-w-[460px] rounded-t-3xl border border-white/10 bg-[#0d0d14] p-5 sm:rounded-3xl">
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-green-400">Booking placed</p>
-              <p className="mt-1 text-2xl font-bold text-white">Pay ₹{payNow.amount.toLocaleString("en-IN")}</p>
-              <p className="mt-1 text-sm text-slate-400">
-                to {payNow.payee.displayName} · your booking stays pending until the café confirms the payment
+            <div className="w-full max-w-[460px] border border-[#f2f0ea]/[0.14] bg-[#111113] p-5 pb-[max(20px,env(safe-area-inset-bottom))] font-display text-[#f2f0ea]">
+              <p className="font-mono text-[11px] tracking-[0.2em] text-[#d8ff3c]">BOOKING PLACED</p>
+              <p className="mt-2 text-[28px] font-black leading-none tracking-[-0.03em]">
+                Pay ₹{payNow.amount.toLocaleString("en-IN")}
+              </p>
+              <p className="mt-2 text-[13px] text-[#f2f0ea]/55">
+                to {payNow.payee.displayName}. Your booking waits for the café to confirm the payment.
               </p>
 
               {isPhone ? (
                 <>
-                  <p className="mb-3 mt-5 text-sm font-bold text-white">Pay with</p>
+                  <p className="mb-3 mt-5 font-mono text-[11px] tracking-[0.18em] text-[#f2f0ea]/45">PAY WITH</p>
                   <UpiAppGrid apps={apps} isAndroid={isAndroid} />
                   <a
                     href={isAndroid && payNow.androidChooser ? payNow.androidChooser : anyAppUrl}
-                    className="mt-3 block rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-center text-sm font-semibold text-slate-200"
+                    className="mt-2 block border border-[#f2f0ea]/15 py-3 text-center font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/70"
                   >
-                    Other UPI app
+                    OTHER UPI APP
                   </a>
                 </>
               ) : (
                 <div className="mt-5 flex flex-col items-center">
-                  <p className="mb-3 text-sm font-bold text-white">Scan with any UPI app on your phone</p>
-                  <div className="rounded-2xl bg-white p-3">
+                  <p className="mb-3 text-sm font-extrabold">Scan with any UPI app on your phone</p>
+                  <div className="bg-white p-3">
                     <QRCodeSVG value={anyAppUrl} size={190} level="M" includeMargin />
                   </div>
-                  <p className="mt-3 text-xs text-slate-400">
-                    UPI ID: <span className="font-semibold text-slate-200">{payNow.payee.upiId}</span>
+                  <p className="mt-3 font-mono text-[11px] text-[#f2f0ea]/45">
+                    UPI ID: <span className="text-[#f2f0ea]/80">{payNow.payee.upiId}</span>
                   </p>
                 </div>
               )}
@@ -1340,14 +688,14 @@ export default function CheckoutPage() {
               <button
                 type="button"
                 onClick={goToBooking}
-                className="mt-5 w-full rounded-2xl bg-green-500 px-4 py-3.5 text-sm font-bold text-black transition hover:opacity-90"
+                className="mt-5 w-full bg-[#d8ff3c] py-3.5 font-display text-[13px] font-black tracking-[0.12em] text-[#0b0b0c] transition-[filter] hover:brightness-110"
               >
-                I&apos;ve paid · show my booking
+                I&apos;VE PAID · SHOW MY BOOKING
               </button>
               <button
                 type="button"
                 onClick={goToBooking}
-                className="mt-2 w-full px-4 py-2 text-xs font-semibold text-slate-500 hover:text-slate-300"
+                className="mt-2 w-full py-2 font-mono text-[11px] tracking-[0.12em] text-[#f2f0ea]/40 hover:text-[#f2f0ea]/70"
               >
                 Pay later from the booking page
               </button>
@@ -1356,183 +704,54 @@ export default function CheckoutPage() {
         );
       })()}
 
-      {/* Fixed Bottom Bar */}
-      <div
-        style={{
-          position: "fixed",
-          left: 0,
-          right: 0,
-          bottom: 0,
-          background: colors.dark,
-          borderTop: `1px solid ${colors.border}`,
-          padding: "16px",
-          zIndex: 50,
-          backdropFilter: "blur(10px)",
-        }}
-      >
-        <div
-          style={{
-            maxWidth: "600px",
-            margin: "0 auto",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: "16px",
-          }}
-        >
-          <div style={{ minWidth: 0 }}>
-            <div
-              style={{
-                fontSize: "14px",
-                color: colors.textMuted,
-                marginBottom: "2px",
-              }}
-            >
+      {/* Always in view: the amount and the one button. */}
+      <div className="fixed bottom-0 left-0 right-0 z-[100] border-t border-[#f2f0ea]/[0.12] bg-[#0b0b0c]/95 px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 backdrop-blur-[14px] sm:px-8">
+        <div className="mx-auto flex max-w-[620px] items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="truncate text-[12.5px] text-[#f2f0ea]/55">
               {/* What they actually hand over, not the sticker price — the
                   wallet has already covered the rest. */}
-              {payableNow > 0
-                ? payMethod === "upi"
-                  ? "Pay now by UPI"
-                  : "Pay at the café"
-                : "Total Amount"}
+              {payableNow > 0 ? (payMethod === "upi" ? "Pay now by UPI" : "Pay at the café") : "Total"}
             </div>
-            <div
-              style={{
-                fontFamily: fonts.heading,
-                fontSize: "20px",
-                fontWeight: 700,
-                color: colors.green,
-                lineHeight: 1,
-                display: "flex",
-                alignItems: "center",
-                gap: "2px",
-              }}
-            >
-              <IndianRupee size={16} />
-              {payableNow}
+            <div className="text-[22px] font-black leading-tight tracking-[-0.02em]">
+              ₹{payableNow.toLocaleString("en-IN")}
             </div>
           </div>
 
           <button
+            type="button"
             disabled={placing}
             onClick={handlePlaceOrder}
-            style={{
-              flexShrink: 0,
-              padding: "14px 24px",
-              borderRadius: "12px",
-              border: "none",
-              fontFamily: fonts.heading,
-              fontSize: "14px",
-              fontWeight: 600,
-              cursor: placing ? "not-allowed" : "pointer",
-              background: placing
-                ? "rgba(148, 163, 184, 0.3)"
-                : `linear-gradient(135deg, ${colors.green} 0%, #16a34a 100%)`,
-              color: "white",
-              minWidth: "160px",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              gap: "8px",
-              boxShadow: placing ? "none" : `0 4px 20px rgba(34, 197, 94, 0.3)`,
-            }}
+            className="shrink-0 whitespace-nowrap bg-[#d8ff3c] px-5 py-3.5 font-display text-[13px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] enabled:hover:brightness-110 disabled:cursor-wait disabled:opacity-60 sm:px-8"
           >
-            {placing ? (
-              <>
-                <Loader2 size={16} className="animate-spin" />
-                Processing...
-              </>
-            ) : (
-              <>
-                <IndianRupee size={16} />
-                {payableNow === 0
-                  ? "Confirm booking"
-                  : payMethod === "upi"
-                    ? `Book & pay ${payableNow}`
-                    : `Book · pay ${payableNow} at café`}
-              </>
-            )}
+            {placing
+              ? "PLACING…"
+              : payableNow === 0
+                ? "CONFIRM BOOKING →"
+                : payMethod === "upi"
+                  ? `BOOK & PAY ₹${payableNow.toLocaleString("en-IN")} →`
+                  : "BOOK NOW →"}
           </button>
         </div>
       </div>
+    </div>
+  );
+}
 
-      {/* Responsive Styles */}
-      <style>{`
-        @keyframes spin {
-          to { transform: rotate(360deg); }
-        }
-        
-        .animate-spin {
-          animation: spin 1s linear infinite;
-        }
-        
-        @media (max-width: 640px) {
-          .checkout-container {
-            padding-left: 12px !important;
-            padding-right: 12px !important;
-          }
-          
-          .fixed-bottom-bar {
-            padding: 12px !important;
-          }
-          
-          .confirm-button {
-            min-width: 140px !important;
-            padding: 12px 16px !important;
-            font-size: 13px !important;
-          }
-        }
-        
-        @media (max-width: 480px) {
-          .checkout-title {
-            font-size: 22px !important;
-          }
-          
-          .ticket-item {
-            flex-direction: column !important;
-            align-items: flex-start !important;
-            gap: 8px !important;
-          }
-          
-          .ticket-info {
-            width: 100% !important;
-          }
-          
-          .ticket-actions {
-            width: 100% !important;
-            justify-content: space-between !important;
-          }
-          
-          .price-display {
-            min-width: auto !important;
-            text-align: left !important;
-          }
-          
-          .bottom-bar {
-            flex-direction: column !important;
-            gap: 12px !important;
-            text-align: center !important;
-          }
-        }
-        
-        @media (max-width: 360px) {
-          .confirm-button {
-            min-width: 120px !important;
-            padding: 10px 12px !important;
-            font-size: 12px !important;
-          }
-          
-          .header-content {
-            flex-direction: column !important;
-            gap: 8px !important;
-            align-items: flex-start !important;
-          }
-          
-          .secure-badge {
-            align-self: flex-start !important;
-          }
-        }
-      `}</style>
+function Fact({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="min-w-0 px-3 py-3 sm:px-4">
+      <div className="font-mono text-[10px] tracking-[0.18em] text-[#f2f0ea]/40">{label}</div>
+      <div className="mt-1 text-[13px] font-extrabold leading-snug sm:text-[15px]">{value}</div>
+    </div>
+  );
+}
+
+function Row({ label, value, accent }: { label: string; value: string; accent?: boolean }) {
+  return (
+    <div className="flex justify-between py-1" style={{ color: accent ? "#d8ff3c" : "rgba(242,240,234,.65)" }}>
+      <span>{label}</span>
+      <span className="font-semibold">{value}</span>
     </div>
   );
 }
