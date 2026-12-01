@@ -25,6 +25,8 @@ type BookingRow = {
   created_at?: string | null;
   hours?: number | null;
   duration?: number | null;
+  payment_mode?: string | null;
+  source?: string | null;
 };
 
 type CafeRow = {
@@ -36,6 +38,28 @@ type CafeRow = {
 };
 
 type BookingWithCafe = BookingRow & { cafe?: CafeRow | null };
+
+/** "1:00 PM – 2:00 PM" from a start time and a length in minutes. */
+const timeRange = (start?: string | null, minutes?: number | null) => {
+  if (!start) return "Time at the counter";
+  const startMinutes = parseTimeToMinutes(start);
+  if (startMinutes === null || !minutes) return start;
+  const end = (startMinutes + minutes) % 1440;
+  const h = Math.floor(end / 60);
+  const m = end % 60;
+  const label = `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h >= 12 ? "PM" : "AM"}`;
+  return `${start} – ${label}`;
+};
+
+/** "1 hour", "1 hr 30 min". */
+const lengthLabel = (minutes?: number | null) => {
+  if (!minutes) return "";
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  if (h && m) return `${h} hr ${m} min`;
+  if (h) return `${h} hour${h === 1 ? "" : "s"}`;
+  return `${m} min`;
+};
 
 /** "SAT 30 AUG" — short enough to sit on one mono line beside the time. */
 const shortDate = (iso?: string | null) => {
@@ -166,13 +190,21 @@ export default function DashboardPage() {
 
     const todayStr = getIndiaDateString();
 
+    const isCancelled = (b: BookingWithCafe) => (b.status || "").toLowerCase() === "cancelled";
+    // Newest booking first, by when it was made: the one just placed is the
+    // one the customer is looking for, and it has to be at the top.
+    const newestFirst = (a: BookingWithCafe, b: BookingWithCafe) =>
+      (b.created_at ?? b.booking_date ?? "").localeCompare(a.created_at ?? a.booking_date ?? "");
+
     return {
+      // Cancelled and rejected bookings are not coming up, so they live with
+      // the past ones rather than sitting in Upcoming looking paid.
       upcoming: bookings
-        .filter((b) => (b.booking_date ?? "") >= todayStr)
-        .sort((a, b) => (a.booking_date ?? "").localeCompare(b.booking_date ?? "")),
+        .filter((b) => (b.booking_date ?? "") >= todayStr && !isCancelled(b))
+        .sort(newestFirst),
       past: bookings
-        .filter((b) => (b.booking_date ?? "") < todayStr)
-        .sort((a, b) => (b.booking_date ?? "").localeCompare(a.booking_date ?? "")),
+        .filter((b) => (b.booking_date ?? "") < todayStr || isCancelled(b))
+        .sort(newestFirst),
     };
   }, [bookings]);
 
@@ -215,17 +247,66 @@ export default function DashboardPage() {
     return currentTime >= sessionStart.getTime() && currentTime < sessionEnd.getTime();
   }
 
+  /**
+   * What a booking's state means, in words a customer can act on: the chip,
+   * one sentence under it, and what the amount is (paid, to pay, waiting).
+   */
   function stateOf(booking: BookingWithCafe) {
-    if (isBookingOngoing(booking)) return { label: "ON NOW", fg: "#0b0b0c", bg: "#d8ff3c" };
-
     const value = (booking.status || "confirmed").toLowerCase();
-    if (value === "cancelled")
-      return { label: "CANCELLED", fg: "#ff5c2b", bg: "rgba(255,92,43,.12)" };
-    if (value === "pending")
-      return { label: "PAYMENT DUE", fg: "#ff5c2b", bg: "rgba(255,92,43,.12)" };
-    if (value === "completed")
-      return { label: "PLAYED", fg: "rgba(242,240,234,.5)", bg: "rgba(242,240,234,.06)" };
-    return { label: "CONFIRMED", fg: "#d8ff3c", bg: "rgba(216,255,60,.12)" };
+    const mode = (booking.payment_mode || "").toLowerCase();
+
+    if (isBookingOngoing(booking)) {
+      return {
+        label: "ON NOW",
+        fg: "#0b0b0c",
+        bg: "#d8ff3c",
+        message: "Your session is running now. Enjoy!",
+        amountLabel: mode === "cash" ? "PAY AT CAFÉ" : "PAID",
+      };
+    }
+    if (value === "cancelled") {
+      return {
+        label: "CANCELLED",
+        fg: "#ff5c2b",
+        bg: "rgba(255,92,43,.12)",
+        message: "This booking was cancelled.",
+        amountLabel: "NOT CHARGED",
+      };
+    }
+    if (value === "pending" && mode === "upi") {
+      return {
+        label: "WAITING FOR CAFÉ",
+        fg: "#facc15",
+        bg: "rgba(250,204,21,.12)",
+        message: "The café is checking your UPI payment. It turns Confirmed here as soon as they do.",
+        amountLabel: "PAYMENT SENT",
+      };
+    }
+    if (value === "pending") {
+      return {
+        label: "PAYMENT DUE",
+        fg: "#ff5c2b",
+        bg: "rgba(255,92,43,.12)",
+        message: "Open the booking to pay.",
+        amountLabel: "TO PAY",
+      };
+    }
+    if (value === "completed") {
+      return {
+        label: "PLAYED",
+        fg: "rgba(242,240,234,.5)",
+        bg: "rgba(242,240,234,.06)",
+        message: "Thanks for playing.",
+        amountLabel: "PAID",
+      };
+    }
+    return {
+      label: "CONFIRMED",
+      fg: "#d8ff3c",
+      bg: "rgba(216,255,60,.12)",
+      message: "You're booked. Show your booking ref at the counter when you arrive.",
+      amountLabel: mode === "cash" ? "PAY AT CAFÉ" : "PAID",
+    };
   }
 
   function canCancelBooking(b: BookingWithCafe) {
@@ -285,7 +366,7 @@ export default function DashboardPage() {
         <AccountTabs />
         <ScreenTitle
           title="My bookings"
-          meta={`${upcoming.length} UPCOMING · ${past.length} PLAYED`}
+          meta={`${upcoming.length} UPCOMING · ${past.length} PAST`}
         />
 
         <div className="px-5 sm:px-8 lg:px-12">
@@ -312,7 +393,7 @@ export default function DashboardPage() {
                       }
                 }
               >
-                {tab === "upcoming" ? "UPCOMING" : "PAST"}
+                {tab === "upcoming" ? `UPCOMING (${upcoming.length})` : `PAST & CANCELLED (${past.length})`}
               </button>
             );
           })}
@@ -354,109 +435,85 @@ export default function DashboardPage() {
             {upcoming.map((booking) => {
               const state = stateOf(booking);
               const cafe = booking.cafe;
-              const hours = booking.hours ?? (booking.duration ? booking.duration / 60 : null);
+              const minutes = booking.duration ?? (booking.hours ? booking.hours * 60 : null);
               const mapQuery = [cafe?.name, cafe?.address, cafe?.city].filter(Boolean).join(", ");
 
               return (
                 <div
                   key={booking.id}
-                  className="grid border-b border-[#f2f0ea]/10 lg:grid-cols-[minmax(0,1.5fr)_minmax(220px,0.7fr)]"
+                  className="border-b border-[#f2f0ea]/10 px-5 py-6 sm:px-8 lg:px-12"
                 >
-                  <div className="border-[#f2f0ea]/10 px-5 pb-9 pt-8 sm:px-8 lg:border-r lg:px-12">
-                    <div className="flex flex-wrap items-center gap-3.5">
-                      <span className="font-mono text-xs tracking-[0.22em] text-[#d8ff3c]">
-                        {shortDate(booking.booking_date)}
-                        {booking.start_time ? ` · ${booking.start_time}` : ""}
-                      </span>
+                  <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
+                    <div className="min-w-0 flex-1">
                       <span
-                        className="whitespace-nowrap px-2.5 py-[5px] font-mono text-[10px] tracking-[0.14em]"
+                        className="inline-block whitespace-nowrap px-2.5 py-[5px] font-mono text-[10.5px] font-semibold tracking-[0.14em]"
                         style={{ background: state.bg, color: state.fg }}
                       >
                         {state.label}
                       </span>
+
+                      <div className="mt-3 text-[22px] font-black leading-tight tracking-[-0.02em] sm:text-[26px]">
+                        {shortDate(booking.booking_date)} · {timeRange(booking.start_time, minutes)}
+                      </div>
+                      <div className="mt-1.5 text-[15px] font-bold text-[#f2f0ea]/80">
+                        {cafe?.name || "Your booking"}
+                        {minutes ? (
+                          <span className="font-normal text-[#f2f0ea]/45"> · {lengthLabel(minutes)}</span>
+                        ) : null}
+                      </div>
+
+                      <p
+                        className="mt-3 max-w-[60ch] text-[13.5px] leading-relaxed"
+                        style={{ color: state.label === "WAITING FOR CAFÉ" ? "#fde68a" : "rgba(242,240,234,.6)" }}
+                      >
+                        {state.message}
+                      </p>
                     </div>
 
-                    <div className="mt-4 text-[clamp(28px,3vw,38px)] font-black leading-[1.05] tracking-[-0.03em]">
-                      {cafe?.name || "Your booking"}
-                    </div>
-                    <div className="mt-2.5 font-mono text-xs tracking-[0.14em] text-[#f2f0ea]/45">
-                      {[cafe?.address, cafe?.city].filter(Boolean).join(", ").toUpperCase() ||
-                        "ADDRESS AT THE CAFÉ"}
-                    </div>
-
-                    <div className="mt-6 grid border border-[#f2f0ea]/[0.12] sm:grid-cols-3">
-                      {[
-                        {
-                          k: "STARTS",
-                          v: booking.start_time || "At the counter",
-                        },
-                        {
-                          k: "ENDS",
-                          v: booking.end_time || (hours ? `+${hours}h` : "—"),
-                        },
-                        {
-                          k: "LENGTH",
-                          v: hours ? `${hours} hour${hours === 1 ? "" : "s"}` : "—",
-                        },
-                      ].map((row) => (
-                        <div key={row.k} className="border-r border-[#f2f0ea]/10 px-[18px] py-4">
-                          <div className="whitespace-nowrap font-mono text-[10px] tracking-[0.18em] text-[#f2f0ea]/35">
-                            {row.k}
-                          </div>
-                          <div className="mt-2 whitespace-nowrap text-[15px] font-extrabold">
-                            {row.v}
+                    <div className="flex shrink-0 flex-col gap-3 lg:w-[260px]">
+                      <div className="flex items-end justify-between gap-4 border border-[#f2f0ea]/[0.12] px-4 py-3">
+                        <div>
+                          <div className="font-mono text-[10px] tracking-[0.18em] text-[#f2f0ea]/40">BOOKING REF</div>
+                          <div className="mt-1 font-mono text-lg font-semibold tracking-[0.1em]">
+                            {booking.id.slice(0, 8).toUpperCase()}
                           </div>
                         </div>
-                      ))}
-                    </div>
-
-                    <div className="mt-5 font-mono text-[11px] leading-[1.8] tracking-[0.1em] text-[#f2f0ea]/40">
-                      Give your number at the counter and they will put you on a machine. Arrive
-                      a few minutes early if you want a particular seat.
-                    </div>
-                  </div>
-
-                  <div className="flex flex-col justify-between gap-6 bg-[#d8ff3c]/[0.05] px-6 pb-9 pt-8 sm:px-8">
-                    <div>
-                      <div className="font-mono text-[11px] tracking-[0.2em] text-[#d8ff3c]">
-                        BOOKING REF
+                        <div className="text-right">
+                          <div className="font-mono text-[10px] tracking-[0.16em] text-[#f2f0ea]/40">
+                            {state.amountLabel}
+                          </div>
+                          <div className="mt-1 text-lg font-extrabold">
+                            ₹{(booking.total_amount ?? 0).toLocaleString("en-IN")}
+                          </div>
+                        </div>
                       </div>
-                      <div className="mt-3 font-mono text-[clamp(26px,3.4vw,38px)] font-semibold leading-none tracking-[0.1em]">
-                        {booking.id.slice(0, 8).toUpperCase()}
-                      </div>
-                      <div className="mt-4 flex items-baseline justify-between gap-3.5">
-                        <span className="font-mono text-[11px] tracking-[0.16em] text-[#f2f0ea]/40">
-                          {(booking.status || "").toLowerCase() === "pending" ? "TO PAY" : "PAID"}
-                        </span>
-                        <span className="whitespace-nowrap text-lg font-extrabold">
-                          ₹{(booking.total_amount ?? 0).toLocaleString("en-IN")}
-                        </span>
-                      </div>
-                    </div>
 
-                    <div className="flex flex-col gap-2.5">
-                      <Link
-                        href={`/bookings/${booking.id}`}
-                        className="bg-[#d8ff3c] px-5 py-4 text-center font-display text-[13px] font-black tracking-[0.14em] text-[#0b0b0c] transition-[filter] hover:brightness-110"
-                      >
-                        VIEW BOOKING
-                      </Link>
-                      {mapQuery && (
-                        <a
-                          href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="border border-[#f2f0ea]/20 px-5 py-4 text-center font-mono text-[11px] tracking-[0.18em] text-[#f2f0ea]/60 transition-colors hover:border-[#f2f0ea] hover:text-[#f2f0ea]"
+                      <div className="grid grid-cols-2 gap-2">
+                        <Link
+                          href={`/bookings/${booking.id}`}
+                          className="bg-[#d8ff3c] px-3 py-3 text-center font-display text-[12px] font-black tracking-[0.12em] text-[#0b0b0c] transition-[filter] hover:brightness-110"
                         >
-                          GET DIRECTIONS
-                        </a>
-                      )}
+                          VIEW
+                        </Link>
+                        {mapQuery ? (
+                          <a
+                            href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="border border-[#f2f0ea]/20 px-3 py-3 text-center font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/60 transition-colors hover:border-[#f2f0ea] hover:text-[#f2f0ea]"
+                          >
+                            DIRECTIONS
+                          </a>
+                        ) : (
+                          <span />
+                        )}
+                      </div>
                       {canCancelBooking(booking) && (
                         <button
                           type="button"
                           onClick={(e) => handleCancelBooking(booking.id, e)}
                           disabled={cancelingId === booking.id}
-                          className="px-5 py-4 text-center font-mono text-[11px] tracking-[0.18em] text-[#ff5c2b] transition-colors hover:bg-[#ff5c2b]/10 disabled:opacity-50"
+                          className="text-center font-mono text-[11px] tracking-[0.16em] text-[#ff5c2b]/80 transition-colors hover:text-[#ff5c2b] disabled:opacity-50"
                         >
                           {cancelingId === booking.id ? "CANCELLING…" : "CANCEL BOOKING"}
                         </button>
@@ -484,7 +541,11 @@ export default function DashboardPage() {
         {!loading && !errorMsg && activeTab === "history" && past.length > 0 && (
           <div className="border-t border-[#f2f0ea]/[0.12] pb-14">
             {past.map((booking) => {
-              const state = stateOf(booking);
+              const raw = stateOf(booking);
+              // A confirmed booking whose day has gone was played, even if
+              // nobody at the café marked it finished.
+              const state =
+                raw.label === "CONFIRMED" ? { ...raw, label: "PLAYED", fg: "rgba(242,240,234,.5)" } : raw;
 
               return (
                 <Link
