@@ -15,29 +15,7 @@ import { UpiAppGrid, UpiManualPay } from "@/components/UpiPayPanel";
 import { getIndiaDateString } from "@/lib/bookingFilters";
 import { CONSOLE_LABELS, type ConsoleId } from "@/lib/constants";
 import { parseAssignedStationsFromTitle } from "@/lib/ownerStationAssignments";
-import {
-  ArrowLeft,
-  Gamepad2,
-  Calendar,
-  Clock,
-  MapPin,
-  Instagram,
-  Ticket,
-  CreditCard,
-  Info,
-  CheckCircle,
-  XCircle,
-  Loader2,
-  Users,
-  Hash,
-  Star,
-  ExternalLink,
-  AlertTriangle,
-  History,
-  Sparkles,
-  ShieldCheck,
-  Share2
-} from "lucide-react";
+import { getEndTime } from "@/lib/timeUtils";
 
 type BookingRow = {
   id: string;
@@ -107,6 +85,7 @@ export default function BookingDetailsPage() {
   const [claimSaving, setClaimSaving] = useState(false);
   const [claimSent, setClaimSent] = useState(false);
   const [claimError, setClaimError] = useState<string | null>(null);
+  const [shareCopied, setShareCopied] = useState(false);
 
   // Load booking data
   useEffect(() => {
@@ -184,22 +163,6 @@ export default function BookingDetailsPage() {
     };
   }, [bookingId]);
 
-  // Memoized values
-  const formattedDate = useMemo(() => {
-    if (!data?.booking_date) return "Date not set";
-    try {
-      const d = new Date(`${data.booking_date}T00:00:00`);
-      return d.toLocaleDateString("en-IN", {
-        day: "numeric",
-        month: "long",
-        year: "numeric",
-        weekday: "short",
-      });
-    } catch {
-      return data.booking_date;
-    }
-  }, [data]);
-
   const totalTickets = useMemo(() => {
     if (!data) return 0;
     return data.items.reduce((sum, item) => sum + (item.quantity ?? 0), 0);
@@ -232,35 +195,6 @@ export default function BookingDetailsPage() {
     return data?.source === "walk_in" || data?.source === "walk-in";
   }, [data?.source]);
 
-  // Status info - BLACK/RED THEME
-  const getStatusInfo = (status?: string | null) => {
-    const value = (status || "confirmed").toLowerCase();
-    
-    if (value === "cancelled") {
-      return {
-        label: "CANCELLED",
-        bg: "rgba(239, 68, 68, 0.15)",
-        color: "#ef4444",
-        icon: <XCircle className="w-4 h-4" />,
-      };
-    }
-    if (value === "pending") {
-      return {
-        label: "PENDING",
-        bg: "rgba(255, 166, 0, 0.15)",
-        color: "#ffa600",
-        icon: <Loader2 className="w-4 h-4 animate-spin" />,
-      };
-    }
-    return {
-      label: "CONFIRMED",
-      bg: "rgba(0, 255, 0, 0.15)",
-      color: "#00ff00",
-      icon: <CheckCircle className="w-4 h-4" />,
-    };
-  };
-
-  const statusInfo = getStatusInfo(data?.status);
   const isPaymentPending = (data?.status || "").toLowerCase() === "pending";
 
   // Null when this café has not set its own UPI id. Everything below is hidden
@@ -395,534 +329,344 @@ export default function BookingDetailsPage() {
     }
   };
 
-  // Loading state - BLACK THEME
   if (loading) {
     return (
-      <div className="min-h-screen bg-black flex items-center justify-center">
-        <div className="text-center">
-          <Gamepad2 className="w-16 h-16 text-red-500 mx-auto mb-6 animate-pulse" />
-          <p className="text-gray-400 text-sm font-medium">Loading your gaming ticket...</p>
-        </div>
+      <div className="grid min-h-screen place-items-center bg-[#0b0b0c] font-mono text-xs tracking-[0.2em] text-[#f2f0ea]/40">
+        LOADING…
       </div>
     );
   }
 
-  // Error state - BLACK/RED THEME
   if (errorMsg || !data) {
     return (
-      <div className="min-h-screen bg-black flex items-center justify-center p-6">
-        <div className="text-center max-w-md">
-          <XCircle className="w-20 h-20 text-red-500 mx-auto mb-6" />
-          <h1 className="text-2xl font-bold text-white mb-3">Booking Not Found</h1>
-          <p className="text-gray-400 mb-8">{errorMsg || "This booking doesn't exist."}</p>
+      <div className="min-h-screen bg-[#0b0b0c] px-4 py-16 font-display text-[#f2f0ea] sm:px-8">
+        <div className="mx-auto max-w-[560px]">
+          <div className="font-mono text-[11px] tracking-[0.2em] text-[#ff5c2b]">BOOKING NOT FOUND</div>
+          <p className="mt-3 text-lg font-extrabold">
+            {errorMsg || "This booking doesn't exist."} If you booked with another account, sign in with that one.
+          </p>
           <button
+            type="button"
             onClick={() => router.push("/dashboard")}
-            className="px-6 py-3 bg-gradient-to-r from-red-600 to-red-800 text-white rounded-lg font-semibold hover:opacity-90 transition"
+            className="mt-6 bg-[#d8ff3c] px-6 py-3 font-display text-[13px] font-black tracking-[0.12em] text-[#0b0b0c]"
           >
-            Go to Dashboard
+            MY BOOKINGS →
           </button>
         </div>
       </div>
     );
   }
 
+  const status = (data.status || "confirmed").toLowerCase();
+  const mode = (data.payment_mode || "").toLowerCase();
+  const minutes = Number(data.duration) || 60;
+  const endTime = data.start_time ? getEndTime(data.start_time, minutes) : null;
+  const lengthText =
+    minutes % 60 === 0 ? `${minutes / 60} hour${minutes === 60 ? "" : "s"}` : minutes > 60 ? `${Math.floor(minutes / 60)} hr ${minutes % 60} min` : `${minutes} min`;
+  const shortDate = data.booking_date
+    ? new Date(`${data.booking_date}T00:00:00`).toLocaleDateString("en-IN", {
+        weekday: "short",
+        day: "numeric",
+        month: "short",
+      })
+    : "Date not set";
+  const ref = data.id.slice(0, 8).toUpperCase();
+
+  // One state, in words a customer can act on.
+  const state = paymentRejected
+    ? { label: "PAYMENT NOT FOUND", fg: "#ff5c2b", bg: "rgba(255,92,43,.12)" }
+    : status === "cancelled"
+      ? { label: "CANCELLED", fg: "#ff5c2b", bg: "rgba(255,92,43,.12)" }
+      : isPaymentPending && waitingForCafe
+        ? { label: "WAITING FOR CAFÉ", fg: "#facc15", bg: "rgba(250,204,21,.12)" }
+        : isPaymentPending && canPayOnline
+          ? { label: "PAYMENT DUE", fg: "#ff5c2b", bg: "rgba(255,92,43,.12)" }
+          : isPaymentPending
+            ? { label: "PAY AT CAFÉ", fg: "#facc15", bg: "rgba(250,204,21,.12)" }
+            : status === "completed"
+              ? { label: "PLAYED", fg: "rgba(242,240,234,.55)", bg: "rgba(242,240,234,.06)" }
+              : status === "in-progress"
+                ? { label: "ON NOW", fg: "#0b0b0c", bg: "#d8ff3c" }
+                : { label: "CONFIRMED", fg: "#d8ff3c", bg: "rgba(216,255,60,.12)" };
+
+  const amountLabel =
+    status === "cancelled"
+      ? "NOT CHARGED"
+      : isPaymentPending
+        ? waitingForCafe
+          ? "PAYMENT SENT"
+          : "TO PAY"
+        : mode === "upi"
+          ? "PAID BY UPI"
+          : mode === "wallet"
+            ? "PAID FROM WALLET"
+            : mode === "cash" && isUpcoming
+              ? "PAY AT CAFÉ"
+              : "PAID";
+
+  const cafeName = data.cafe?.name || "The café";
+  const mapsUrl =
+    data.cafe?.google_maps_url ||
+    (data.cafe?.name
+      ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([data.cafe.name, data.cafe.address].filter(Boolean).join(", "))}`
+      : null);
+  const instagramUrl =
+    data.cafe?.instagram_url && /^https:\/\/(www\.)?instagram\.com\//i.test(data.cafe.instagram_url)
+      ? data.cafe.instagram_url
+      : null;
+
   return (
-    <div className="min-h-screen bg-black text-white">
-      {/* Background Effects - BLACK/RED GRADIENT */}
-      <div className="fixed inset-0 overflow-hidden">
-        <div className="absolute top-20 left-10 w-72 h-72 bg-red-500/5 rounded-full blur-3xl"></div>
-        <div className="absolute bottom-20 right-10 w-72 h-72 bg-red-800/5 rounded-full blur-3xl"></div>
-        <div className="absolute inset-0 bg-gradient-to-br from-black via-gray-900 to-black"></div>
-      </div>
+    <div className="min-h-screen bg-[#0b0b0c] pb-16 font-display text-[#f2f0ea]">
+      <div className="mx-auto max-w-[720px] px-4 sm:px-8">
+        <div className="flex items-center gap-3 pt-5 font-mono text-[11px] tracking-[0.16em] text-[#f2f0ea]/40 sm:pt-8">
+          <Link href="/dashboard" className="transition-colors hover:text-[#d8ff3c]">
+            ← MY BOOKINGS
+          </Link>
+          <span>/</span>
+          <span className="truncate text-[#f2f0ea]/70">REF {ref}</span>
+        </div>
 
-      <div className="relative max-w-4xl mx-auto px-4 py-8">
-        {/* Header */}
-        <div className="flex items-center justify-between mb-8">
-          <button
-            onClick={() => router.back()}
-            className="flex items-center gap-2 text-gray-400 hover:text-red-400 transition"
+        {/* What, when, where - the three things someone opens this page for. */}
+        <div className="mt-5 flex flex-wrap items-center gap-2">
+          <span
+            className="px-2.5 py-[5px] font-mono text-[10.5px] font-semibold tracking-[0.14em]"
+            style={{ background: state.bg, color: state.fg }}
           >
-            <ArrowLeft className="w-5 h-5" />
-            <span className="text-sm font-medium">Back</span>
-          </button>
-          
-          <div className="flex items-center gap-3">
-            <div 
-              className="flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold"
-              style={{ background: statusInfo.bg, color: statusInfo.color }}
-            >
-              {statusInfo.icon}
-              {statusInfo.label}
-            </div>
-          </div>
-        </div>
-
-        {/* Booking ID */}
-        <div className="mb-8">
-          <div className="flex items-center gap-3 mb-2">
-            <p className="text-red-400 text-sm font-semibold uppercase tracking-wider">
-              Booking Details
-            </p>
-            {isWalkIn && (
-              <span className="px-3 py-1 bg-gradient-to-r from-purple-500/20 to-cyan-500/20 border border-purple-500/30 text-purple-400 text-xs font-bold rounded-full uppercase tracking-wider">
-                Walk-in
-              </span>
-            )}
-          </div>
-          <h1 className="text-3xl md:text-4xl font-bold bg-gradient-to-r from-red-400 to-red-600 bg-clip-text text-transparent">
-            #{data.id.slice(0, 8).toUpperCase()}
-          </h1>
-        </div>
-
-        {/* Session Badge - BLACK/RED */}
-        <div className={`flex items-center gap-3 px-5 py-3 rounded-2xl mb-8 ${
-          isUpcoming 
-            ? 'bg-gradient-to-r from-red-500/10 to-red-700/10 border border-red-500/20' 
-            : 'bg-gray-900/50 border border-gray-800'
-        }`}>
-          {isUpcoming ? (
-            <>
-              <Calendar className="w-5 h-5 text-red-400" />
-              <span className="font-semibold text-red-400">Upcoming Session</span>
-              <Sparkles className="w-4 h-4 text-red-400 ml-auto" />
-            </>
-          ) : (
-            <>
-              <History className="w-5 h-5 text-gray-400" />
-              <span className="font-semibold text-gray-400">Past Session</span>
-            </>
+            {state.label}
+          </span>
+          {isWalkIn && (
+            <span className="border border-[#f2f0ea]/15 px-2.5 py-[4px] font-mono text-[10.5px] tracking-[0.14em] text-[#f2f0ea]/55">
+              {bookingSource.toUpperCase()}
+            </span>
           )}
         </div>
+        <h1 className="mt-3 text-[26px] font-black leading-[1.1] tracking-[-0.03em] sm:text-[36px]">
+          {shortDate} · {data.start_time || "Time at the counter"}
+          {endTime ? ` – ${endTime}` : ""}
+        </h1>
+        <p className="mt-2 text-[15px] font-bold text-[#f2f0ea]/75">
+          {cafeName}
+          <span className="font-normal text-[#f2f0ea]/45"> · {lengthText}</span>
+        </p>
 
-        {/* Main Card - BLACK/RED THEME */}
-        <div className="bg-gradient-to-br from-gray-900/90 to-black/90 backdrop-blur-xl rounded-3xl border border-gray-800 overflow-hidden mb-8 shadow-2xl">
-          {/* Card Header */}
-          <div className="p-6 md:p-8">
-            <div className="flex flex-col md:flex-row md:items-center gap-6 mb-8">
-              <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-red-600 to-red-800 flex items-center justify-center">
-                <Gamepad2 className="w-10 h-10 text-white" />
-              </div>
-              
-              <div className="flex-1">
-                <h2 className="text-2xl font-bold mb-2">
-                  {data.cafe?.name || "Gaming Cafe"}
-                </h2>
-                {data.cafe?.address && (
-                  <div className="flex items-center gap-2 text-gray-400">
-                    <MapPin className="w-4 h-4" />
-                    <span className="text-sm">{data.cafe.address}</span>
-                  </div>
-                )}
-                <div className="flex flex-wrap gap-2 mt-3">
-                  <span className="px-3 py-1 bg-red-500/10 text-red-400 text-xs font-semibold rounded-full">
-                    Premium Gaming
-                  </span>
-                  <span className="px-3 py-1 bg-red-800/10 text-red-300 text-xs font-semibold rounded-full">
-                    High Performance
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* Divider - RED THEME */}
-            <div className="h-px bg-gradient-to-r from-transparent via-red-800/50 to-transparent my-8"></div>
-
-            {/* Details Grid - BLACK/RED */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
-              <div className="bg-gray-900/70 p-5 rounded-2xl border border-gray-800">
-                <div className="flex items-center gap-3 text-gray-400 mb-2">
-                  <Calendar className="w-4 h-4" />
-                  <span className="text-xs font-semibold uppercase tracking-wider">Date</span>
-                </div>
-                <p className="text-xl font-bold">{formattedDate}</p>
-              </div>
-
-              <div className="bg-gray-900/70 p-5 rounded-2xl border border-gray-800">
-                <div className="flex items-center gap-3 text-gray-400 mb-2">
-                  <Clock className="w-4 h-4" />
-                  <span className="text-xs font-semibold uppercase tracking-wider">Time</span>
-                </div>
-                <p className="text-xl font-bold text-red-400">
-                  {data.start_time || "Time not set"}
-                  {data.duration && ` • ${data.duration} min`}
-                </p>
-              </div>
-
-              <div className={`p-5 rounded-2xl border ${isWalkIn ? 'bg-gradient-to-br from-purple-500/10 to-cyan-500/10 border-purple-500/20' : 'bg-gray-900/70 border-gray-800'}`}>
-                <div className="flex items-center gap-3 text-gray-400 mb-2">
-                  <Hash className="w-4 h-4" />
-                  <span className="text-xs font-semibold uppercase tracking-wider">Source</span>
-                </div>
-                <p className={`text-xl font-bold ${isWalkIn ? 'text-purple-400' : 'text-white'}`}>
-                  {bookingSource}
-                </p>
-              </div>
-
-              <div className="bg-gray-900/70 p-5 rounded-2xl border border-gray-800">
-                <div className="flex items-center gap-3 text-gray-400 mb-2">
-                  <Ticket className="w-4 h-4" />
-                  <span className="text-xs font-semibold uppercase tracking-wider">Tickets</span>
-                </div>
-                <p className="text-xl font-bold">{totalTickets} {totalTickets === 1 ? 'Ticket' : 'Tickets'}</p>
-              </div>
-            </div>
-
-            {/* Social Links - BLACK/RED */}
-            {(data.cafe?.google_maps_url || data.cafe?.instagram_url) && (
-              <div className="mb-8">
-                <p className="text-gray-400 text-sm font-semibold uppercase tracking-wider mb-4">
-                  Connect With Venue
-                </p>
-                <div className="flex flex-wrap gap-3">
-                  {data.cafe.google_maps_url && (
-                    <a
-                      href={data.cafe.google_maps_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center gap-3 px-5 py-3 bg-gradient-to-r from-red-700 to-red-900 rounded-xl hover:opacity-90 transition"
-                    >
-                      <MapPin className="w-5 h-5" />
-                      <span className="font-semibold">Google Maps</span>
-                      <ExternalLink className="w-4 h-4 ml-2" />
-                    </a>
-                  )}
-                  
-                  {data.cafe.instagram_url && (
-                    <a
-                      href={data.cafe.instagram_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center gap-3 px-5 py-3 bg-gradient-to-r from-red-600 to-pink-700 rounded-xl hover:opacity-90 transition"
-                    >
-                      <Instagram className="w-5 h-5" />
-                      <span className="font-semibold">Instagram</span>
-                      <ExternalLink className="w-4 h-4 ml-2" />
-                    </a>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {/* Review Section - BLACK/GREEN. Only once they have played. */}
-            {(data.status || "").toLowerCase() === "completed" && (
-            <div className="bg-gradient-to-r from-green-500/10 to-green-700/10 border border-green-500/20 rounded-2xl p-6">
-              <div className="flex items-center gap-2 mb-3">
-                {[...Array(5)].map((_, i) => (
-                  <Star key={i} className="w-5 h-5 text-yellow-400 fill-yellow-400" />
-                ))}
-              </div>
-              <p className="text-gray-300">
-                <span className="font-semibold text-green-400">Enjoyed your session?</span>{' '}
-                Leave a review and help other gamers!
-              </p>
-            </div>
-            )}
-          </div>
-        </div>
-
-        {/* Tickets Section - BLACK/RED */}
-        <div className="bg-gradient-to-br from-gray-900/90 to-black/90 backdrop-blur-xl rounded-3xl border border-gray-800 p-6 md:p-8 mb-8">
-          <div className="flex items-center justify-between mb-6">
-            <div className="flex items-center gap-3">
-              <Ticket className="w-6 h-6 text-red-400" />
-              <h3 className="text-xl font-bold">Your Tickets</h3>
-            </div>
-            <span className="px-4 py-2 bg-gradient-to-r from-red-600 to-red-800 rounded-full text-sm font-bold">
-              {totalTickets} Total
-            </span>
-          </div>
-
-          <div className="space-y-4">
-            {data.items.length === 0 ? (
-              <p className="text-gray-400 text-center py-8">No ticket details available.</p>
-            ) : (
-              data.items.map((item) => (
-                <div
-                  key={item.id || `${item.ticket_id}-${item.console}`}
-                  className="bg-gray-900/70 p-5 rounded-2xl border border-gray-800 hover:border-red-500/30 transition"
+        {/* Where the booking stands, and the one thing to do about it. */}
+        {waitingForCafe && (
+          <section className="mt-5 border border-[#facc15]/35 bg-[#facc15]/[0.07] p-4">
+            <p className="text-[15px] font-extrabold text-[#fde68a]">Waiting for the café to confirm your payment</p>
+            <p className="mt-1 text-[13px] leading-relaxed text-[#f2f0ea]/65">
+              {cafeName} checks its UPI account for ₹{amountDue} and confirms. This page changes to Confirmed by
+              itself - you don&apos;t need to do anything.
+            </p>
+            {/* For when the UPI app did not open, the payment failed, or the
+                customer is on a laptop with no UPI app. */}
+            {canPayOnline && payee && bookingId && (
+              <div className="mt-4 space-y-3">
+                <a
+                  href={
+                    isAndroid
+                      ? buildAndroidUpiChooserUrl(payee, amountDue, bookingId, data.cafe?.name)
+                      : paymentUrl
+                  }
+                  className="block bg-[#d8ff3c] py-3 text-center font-display text-[12.5px] font-black tracking-[0.1em] text-[#0b0b0c]"
                 >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-4">
-                      <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-red-500/20 to-red-800/20 flex items-center justify-center">
-                        <Gamepad2 className="w-6 h-6 text-red-400" />
-                      </div>
-                      <div>
-                        <h4 className="font-bold">{ticketLabel(item)}</h4>
-                        <p className="text-gray-400 text-sm">
-                          {/* price is the whole line, not one seat */}
-                          {item.quantity ?? 1} {(item.quantity ?? 1) === 1 ? "player" : "players"} · ₹{item.price}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-2xl font-bold text-red-400">
-                        ₹{item.price ?? 0}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-
-        {/* Payment Section - BLACK/RED */}
-        <div className="bg-gradient-to-br from-gray-900/90 to-black/90 backdrop-blur-xl rounded-3xl border border-gray-800 p-6 md:p-8 mb-8">
-          <div className="flex items-center gap-3 mb-6">
-            <CreditCard className="w-6 h-6 text-red-400" />
-            <h3 className="text-xl font-bold">Payment Summary</h3>
-          </div>
-
-          <div className={`${isPaymentPending ? "bg-gradient-to-r from-yellow-500/10 to-orange-700/10 border-yellow-500/20" : "bg-gradient-to-r from-green-500/10 to-green-700/10 border-green-500/20"} border rounded-2xl p-6`}>
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-              <div>
-                <p className="text-gray-400 text-sm font-semibold uppercase tracking-wider mb-2">
-                  {isPaymentPending ? "Amount Payable" : "Total Amount Paid"}
-                </p>
-                <p className="text-4xl font-bold">
-                  ₹{data.total_amount || 0}
-                </p>
-                {isPaymentPending && canPayOnline && claimStatus === "none" && (
-                  <p className="mt-3 text-sm text-yellow-200/80">
-                    Pay by UPI, then tell us the reference number below. {data.cafe?.name || "The café"} will
-                    check it against their account and confirm this booking.
-                  </p>
-                )}
-                {isPaymentPending && !canPayOnline && (
-                  <p className="mt-3 text-sm text-yellow-200/80">
-                    Pay at the counter when you arrive. This café has not set up online payment yet.
-                  </p>
-                )}
+                  HAVEN&apos;T PAID YET? OPEN UPI APP · ₹{amountDue}
+                </a>
+                <UpiManualPay payeeUpiId={payee.upiId} amount={amountDue} paymentUrl={paymentUrl} />
               </div>
-              {isPaymentPending && canPayOnline ? null : isPaymentPending ? null : (
-                <div className="flex items-center gap-3 px-6 py-3 bg-green-500/20 rounded-full border border-green-500/30">
-                  <ShieldCheck className="w-5 h-5 text-green-400" />
-                  <span className="font-semibold text-green-400">Payment Secured</span>
-                </div>
-              )}
+            )}
+          </section>
+        )}
+
+        {paymentRejected && (
+          <section className="mt-5 border border-[#ff5c2b]/40 bg-[#ff5c2b]/[0.08] p-4">
+            <p className="text-[15px] font-extrabold text-[#ff9b7a]">The café couldn&apos;t find your payment</p>
+            <p className="mt-1 text-[13px] leading-relaxed text-[#f2f0ea]/65">
+              So this booking was cancelled. If money left your account, contact {cafeName} with your UPI
+              transaction number and booking ref {ref}.
+            </p>
+          </section>
+        )}
+
+        {isPaymentPending && !canPayOnline && !waitingForCafe && (
+          <section className="mt-5 border border-[#facc15]/35 bg-[#facc15]/[0.07] p-4 text-[13px] text-[#f2f0ea]/70">
+            Pay ₹{amountDue} at the counter when you arrive.
+          </section>
+        )}
+
+        {/* The older flow: booked, not paid, nothing sent yet. */}
+        {canPayOnline && payee && !waitingForCafe && claimStatus === "none" && (
+          <section className="mt-5 border border-[#f2f0ea]/[0.14] p-4">
+            <p className="text-[15px] font-extrabold">Pay ₹{amountDue} by UPI</p>
+            <p className="mt-1 text-[13px] text-[#f2f0ea]/55">
+              {cafeName} confirms your booking once the payment shows in their account.
+            </p>
+            <p className="mb-3 mt-4 font-mono text-[11px] tracking-[0.18em] text-[#f2f0ea]/45">PAY WITH</p>
+            <UpiAppGrid apps={upiAppOptions} isAndroid={isAndroid} />
+            <div className="mt-3">
+              <UpiManualPay payeeUpiId={payee.upiId} amount={amountDue} paymentUrl={paymentUrl} />
             </div>
 
-            {waitingForCafe && (
-              <div className="mt-6 rounded-2xl border border-yellow-500/30 bg-yellow-500/10 p-4 text-sm text-yellow-100">
-                <p className="font-bold">Payment pending — waiting for café confirmation</p>
-                <p className="mt-1 text-yellow-100/80">
-                  {data.cafe?.name || "The café"} checks your UPI payment in their account and confirms the
-                  booking. This page updates by itself once they do.
+            {/* A UPI link never reports back, so the reference number is what
+                lets the café find the payment on their own statement. */}
+            <div className="mt-4 border-t border-[#f2f0ea]/10 pt-4">
+              {claimSent ? (
+                <p className="text-[13px] text-[#d8ff3c]">
+                  Thanks - {cafeName} will confirm your payment shortly. Your booking is held until they do.
                 </p>
-
-                {/* For when the UPI app did not open, the payment failed, or
-                    the customer is on a laptop with no UPI app. */}
-                {canPayOnline && payee && bookingId && (
-                  <div className="mt-4 space-y-3">
-                    <a
-                      href={
-                        isAndroid
-                          ? buildAndroidUpiChooserUrl(payee, amountDue, bookingId, data.cafe?.name)
-                          : paymentUrl
-                      }
-                      className="block rounded-xl bg-yellow-500 px-4 py-3 text-center text-sm font-bold text-black transition hover:opacity-90"
-                    >
-                      Haven&apos;t paid yet? Open UPI app · ₹{amountDue}
-                    </a>
-                    <UpiManualPay payeeUpiId={payee.upiId} amount={amountDue} paymentUrl={paymentUrl} />
-                  </div>
-                )}
-              </div>
-            )}
-
-            {paymentRejected && (
-              <div className="mt-6 rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-100">
-                <p className="font-bold">Payment not confirmed — booking rejected</p>
-                <p className="mt-1 text-red-100/80">
-                  {data.cafe?.name || "The café"} could not find your payment, so this booking was cancelled.
-                  If money left your account, contact the café with your transaction number.
-                </p>
-              </div>
-            )}
-
-            {canPayOnline && payee && !waitingForCafe && claimStatus === "none" && (
-              <div className="mt-6 space-y-4">
-                <div>
-                  <div className="mb-3 flex items-end justify-between">
-                    <p className="text-sm font-bold text-white">Choose your UPI app</p>
-                    <p className="text-[11px] text-yellow-200/60">Opens that app only</p>
-                  </div>
-                  <UpiAppGrid apps={upiAppOptions} isAndroid={isAndroid} />
-                </div>
-                <UpiManualPay
-                  payeeUpiId={payee.upiId}
-                  amount={amountDue}
-                  paymentUrl={paymentUrl}
-                />
-              </div>
-            )}
-
-            {/* Telling the café you have paid.
-                A UPI link hands you to your bank app and never reports back, so
-                nothing here can see that the money moved. The reference number
-                is what lets the café find it on their own statement in seconds
-                instead of taking the customer's word for it. */}
-            {canPayOnline && !waitingForCafe && claimStatus === "none" && (
-              <div className="mt-6 rounded-2xl border border-white/10 bg-black/30 p-4">
-                {claimSent ? (
-                  <div className="flex items-center gap-3 text-sm text-green-300">
-                    <ShieldCheck className="h-5 w-5 shrink-0" />
-                    <span>
-                      Thanks — {data.cafe?.name || "the café"} will confirm your payment shortly.
-                      Your booking is held until they do.
-                    </span>
-                  </div>
-                ) : (
-                  <>
-                    <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gray-400">
-                      Already paid?
-                    </p>
-                    <p className="mt-1 text-sm text-gray-300">
-                      Enter the reference or UTR number from your payment app.
-                    </p>
-                    <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-                      <input
-                        value={paymentReference}
-                        onChange={(e) => setPaymentReference(e.target.value)}
-                        placeholder="e.g. 412345678901"
-                        maxLength={40}
-                        className="flex-1 rounded-xl border border-white/10 bg-black/40 px-3 py-2.5 text-sm text-white placeholder:text-gray-600 focus:border-yellow-500/50 focus:outline-none"
-                      />
-                      <button
-                        type="button"
-                        onClick={submitPaymentClaim}
-                        disabled={claimSaving}
-                        className="rounded-xl bg-yellow-500 px-5 py-2.5 text-sm font-bold text-black transition hover:opacity-90 disabled:opacity-50"
-                      >
-                        {claimSaving ? "Sending…" : "I've paid"}
-                      </button>
-                    </div>
-                    {claimError && (
-                      <p className="mt-2 text-xs text-red-400">{claimError}</p>
-                    )}
-                  </>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Info Section - BLACK/RED */}
-        <div className="bg-gradient-to-br from-red-500/10 to-red-700/10 backdrop-blur-xl rounded-3xl border border-red-500/20 p-6 md:p-8 mb-8">
-          <div className="flex items-start gap-4">
-            <Info className="w-6 h-6 text-red-400 mt-1" />
-            <div>
-              <p className="text-lg mb-2">
-                {isUpcoming 
-                  ? "🎮 Show this booking at the venue. Arrive 5 minutes early for the best experience!"
-                  : "🎉 Thank you for gaming with us! Hope you had an epic time."
-                }
-              </p>
-              <p className="text-gray-400 text-sm">
-                Booked on: {new Date(data.created_at || "").toLocaleDateString("en-IN", {
-                  day: "numeric",
-                  month: "short",
-                  year: "numeric",
-                  hour: "2-digit",
-                  minute: "2-digit",
-                })}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* Action Buttons - BLACK/RED */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
-          <button
-            onClick={() => router.push("/dashboard")}
-            className="px-6 py-4 bg-gradient-to-r from-red-600 to-red-800 rounded-xl font-bold text-lg hover:opacity-90 transition flex items-center justify-center gap-3"
-          >
-            <Users className="w-5 h-5" />
-            View All Bookings
-          </button>
-
-          <Link
-            href="/"
-            className="px-6 py-4 bg-gray-900 border border-gray-800 rounded-xl font-bold text-lg hover:bg-gray-800 transition flex items-center justify-center gap-3 text-center"
-          >
-            <Gamepad2 className="w-5 h-5" />
-            Book Another Session
-          </Link>
-
-          <button
-            onClick={() => navigator.clipboard.writeText(window.location.href)}
-            className="px-6 py-4 bg-gray-900 border border-gray-800 rounded-xl font-bold text-lg hover:bg-gray-800 transition flex items-center justify-center gap-3"
-          >
-            <Share2 className="w-5 h-5" />
-            Share Booking
-          </button>
-        </div>
-
-        {/* Cancel Button - BLACK/RED */}
-        {canCancel && (
-          <div className="text-center">
-            <button
-              onClick={handleCancelBooking}
-              disabled={isCancelling}
-              className="px-8 py-4 bg-gradient-to-r from-red-500/20 to-red-700/20 border border-red-500/30 text-red-400 rounded-xl font-bold text-lg hover:bg-red-500/30 transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-3 mx-auto"
-            >
-              {isCancelling ? (
-                <>
-                  <Loader2 className="w-5 h-5 animate-spin" />
-                  Cancelling...
-                </>
               ) : (
                 <>
-                  <AlertTriangle className="w-5 h-5" />
-                  Cancel Booking
+                  <p className="font-mono text-[11px] tracking-[0.16em] text-[#f2f0ea]/45">ALREADY PAID?</p>
+                  <p className="mt-1 text-[13px] text-[#f2f0ea]/60">
+                    Enter the reference (UTR) number from your payment app.
+                  </p>
+                  <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                    <input
+                      value={paymentReference}
+                      onChange={(e) => setPaymentReference(e.target.value)}
+                      placeholder="e.g. 412345678901"
+                      maxLength={40}
+                      className="min-w-0 flex-1 border border-[#f2f0ea]/[0.14] bg-transparent px-3.5 py-3 font-mono text-[13px] text-[#f2f0ea] outline-none placeholder:text-[#f2f0ea]/30 focus:border-[#d8ff3c]"
+                    />
+                    <button
+                      type="button"
+                      onClick={submitPaymentClaim}
+                      disabled={claimSaving}
+                      className="bg-[#d8ff3c] px-5 py-3 font-display text-[12px] font-black tracking-[0.1em] text-[#0b0b0c] disabled:opacity-50"
+                    >
+                      {claimSaving ? "SENDING…" : "I'VE PAID"}
+                    </button>
+                  </div>
+                  {claimError && <p className="mt-2 text-[12px] text-[#ff5c2b]">{claimError}</p>}
                 </>
               )}
+            </div>
+          </section>
+        )}
+
+        {!isPaymentPending && status !== "cancelled" && isUpcoming && (
+          <p className="mt-5 text-[13.5px] leading-relaxed text-[#f2f0ea]/60">
+            You&apos;re booked. Show booking ref <span className="font-mono text-[#f2f0ea]">{ref}</span> at the counter
+            when you arrive - 5 minutes early is perfect.
+          </p>
+        )}
+
+        {/* Ref and money */}
+        <section className="mt-5 flex items-end justify-between gap-4 border border-[#f2f0ea]/[0.14] px-4 py-3.5">
+          <div>
+            <div className="font-mono text-[10px] tracking-[0.18em] text-[#f2f0ea]/40">BOOKING REF</div>
+            <div className="mt-1 font-mono text-xl font-semibold tracking-[0.1em]">{ref}</div>
+          </div>
+          <div className="text-right">
+            <div className="font-mono text-[10px] tracking-[0.16em] text-[#f2f0ea]/40">{amountLabel}</div>
+            <div className="mt-1 text-[22px] font-black leading-none">
+              ₹{Number(data.total_amount || 0).toLocaleString("en-IN")}
+            </div>
+          </div>
+        </section>
+
+        {/* What was booked */}
+        <section className="mt-3 border border-[#f2f0ea]/[0.14]">
+          <div className="border-b border-[#f2f0ea]/[0.08] px-4 py-2.5 font-mono text-[10.5px] tracking-[0.18em] text-[#f2f0ea]/45">
+            {totalTickets} {totalTickets === 1 ? "PLAYER" : "PLAYERS"}
+          </div>
+          {data.items.length === 0 ? (
+            <p className="px-4 py-4 text-[13px] text-[#f2f0ea]/50">No details saved for this booking.</p>
+          ) : (
+            data.items.map((item) => (
+              <div
+                key={item.id || `${item.ticket_id}-${item.console}`}
+                className="flex items-center justify-between gap-3 border-b border-[#f2f0ea]/[0.08] px-4 py-3.5 last:border-b-0"
+              >
+                <div className="min-w-0">
+                  <div className="truncate text-[15px] font-extrabold">{ticketLabel(item)}</div>
+                  <div className="mt-0.5 font-mono text-[11px] text-[#f2f0ea]/45">
+                    {/* price is the whole line, not one seat */}
+                    {item.quantity ?? 1} {(item.quantity ?? 1) === 1 ? "player" : "players"}
+                  </div>
+                </div>
+                <span className="shrink-0 text-base font-extrabold">₹{item.price ?? 0}</span>
+              </div>
+            ))
+          )}
+        </section>
+
+        {/* Getting there */}
+        {(mapsUrl || instagramUrl) && (
+          <section className="mt-3 grid grid-cols-2 gap-2">
+            {mapsUrl && (
+              <a
+                href={mapsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="border border-[#f2f0ea]/20 py-3 text-center font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/70 transition-colors hover:border-[#f2f0ea] hover:text-[#f2f0ea]"
+              >
+                DIRECTIONS
+              </a>
+            )}
+            {instagramUrl && (
+              <a
+                href={instagramUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="border border-[#f2f0ea]/20 py-3 text-center font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/70 transition-colors hover:border-[#f2f0ea] hover:text-[#f2f0ea]"
+              >
+                INSTAGRAM
+              </a>
+            )}
+          </section>
+        )}
+
+        {status === "completed" && (
+          <p className="mt-5 text-[13.5px] text-[#f2f0ea]/60">
+            Thanks for playing. Enjoyed it? Leave {cafeName} a review on their page.
+          </p>
+        )}
+
+        {/* What next */}
+        <section className="mt-6 flex flex-col gap-2">
+          <div className="grid grid-cols-2 gap-2">
+            <Link
+              href={data.cafe_id ? `/cafes/${data.cafe_id}/book` : "/"}
+              className="bg-[#d8ff3c] py-3.5 text-center font-display text-[12.5px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110"
+            >
+              BOOK AGAIN
+            </Link>
+            <button
+              type="button"
+              onClick={() => {
+                void navigator.clipboard?.writeText(window.location.href);
+                setShareCopied(true);
+              }}
+              className="border border-[#f2f0ea]/20 py-3.5 font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/70 transition-colors hover:border-[#f2f0ea] hover:text-[#f2f0ea]"
+            >
+              {shareCopied ? "LINK COPIED" : "COPY LINK"}
             </button>
           </div>
-        )}
-      </div>
 
-      {/* Add Tailwind styles - BLACK/RED THEME */}
-      <style jsx global>{`
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
-        
-        body {
-          font-family: 'Inter', sans-serif;
-          overflow-x: hidden;
-          background: black;
-        }
-        
-        /* Smooth animations */
-        * {
-          transition: all 0.3s ease;
-        }
-        
-        /* Custom scrollbar - RED THEME */
-        ::-webkit-scrollbar {
-          width: 8px;
-        }
-        
-        ::-webkit-scrollbar-track {
-          background: rgba(255, 255, 255, 0.05);
-        }
-        
-        ::-webkit-scrollbar-thumb {
-          background: linear-gradient(to bottom, #dc2626, #7f1d1d);
-          border-radius: 4px;
-        }
-        
-        ::-webkit-scrollbar-thumb:hover {
-          background: linear-gradient(to bottom, #ef4444, #991b1b);
-        }
-        
-        /* Gradient text utility - RED THEME */
-        .gradient-text {
-          background: linear-gradient(to right, #ef4444, #dc2626, #b91c1c);
-          -webkit-background-clip: text;
-          -webkit-text-fill-color: transparent;
-          background-clip: text;
-        }
-      `}</style>
+          {canCancel && (
+            <button
+              type="button"
+              onClick={handleCancelBooking}
+              disabled={isCancelling}
+              className="mt-1 py-3 font-mono text-[11px] tracking-[0.16em] text-[#ff5c2b]/80 transition-colors hover:text-[#ff5c2b] disabled:opacity-50"
+            >
+              {isCancelling ? "CANCELLING…" : "CANCEL BOOKING"}
+            </button>
+          )}
+        </section>
+
+        <p className="mt-4 font-mono text-[10.5px] text-[#f2f0ea]/30">
+          Booked{" "}
+          {data.created_at
+            ? new Date(data.created_at).toLocaleString("en-IN", {
+                day: "numeric",
+                month: "short",
+                hour: "numeric",
+                minute: "2-digit",
+              })
+            : ""}
+        </p>
+      </div>
     </div>
   );
 }
