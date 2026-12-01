@@ -148,6 +148,36 @@ export default function CheckoutPage() {
   const [walletBalance, setWalletBalance] = useState(0);
   const [useWallet, setUseWallet] = useState(true);
 
+  // How the customer pays what is left. "upi" goes straight to the café's own
+  // UPI id - no gateway - and the booking waits for the owner to confirm the
+  // money arrived. "venue" is paying at the counter, as before. UPI is only
+  // offered when the café has a UPI id saved, and is then the default.
+  const [upiAvailable, setUpiAvailable] = useState(false);
+  const [payMethod, setPayMethod] = useState<"upi" | "venue">("venue");
+
+  useEffect(() => {
+    if (!draft?.cafeId) return;
+    let cancelled = false;
+
+    fetch(`/api/cafes/${encodeURIComponent(draft.cafeId)}/payment-options`)
+      .then((res) => (res.ok ? res.json() : { upi: false }))
+      .then((data) => {
+        if (cancelled) return;
+        const offered = Boolean(data.upi);
+        setUpiAvailable(offered);
+        setPayMethod(offered ? "upi" : "venue");
+      })
+      .catch(() => undefined);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [draft?.cafeId]);
+
+  // Paying by UPI covers the whole amount in one transfer, so the wallet is
+  // not mixed in: the owner checks one payment against one booking total.
+  const walletApplies = payMethod === "venue" && useWallet && walletBalance > 0;
+
   useEffect(() => {
     if (!draft?.cafeId || !user) return;
 
@@ -297,7 +327,8 @@ export default function CheckoutPage() {
           couponCode: appliedCoupon?.code || undefined,
           // The server decides how much the wallet actually covers; this only
           // says whether to try.
-          useWallet: useWallet && walletBalance > 0,
+          useWallet: walletApplies,
+          paymentChoice: payMethod,
         }),
       });
 
@@ -317,6 +348,14 @@ export default function CheckoutPage() {
 
       if (typeof window !== "undefined") {
         window.sessionStorage.removeItem("checkoutDraft");
+      }
+
+      // A UPI booking goes straight to its own page, which shows the UPI
+      // apps, the QR and the box for the transaction number. The booking is
+      // only held for a short while unpaid, so there is no stop in between.
+      if (result.paymentPending) {
+        router.push(`/bookings/${bookingId}?pay=1`);
+        return;
       }
 
       setSuccessBookingId(bookingId);
@@ -360,10 +399,9 @@ export default function CheckoutPage() {
   const dueAfterCoupon = draft
     ? Math.max(0, draft.totalAmount - (appliedCoupon?.discountAmount || 0))
     : 0;
-  const payableNow =
-    useWallet && walletBalance > 0
-      ? Math.max(0, dueAfterCoupon - Math.min(walletBalance, dueAfterCoupon))
-      : dueAfterCoupon;
+  const payableNow = walletApplies
+    ? Math.max(0, dueAfterCoupon - Math.min(walletBalance, dueAfterCoupon))
+    : dueAfterCoupon;
 
   if (bookingSuccess) {
     return (
@@ -1064,7 +1102,7 @@ export default function CheckoutPage() {
 
             {/* Money already paid to this café. Offered by default, because a
                 balance sitting unused is the customer paying twice. */}
-            {walletBalance > 0 && (
+            {walletBalance > 0 && payMethod === "venue" && (
               <div
                 style={{
                   marginTop: "14px",
@@ -1145,6 +1183,78 @@ export default function CheckoutPage() {
           </div>
         </section>
 
+        {/* How to pay. Only shown when there is a choice to make. */}
+        {upiAvailable && payableNow > 0 && (
+          <section style={{ marginBottom: "20px" }}>
+            <div
+              style={{
+                fontSize: "12px",
+                letterSpacing: "0.14em",
+                color: colors.textMuted,
+                marginBottom: "10px",
+                fontFamily: fonts.heading,
+              }}
+            >
+              HOW DO YOU WANT TO PAY?
+            </div>
+            <div style={{ display: "grid", gap: "10px" }}>
+              {([
+                {
+                  id: "upi" as const,
+                  title: "Pay now with UPI",
+                  detail: "GPay, PhonePe, Paytm or any UPI app. Your seat is confirmed once the café sees the payment.",
+                },
+                {
+                  id: "venue" as const,
+                  title: "Pay at the café",
+                  detail: "Cash or UPI at the counter when you arrive.",
+                },
+              ]).map((option) => {
+                const selected = payMethod === option.id;
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    onClick={() => setPayMethod(option.id)}
+                    style={{
+                      textAlign: "left",
+                      padding: "14px 16px",
+                      borderRadius: "14px",
+                      border: `1px solid ${selected ? "rgba(34,197,94,0.5)" : colors.border}`,
+                      background: selected ? "rgba(34,197,94,0.08)" : "rgba(255,255,255,0.03)",
+                      color: colors.textPrimary,
+                      cursor: "pointer",
+                      display: "flex",
+                      gap: "12px",
+                      alignItems: "flex-start",
+                    }}
+                  >
+                    <span
+                      aria-hidden="true"
+                      style={{
+                        marginTop: "3px",
+                        width: "16px",
+                        height: "16px",
+                        borderRadius: "50%",
+                        flexShrink: 0,
+                        border: `2px solid ${selected ? colors.green : colors.textMuted}`,
+                        background: selected ? colors.green : "transparent",
+                        boxShadow: selected ? `inset 0 0 0 3px ${colors.dark}` : "none",
+                      }}
+                    />
+                    <span>
+                      <span style={{ display: "block", fontWeight: 700, fontSize: "15px" }}>{option.title}</span>
+                      <span style={{ display: "block", marginTop: "3px", fontSize: "12.5px", color: colors.textSecondary, lineHeight: 1.5 }}>
+                        {option.detail}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
         {/* Note */}
         <div
           style={{
@@ -1168,8 +1278,10 @@ export default function CheckoutPage() {
           >
             <CheckCircle size={16} color={colors.green} style={{ flexShrink: 0, marginTop: "2px" }} />
             <span>
-              <strong style={{ color: colors.green }}>Note:</strong> Complete the payment to
-              lock your slot and confirm your booking. You'll receive a confirmation email.
+              <strong style={{ color: colors.green }}>Note:</strong>{" "}
+              {payMethod === "upi" && payableNow > 0
+                ? "After you book, pay by UPI and enter the transaction number. Your slot is held for 15 minutes while you pay."
+                : "Your slot is booked now. Pay at the café when you arrive."}
             </span>
           </p>
         </div>
@@ -1228,7 +1340,11 @@ export default function CheckoutPage() {
             >
               {/* What they actually hand over, not the sticker price — the
                   wallet has already covered the rest. */}
-              {useWallet && walletBalance > 0 ? "Pay at the café" : "Total Amount"}
+              {payableNow > 0
+                ? payMethod === "upi"
+                  ? "Pay now by UPI"
+                  : "Pay at the café"
+                : "Total Amount"}
             </div>
             <div
               style={{
@@ -1279,7 +1395,11 @@ export default function CheckoutPage() {
             ) : (
               <>
                 <IndianRupee size={16} />
-                {payableNow === 0 ? "Confirm booking" : `Pay ${payableNow}`}
+                {payableNow === 0
+                  ? "Confirm booking"
+                  : payMethod === "upi"
+                    ? `Book & pay ${payableNow}`
+                    : `Book · pay ${payableNow} at café`}
               </>
             )}
           </button>

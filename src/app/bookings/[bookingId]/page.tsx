@@ -617,6 +617,12 @@ export default function BookingDetailsPage() {
                   <p className="mt-3 text-sm text-yellow-200/80">
                     Pay by UPI, then tell us the reference number below. {data.cafe?.name || "The café"} will
                     check it against their account and confirm this booking.
+                    {data.source === "online" && (
+                      <span className="mt-2 block font-semibold text-yellow-200">
+                        Your seat is held for 15 minutes. Pay and enter the number within that time, or the
+                        booking is released.
+                      </span>
+                    )}
                   </p>
                 )}
                 {isPaymentPending && !canPayOnline && (

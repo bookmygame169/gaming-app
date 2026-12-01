@@ -11,6 +11,8 @@ import {
 } from "@/lib/bookingFilters";
 import { determinePriceForTier, calculateConsoleMaxQuantity } from "@/lib/ticketService";
 import { findGame, gameSessionPrice, loadCafeGames } from "@/lib/gamePricing";
+import { getCafePayee } from "@/lib/upi";
+import { releaseUnpaidUpiBookings } from "@/lib/unpaidBookings";
 import {
   encodeAssignedStationsTitle,
   findConflictingStations,
@@ -135,7 +137,8 @@ export async function POST(request: NextRequest) {
       .from("cafes")
       .select(
         "id, name, is_active, hourly_price, opening_hours, ps5_count, ps4_count, xbox_count, pc_count, " +
-          "pool_count, snooker_count, arcade_count, vr_count, steering_wheel_count, racing_sim_count"
+          "pool_count, snooker_count, arcade_count, vr_count, steering_wheel_count, racing_sim_count, " +
+          "upi_id, upi_display_name"
       )
       .eq("id", cafeId)
       .maybeSingle();
@@ -243,6 +246,11 @@ export async function POST(request: NextRequest) {
 
     // ------------------------------------------------------------- reserve kit
 
+    // A "pay now by UPI" booking that was never paid holds its machine for 15
+    // minutes and no longer. Released before the machines are counted, so a
+    // seat abandoned at the payment step can be booked again.
+    await releaseUnpaidUpiBookings(supabase, cafe.id);
+
     let reservationState;
     try {
       reservationState = await loadStationReservationState(
@@ -339,7 +347,15 @@ export async function POST(request: NextRequest) {
     // deducts whatever a browser asks for is not a wallet.
     let walletUsed = 0;
 
-    if (body.useWallet === true && customerPhone && finalAmount > 0) {
+    // "Pay now with UPI": the whole amount goes straight to the café's own UPI
+    // id - no gateway - so the wallet is not mixed in, and the booking waits
+    // as "pending" until the owner confirms the money arrived (Payments tab).
+    // Only when the café actually has a UPI id; otherwise it is an ordinary
+    // pay-at-the-café booking.
+    const payByUpi =
+      body.paymentChoice === "upi" && finalAmount > 0 && Boolean(getCafePayee(cafe));
+
+    if (!payByUpi && body.useWallet === true && customerPhone && finalAmount > 0) {
       const balance = await getWalletBalance(supabase, cafe.id, customerPhone);
       // Partial is fine and common: ₹200 in the wallet against a ₹300 session
       // pays what it can and the rest is settled at the counter.
@@ -362,12 +378,16 @@ export async function POST(request: NextRequest) {
         // recorded in its own ledger; overwriting this would make the café's
         // revenue reports disagree with what was actually charged.
         total_amount: finalAmount,
-        status: "confirmed",
+        status: payByUpi ? "pending" : "confirmed",
         source: "online",
         // Only "wallet" when the wallet covered all of it. A part-paid booking
         // still has cash to collect, and calling it paid would tell staff to
         // wave someone through.
-        payment_mode: walletUsed >= finalAmount && walletUsed > 0 ? "wallet" : "cash",
+        payment_mode: payByUpi
+          ? "upi"
+          : walletUsed >= finalAmount && walletUsed > 0
+            ? "wallet"
+            : "cash",
         // Loyalty and membership are matched on the phone number, so an online
         // booking without one silently earns nothing.
         customer_name: customerName,
@@ -507,7 +527,9 @@ export async function POST(request: NextRequest) {
     const { data: userData } = await supabase.auth.admin.getUserById(userId);
     const authUser = userData?.user;
     const userEmail = authUser?.email;
-    if (userEmail) {
+    // A UPI booking is not confirmed until the café sees the money, so the
+    // "booking confirmed" email waits for that rather than going now.
+    if (userEmail && !payByUpi) {
       const bonusMinutes = coupon?.bonusMinutes ?? 0;
       sendBookingConfirmation({
         email: userEmail,
@@ -533,7 +555,9 @@ export async function POST(request: NextRequest) {
       discount: coupon?.discount ?? 0,
       bonusMinutes: coupon?.bonusMinutes ?? 0,
       walletUsed,
-      payableAtVenue,
+      payableAtVenue: payByUpi ? 0 : payableAtVenue,
+      // Checkout sends the customer straight to the booking's page to pay.
+      paymentPending: payByUpi,
       stations: claimedStations,
     });
   } catch (err) {

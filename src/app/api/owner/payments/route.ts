@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireOwnerCafeAccess, requireOwnerContext } from "@/lib/ownerAuth";
+import { releaseUnpaidUpiBookings } from "@/lib/unpaidBookings";
 import { syncStationsForBooking } from "@/lib/stationSync";
 import { getInitialOwnerBookingStatus } from "@/lib/bookingFilters";
 
@@ -46,6 +47,10 @@ export async function GET(request: NextRequest) {
 
   const accessError = await requireOwnerCafeAccess(supabase, ownerId, cafeId);
   if (accessError) return accessError;
+
+  // Unpaid UPI bookings past their hold are cancelled before the list is
+  // read, so the owner is not shown seats that have already been let go.
+  await releaseUnpaidUpiBookings(supabase, cafeId);
 
   const { data, error } = await supabase
     .from("booking_payment_claims")
