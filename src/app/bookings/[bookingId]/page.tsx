@@ -9,6 +9,7 @@ import {
   getCafePayee,
   buildUpiPaymentUrl,
   buildUpiAppOptions,
+  buildAndroidUpiChooserUrl,
 } from "@/lib/upi";
 import { UpiAppGrid, UpiManualPay } from "@/components/UpiPayPanel";
 import { getIndiaDateString } from "@/lib/bookingFilters";
@@ -665,16 +666,10 @@ export default function BookingDetailsPage() {
                 <p className="text-4xl font-bold">
                   ₹{data.total_amount || 0}
                 </p>
-                {isPaymentPending && canPayOnline && (
+                {isPaymentPending && canPayOnline && claimStatus === "none" && (
                   <p className="mt-3 text-sm text-yellow-200/80">
                     Pay by UPI, then tell us the reference number below. {data.cafe?.name || "The café"} will
                     check it against their account and confirm this booking.
-                    {data.source === "online" && (
-                      <span className="mt-2 block font-semibold text-yellow-200">
-                        Your seat is held for 15 minutes. Pay and enter the number within that time, or the
-                        booking is released.
-                      </span>
-                    )}
                   </p>
                 )}
                 {isPaymentPending && !canPayOnline && (
@@ -693,11 +688,29 @@ export default function BookingDetailsPage() {
 
             {waitingForCafe && (
               <div className="mt-6 rounded-2xl border border-yellow-500/30 bg-yellow-500/10 p-4 text-sm text-yellow-100">
-                <p className="font-bold">Payment sent — waiting for confirmation</p>
+                <p className="font-bold">Payment pending — waiting for café confirmation</p>
                 <p className="mt-1 text-yellow-100/80">
-                  {data.cafe?.name || "The café"} is checking your payment against their account. This page
-                  updates by itself once they confirm or reject it.
+                  {data.cafe?.name || "The café"} checks your UPI payment in their account and confirms the
+                  booking. This page updates by itself once they do.
                 </p>
+
+                {/* For when the UPI app did not open, the payment failed, or
+                    the customer is on a laptop with no UPI app. */}
+                {canPayOnline && payee && bookingId && (
+                  <div className="mt-4 space-y-3">
+                    <a
+                      href={
+                        isAndroid
+                          ? buildAndroidUpiChooserUrl(payee, amountDue, bookingId, data.cafe?.name)
+                          : paymentUrl
+                      }
+                      className="block rounded-xl bg-yellow-500 px-4 py-3 text-center text-sm font-bold text-black transition hover:opacity-90"
+                    >
+                      Haven&apos;t paid yet? Open UPI app · ₹{amountDue}
+                    </a>
+                    <UpiManualPay payeeUpiId={payee.upiId} amount={amountDue} paymentUrl={paymentUrl} />
+                  </div>
+                )}
               </div>
             )}
 
@@ -711,7 +724,7 @@ export default function BookingDetailsPage() {
               </div>
             )}
 
-            {canPayOnline && payee && !waitingForCafe && (
+            {canPayOnline && payee && !waitingForCafe && claimStatus === "none" && (
               <div className="mt-6 space-y-4">
                 <div>
                   <div className="mb-3 flex items-end justify-between">
@@ -733,7 +746,7 @@ export default function BookingDetailsPage() {
                 nothing here can see that the money moved. The reference number
                 is what lets the café find it on their own statement in seconds
                 instead of taking the customer's word for it. */}
-            {canPayOnline && !waitingForCafe && (
+            {canPayOnline && !waitingForCafe && claimStatus === "none" && (
               <div className="mt-6 rounded-2xl border border-white/10 bg-black/30 p-4">
                 {claimSent ? (
                   <div className="flex items-center gap-3 text-sm text-green-300">

@@ -11,7 +11,7 @@ import {
 } from "@/lib/bookingFilters";
 import { determinePriceForTier, calculateConsoleMaxQuantity } from "@/lib/ticketService";
 import { findGame, gameSessionPrice, loadCafeGames } from "@/lib/gamePricing";
-import { getCafePayee } from "@/lib/upi";
+import { buildAndroidUpiChooserUrl, buildUpiPaymentUrl, getCafePayee } from "@/lib/upi";
 import { releaseUnpaidUpiBookings } from "@/lib/unpaidBookings";
 import {
   encodeAssignedStationsTitle,
@@ -524,6 +524,34 @@ export async function POST(request: NextRequest) {
     // anything unpaid or not yet started, so this is safe to call here.
     await syncStationsForBooking(supabase, bookingId);
 
+    // A UPI booking goes straight to the café's queue. The customer is sent
+    // to their UPI app and does not type anything back - there is no gateway,
+    // so the café checks its own account for this amount and booking code and
+    // confirms or rejects it in Payments. The claim is what puts it there; its
+    // reference is the code that also rides in the UPI payment note.
+    let upiLinks: { android: string; generic: string } | null = null;
+    if (payByUpi) {
+      const payee = getCafePayee(cafe);
+      const { error: claimError } = await supabase.from("booking_payment_claims").insert({
+        booking_id: bookingId,
+        cafe_id: cafe.id,
+        amount: finalAmount,
+        reference: bookingId.slice(0, 8).toUpperCase(),
+        status: "claimed",
+      });
+      if (claimError) {
+        // The booking stands; the owner still sees it as pending. Logged so a
+        // missing table or policy is noticed.
+        console.error("Could not queue the UPI booking for the café:", claimError.message);
+      }
+      if (payee) {
+        upiLinks = {
+          android: buildAndroidUpiChooserUrl(payee, finalAmount, bookingId, cafe.name),
+          generic: buildUpiPaymentUrl(payee, finalAmount, bookingId, cafe.name),
+        };
+      }
+    }
+
     const { data: userData } = await supabase.auth.admin.getUserById(userId);
     const authUser = userData?.user;
     const userEmail = authUser?.email;
@@ -558,6 +586,9 @@ export async function POST(request: NextRequest) {
       payableAtVenue: payByUpi ? 0 : payableAtVenue,
       // Checkout sends the customer straight to the booking's page to pay.
       paymentPending: payByUpi,
+      // Opened by checkout the moment the booking exists, so tapping "Book &
+      // pay" lands the customer in their UPI app.
+      upiLinks,
       stations: claimedStations,
     });
   } catch (err) {

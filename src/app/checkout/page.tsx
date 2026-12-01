@@ -354,7 +354,22 @@ export default function CheckoutPage() {
       // apps, the QR and the box for the transaction number. The booking is
       // only held for a short while unpaid, so there is no stop in between.
       if (result.paymentPending) {
-        router.push(`/bookings/${bookingId}?pay=1`);
+        // Straight into the phone's UPI apps: on Android the system "pay
+        // with" sheet, on iPhone the UPI app the phone opens upi:// links
+        // with. The booking page loads behind it, so coming back from the
+        // app shows "waiting for café confirmation". A laptop has no UPI app,
+        // so it just goes to the booking page, which shows a QR to scan.
+        const ua = typeof navigator !== "undefined" ? navigator.userAgent : "";
+        const isAndroid = /android/i.test(ua);
+        const isPhone = isAndroid || /iphone|ipad|ipod/i.test(ua);
+        const link = isAndroid ? result.upiLinks?.android : result.upiLinks?.generic;
+
+        if (isPhone && link) {
+          window.location.href = link;
+          window.setTimeout(() => router.push(`/bookings/${bookingId}`), 800);
+        } else {
+          router.push(`/bookings/${bookingId}`);
+        }
         return;
       }
 
@@ -1200,8 +1215,8 @@ export default function CheckoutPage() {
               Pay online by UPI
             </span>
             <span style={{ display: "block", marginTop: "4px", fontSize: "12.5px", color: colors.textSecondary, lineHeight: 1.5 }}>
-              After you book, pay with GPay, PhonePe, Paytm or any UPI app and enter the transaction number.
-              Your booking is confirmed once the café checks the payment.
+              Tapping Book &amp; pay opens your UPI app (GPay, PhonePe, Paytm…). Pay there, and your booking
+              is confirmed once the café sees the payment.
             </span>
           </section>
         )}
@@ -1231,7 +1246,7 @@ export default function CheckoutPage() {
             <span>
               <strong style={{ color: colors.green }}>Note:</strong>{" "}
               {payMethod === "upi" && payableNow > 0
-                ? "After you book, pay by UPI and enter the transaction number. Your slot is held for 15 minutes while you pay, and the booking is confirmed once the café checks the payment."
+                ? "Pay in your UPI app. Your booking shows as pending until the café confirms the payment."
                 : "Your slot is booked now. Pay at the café when you arrive."}
             </span>
           </p>
