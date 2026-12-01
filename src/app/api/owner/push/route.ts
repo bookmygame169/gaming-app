@@ -103,7 +103,10 @@ export async function POST(request: NextRequest) {
     if (error) return missingTable(error.message);
   }
 
-  const sample = body.action === "test" && typeof body.sample === "string" ? SAMPLES[body.sample] : undefined;
+  const sample =
+    body.action === "test" && typeof body.sample === "string" && Object.hasOwn(SAMPLES, body.sample)
+      ? SAMPLES[body.sample]
+      : undefined;
 
   await sendOwnerAlert(
     supabase,
