@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
+import { sendOwnerAlert } from "@/lib/ownerPush";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import {
   readStationIdentity,
@@ -302,6 +303,25 @@ export async function POST(request: NextRequest) {
 
     console.log(
       `Play request ${created.id}: ${identity.stationName} — ${priced.label} for ${name} (${method}).`
+    );
+
+    // Somebody is sitting at a locked PC, so the owner's phone hears about
+    // it now - after the PC has its answer, so a slow push never holds it up.
+    const who = liveBooking ? liveBooking.customerName || "Guest" : name;
+    const cafeId = identity.cafeId;
+    const station = identity.stationName;
+    after(() =>
+      sendOwnerAlert(supabase, cafeId, {
+        title:
+          type === "extend"
+            ? `${station} wants more time · ₹${priced.amount}`
+            : `${station} wants to play · ₹${priced.amount}`,
+        body:
+          `${who} · ${priced.label} · ${method === "online" ? "paying by UPI" : "paying at the counter"}` +
+          "\nOpen the bell to approve or decline.",
+        url: "/owner",
+        tag: `play-${created.id}`,
+      })
     );
 
     return NextResponse.json({

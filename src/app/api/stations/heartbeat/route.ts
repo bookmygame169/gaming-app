@@ -1,7 +1,8 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { requireKnownStation, requireStationToken } from "@/lib/stationAgentAuth";
 import { syncDueStationSessions } from "@/lib/stationSchedule";
+import { alertSessionsEndingSoon } from "@/lib/endingSoonAlerts";
 
 export const dynamic = "force-dynamic";
 
@@ -44,7 +45,8 @@ async function sweepDueSessions(cafeId: string): Promise<void> {
 
   let sweep = sweepInFlight.get(cafeId);
   if (!sweep) {
-    sweep = syncDueStationSessions(getSupabaseAdmin(), cafeId)
+    const admin = getSupabaseAdmin();
+    sweep = syncDueStationSessions(admin, cafeId)
       .then((result) => {
         if (result.unlocked > 0 || result.completed > 0 || result.failed > 0) {
           console.log(
@@ -52,6 +54,9 @@ async function sweepDueSessions(cafeId: string): Promise<void> {
           );
         }
       })
+      // The same sweep tells the owner's phone about sessions with two
+      // minutes left - the heartbeat is the only clock this app has.
+      .then(() => alertSessionsEndingSoon(admin, cafeId))
       .catch((err: unknown) => {
         console.error(
           "[Station sync] heartbeat-triggered sweep failed:",
@@ -63,6 +68,9 @@ async function sweepDueSessions(cafeId: string): Promise<void> {
         sweepInFlight.delete(cafeId);
       });
     sweepInFlight.set(cafeId, sweep);
+    // The heartbeat answers after at most SWEEP_WAIT_MS; this keeps the
+    // function alive until the sweep (and any alert) has actually finished.
+    after(() => sweep);
   }
 
   await Promise.race([sweep, new Promise((resolve) => setTimeout(resolve, SWEEP_WAIT_MS))]);
