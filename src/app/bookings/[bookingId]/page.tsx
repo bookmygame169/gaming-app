@@ -360,7 +360,7 @@ export default function BookingDetailsPage() {
   const status = (data.status || "confirmed").toLowerCase();
   const mode = (data.payment_mode || "").toLowerCase();
   const minutes = Number(data.duration) || 60;
-  const endTime = data.start_time ? getEndTime(data.start_time, minutes) : null;
+  const endTime = data.start_time ? getEndTime(data.start_time, minutes).toUpperCase() : null;
   const lengthText =
     minutes % 60 === 0 ? `${minutes / 60} hour${minutes === 60 ? "" : "s"}` : minutes > 60 ? `${Math.floor(minutes / 60)} hr ${minutes % 60} min` : `${minutes} min`;
   const shortDate = data.booking_date
