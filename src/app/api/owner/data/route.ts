@@ -167,6 +167,14 @@ export async function POST(request: NextRequest) {
 
     const bookingsPromise = loadBookings(true);
 
+    // Started now, beside the other reads, rather than after them. It reads
+    // every booking the café has ever had, so it is the slowest part; the
+    // status fixes below (in-progress → completed, → confirmed) do not change
+    // which bookings count as revenue, so it does not need to wait for them.
+    const dashboardStatsPromise = isPricingOnlyTab || isCustomerHistory
+      ? Promise.resolve(null)
+      : loadOwnerRevenueStats(supabase, cafeIds);
+
     const plansPromise = shouldLoadPricing
       ? supabase
           .from('membership_plans')
@@ -356,9 +364,7 @@ export async function POST(request: NextRequest) {
       ? { count: bookingsResult.count ?? 0 }
       : { count: bookingsResult.count ?? enrichedBookings.length };
 
-    const dashboardStats = isPricingOnlyTab || isCustomerHistory
-      ? null
-      : await loadOwnerRevenueStats(supabase, cafeIds);
+    const dashboardStats = await dashboardStatsPromise;
 
     return NextResponse.json({
       cafes: ownerCafes,

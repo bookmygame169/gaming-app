@@ -55,28 +55,44 @@ async function loadAllStatRows(
   cafeIds: string[],
   fromDate?: string
 ): Promise<StatRow[]> {
-  const rows: StatRow[] = [];
   const columns = "id, booking_date, total_amount, status, payment_mode, deleted_at";
 
-  for (let from = 0; ; from += PAGE_SIZE) {
+  const page = (from: number) => {
     let query = supabase
       .from("bookings")
-      .select(columns)
+      .select(columns, from === 0 ? { count: "exact" } : undefined)
       .in("cafe_id", cafeIds)
       .is("deleted_at", null)
       .order("id", { ascending: true })
       .range(from, from + PAGE_SIZE - 1);
+    if (fromDate) query = query.gte("booking_date", fromDate);
+    return query;
+  };
 
-    if (fromDate) {
-      query = query.gte("booking_date", fromDate);
-    }
+  // The first page also says how many rows there are, so the rest can be
+  // asked for together instead of one after another - a café with 4,000
+  // bookings was four round trips in a row.
+  const first = await page(0);
+  if (first.error) throw first.error;
 
-    const { data, error } = await query;
-    if (error) {
-      throw error;
-    }
+  const rows = [...((first.data ?? []) as StatRow[])];
+  const total = first.count ?? rows.length;
+  if (rows.length < PAGE_SIZE || total <= PAGE_SIZE) return rows;
 
-    const chunk = (data ?? []) as StatRow[];
+  const rest = await Promise.all(
+    Array.from({ length: Math.ceil(total / PAGE_SIZE) - 1 }, (_, i) => page((i + 1) * PAGE_SIZE))
+  );
+  for (const result of rest) {
+    if (result.error) throw result.error;
+    rows.push(...((result.data ?? []) as StatRow[]));
+  }
+
+  // Rows added between the count and the last page would be past the end;
+  // keep asking until a short page, as before.
+  for (let from = Math.ceil(total / PAGE_SIZE) * PAGE_SIZE; rows.length >= from; from += PAGE_SIZE) {
+    const more = await page(from);
+    if (more.error) throw more.error;
+    const chunk = (more.data ?? []) as StatRow[];
     rows.push(...chunk);
     if (chunk.length < PAGE_SIZE) break;
   }
