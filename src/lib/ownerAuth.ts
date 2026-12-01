@@ -226,7 +226,6 @@ type TableWithCafeId =
   | "cafe_images"
   | "inventory_items"
   | "tournaments"
-  | "expenses"
   | "cafe_game_pricing";
 
 export async function getOwnedCafeIdForRecord(
