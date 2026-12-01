@@ -145,6 +145,9 @@ export function Reports({ cafeId, cafeName, isMobile, openingHours }: ReportsPro
     const [customEnd, setCustomEnd] = useState('');
     const [showCustomPicker, setShowCustomPicker] = useState(false);
     const [loading, setLoading] = useState(false);
+    // False until the first answer arrives: before the café is known no
+    // fetch runs and `loading` is still false, which would show ₹0.
+    const [loadedOnce, setLoadedOnce] = useState(false);
     const [bookings, setBookings] = useState<BookingData[]>([]);
     const [previousBookings, setPreviousBookings] = useState<PreviousBookingData[]>([]);
     const [peakHoursBookings, setPeakHoursBookings] = useState<BookingData[]>([]);
@@ -266,6 +269,7 @@ export function Reports({ cafeId, cafeName, isMobile, openingHours }: ReportsPro
             console.error('Error fetching reports:', error);
         } finally {
             setLoading(false);
+            setLoadedOnce(true);
         }
     }, [cafeId, dateRange, getDateRange]);
 
@@ -941,7 +945,7 @@ export function Reports({ cafeId, cafeName, isMobile, openingHours }: ReportsPro
                 ] as const).map((item) =>
                     // Not ₹0 while the figures are still on their way: that
                     // reads as "nothing sold" for the few seconds it takes.
-                    loading ? { ...item, value: '…', sub: 'Loading…' } : item
+                    loading || !loadedOnce ? { ...item, value: '…', sub: 'Loading…' } : item
                 )}
             />
 
