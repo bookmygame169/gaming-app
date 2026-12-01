@@ -48,7 +48,7 @@ interface ActiveSessionsProps {
     /** Opens the booking behind this session, as the design's ✎ EDIT does. */
     onEdit?: (booking: any) => void;
     onSessionEnded?: (info: SessionEndedInfo) => void;
-    onEndCollect?: (bookingId: string, paymentMode: 'cash' | 'upi') => Promise<boolean>;
+    onEndCollect?: (bookingId: string, paymentMode: 'cash' | 'upi' | 'wallet') => Promise<boolean>;
     onEndMembership?: (subscriptionId: string) => Promise<void> | void;
     /** Unlocks or locks the physical machine(s) attached to this booking. */
     onStationCommand?: (bookingId: string, action: 'unlock' | 'lock') => Promise<void> | void;
@@ -299,6 +299,15 @@ export function ActiveSessions({
                 const phone = booking.customer_phone || booking.user_phone || '';
                 const isShowingEndCollect = endCollectId === booking.id;
                 const isUnpaid = (booking.status || '').toLowerCase() === 'pending';
+                // Paid on the website before arriving (UPI the café confirmed,
+                // or the wallet). Checkout only ends the session: there is
+                // nothing to collect, and recording it as cash would put UPI
+                // money in the cash column.
+                const wholeMode = ((activeBookingsById.get(bookingId) ?? booking).payment_mode || '').toLowerCase();
+                const prepaidMode: 'upi' | 'wallet' | null =
+                    !isUnpaid && booking.source === 'online' && (wholeMode === 'upi' || wholeMode === 'wallet')
+                        ? (wholeMode as 'upi' | 'wallet')
+                        : null;
                 const amount = getBookingRevenueTotal(booking);
                 const wholeBooking = activeBookingsById.get(bookingId) ?? booking;
                 const isGroupCheckout = (wholeBooking.booking_items?.reduce((count: number, item: any) => (
@@ -474,7 +483,9 @@ export function ActiveSessions({
                                         }}
                                         className="bg-[#d8ff3c] py-3.5 font-mono text-[11px] font-semibold tracking-[0.16em] text-[#0b0b0c] transition-transform hover:-translate-y-px"
                                     >
-                                        {isGroupCheckout ? 'END GROUP & CHECKOUT' : 'END & CHECKOUT'} · ₹{checkoutAmount}
+                                        {prepaidMode
+                                            ? `${isGroupCheckout ? 'END GROUP' : 'END SESSION'} · PAID ${prepaidMode.toUpperCase()}`
+                                            : `${isGroupCheckout ? 'END GROUP & CHECKOUT' : 'END & CHECKOUT'} · ₹${checkoutAmount}`}
                                     </button>
                                 )}
                             </>
@@ -484,7 +495,7 @@ export function ActiveSessions({
                             <div className="border-t border-[#f2f0ea]/10 px-4 pb-4 pt-3.5">
                                 <div className="flex items-center justify-between">
                                     <span className="font-mono text-[10px] tracking-[0.2em] text-[#f2f0ea]/50">
-                                        {isGroupCheckout ? 'END ALL SESSIONS IN THIS BOOKING' : 'TAKE PAYMENT'}
+                                        {isGroupCheckout ? 'END ALL SESSIONS IN THIS BOOKING' : prepaidMode ? 'END SESSION' : 'TAKE PAYMENT'}
                                     </span>
                                     <button
                                         disabled={isCollecting}
@@ -495,6 +506,28 @@ export function ActiveSessions({
                                     </button>
                                 </div>
 
+                                {prepaidMode ? (
+                                    <>
+                                        <p className="mt-3 text-[12px] leading-relaxed text-[#f2f0ea]/65">
+                                            Already paid ₹{checkoutAmount} online by {prepaidMode === 'upi' ? 'UPI' : 'wallet'}. Nothing to collect.
+                                        </p>
+                                        <button
+                                            disabled={collectingBookingId !== null}
+                                            onClick={async () => {
+                                                setCollectingBookingId(bookingId);
+                                                try {
+                                                    if (await onEndCollect(bookingId, prepaidMode)) setEndCollectId(null);
+                                                } finally {
+                                                    setCollectingBookingId(null);
+                                                }
+                                            }}
+                                            className="mt-2.5 w-full bg-[#d8ff3c] py-3 font-mono text-[11px] font-semibold tracking-[0.16em] text-[#0b0b0c] transition-transform hover:-translate-y-px disabled:opacity-60"
+                                        >
+                                            {isCollecting ? 'SAVING…' : 'END SESSION · ALREADY PAID'}
+                                        </button>
+                                    </>
+                                ) : (
+                                <>
                                 <div className="mt-3 grid grid-cols-2 gap-2">
                                     {(['cash', 'upi'] as const).map((mode) => (
                                         <button
@@ -527,6 +560,8 @@ export function ActiveSessions({
                                 >
                                     {isCollecting ? 'SAVING…' : `COLLECT ₹${checkoutAmount} · ${endCollectPayment.toUpperCase()}`}
                                 </button>
+                                </>
+                                )}
                             </div>
                         )}
                     </div>

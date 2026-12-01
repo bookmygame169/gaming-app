@@ -153,7 +153,9 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ error: "Invalid phone number format" }, { status: 400 });
     }
 
-    if (checkout && (booking?.status !== 'completed' || !['cash', 'upi'].includes(booking?.payment_mode) || bookingItemId || items)) {
+    // 'wallet' only for a booking the customer already paid online from their
+    // wallet: checking it out keeps how it was paid.
+    if (checkout && (booking?.status !== 'completed' || !['cash', 'upi', 'wallet'].includes(booking?.payment_mode) || bookingItemId || items)) {
       return NextResponse.json({ error: "Checkout requires completion and a payment method for the whole booking" }, { status: 400 });
     }
 

@@ -51,7 +51,7 @@ interface BookingsManagementProps {
     pageBookings?: any[];
     onAddItems?: (bookingId: string, customerName: string) => void;
     onSessionEnded?: (info: { customerName: string; stationName: string; duration: number }) => void;
-    onEndCollect?: (bookingId: string, paymentMode: 'cash' | 'upi') => Promise<boolean>;
+    onEndCollect?: (bookingId: string, paymentMode: 'cash' | 'upi' | 'wallet') => Promise<boolean>;
     /** Unlocks or locks the physical machine(s) attached to a booking. */
     onStationCommand?: (bookingId: string, action: 'unlock' | 'lock') => Promise<void> | void;
 }

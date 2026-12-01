@@ -166,9 +166,6 @@ export default function CheckoutPage() {
     };
   }, [draft?.cafeId]);
 
-  // Paying by UPI covers the whole amount in one transfer, so the wallet is
-  // not mixed in: the owner checks one payment against one booking total.
-  const walletApplies = payMethod === "venue" && useWallet && walletBalance > 0;
 
   useEffect(() => {
     if (!draft?.cafeId || !user) return;
@@ -217,6 +214,18 @@ export default function CheckoutPage() {
   } | null>(null);
   const [applyingCoupon, setApplyingCoupon] = useState(false);
   const [couponError, setCouponError] = useState<string | null>(null);
+
+  // What is owed after any coupon.
+  const dueAfterCoupon = draft
+    ? Math.max(0, draft.totalAmount - (appliedCoupon?.discountAmount || 0))
+    : 0;
+  // Money already paid to this café. Where the café takes UPI, the wallet is
+  // offered only when it covers the whole amount: UPI and wallet are not
+  // mixed, so the owner checks one payment against one booking total. The
+  // server applies the same rule whatever this page sends.
+  const walletCoversAll = dueAfterCoupon > 0 && walletBalance >= dueAfterCoupon;
+  const walletOffered = walletBalance > 0 && (payMethod === "venue" || walletCoversAll);
+  const walletApplies = walletOffered && useWallet;
 
   async function handleApplyCoupon() {
     if (!couponCode.trim() || !draft || !user) return;
@@ -280,7 +289,9 @@ export default function CheckoutPage() {
   async function handlePlaceOrder() {
     if (!draft) return;
     if (!user) {
-      alert("Please login again.");
+      // Back to this checkout after signing in - the booking is still in
+      // sessionStorage - rather than dropped on the home page.
+      window.sessionStorage.setItem("redirectAfterLogin", "/checkout");
       router.push("/login");
       return;
     }
@@ -320,7 +331,7 @@ export default function CheckoutPage() {
           // The server decides how much the wallet actually covers; this only
           // says whether to try.
           useWallet: walletApplies,
-          paymentChoice: payMethod,
+          paymentChoice: walletApplies && payMethod === "upi" ? "wallet" : payMethod,
         }),
       });
 
@@ -392,9 +403,6 @@ export default function CheckoutPage() {
 
   // What is left after the wallet, so the bottom bar and the button agree
   // with the breakdown above them.
-  const dueAfterCoupon = draft
-    ? Math.max(0, draft.totalAmount - (appliedCoupon?.discountAmount || 0))
-    : 0;
   const payableNow = walletApplies
     ? Math.max(0, dueAfterCoupon - Math.min(walletBalance, dueAfterCoupon))
     : dueAfterCoupon;
@@ -589,7 +597,7 @@ export default function CheckoutPage() {
 
         {/* Money already paid to this café. Offered by default, because a
             balance sitting unused is the customer paying twice. */}
-        {walletBalance > 0 && payMethod === "venue" && (
+        {walletOffered && (
           <label className="mt-3 flex cursor-pointer items-center gap-3 border border-[#f2f0ea]/[0.14] px-4 py-3">
             <input
               type="checkbox"
@@ -598,9 +606,12 @@ export default function CheckoutPage() {
               className="h-[18px] w-[18px] accent-[#d8ff3c]"
             />
             <span className="flex-1">
-              <span className="block text-sm font-extrabold">Use my wallet</span>
+              <span className="block text-sm font-extrabold">
+                {walletCoversAll ? "Pay from my wallet" : "Use my wallet"}
+              </span>
               <span className="block font-mono text-[11px] text-[#f2f0ea]/45">
                 ₹{walletBalance.toLocaleString("en-IN")} at {draft.cafeName}
+                {walletCoversAll ? " · booked instantly, no UPI needed" : ""}
               </span>
             </span>
           </label>
@@ -724,7 +735,9 @@ export default function CheckoutPage() {
             onClick={handlePlaceOrder}
             className="shrink-0 whitespace-nowrap bg-[#d8ff3c] px-5 py-3.5 font-display text-[13px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] enabled:hover:brightness-110 disabled:cursor-wait disabled:opacity-60 sm:px-8"
           >
-            {placing
+            {!user
+              ? "LOG IN TO BOOK →"
+              : placing
               ? "PLACING…"
               : payableNow === 0
                 ? "CONFIRM BOOKING →"

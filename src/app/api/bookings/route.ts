@@ -348,20 +348,25 @@ export async function POST(request: NextRequest) {
     // deducts whatever a browser asks for is not a wallet.
     let walletUsed = 0;
 
-    // "Pay now with UPI": the whole amount goes straight to the café's own UPI
-    // id - no gateway - so the wallet is not mixed in, and the booking waits
-    // as "pending" until the owner confirms the money arrived (Payments tab).
-    // Only when the café actually has a UPI id; otherwise it is an ordinary
-    // pay-at-the-café booking.
-    const payByUpi =
-      body.paymentChoice === "upi" && finalAmount > 0 && Boolean(getCafePayee(cafe));
-
-    if (!payByUpi && body.useWallet === true && customerPhone && finalAmount > 0) {
+    const wantsWallet = body.useWallet === true || body.paymentChoice === "wallet";
+    if (wantsWallet && customerPhone && finalAmount > 0) {
       const balance = await getWalletBalance(supabase, cafe.id, customerPhone);
-      // Partial is fine and common: ₹200 in the wallet against a ₹300 session
-      // pays what it can and the rest is settled at the counter.
       walletUsed = Math.max(0, Math.min(toRupees(balance), finalAmount));
     }
+    const walletCoversAll = finalAmount > 0 && walletUsed >= finalAmount;
+
+    // A café with a UPI id takes online bookings paid up front: by UPI
+    // straight to the café - no gateway - waiting as "pending" until the
+    // owner confirms the money arrived, or from the wallet when it covers the
+    // whole amount. Never "pay at the café": decided here, not by the page,
+    // so editing the request cannot turn into a confirmed seat nobody paid
+    // for. The wallet is not mixed with UPI, so the owner checks one payment
+    // against one total.
+    //
+    // A café without a UPI id keeps the old way: the wallet pays what it can
+    // and the rest is settled at the counter.
+    const payByUpi = Boolean(getCafePayee(cafe)) && finalAmount > 0 && !walletCoversAll;
+    if (payByUpi) walletUsed = 0;
 
     const payableAtVenue = finalAmount - walletUsed;
 

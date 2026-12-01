@@ -1,9 +1,10 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { requireUser } from "@/lib/userAuth";
 import { getIndiaDateString } from "@/lib/bookingFilters";
 import { syncStationsForBooking } from "@/lib/stationSync";
 import { sendBookingCancellation } from "@/lib/email";
+import { sendOwnerAlert } from "@/lib/ownerPush";
 
 export const dynamic = "force-dynamic";
 
@@ -28,7 +29,10 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
       .select(`
         id,
         user_id,
+        cafe_id,
         status,
+        payment_mode,
+        customer_name,
         booking_date,
         start_time,
         total_amount,
@@ -68,6 +72,67 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
     // Re-locks the machine this booking was holding. Without it a cancelled
     // session leaves a PC unlocked and free to walk up to.
     await syncStationsForBooking(supabase, bookingId);
+
+    // A UPI booking still waiting for the café comes off the owner's "check
+    // the payment" list - there is nothing left to confirm. Kept as a record
+    // (rejected, with why) rather than deleted, in case money did arrive.
+    const wasPending = (booking.status || "").toLowerCase() === "pending";
+    if (wasPending) {
+      await supabase
+        .from("booking_payment_claims")
+        .update({ status: "rejected", note: "Cancelled by the customer before the café confirmed." })
+        .eq("booking_id", bookingId)
+        .eq("status", "claimed");
+    }
+
+    // Wallet money goes straight back to the wallet: it never left the café,
+    // so there is nothing for anyone to hand back. Keyed on the booking, so a
+    // second cancel request cannot refund twice.
+    let walletReturned = 0;
+    const { data: spends } = await supabase
+      .from("wallet_ledger")
+      .select("amount, customer_phone, cafe_id")
+      .eq("booking_id", bookingId)
+      .eq("reason", "spend");
+    const spent = -(spends ?? []).reduce((sum, row) => sum + (Number(row.amount) || 0), 0);
+    if (spent > 0 && spends?.[0]) {
+      const { error: refundError } = await supabase.from("wallet_ledger").insert({
+        cafe_id: spends[0].cafe_id,
+        customer_phone: spends[0].customer_phone,
+        user_id: userId,
+        amount: spent,
+        reason: "refund",
+        booking_id: bookingId,
+        idempotency_key: `cancel:${bookingId}`,
+        note: "Booking cancelled",
+      });
+      if (!refundError || refundError.code === "23505") walletReturned = spent;
+      else console.error("Wallet refund on cancel failed:", refundError.message);
+    }
+
+    // The owner hears about it, and is told to refund when the customer had
+    // already paid by UPI - that money is in the café's bank, not the wallet.
+    const paidByUpi = !wasPending && (booking.payment_mode || "").toLowerCase() === "upi";
+    if (booking.cafe_id) {
+      const cafeId = booking.cafe_id as string;
+      const amount = Number(booking.total_amount) || 0;
+      after(() =>
+        sendOwnerAlert(supabase, cafeId, {
+          title: `Booking cancelled · ₹${amount.toLocaleString("en-IN")}`,
+          body:
+            `${booking.customer_name || "A customer"} · ${booking.booking_date ?? ""} ${booking.start_time ?? ""}` +
+            (paidByUpi
+              ? "\nPaid by UPI - refund the customer."
+              : walletReturned > 0
+                ? `\n₹${walletReturned} went back to their wallet automatically.`
+              : wasPending
+                ? "\nWas waiting for UPI confirmation - if the money arrived, refund it."
+                : ""),
+          url: "/owner",
+          tag: `cancel-${bookingId}`,
+        })
+      );
+    }
 
     const { data: userData } = await supabase.auth.admin.getUserById(userId);
     const authUser = userData?.user;

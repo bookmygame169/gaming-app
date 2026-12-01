@@ -780,7 +780,7 @@ function useOwnerDashboardValue({ activeTab }: { activeTab: OwnerRouteTab }) {
     }
   });
 
-  const handleEndCollect = useStableHandler(async (bookingId: string, paymentMode: 'cash' | 'upi') => {
+  const handleEndCollect = useStableHandler(async (bookingId: string, paymentMode: 'cash' | 'upi' | 'wallet') => {
     const booking = { payment_mode: paymentMode, status: 'completed' };
     try {
       await ownerApi('/api/owner/billing', { method: 'PUT', body: { bookingId, booking, checkout: true } });
