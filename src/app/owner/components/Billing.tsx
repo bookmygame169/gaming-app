@@ -211,6 +211,10 @@ export function Billing({
     const [customerPhone, setCustomerPhone] = useState('');
     const [bookingDate, setBookingDate] = useState(getLocalDateString());
     const [startTime, setStartTime] = useState(() => getCurrentIndiaTimeInput());
+    // Until staff type a start time themselves, a walk-in starts when START
+    // SESSION is pressed - not when this screen was opened. Filling the form
+    // took minutes off the customer's session.
+    const [startTimeEdited, setStartTimeEdited] = useState(false);
     const [items, setItems] = useState<BillingItem[]>([]);
     const [paymentMode, setPaymentMode] = useState<'cash' | 'upi'>('cash');
     // Walk-ins pay either before they play or when they leave. Recorded so
@@ -346,6 +350,7 @@ export function Billing({
     if (timeSource.cafeId !== cafeId || timeSource.cafes !== cafes) {
         setTimeSource({ cafeId, cafes });
         setStartTime(getCurrentIndiaTimeInput());
+        setStartTimeEdited(false);
     }
 
     // Everything sellable at the counter, so the bill can carry snacks. Stock
@@ -564,6 +569,7 @@ export function Billing({
         setPaymentMode(nextMode);
         setBookingDate(getLocalDateString());
         setStartTime(getCurrentIndiaTimeInput());
+        setStartTimeEdited(false);
         setSnackQty({});
         setFormError(null);
     };
@@ -637,6 +643,14 @@ export function Billing({
     };
 
 
+    // Keep START (and ENDS) on the clock while the form is being filled.
+    useEffect(() => {
+        if (startTimeEdited || mode === 'advance') return;
+        const tick = () => setStartTime(getCurrentIndiaTimeInput());
+        const timer = setInterval(tick, 15_000);
+        return () => clearInterval(timer);
+    }, [startTimeEdited, mode]);
+
     const handleSubmit = async () => {
         const isAdvanceBooking = mode === 'advance';
         if (!customerName || !startTime || items.length === 0) {
@@ -655,7 +669,13 @@ export function Billing({
 
         setSubmitting(true);
         try {
-            const timeParts = startTime.split(':').map(Number);
+            // A walk-in with no start typed in begins now, at the press.
+            const startsNow = !isAdvanceBooking && !startTimeEdited;
+            const effectiveStart = startsNow ? getCurrentIndiaTimeInput() : startTime;
+            // Today's date too: a form opened before midnight and started after.
+            const walkInDate = startsNow ? getLocalDateString() : bookingDate;
+            if (startsNow) setStartTime(effectiveStart);
+            const timeParts = effectiveStart.split(':').map(Number);
             const hours = Number.isFinite(timeParts[0]) ? timeParts[0] : 0;
             const mins = Number.isFinite(timeParts[1]) ? timeParts[1] : 0;
             const period = hours >= 12 ? 'pm' : 'am';
@@ -673,11 +693,11 @@ export function Billing({
                         cafe_id: cafeId,
                         customer_name: customerName,
                         customer_phone: customerPhone || null,
-                        booking_date: bookingDate,
+                        booking_date: walkInDate,
                         start_time: startTime12h,
                         duration: bookingDuration,
                         total_amount: totalAmount,
-                        status: isAdvanceBooking ? 'pending' : getInitialOwnerBookingStatus(bookingDate, startTime12h),
+                        status: isAdvanceBooking ? 'pending' : getInitialOwnerBookingStatus(walkInDate, startTime12h),
                         source: isAdvanceBooking ? 'advance' : 'walk-in',
                         payment_mode: effectivePaymentMode,
                         // Paid before playing: checkout then only asks for
@@ -734,7 +754,7 @@ export function Billing({
             setLastBooking({
                 name: customerName,
                 phone: customerPhone,
-                date: bookingDate,
+                date: walkInDate,
                 time: startTime12h,
                 duration: bookingDuration,
                 itemsLabel,
@@ -1580,11 +1600,31 @@ export function Billing({
                                 always for now; ENDS follows from them. */}
                             <div className="grid grid-cols-2 gap-2.5 border-b border-[#f2f0ea]/[0.08] px-[18px] py-3.5">
                                 <label className="flex flex-col gap-1.5">
-                                    <span className="font-mono text-[9px] tracking-[0.16em] text-[#f2f0ea]/[0.38]">START</span>
+                                    <span className="flex items-center gap-2 font-mono text-[9px] tracking-[0.16em] text-[#f2f0ea]/[0.38]">
+                                        START
+                                        {!isAdvanceMode && (startTimeEdited ? (
+                                            <button
+                                                type="button"
+                                                onClick={(event) => {
+                                                    event.preventDefault();
+                                                    setStartTime(getCurrentIndiaTimeInput());
+                                                    setStartTimeEdited(false);
+                                                }}
+                                                className="text-[#d8ff3c] hover:underline"
+                                            >
+                                                USE NOW
+                                            </button>
+                                        ) : (
+                                            <span className="text-[#d8ff3c]">· NOW</span>
+                                        ))}
+                                    </span>
                                     <input
                                         type="time"
                                         value={startTime}
-                                        onChange={(event) => setStartTime(event.target.value)}
+                                        onChange={(event) => {
+                                            setStartTime(event.target.value);
+                                            setStartTimeEdited(true);
+                                        }}
                                         className="w-full bg-transparent font-mono text-[12.5px] text-[#f2f0ea] focus:outline-none"
                                         style={{ colorScheme: 'dark' }}
                                     />
