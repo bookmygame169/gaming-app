@@ -1747,7 +1747,9 @@ export function Billing({
                                         ? 'CREATING…'
                                         : isAdvanceMode
                                             ? 'CREATE PAYMENT LINK →'
-                                            : `TAKE ₹${totalAmount} · START SESSION →`}
+                                            : payWhen === 'now'
+                                                ? `TAKE ₹${totalAmount} · START SESSION →`
+                                                : `START SESSION · ₹${totalAmount} AT END →`}
                                 </button>
 
                                 <div className="grid grid-cols-2 gap-2">
