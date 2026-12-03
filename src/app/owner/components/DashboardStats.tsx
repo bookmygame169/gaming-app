@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import {
+  getBookingAmountDue,
   getBookingRevenueTotal,
   getBookingSnackTotal,
   getOwnerPaymentBucket,
@@ -211,11 +212,9 @@ export function DashboardStats({ bookings, subscriptions, activeTimers, loadingD
     return soonest === null || end < soonest ? end : soonest;
   }, null);
 
-  // "Pending" is how this app has always marked a session that has not been
-  // paid for; ActiveSessions reads it the same way for its UNPAID tag.
-  const unpaidTotal = liveBookings
-    .filter((booking) => (booking.status || '').toLowerCase() === 'pending')
-    .reduce((sum, booking) => sum + getBookingRevenueTotal(booking), 0);
+  // Money still to come in from the sessions on the floor: unconfirmed ones,
+  // pay-at-the-end ones, and anything added after paying at the start.
+  const unpaidTotal = liveBookings.reduce((sum, booking) => sum + getBookingAmountDue(booking), 0);
 
   // Share of today's sessions that left with something from the counter. The
   // design puts this next to average checkout because it is the lever on it.
@@ -342,7 +341,7 @@ export function DashboardStats({ bookings, subscriptions, activeTimers, loadingD
             </span>
           </div>
           <div className="flex min-w-0 justify-between gap-2.5">
-            <span className="truncate text-[#f2f0ea]/50">UNPAID</span>
+            <span className="truncate text-[#f2f0ea]/50">TO COLLECT</span>
             <span style={{ color: unpaidTotal > 0 ? '#ff5c2b' : 'rgba(242,240,234,.35)' }}>
               {revenueVisible ? money(unpaidTotal) : '••••'}
             </span>

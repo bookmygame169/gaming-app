@@ -196,6 +196,20 @@ export async function PUT(request: NextRequest) {
       safeBooking.duration = toPositiveDbInteger(safeBooking.duration, Number(existingBooking.duration || 60));
     }
 
+    // Checking out is the moment the whole bill is settled: record it as paid
+    // in full, so the booking's paid amount always matches what it cost.
+    if (checkout) {
+      const [{ data: itemRows }, { data: orderRows }] = await Promise.all([
+        supabase.from("booking_items").select("price").eq("booking_id", bookingId),
+        supabase.from("booking_orders").select("total_price").eq("booking_id", bookingId),
+      ]);
+      const settled =
+        (itemRows ?? []).reduce((sum, row) => sum + (Number(row.price) || 0), 0) +
+        (orderRows ?? []).reduce((sum, row) => sum + (Number(row.total_price) || 0), 0);
+      safeBooking.paid_amount = toDbInteger(settled, 0);
+      safeBooking.paid_at = new Date().toISOString();
+    }
+
     // Conflict detection: if caller provided a base updated_at, verify it hasn't changed
     if (updatedAtCheck) {
       const { data: currentVersionRow, error: versionError } = await supabase
@@ -639,8 +653,17 @@ export async function POST(request: NextRequest) {
 
   const resolvedDuration = requestedDuration;
 
+  // Paid before playing: the amount taken now, timed by the server. Never for
+  // an advance booking, which is paid online and confirmed separately.
+  const { paid_at: _ignoredPaidAt, paid_amount: rawPaidAmount, ...bookingFields } = booking;
+  void _ignoredPaidAt;
+  const paidAmount = booking.source !== "advance" && rawPaidAmount != null
+    ? toDbInteger(rawPaidAmount, 0)
+    : null;
+
   const resolvedBooking = {
-    ...booking,
+    ...bookingFields,
+    ...(paidAmount !== null ? { paid_amount: paidAmount, paid_at: new Date().toISOString() } : {}),
     total_amount: toDbInteger(booking.total_amount, 0),
     duration: toPositiveDbInteger(resolvedDuration, 60),
     status: booking.status === "in-progress" || booking.status === "confirmed"

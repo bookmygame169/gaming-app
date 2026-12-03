@@ -69,6 +69,10 @@ export type BookingRow = {
   status: string | null;
   source: string | null;
   payment_mode?: string | null;
+  /** When the money was taken; null = pay at the end. */
+  paid_at?: string | null;
+  /** How much was taken then. */
+  paid_amount?: number | null;
   created_at: string | null;
   updated_at?: string | null;
   deleted_at?: string | null;

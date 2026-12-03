@@ -14,6 +14,8 @@ export type OwnerBookingRevenueLike = {
   source?: string | null;
   status?: string | null;
   total_amount?: number | string | null;
+  paid_at?: string | null;
+  paid_amount?: number | string | null;
 };
 
 export const DIGITAL_OWNER_PAYMENT_MODES = new Set([
@@ -87,4 +89,26 @@ export function isBillableRevenueBooking(booking: OwnerBookingRevenueLike): bool
 export function getOwnerPaymentBucket(mode?: string | null): "cash" | "upi" {
   const normalized = mode?.toLowerCase().trim() || "cash";
   return DIGITAL_OWNER_PAYMENT_MODES.has(normalized) ? "upi" : "cash";
+}
+
+/**
+ * What is still to be collected for a live booking.
+ *
+ * - not confirmed yet ("pending"): all of it
+ * - paid online before arriving (UPI the café confirmed, or the wallet):
+ *   nothing - those are settled outside the counter
+ * - paid at the counter before playing: whatever was added since (more
+ *   time, snacks), never below zero
+ * - otherwise (pay at the end): all of it
+ */
+export function getBookingAmountDue(booking: OwnerBookingRevenueLike): number {
+  const total = getBookingRevenueTotal(booking);
+  const status = (booking.status || "").toLowerCase().trim();
+  if (status === "pending") return total;
+
+  const mode = (booking.payment_mode || "").toLowerCase().trim();
+  if (booking.source === "online" && (mode === "upi" || mode === "wallet")) return 0;
+
+  if (booking.paid_at) return Math.max(0, total - toOwnerAmount(booking.paid_amount));
+  return total;
 }

@@ -213,6 +213,29 @@ export function Billing({
     const [startTime, setStartTime] = useState(() => getCurrentIndiaTimeInput());
     const [items, setItems] = useState<BillingItem[]>([]);
     const [paymentMode, setPaymentMode] = useState<'cash' | 'upi'>('cash');
+    // Walk-ins pay either before they play or when they leave. Recorded so
+    // the live card and checkout know whether the money is already in. Starts
+    // on "at the end" - the safe side: a forgotten tap means checkout asks for
+    // money that was paid, never skips money that was not - and then
+    // remembers the counter's habit.
+    const [payWhen, setPayWhenState] = useState<'now' | 'end'>('end');
+    useEffect(() => {
+        try {
+            const saved = localStorage.getItem('ownerBillingPayWhen');
+            // eslint-disable-next-line react-hooks/set-state-in-effect -- one read of device storage on mount
+            if (saved === 'now' || saved === 'end') setPayWhenState(saved);
+        } catch {
+            // Storage blocked: stays on "at the end".
+        }
+    }, []);
+    const setPayWhen = (value: 'now' | 'end') => {
+        setPayWhenState(value);
+        try {
+            localStorage.setItem('ownerBillingPayWhen', value);
+        } catch {
+            // Not remembered next time; the choice still applies now.
+        }
+    };
     const [manualAmount, setManualAmount] = useState<number | null>(null);
     // The design bills snacks on the counter screen rather than sending staff
     // to a separate modal, so the tab starts on the bill it belongs to.
@@ -657,6 +680,9 @@ export function Billing({
                         status: isAdvanceBooking ? 'pending' : getInitialOwnerBookingStatus(bookingDate, startTime12h),
                         source: isAdvanceBooking ? 'advance' : 'walk-in',
                         payment_mode: effectivePaymentMode,
+                        // Paid before playing: checkout then only asks for
+                        // anything added since (more time, snacks).
+                        ...(!isAdvanceBooking && payWhen === 'now' ? { paid_amount: totalAmount } : {}),
                     },
                     items: items.map(it => ({
                         console: it.console,
@@ -1523,7 +1549,7 @@ export function Billing({
                             <div className="flex items-end gap-2.5 border-b border-[#f2f0ea]/[0.08] px-[18px] pb-3.5 pt-[18px]">
                                 <div className="flex min-w-0 flex-col gap-1.5">
                                     <span className="font-mono text-[9.5px] tracking-[0.2em] text-[#f2f0ea]/[0.42]">
-                                        {isAdvanceMode ? 'PAYABLE BY CUSTOMER' : 'DUE NOW'}
+                                        {isAdvanceMode ? 'PAYABLE BY CUSTOMER' : payWhen === 'now' ? 'TAKE NOW' : 'TO TAKE AT THE END'}
                                     </span>
                                     <span className="text-[40px] font-black leading-[0.85] tracking-[-0.03em] text-[#f2f0ea]">
                                         ₹{totalAmount}
@@ -1607,6 +1633,32 @@ export function Billing({
                                                     }
                                                 >
                                                     {option.toUpperCase()}
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                )}
+
+                                {!isAdvanceMode && (
+                                    <div className="grid grid-cols-2 gap-px border border-[#f2f0ea]/[0.12] bg-[#f2f0ea]/[0.12]">
+                                        {([
+                                            { id: 'now', label: 'PAID NOW' },
+                                            { id: 'end', label: 'PAY AT END' },
+                                        ] as const).map((option) => {
+                                            const on = payWhen === option.id;
+                                            return (
+                                                <button
+                                                    key={option.id}
+                                                    type="button"
+                                                    onClick={() => setPayWhen(option.id)}
+                                                    className="py-[11px] text-center font-mono text-[11px] tracking-[0.12em] transition-colors"
+                                                    style={
+                                                        on
+                                                            ? { background: 'rgba(216,255,60,.14)', color: '#d8ff3c' }
+                                                            : { background: '#111113', color: 'rgba(242,240,234,.5)' }
+                                                    }
+                                                >
+                                                    {option.label}
                                                 </button>
                                             );
                                         })}
@@ -2029,6 +2081,15 @@ export function Billing({
                                 className={` border px-3 py-2 text-sm font-semibold transition-colors ${paymentMode === 'cash' ? 'border-[#d8ff3c]/30 bg-[#d8ff3c]/15 text-[#d8ff3c]' : 'border-[#d8ff3c]/30 bg-[#d8ff3c]/15 text-[#d8ff3c]'}`}
                             >
                                 {paymentMode === 'cash' ? 'Cash' : 'UPI'}
+                            </button>
+                        )}
+                        {!isAdvanceMode && (
+                            <button
+                                type="button"
+                                onClick={() => setPayWhen(payWhen === 'now' ? 'end' : 'now')}
+                                className="whitespace-nowrap border border-[#f2f0ea]/20 px-3 py-2 text-sm font-semibold text-[#f2f0ea]/80 transition-colors"
+                            >
+                                {payWhen === 'now' ? 'Paid now' : 'Pay at end'}
                             </button>
                         )}
                         <Button

@@ -7,6 +7,7 @@ import {
   isBillableRevenueBooking,
   toOwnerAmount,
 } from "./ownerRevenue";
+import { getBookingAmountDue } from "./ownerRevenue";
 
 /**
  * What the reports say the cafe earned.
@@ -131,5 +132,33 @@ describe("getOwnerPaymentBucket", () => {
 
   it("is not fooled by casing or spacing", () => {
     expect(getOwnerPaymentBucket(" UPI ")).toBe("upi");
+  });
+});
+
+describe("getBookingAmountDue", () => {
+  const item = (price: number) => ({ price, console: "pc", quantity: 1 });
+
+  it("is the whole bill when paying at the end", () => {
+    expect(getBookingAmountDue({ status: "in-progress", source: "walk-in", payment_mode: "cash", booking_items: [item(500)] })).toBe(500);
+  });
+
+  it("is nothing when paid at the start and nothing added", () => {
+    expect(getBookingAmountDue({ status: "in-progress", source: "walk-in", paid_at: "2026-12-01T10:00:00Z", paid_amount: 500, booking_items: [item(500)] })).toBe(0);
+  });
+
+  it("is only what was added after paying at the start", () => {
+    expect(getBookingAmountDue({
+      status: "in-progress", source: "walk-in", paid_at: "2026-12-01T10:00:00Z", paid_amount: "500",
+      booking_items: [item(570)], booking_orders: [{ total_price: 40 }],
+    })).toBe(110);
+  });
+
+  it("is nothing for online bookings paid by UPI or wallet", () => {
+    expect(getBookingAmountDue({ status: "confirmed", source: "online", payment_mode: "upi", booking_items: [item(300)] })).toBe(0);
+    expect(getBookingAmountDue({ status: "confirmed", source: "online", payment_mode: "wallet", booking_items: [item(300)] })).toBe(0);
+  });
+
+  it("is the whole bill while a booking is still pending", () => {
+    expect(getBookingAmountDue({ status: "pending", source: "online", payment_mode: "upi", booking_items: [item(300)] })).toBe(300);
   });
 });

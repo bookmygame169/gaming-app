@@ -22,17 +22,17 @@ const DASHBOARD_BOOKING_LIMIT = 300;
 const FULL_BOOKING_LIMIT = 500;
 const FULL_BOOKING_LOOKBACK_DAYS = 90;
 
-const BOOKING_SELECT_BASE = `
+const BOOKING_SELECT_BASE: string = `
   id, cafe_id, user_id, booking_date, start_time, duration, total_amount, status,
-  source, payment_mode, created_at, customer_name, customer_phone, deleted_at,
+  source, payment_mode, paid_at, paid_amount, created_at, customer_name, customer_phone, deleted_at,
   booking_items (id, console, quantity, price, title, game_title),
   booking_orders (id, item_name, quantity, total_price)
 `;
 
-const BOOKING_SELECT_WITH_UPDATED_AT = `
+const BOOKING_SELECT_WITH_UPDATED_AT: string = `
   id, cafe_id, user_id, booking_date, start_time, duration, total_amount, status,
   updated_at,
-  source, payment_mode, created_at, customer_name, customer_phone, deleted_at,
+  source, payment_mode, paid_at, paid_amount, created_at, customer_name, customer_phone, deleted_at,
   booking_items (id, console, quantity, price, title, game_title),
   booking_orders (id, item_name, quantity, total_price)
 `;

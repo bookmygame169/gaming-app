@@ -314,7 +314,18 @@ export function ActiveSessions({
                 const isGroupCheckout = (wholeBooking.booking_items?.reduce((count: number, item: any) => (
                     count + getOccupiedUnitCountForConsole(item.console ?? '', item.quantity)
                 ), 0) ?? 0) > 1;
-                const checkoutAmount = getBookingRevenueTotal(wholeBooking).toLocaleString('en-IN');
+                // Paid at the counter before playing: checkout asks only for what
+                // was added since (more time, snacks), or nothing.
+                const billTotal = getBookingRevenueTotal(wholeBooking);
+                const paidUpfront = !prepaidMode && !isUnpaid && Boolean(wholeBooking.paid_at);
+                const dueNow = paidUpfront
+                    ? Math.max(0, billTotal - (Number(wholeBooking.paid_amount) || 0))
+                    : billTotal;
+                const upfrontMode = ((wholeBooking.payment_mode || 'cash').toLowerCase() === 'upi' ? 'upi' : 'cash') as 'cash' | 'upi';
+                // Nothing left to collect: checkout only ends the session.
+                const settledMode: 'upi' | 'wallet' | 'cash' | null =
+                    prepaidMode ?? (paidUpfront && dueNow === 0 ? upfrontMode : null);
+                const checkoutAmount = (settledMode ? billTotal : dueNow).toLocaleString('en-IN');
                 const isCollecting = collectingBookingId === bookingId;
                 const elapsedPct = itemDuration
                     ? Math.min(100, Math.max(0, ((itemDuration - timeRemaining) / itemDuration) * 100))
@@ -382,7 +393,13 @@ export function ActiveSessions({
                                         : { background: 'rgba(216,255,60,.12)', color: '#d8ff3c' }
                                 }
                             >
-                                {isUnpaid ? 'UNPAID' : `PAID · ${(booking.payment_mode || 'CASH').toUpperCase()}`}
+                                {isUnpaid
+                                    ? 'UNPAID'
+                                    : settledMode
+                                        ? `PAID · ${settledMode.toUpperCase()}`
+                                        : paidUpfront
+                                            ? `₹${dueNow.toLocaleString('en-IN')} MORE DUE`
+                                            : 'PAY AT END'}
                             </span>
                             <span className="bg-[#f2f0ea]/[0.07] px-2 py-1 font-mono text-[9.5px] tracking-[0.12em] text-[#f2f0ea]/60">
                                 {isWalkIn ? 'WALK-IN' : 'BOOKED'} · {formatDurationLabel(itemDuration).toUpperCase()}
@@ -484,8 +501,8 @@ export function ActiveSessions({
                                         }}
                                         className="bg-[#d8ff3c] py-3.5 font-mono text-[11px] font-semibold tracking-[0.16em] text-[#0b0b0c] transition-transform hover:-translate-y-px"
                                     >
-                                        {prepaidMode
-                                            ? `${isGroupCheckout ? 'END GROUP' : 'END SESSION'} · PAID ${prepaidMode.toUpperCase()}`
+                                        {settledMode
+                                            ? `${isGroupCheckout ? 'END GROUP' : 'END SESSION'} · PAID ${settledMode.toUpperCase()}`
                                             : `${isGroupCheckout ? 'END GROUP & CHECKOUT' : 'END & CHECKOUT'} · ₹${checkoutAmount}`}
                                     </button>
                                 )}
@@ -496,7 +513,7 @@ export function ActiveSessions({
                             <div className="border-t border-[#f2f0ea]/10 px-4 pb-4 pt-3.5">
                                 <div className="flex items-center justify-between">
                                     <span className="font-mono text-[10px] tracking-[0.2em] text-[#f2f0ea]/50">
-                                        {isGroupCheckout ? 'END ALL SESSIONS IN THIS BOOKING' : prepaidMode ? 'END SESSION' : 'TAKE PAYMENT'}
+                                        {isGroupCheckout ? 'END ALL SESSIONS IN THIS BOOKING' : settledMode ? 'END SESSION' : paidUpfront ? 'TAKE THE REST' : 'TAKE PAYMENT'}
                                     </span>
                                     <button
                                         disabled={isCollecting}
@@ -507,17 +524,19 @@ export function ActiveSessions({
                                     </button>
                                 </div>
 
-                                {prepaidMode ? (
+                                {settledMode ? (
                                     <>
                                         <p className="mt-3 text-[12px] leading-relaxed text-[#f2f0ea]/65">
-                                            Already paid ₹{checkoutAmount} online by {prepaidMode === 'upi' ? 'UPI' : 'wallet'}. Nothing to collect.
+                                            {prepaidMode
+                                                ? `Already paid ₹${checkoutAmount} online by ${prepaidMode === 'upi' ? 'UPI' : 'wallet'}. Nothing to collect.`
+                                                : `Already paid ₹${checkoutAmount} by ${settledMode === 'upi' ? 'UPI' : 'cash'} at the start. Nothing to collect.`}
                                         </p>
                                         <button
                                             disabled={collectingBookingId !== null}
                                             onClick={async () => {
                                                 setCollectingBookingId(bookingId);
                                                 try {
-                                                    if (await onEndCollect(bookingId, prepaidMode)) setEndCollectId(null);
+                                                    if (await onEndCollect(bookingId, settledMode)) setEndCollectId(null);
                                                 } finally {
                                                     setCollectingBookingId(null);
                                                 }
@@ -529,6 +548,11 @@ export function ActiveSessions({
                                     </>
                                 ) : (
                                 <>
+                                {paidUpfront && (
+                                    <p className="mt-3 text-[12px] leading-relaxed text-[#f2f0ea]/65">
+                                        Paid ₹{(Number(wholeBooking.paid_amount) || 0).toLocaleString('en-IN')} at the start. ₹{checkoutAmount} more for time or snacks added since.
+                                    </p>
+                                )}
                                 <div className="mt-3 grid grid-cols-2 gap-2">
                                     {(['cash', 'upi'] as const).map((mode) => (
                                         <button
