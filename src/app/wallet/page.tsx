@@ -236,7 +236,7 @@ export default function WalletPage() {
                           {formatDate(entry.createdAt)}
                         </span>
                         <div className="min-w-0">
-                          <div className="truncate text-[16px] font-black uppercase tracking-[-0.01em]">
+                          <div className="text-[15px] font-black uppercase leading-tight tracking-[-0.01em] sm:text-[16px]">
                             {REASON_LABELS[entry.reason] || entry.reason}
                           </div>
                           <div className="mt-1 truncate font-mono text-[11px] tracking-[0.12em] text-[#f2f0ea]/40">
