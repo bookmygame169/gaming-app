@@ -21,7 +21,7 @@ type LedgerRow = {
   reason: string;
   note: string | null;
   created_at: string;
-  cafes: { name: string } | null;
+  cafes: { name: string; slug: string | null; cover_url: string | null } | null;
 };
 
 type SettingsRow = {
@@ -68,7 +68,7 @@ export async function GET(request: NextRequest) {
 
     const { rows, error, truncated } = await fetchAllRows(() => supabase
       .from("loyalty_ledger")
-      .select("id, cafe_id, points, reason, note, created_at, cafes(name)")
+      .select("id, cafe_id, points, reason, note, created_at, cafes(name, slug, cover_url)")
       .eq("customer_phone", myKey)
       .order("created_at", { ascending: false })
       .order("id"));
@@ -132,6 +132,8 @@ export async function GET(request: NextRequest) {
       {
         cafeId: string;
         cafeName: string;
+        cafeSlug: string | null;
+        cafeLogo: string | null;
         balance: number;
         nextExpiryAt: string | null;
         history: LedgerRow[];
@@ -142,6 +144,8 @@ export async function GET(request: NextRequest) {
       const existing = byCafe.get(row.cafe_id) ?? {
         cafeId: row.cafe_id,
         cafeName: row.cafes?.name ?? "Café",
+        cafeSlug: row.cafes?.slug ?? null,
+        cafeLogo: row.cafes?.cover_url ?? null,
         balance: 0,
         nextExpiryAt: null,
         history: [],
@@ -180,6 +184,9 @@ export async function GET(request: NextRequest) {
             nextExpiryAt: entry.nextExpiryAt,
             cafeId: entry.cafeId,
             cafeName: entry.cafeName,
+            // For the café's logo and a link to its page.
+            cafeSlug: entry.cafeSlug,
+            cafeLogo: entry.cafeLogo,
             balance: entry.balance,
             worthRupees: pointsToRupees(entry.balance, settings),
             minRedeemPoints: settings.minRedeemPoints,

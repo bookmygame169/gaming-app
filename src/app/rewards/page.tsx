@@ -5,7 +5,6 @@ import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabaseClient";
 import AccountTabs from "@/components/AccountTabs";
-import ScreenTitle from "@/components/ScreenTitle";
 import PullToRefresh from "@/components/ui/PullToRefresh";
 
 type HistoryEntry = {
@@ -29,6 +28,8 @@ type RewardOption = {
 type CafePoints = {
   cafeId: string;
   cafeName: string;
+  cafeSlug?: string | null;
+  cafeLogo?: string | null;
   balance: number;
   worthRupees: number;
   minRedeemPoints: number;
@@ -131,53 +132,65 @@ export default function RewardsPage() {
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .slice(0, 12);
 
+  const ready = !loading && !error;
+  // Sections are numbered in the order they show, so the numbers never skip.
+  let sectionNo = 0;
+  const nextNo = () => ++sectionNo;
+
   return (
     <PullToRefresh onRefresh={load}>
-      <div className="min-h-screen bg-[#0b0b0c] font-display text-[#f2f0ea]">
+      <div className="min-h-screen bg-[#0b0b0c] pb-16 font-display text-[#f2f0ea]">
         <AccountTabs />
-        <ScreenTitle title="Points" meta="EARNED BY PLAYING · SPENT AT THE COUNTER" />
 
-        {loading && (
-          <div className="border-t border-[#f2f0ea]/[0.12] px-5 py-16 font-mono text-xs tracking-[0.2em] text-[#f2f0ea]/40 sm:px-8 lg:px-12">
-            LOADING YOUR POINTS…
+        <div className="px-4 sm:px-8 lg:px-12">
+          <div className="flex flex-col gap-3 pb-2 pt-8 sm:pt-12">
+            <div className="font-mono text-[11px] tracking-[0.2em] text-[#d8ff3c] sm:text-xs">
+              EARNED BY PLAYING · SPENT AT THE COUNTER
+            </div>
+            <h1 className="m-0 text-[clamp(40px,6vw,80px)] font-black uppercase leading-[0.9] tracking-[-0.045em]">Points</h1>
           </div>
-        )}
 
-        {error && !loading && (
-          <div className="mx-5 mt-4 border border-[#ff5c2b]/40 bg-[#ff5c2b]/[0.08] px-6 py-5 text-sm font-semibold text-[#ff5c2b] sm:mx-8 lg:mx-12">
-            {error}
-          </div>
-        )}
+          {loading && (
+            <div className="mt-10 border-t border-[#f2f0ea]/10 py-16 font-mono text-xs tracking-[0.2em] text-[#f2f0ea]/40">
+              LOADING YOUR POINTS…
+            </div>
+          )}
 
-        {!loading && !error && !signedIn && (
-          <Prompt
-            title="Sign in to see your points"
-            body="Points follow the phone number you give at the café — most are earned by walking in, not by booking online."
-            action={{ href: "/login", label: "SIGN IN →" }}
-          />
-        )}
+          {error && !loading && (
+            <div className="mt-10 border border-[#ff5c2b]/40 bg-[#ff5c2b]/[0.08] px-6 py-5 text-sm font-semibold text-[#ff5c2b]">
+              {error}
+            </div>
+          )}
 
-        {!loading && !error && signedIn && needsPhone && (
-          <Prompt
-            title="Add your phone number"
-            body="Points are earned against the number you give at the counter. Add it to your profile and they show up here."
-            action={{ href: "/profile", label: "ADD YOUR NUMBER →" }}
-          />
-        )}
+          {ready && !signedIn && (
+            <Prompt
+              title="Sign in to see your points"
+              body="Points follow the phone number you give at the café — most are earned by walking in, not by booking online."
+              action={{ href: "/login", label: "SIGN IN →" }}
+            />
+          )}
 
-        {!loading && !error && signedIn && !needsPhone && (
-          <div className="grid border-t border-[#f2f0ea]/[0.12] lg:grid-cols-[minmax(0,1.4fr)_minmax(280px,0.6fr)]">
-            <div className="border-[#f2f0ea]/[0.12] lg:border-r">
-              <div className="bg-[#d8ff3c]/[0.06] px-5 py-10 sm:px-8 lg:p-12">
-                <div className="font-mono text-xs tracking-[0.24em] text-[#d8ff3c]">
+          {ready && signedIn && needsPhone && (
+            <Prompt
+              title="Add your phone number"
+              body="Points are earned against the number you give at the counter. Add it to your profile and they show up here."
+              action={{ href: "/profile", label: "ADD YOUR NUMBER →" }}
+            />
+          )}
+
+          {ready && signedIn && !needsPhone && (
+            <>
+              {/* The balance, big, on its lime wash, and how far to the next reward. */}
+              <div className="mt-8 border border-[#d8ff3c]/30 bg-[#d8ff3c]/[0.06] p-6 sm:mt-10 sm:p-8">
+                <div className="font-mono text-[11px] tracking-[0.2em] text-[#d8ff3c] sm:text-xs">
                   POINTS BALANCE
                   {cafes.length > 1 ? ` · ${cafes.length} CAFÉS` : cafes[0] ? ` · ${cafes[0].cafeName.toUpperCase()}` : ""}
                 </div>
-                <div className="mt-3.5 flex flex-wrap items-end gap-5">
-                  <span className="text-[clamp(56px,5vw,112px)] font-black leading-[0.9] tracking-[-0.04em]">
+                <div className="mt-3 flex flex-wrap items-end gap-x-5 gap-y-2">
+                  <span className="text-[clamp(56px,7vw,112px)] font-black leading-[0.9] tracking-[-0.04em]">
                     {total.toLocaleString("en-IN")}
                   </span>
-                  <span className="pb-3 font-mono text-xs tracking-[0.16em] text-[#f2f0ea]/45">
+                  <span className="pb-2 font-mono text-[11px] tracking-[0.16em] text-[#f2f0ea]/55 sm:text-xs">
                     {next
                       ? `${next.pointsToGo} MORE FOR ${next.name.toUpperCase()}`
                       : claimable > 0
@@ -186,142 +199,203 @@ export default function RewardsPage() {
                   </span>
                 </div>
 
-                <div className="mt-6 h-1.5 bg-[#0b0b0c]/35">
+                <div className="mt-6 h-2 bg-[#0b0b0c]/50">
                   <div className="h-full bg-[#d8ff3c]" style={{ width: `${progress}%` }} />
                 </div>
 
-                <div className="mt-7 grid gap-y-6 sm:grid-cols-3">
+                <div className="mt-6 grid grid-cols-3 border-l border-t border-[#f2f0ea]/10">
                   {[
                     { label: "WORTH ABOUT", value: `₹${worth.toLocaleString("en-IN")}` },
                     { label: "READY TO CLAIM", value: String(claimable) },
                     { label: "CAFÉS", value: String(cafes.length) },
                   ].map((stat) => (
-                    <div key={stat.label} className="pr-6">
-                      <div className="whitespace-nowrap font-mono text-[10px] tracking-[0.18em] text-[#f2f0ea]/40">
-                        {stat.label}
-                      </div>
-                      <div className="mt-2 text-[26px] font-black tracking-[-0.02em]">
-                        {stat.value}
-                      </div>
+                    <div key={stat.label} className="min-w-0 border-b border-r border-[#f2f0ea]/10 px-3 py-4 sm:px-5">
+                      <div className="truncate font-mono text-[10px] tracking-[0.16em] text-[#f2f0ea]/45">{stat.label}</div>
+                      <div className="mt-1.5 text-[22px] font-black tracking-[-0.02em] sm:text-[28px]">{stat.value}</div>
                     </div>
                   ))}
                 </div>
               </div>
 
+              {/* What the points get you. */}
               {allRewards.length > 0 ? (
-                <>
-                  <div className="px-5 pb-2.5 pt-9 font-mono text-[11px] tracking-[0.2em] text-[#f2f0ea]/40 sm:px-8 lg:px-12">
-                    REDEEM AT A CAFÉ
-                  </div>
-                  {allRewards.map((reward) => (
-                    <div
-                      key={`${reward.cafeId}-${reward.id}`}
-                      className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-3 border-t border-[#f2f0ea]/[0.09] px-5 py-[22px] sm:grid-cols-[minmax(0,1fr)_100px_auto] sm:px-8 lg:px-12"
-                    >
-                      <div className="min-w-0">
-                        <div className="text-lg font-extrabold tracking-[-0.01em]">
-                          {reward.name}
+                <Section number={nextNo()} title="Rewards" hint="ASK AT THE COUNTER TO CLAIM">
+                  <div className="grid grid-cols-[minmax(0,1fr)] border-l border-t border-[#f2f0ea]/10 sm:grid-cols-2 lg:grid-cols-3">
+                    {allRewards.map((reward) => (
+                      <div
+                        key={`${reward.cafeId}-${reward.id}`}
+                        className="flex flex-col gap-4 border-b border-r border-[#f2f0ea]/10 p-5"
+                        style={reward.affordable ? { background: "rgba(216,255,60,.06)" } : undefined}
+                      >
+                        <div>
+                          <div className="font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/45">
+                            {reward.cafeName.toUpperCase()}
+                          </div>
+                          <div className="mt-1.5 text-[20px] font-black uppercase leading-tight tracking-[-0.01em]">{reward.name}</div>
+                          <div className="mt-1 text-[13.5px] text-[#f2f0ea]/55">{reward.detail}</div>
                         </div>
-                        <div className="mt-1.5 font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/40">
-                          {reward.cafeName} · {reward.detail}
+                        <div className="mt-auto flex items-end justify-between gap-3">
+                          <span className="whitespace-nowrap text-[30px] font-black leading-none tracking-[-0.02em] text-[#d8ff3c]">
+                            {reward.pointsCost}
+                            <span className="ml-1 font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/45">PTS</span>
+                          </span>
+                          <span
+                            className="whitespace-nowrap border-[1.5px] px-4 py-2.5 text-center font-display text-[12px] font-black tracking-[0.1em]"
+                            style={
+                              reward.affordable
+                                ? { background: "#d8ff3c", borderColor: "#d8ff3c", color: "#0b0b0c" }
+                                : { borderColor: "rgba(242,240,234,.2)", color: "rgba(242,240,234,.5)" }
+                            }
+                          >
+                            {reward.affordable ? "ASK AT COUNTER" : `${reward.pointsToGo} MORE`}
+                          </span>
                         </div>
                       </div>
-                      <span className="whitespace-nowrap text-[17px] font-black text-[#d8ff3c]">
-                        {reward.pointsCost} PTS
-                      </span>
-                      <span
-                        className="justify-self-end whitespace-nowrap border px-5 py-3 text-center font-display text-xs font-black tracking-[0.12em]"
-                        style={
-                          reward.affordable
-                            ? { background: "#d8ff3c", borderColor: "#d8ff3c", color: "#0b0b0c" }
-                            : {
-                                background: "transparent",
-                                borderColor: "rgba(242,240,234,.16)",
-                                color: "rgba(242,240,234,.4)",
-                              }
-                        }
-                      >
-                        {reward.affordable ? "ASK AT COUNTER" : `${reward.pointsToGo} MORE`}
-                      </span>
-                    </div>
-                  ))}
-                </>
+                    ))}
+                  </div>
+                </Section>
               ) : (
-                <div className="px-5 py-12 sm:px-8 lg:px-12">
-                  <p className="max-w-[46ch] text-[15px] leading-relaxed text-[#f2f0ea]/60">
-                    {total > 0
-                      ? "Your cafés have not put up a rewards menu yet. Ask at the counter what your points get you."
-                      : "No points yet. Play a session and they start collecting against your number."}
-                  </p>
-                </div>
-              )}
-              <div className="h-14" />
-            </div>
-
-            <div className="flex flex-col border-t border-[#f2f0ea]/[0.12] lg:border-t-0">
-              <div className="border-b border-[#f2f0ea]/[0.12] px-8 py-[26px]">
-                <div className="font-mono text-xs tracking-[0.24em] text-[#d8ff3c]">
-                  HOW YOU EARN
-                </div>
-              </div>
-
-              {cafes.filter((cafe) => cafe.programEnabled).length === 0 ? (
-                <div className="border-b border-[#f2f0ea]/[0.07] px-8 py-5 font-mono text-xs leading-[1.6] text-[#f2f0ea]/50">
-                  No café you play at is running points at the moment.
-                </div>
-              ) : (
-                cafes
-                  .filter((cafe) => cafe.programEnabled)
-                  .map((cafe) => (
-                    <div
-                      key={cafe.cafeId}
-                      className="flex items-baseline gap-4 border-b border-[#f2f0ea]/[0.07] px-8 py-[18px]"
-                    >
-                      <span className="whitespace-nowrap text-[19px] font-black text-[#d8ff3c]">
-                        +{cafe.pointsPerDay}
-                      </span>
-                      <span className="font-mono text-xs leading-[1.6] text-[#f2f0ea]/50">
-                        a day at {cafe.cafeName}
-                        {cafe.minDailySpend > 0 ? `, on ₹${cafe.minDailySpend} or more` : ""}
-                      </span>
-                    </div>
-                  ))
+                <p className="mt-6 max-w-[52ch] text-[15px] leading-relaxed text-[#f2f0ea]/60">
+                  {total > 0
+                    ? "Your cafés have not put up a rewards menu yet. Ask at the counter what your points get you."
+                    : "No points yet. Play a session and they start collecting against your number."}
+                </p>
               )}
 
+              {/* Each café's own points and how they are earned there. */}
+              {cafes.length > 0 && (
+                <Section number={nextNo()} title="Your cafés" hint="POINTS STAY AT THAT CAFÉ">
+                  <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    {cafes.map((cafe) => {
+                      const cafeHref = `/cafes/${cafe.cafeSlug || cafe.cafeId}`;
+                      return (
+                        <article key={cafe.cafeId} className="flex flex-col border border-[#f2f0ea]/[0.16]">
+                          <div className="flex items-center gap-3 border-b border-[#f2f0ea]/10 px-5 py-4">
+                            {cafe.cafeLogo ? (
+                              <img src={cafe.cafeLogo} alt="" className="h-10 w-10 shrink-0 object-cover" />
+                            ) : (
+                              <span className="h-10 w-10 shrink-0 bg-[#d8ff3c]" />
+                            )}
+                            <Link href={cafeHref} className="min-w-0 flex-1 truncate text-[15px] font-black uppercase tracking-[-0.01em] hover:text-[#d8ff3c]">
+                              {cafe.cafeName}
+                            </Link>
+                          </div>
+                          <div className="flex flex-1 flex-col gap-4 p-5">
+                            <div>
+                              <div
+                                className="whitespace-nowrap text-[44px] font-black leading-none tracking-[-0.03em]"
+                                style={{ color: cafe.balance > 0 ? "#d8ff3c" : "rgba(242,240,234,.35)" }}
+                              >
+                                {cafe.balance.toLocaleString("en-IN")}
+                                <span className="ml-1.5 font-mono text-[12px] tracking-[0.14em] text-[#f2f0ea]/45">PTS</span>
+                              </div>
+                              <div className="mt-2 font-mono text-[11px] leading-relaxed tracking-[0.1em] text-[#f2f0ea]/50">
+                                {cafe.programEnabled
+                                  ? `+${cafe.pointsPerDay} A DAY YOU PLAY${cafe.minDailySpend > 0 ? ` · ON ₹${cafe.minDailySpend}+` : ""}`
+                                  : "NOT RUNNING POINTS RIGHT NOW"}
+                              </div>
+                            </div>
+                            <div className="mt-auto grid grid-cols-2 gap-2">
+                              <Link
+                                href={`${cafeHref}/book`}
+                                className="bg-[#d8ff3c] py-4 text-center font-display text-[13px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110"
+                              >
+                                BOOK HERE
+                              </Link>
+                              <Link
+                                href={cafeHref}
+                                className="border-[1.5px] border-[#f2f0ea]/25 py-4 text-center font-display text-[13px] font-black tracking-[0.1em] text-[#f2f0ea] transition-colors hover:border-[#f2f0ea]"
+                              >
+                                CAFÉ PAGE
+                              </Link>
+                            </div>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                </Section>
+              )}
+
+              {/* Where the points came from and went. */}
               {activity.length > 0 && (
-                <>
-                  <div className="px-8 pb-2.5 pt-[26px] font-mono text-[11px] tracking-[0.2em] text-[#f2f0ea]/40">
-                    POINTS ACTIVITY
-                  </div>
-                  {activity.map((entry) => (
-                    <div
-                      key={entry.id}
-                      className="flex items-center justify-between gap-4 border-b border-[#f2f0ea]/[0.07] px-8 py-[15px]"
-                    >
-                      <div className="min-w-0">
-                        <div className="truncate text-sm font-bold">
-                          {REASON_LABELS[entry.reason] || entry.reason}
-                        </div>
-                        <div className="mt-1 truncate font-mono text-[10px] tracking-[0.14em] text-[#f2f0ea]/[0.32]">
-                          {formatDate(entry.createdAt)} · {entry.cafeName}
-                        </div>
-                      </div>
-                      <span
-                        className="whitespace-nowrap font-mono text-sm font-semibold"
-                        style={{ color: entry.points >= 0 ? "#d8ff3c" : "#ff5c2b" }}
+                <Section number={nextNo()} title="Points activity" hint={`LAST ${activity.length}`}>
+                  <div className="border-t border-[#f2f0ea]/10">
+                    {activity.map((entry) => (
+                      <div
+                        key={entry.id}
+                        className="grid grid-cols-[62px_minmax(0,1fr)_auto] items-center gap-4 border-b border-[#f2f0ea]/[0.08] px-1 py-5 sm:grid-cols-[110px_minmax(0,1fr)_auto] sm:gap-6 sm:px-3"
                       >
-                        {entry.points >= 0 ? "+" : "−"}
-                        {Math.abs(entry.points)}
-                      </span>
-                    </div>
-                  ))}
-                </>
+                        <span className="whitespace-nowrap font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/45">
+                          {formatDate(entry.createdAt)}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="text-[15px] font-black uppercase leading-tight tracking-[-0.01em] sm:text-[16px]">
+                            {REASON_LABELS[entry.reason] || entry.reason}
+                          </div>
+                          <div className="mt-1 truncate font-mono text-[11px] tracking-[0.12em] text-[#f2f0ea]/40">
+                            {entry.cafeName.toUpperCase()}
+                          </div>
+                        </div>
+                        <span
+                          className="whitespace-nowrap text-[18px] font-black"
+                          style={{ color: entry.points >= 0 ? "#d8ff3c" : "#ff5c2b" }}
+                        >
+                          {entry.points >= 0 ? "+" : "−"}
+                          {Math.abs(entry.points)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </Section>
               )}
-            </div>
-          </div>
-        )}
+
+              {/* How points work, for someone who has none yet. */}
+              {cafes.length === 0 && (
+                <Section number={nextNo()} title="How you earn" hint="AT THE CAFÉ, NOT ONLINE">
+                  <div className="grid grid-cols-[minmax(0,1fr)] border-l border-t border-[#f2f0ea]/10 sm:grid-cols-3">
+                    {[
+                      { n: "01", t: "Give your number", d: "The same number on your profile, at the counter." },
+                      { n: "02", t: "Play", d: "Each day you play at a café running points earns you some there." },
+                      { n: "03", t: "Claim at the counter", d: "Once you have enough, ask the café for the reward." },
+                    ].map((step) => (
+                      <div key={step.n} className="border-b border-r border-[#f2f0ea]/10 p-5">
+                        <span className="font-mono text-sm font-semibold text-[#d8ff3c]">{step.n}</span>
+                        <div className="mt-2 text-[18px] font-black uppercase tracking-[-0.01em]">{step.t}</div>
+                        <div className="mt-1.5 text-[13.5px] leading-relaxed text-[#f2f0ea]/55">{step.d}</div>
+                      </div>
+                    ))}
+                  </div>
+                </Section>
+              )}
+            </>
+          )}
+        </div>
       </div>
     </PullToRefresh>
+  );
+}
+
+function Section({
+  number,
+  title,
+  hint,
+  children,
+}: {
+  number: number;
+  title: string;
+  hint?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="mt-10 border-t border-[#f2f0ea]/10 pt-6 sm:mt-12 sm:pt-8">
+      <div className="mb-5 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+        <span className="font-mono text-sm font-semibold text-[#d8ff3c]">{String(number).padStart(2, "0")}</span>
+        <h2 className="m-0 text-[clamp(24px,3vw,34px)] font-black uppercase leading-none tracking-[-0.02em]">{title}</h2>
+        {hint && <span className="ml-auto font-mono text-[10.5px] tracking-[0.12em] text-[#f2f0ea]/40">{hint}</span>}
+      </div>
+      {children}
+    </section>
   );
 }
 
@@ -335,12 +409,12 @@ function Prompt({
   action: { href: string; label: string };
 }) {
   return (
-    <div className="border-t border-[#f2f0ea]/[0.12] px-5 py-16 sm:px-8 lg:px-12">
-      <h2 className="text-2xl font-black tracking-[-0.02em]">{title}</h2>
-      <p className="mt-3 max-w-[46ch] text-[15px] leading-relaxed text-[#f2f0ea]/55">{body}</p>
+    <div className="mt-8 border border-[#f2f0ea]/[0.16] p-6 sm:mt-10 sm:p-8">
+      <h2 className="m-0 text-[clamp(22px,2.5vw,30px)] font-black uppercase leading-tight tracking-[-0.02em]">{title}</h2>
+      <p className="mb-0 mt-2 max-w-[46ch] text-[15px] leading-relaxed text-[#f2f0ea]/55">{body}</p>
       <Link
         href={action.href}
-        className="mt-7 inline-block bg-[#d8ff3c] px-8 py-4 font-display text-[13px] font-black tracking-[0.14em] text-[#0b0b0c] transition-[filter] hover:brightness-110"
+        className="mt-6 inline-block bg-[#d8ff3c] px-8 py-4 font-display text-[14px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110"
       >
         {action.label}
       </Link>
