@@ -348,7 +348,14 @@ export default async function CafePage({ params }: CafePageProps) {
   const hoursShort = hours
     ? `${clock(hours.opens)}–${clock(hours.closes)}`
     : null;
-  const machineList = availableConsoles.map((entry) => entry.label.replace("RACING SIM", "racing sims").replace("STEERING WHEEL", "steering wheels")).join(", ");
+  const SENTENCE_NAMES: Record<string, string> = {
+    XBOX: "Xbox", "RACING SIM": "racing sims", "STEERING WHEEL": "steering wheels",
+    POOL: "pool", SNOOKER: "snooker", ARCADE: "arcade",
+  };
+  const machineNames = availableConsoles.map((entry) => SENTENCE_NAMES[entry.label] ?? entry.label);
+  const machineList = machineNames.length > 1
+    ? `${machineNames.slice(0, -1).join(", ")} and ${machineNames[machineNames.length - 1]}`
+    : machineNames.join("");
   const heroSources = [...galleryImages.map((img) => img.url), ...(cafe.cover_url ? [cafe.cover_url] : [])];
   const bestPlanId = plans.length > 1 ? [...plans].sort((a, b) => Number(b.price) - Number(a.price))[0]?.id : null;
 
@@ -361,7 +368,7 @@ export default async function CafePage({ params }: CafePageProps) {
       />
 
       {/* The café's own header: its logo and name, its sections, Book. */}
-      <header className="sticky top-0 z-30 border-b border-[#f2f0ea]/10 bg-[#0b0b0c]/[0.92] backdrop-blur-[14px]">
+      <header className="sticky top-[76px] z-30 2xl:top-[92px] border-b border-[#f2f0ea]/10 bg-[#0b0b0c]/[0.92] backdrop-blur-[14px]">
         <div className="mx-auto flex max-w-[1240px] items-center gap-4 px-4 py-3 sm:px-8">
           <a href="#top" className="flex min-w-0 items-center gap-3">
             {cafe.cover_url ? (
@@ -445,7 +452,7 @@ export default async function CafePage({ params }: CafePageProps) {
             )}
           </div>
 
-          <div className="grid grid-cols-3 gap-4 border-t border-[#f2f0ea]/[0.12] pt-5">
+          <div className="flex flex-wrap gap-x-10 gap-y-4 border-t border-[#f2f0ea]/[0.12] pt-5">
             <Stat value={totalSeats > 0 ? String(totalSeats) : "—"} label="STATIONS" />
             <Stat value={minPrice ? `₹${minPrice}` : "—"} label="FROM / HOUR" />
             <Stat value={hoursShort ?? "—"} label={hours && hours.fromDay === 0 && hours.toDay === 6 ? "EVERY DAY" : "HOURS"} />
@@ -454,7 +461,7 @@ export default async function CafePage({ params }: CafePageProps) {
 
         <div className="relative">
           <div className="aspect-[4/3.4] overflow-hidden border border-[#f2f0ea]/10 bg-[#151517]">
-            <CafeHeroImage sources={heroSources} name={cafe.name} />
+            <CafeHeroImage sources={heroSources} name={cafe.name} containLast={Boolean(cafe.cover_url)} />
           </div>
           <div className="mt-4 w-full sm:absolute sm:-bottom-7 sm:-left-7 sm:mt-0 sm:w-[300px]">
             <LiveAvailability cafeId={cafe.id} variant="arena" />
@@ -463,7 +470,7 @@ export default async function CafePage({ params }: CafePageProps) {
       </section>
 
       {/* Prices */}
-      <section id="prices" className="scroll-mt-20 border-t border-[#f2f0ea]/10">
+      <section id="prices" className="scroll-mt-[150px] border-t border-[#f2f0ea]/10">
         <div className="mx-auto flex max-w-[1240px] flex-col gap-8 px-4 py-16 sm:px-8 sm:py-24">
           <div className="flex flex-wrap items-baseline justify-between gap-4">
             <h2 className="m-0 text-[clamp(32px,4.5vw,56px)] font-black uppercase tracking-[-0.03em]">Pick your machine</h2>
@@ -512,7 +519,7 @@ export default async function CafePage({ params }: CafePageProps) {
 
       {/* About and games */}
       {(cafe.popular_games || cafe.description) && (
-        <section id="about" className="scroll-mt-20 border-y border-[#f2f0ea]/10 bg-[#111113]">
+        <section id="about" className="scroll-mt-[150px] border-y border-[#f2f0ea]/10 bg-[#111113]">
           <div className="mx-auto grid max-w-[1240px] items-start gap-10 px-4 py-16 sm:px-8 sm:py-24 lg:grid-cols-2 lg:gap-14">
             <div className="flex flex-col gap-4">
               <h2 className="m-0 text-[clamp(32px,4.5vw,56px)] font-black uppercase tracking-[-0.03em]">What you can play</h2>
@@ -535,7 +542,7 @@ export default async function CafePage({ params }: CafePageProps) {
 
       {/* Passes */}
       {plans.length > 0 && (
-        <section id="passes" className="scroll-mt-20">
+        <section id="passes" className="scroll-mt-[150px]">
           <div className="mx-auto flex max-w-[1240px] flex-col gap-8 px-4 py-16 sm:px-8 sm:py-24">
             <h2 className="m-0 text-[clamp(32px,4.5vw,56px)] font-black uppercase tracking-[-0.03em]">Play more, pay less</h2>
             <div className="grid gap-5 sm:grid-cols-[repeat(auto-fit,minmax(300px,1fr))]">
@@ -645,7 +652,7 @@ export default async function CafePage({ params }: CafePageProps) {
         )}
 
       {/* Visit */}
-      <section id="visit" className="scroll-mt-20 border-t border-[#f2f0ea]/10">
+      <section id="visit" className="scroll-mt-[150px] border-t border-[#f2f0ea]/10">
         <div className="mx-auto grid max-w-[1240px] lg:grid-cols-2">
           <div className="flex flex-col gap-7 px-4 py-16 sm:px-8 sm:py-24">
             <h2 className="m-0 text-[clamp(32px,4.5vw,56px)] font-black uppercase tracking-[-0.03em]">Come over</h2>
@@ -792,7 +799,7 @@ function shortDate(iso: string): string {
 function Stat({ value, label }: { value: string; label: string }) {
   return (
     <div>
-      <div className="text-[26px] font-black sm:text-[30px]">{value}</div>
+      <div className="whitespace-nowrap text-[22px] font-black leading-tight sm:text-[28px]">{value}</div>
       <div className="font-mono text-[10px] tracking-[0.16em] text-[#f2f0ea]/55 sm:text-[11px]">{label}</div>
     </div>
   );

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Star, Loader2, MessageSquare } from "lucide-react";
-import { colors, fonts } from "@/lib/constants";
+import { colors } from "@/lib/constants";
 
 type Review = {
   id: string;
@@ -92,30 +92,19 @@ export default function CafeReviews({ cafeId }: CafeReviewsProps) {
 
   return (
     <section>
-      <h2
-        style={{
-          fontFamily: fonts.heading,
-          fontSize: 20,
-          fontWeight: 700,
-          color: colors.textPrimary,
-          marginBottom: 16,
-        }}
-      >
-        Reviews
-      </h2>
 
       {total === 0 ? (
         <div
           style={{
             background: colors.darkCard,
             border: `1px solid ${colors.border}`,
-            borderRadius: 16,
+            borderRadius: 0,
             padding: 20,
             fontSize: 13,
             color: colors.textSecondary,
           }}
         >
-          No reviews yet. Play a session here and you can be the first.
+          No reviews yet. Book a session here and you can be the first to rate it.
         </div>
       ) : (
         <>
@@ -127,7 +116,7 @@ export default function CafeReviews({ cafeId }: CafeReviewsProps) {
               gap: 20,
               background: colors.darkCard,
               border: `1px solid ${colors.border}`,
-              borderRadius: 16,
+              borderRadius: 0,
               padding: 20,
               marginBottom: 16,
             }}
@@ -159,7 +148,7 @@ export default function CafeReviews({ cafeId }: CafeReviewsProps) {
                       style={{
                         flex: 1,
                         height: 5,
-                        borderRadius: 999,
+                        borderRadius: 0,
                         background: "rgba(255,255,255,0.08)",
                         overflow: "hidden",
                       }}
@@ -182,7 +171,7 @@ export default function CafeReviews({ cafeId }: CafeReviewsProps) {
                 style={{
                   background: colors.darkCard,
                   border: `1px solid ${colors.border}`,
-                  borderRadius: 16,
+                  borderRadius: 0,
                   padding: 16,
                 }}
               >
@@ -234,7 +223,7 @@ export default function CafeReviews({ cafeId }: CafeReviewsProps) {
                 marginTop: 12,
                 width: "100%",
                 padding: "10px",
-                borderRadius: 12,
+                borderRadius: 0,
                 background: "rgba(255,255,255,0.04)",
                 border: `1px solid ${colors.border}`,
                 color: colors.textPrimary,

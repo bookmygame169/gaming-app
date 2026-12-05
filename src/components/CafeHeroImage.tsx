@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 /**
  * The café page's main picture: the first of `sources` that loads.
@@ -10,9 +10,28 @@ import { useState } from "react";
  * failure moves on to the next picture, and with none left the frame shows
  * the café's name instead.
  */
-export default function CafeHeroImage({ sources, name }: { sources: string[]; name: string }) {
+export default function CafeHeroImage({
+  sources,
+  name,
+  containLast = false,
+}: {
+  sources: string[];
+  name: string;
+  /** The last source is a logo: show it whole rather than cropped. */
+  containLast?: boolean;
+}) {
   const [index, setIndex] = useState(0);
+  const imgRef = useRef<HTMLImageElement>(null);
   const src = sources[index];
+
+  // The page is drawn on the server, so a picture can fail before React is
+  // listening for onError. Catch that case once the page is ready.
+  useEffect(() => {
+    const img = imgRef.current;
+    if (img && img.complete && img.naturalWidth === 0) {
+      setIndex((i) => i + 1);
+    }
+  }, [index]);
 
   if (!src) {
     return (
@@ -24,10 +43,11 @@ export default function CafeHeroImage({ sources, name }: { sources: string[]; na
 
   return (
     <img
+      ref={imgRef}
       src={src}
       alt={name}
       onError={() => setIndex((i) => i + 1)}
-      className="h-full w-full object-cover"
+      className={`h-full w-full ${containLast && index === sources.length - 1 ? "object-contain p-[12%]" : "object-cover"}`}
     />
   );
 }
