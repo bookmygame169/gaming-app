@@ -500,11 +500,11 @@ function VenueCard({ cafe, open }: { cafe: Cafe; open: boolean | null }) {
 
         <div className="mt-auto flex items-end justify-between gap-3 border-t border-[#f2f0ea]/10 pt-4">
           <div>
-            <div className="font-mono text-[10.5px] tracking-[0.14em] text-[#f2f0ea]/45">FROM / HOUR</div>
+            <div className="whitespace-nowrap font-mono text-[10.5px] tracking-[0.14em] text-[#f2f0ea]/45">FROM / HOUR</div>
             <div className="mt-1 text-[32px] font-black leading-none tracking-[-0.02em]">{price > 0 ? `₹${price}` : "—"}</div>
           </div>
-          <span className="bg-[#d8ff3c] px-5 py-3.5 text-[13px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] group-hover:brightness-110">
-            BOOK A SEAT →
+          <span className="shrink-0 whitespace-nowrap bg-[#d8ff3c] px-5 py-3.5 text-[13px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] group-hover:brightness-110">
+            BOOK →
           </span>
         </div>
       </div>
