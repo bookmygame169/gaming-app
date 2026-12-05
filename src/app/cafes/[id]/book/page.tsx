@@ -14,6 +14,8 @@ import { fetchLiveAvailability } from "@/lib/availabilityService";
 import { generateTickets } from "@/lib/ticketService";
 import { findGame, gameSessionPrice, gamesForConsole, type CafeGame } from "@/lib/gamePricing";
 import { getOpeningWindow, type OpeningWindow } from "@/lib/openingHours";
+import { indianPhone, whatsappLink } from "@/lib/cafeWebsite";
+import CafeSiteHeader from "@/components/CafeSiteHeader";
 
 /**
  * The customer booking flow.
@@ -32,6 +34,10 @@ import { getOpeningWindow, type OpeningWindow } from "@/lib/openingHours";
 type CafeRow = {
   id: string;
   name: string;
+  slug?: string | null;
+  cover_url?: string | null;
+  phone?: string | null;
+  offers?: string | null;
   hourly_price: number | null;
   ps5_count: number | null;
   ps4_count: number | null;
@@ -447,288 +453,325 @@ export default function BookCafePage() {
   const durationLabel = duration === 30 ? "30 min" : duration === 60 ? "1 hour" : "1.5 hours";
   const pickedMachines = availableConsoles.filter((id) => (quantities[id] || 0) > 0);
   const ready = totalTickets > 0 && Boolean(selectedTime) && !overBooked;
+  const cafeHref = `/cafes/${cafe.slug || cafe.id}`;
+  const phone = indianPhone(cafe.phone);
+  const whatsapp = whatsappLink(phone, cafe.name);
+  const pickedSummary = pickedMachines
+    .map(
+      (id) =>
+        `${CONSOLE_LABELS[id] || id}${gameChoice[id] ? ` ${gameChoice[id]}` : ""}${(quantities[id] || 0) > 1 ? ` ×${quantities[id]}` : ""}`
+    )
+    .join(", ");
+  const whenSummary = selectedTime ? `${dayLabel(selectedDate)} · ${selectedTime} · ${durationLabel}` : "Pick a time";
+
+  const continueButton = (extra: string) => (
+    <button
+      type="button"
+      onClick={goToCheckout}
+      disabled={!ready}
+      className={`whitespace-nowrap font-display font-black tracking-[0.1em] transition-[filter] enabled:hover:brightness-110 disabled:cursor-not-allowed ${extra}`}
+      style={{
+        background: ready ? "#d8ff3c" : "rgba(242,240,234,.08)",
+        color: ready ? "#0b0b0c" : "rgba(242,240,234,.35)",
+      }}
+    >
+      CONTINUE →
+    </button>
+  );
 
   return (
-    <div className="min-h-screen bg-[#0b0b0c] pb-[150px] font-display text-[#f2f0ea]">
-      <div className="mx-auto max-w-[880px]">
-        <div className="flex items-center gap-3 px-4 pt-5 font-mono text-[11px] tracking-[0.16em] text-[#f2f0ea]/40 sm:px-8 sm:pt-8">
-          <button
-            type="button"
-            onClick={() => router.back()}
-            className="transition-colors hover:text-[#d8ff3c]"
-          >
-            ← BACK
-          </button>
-          <span>/</span>
-          <span className="truncate text-[#f2f0ea]/70">{cafe.name?.toUpperCase()}</span>
+    <div className="min-h-screen bg-[#0b0b0c] pb-[150px] font-display text-[#f2f0ea] lg:pb-16">
+      <CafeSiteHeader
+        name={cafe.name}
+        coverUrl={cafe.cover_url}
+        phone={phone}
+        whatsapp={whatsapp}
+        homeHref={cafeHref}
+        action={{ href: cafeHref, label: "← CAFÉ PAGE", tone: "outline" }}
+      />
+
+      {cafe.offers && (
+        <div className="bg-[#ff5c2b] text-[#0b0b0c]">
+          <div className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-3.5 px-4 py-3 text-[14px] font-bold leading-snug sm:px-8 sm:text-[15px]">
+            <span className="border-[1.5px] border-[#0b0b0c] px-2 py-0.5 font-mono text-[11px] tracking-[0.18em]">OFFER</span>
+            <span>{cafe.offers}</span>
+          </div>
+        </div>
+      )}
+
+      <div className="mx-auto max-w-[1240px] px-4 sm:px-8">
+        <div className="flex flex-col gap-3 pb-2 pt-8 sm:pt-12">
+          <div className="font-mono text-[11px] tracking-[0.2em] text-[#d8ff3c] sm:text-xs">STEP 1 OF 2 · PICK YOUR SEAT</div>
+          <h1 className="m-0 text-[clamp(40px,6vw,80px)] font-black uppercase leading-[0.9] tracking-[-0.045em]">Book a seat</h1>
         </div>
 
-        <h1 className="m-0 px-4 pt-4 text-[26px] font-black leading-none tracking-[-0.03em] sm:px-8 sm:text-[36px]">
-          Book a seat
-        </h1>
+        <div className="grid items-start gap-x-12 lg:grid-cols-[minmax(0,1fr)_360px]">
+          <div>
+            {/* 1. What */}
+            <Section number={1} title="Pick your machine" hint="PRICE FOR THE LENGTH BELOW">
+              {availableConsoles.length === 0 ? (
+                <p className="text-sm text-[#f2f0ea]/50">This café has no machines listed for booking yet.</p>
+              ) : (
+                <div className="grid grid-cols-2 gap-px border border-[#f2f0ea]/10 bg-[#f2f0ea]/10 sm:grid-cols-3">
+                  {availableConsoles.map((id) => {
+                    const picked = (quantities[id] || 0) > 0;
+                    const free = freeFor(id);
+                    const full = Boolean(selectedTime) && free === 0;
 
-        {/* 1. What */}
-        <Section number={1} title="What do you want to play?">
-          {availableConsoles.length === 0 ? (
-            <p className="text-sm text-[#f2f0ea]/50">This café has no machines listed for booking yet.</p>
-          ) : (
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-              {availableConsoles.map((id) => {
-                const picked = (quantities[id] || 0) > 0;
-                const free = freeFor(id);
-                const full = Boolean(selectedTime) && free === 0;
-
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => toggleConsole(id)}
-                    disabled={full && !picked}
-                    aria-pressed={picked}
-                    className="relative border px-3 py-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-40"
-                    style={{
-                      borderColor: picked ? "#d8ff3c" : "rgba(242,240,234,.16)",
-                      background: picked ? "rgba(216,255,60,.1)" : "transparent",
-                    }}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[15px] font-extrabold">{CONSOLE_LABELS[id] || id}</span>
-                      <span
-                        className="grid h-5 w-5 shrink-0 place-items-center border text-[12px] font-black"
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => toggleConsole(id)}
+                        disabled={full && !picked}
+                        aria-pressed={picked}
+                        className="relative flex min-h-[132px] flex-col gap-2 p-4 text-left outline-offset-[-2px] transition-colors disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-[160px] sm:p-5"
                         style={{
-                          borderColor: picked ? "#d8ff3c" : "rgba(242,240,234,.25)",
-                          background: picked ? "#d8ff3c" : "transparent",
-                          color: "#0b0b0c",
+                          background: picked ? "rgba(216,255,60,.1)" : "#0b0b0c",
+                          outline: picked ? "2px solid #d8ff3c" : "none",
                         }}
                       >
-                        {picked ? "✓" : ""}
-                      </span>
-                    </div>
-                    <div className="mt-1.5 font-mono text-[11px] tracking-[0.06em] text-[#f2f0ea]/50">
-                      ₹{priceFor(id, 1)} · {durationLabel}
-                    </div>
-                    <div
-                      className="mt-0.5 font-mono text-[10.5px] tracking-[0.08em]"
-                      style={{ color: full ? "#ff5c2b" : "rgba(216,255,60,.75)" }}
-                    >
-                      {full ? "FULL AT THIS TIME" : `${free} FREE`}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
-          {/* How many of each picked machine, and the game if one costs extra. */}
-          {pickedMachines.length > 0 && (
-            <div className="mt-3 border border-[#f2f0ea]/[0.14]">
-              {pickedMachines.map((id) => {
-                const qty = quantities[id] || 0;
-                const free = freeFor(id);
-                const tooMany = qty > free;
-                const gameOptions = gamesForConsole(games, id);
-
-                return (
-                  <div key={id} className="border-b border-[#f2f0ea]/[0.08] px-3 py-3 last:border-b-0 sm:px-4">
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="min-w-0">
-                        <div className="text-sm font-extrabold">{CONSOLE_LABELS[id] || id}</div>
-                        <div className="font-mono text-[11px] text-[#f2f0ea]/45">
-                          {qty} {qty === 1 ? "player" : "players"} · ₹{priceFor(id, qty)}
+                        <div className="flex items-center justify-between gap-2">
+                          <span
+                            className="font-mono text-[10px] tracking-[0.16em] sm:text-[11px]"
+                            style={{ color: full ? "#ff5c2b" : "rgba(216,255,60,.85)" }}
+                          >
+                            {full ? "FULL AT THIS TIME" : `${free} FREE`}
+                          </span>
+                          <span
+                            className="grid h-5 w-5 shrink-0 place-items-center border text-[12px] font-black"
+                            style={{
+                              borderColor: picked ? "#d8ff3c" : "rgba(242,240,234,.25)",
+                              background: picked ? "#d8ff3c" : "transparent",
+                              color: "#0b0b0c",
+                            }}
+                          >
+                            {picked ? "✓" : ""}
+                          </span>
                         </div>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => adjustQuantity(id, -1)}
-                          className="h-9 w-9 border border-[#f2f0ea]/20 font-mono text-base transition-colors hover:border-[#f2f0ea]"
-                          aria-label={`One fewer ${CONSOLE_LABELS[id] || id}`}
-                        >
-                          −
-                        </button>
-                        <span className="min-w-[20px] text-center text-lg font-black">{qty}</span>
-                        <button
-                          type="button"
-                          onClick={() => adjustQuantity(id, 1)}
-                          disabled={qty >= Math.min(free, 4)}
-                          className="h-9 w-9 bg-[#d8ff3c] font-mono text-base text-[#0b0b0c] transition-[filter] hover:brightness-110 disabled:bg-[#f2f0ea]/10 disabled:text-[#f2f0ea]/30"
-                          aria-label={`One more ${CONSOLE_LABELS[id] || id}`}
-                        >
-                          +
-                        </button>
-                      </div>
-                    </div>
+                        <span className="text-lg font-black uppercase leading-tight sm:text-[22px]">{CONSOLE_LABELS[id] || id}</span>
+                        <span className="mt-auto flex items-baseline gap-1.5">
+                          <span className="text-[26px] font-black tracking-[-0.03em] text-[#d8ff3c] sm:text-[32px]">₹{priceFor(id, 1)}</span>
+                          <span className="font-mono text-[11px] text-[#f2f0ea]/50">/ {durationLabel.toUpperCase()}</span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
 
-                    {tooMany && (
-                      <p className="mt-2 font-mono text-[11px] text-[#ff5c2b]">
-                        Only {free} free at this time. Lower the number or pick another time.
-                      </p>
-                    )}
+              {/* How many of each picked machine, and the game if one costs extra. */}
+              {pickedMachines.length > 0 && (
+                <div className="mt-4 border border-[#f2f0ea]/[0.14]">
+                  {pickedMachines.map((id) => {
+                    const qty = quantities[id] || 0;
+                    const free = freeFor(id);
+                    const tooMany = qty > free;
+                    const gameOptions = gamesForConsole(games, id);
 
-                    {gameOptions.length > 0 && (
-                      <div className="mt-2.5 flex flex-wrap gap-1.5">
-                        {[null, ...gameOptions].map((game) => {
-                          const selected = (gameChoice[id] ?? null) === (game?.name ?? null);
-                          return (
+                    return (
+                      <div key={id} className="border-b border-[#f2f0ea]/[0.08] px-4 py-4 last:border-b-0 sm:px-5">
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="min-w-0">
+                            <div className="text-base font-black uppercase">{CONSOLE_LABELS[id] || id}</div>
+                            <div className="mt-0.5 font-mono text-[11px] tracking-[0.06em] text-[#f2f0ea]/50">
+                              {qty} {qty === 1 ? "PLAYER" : "PLAYERS"} · ₹{priceFor(id, qty)}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2">
                             <button
-                              key={game?.id ?? "normal"}
                               type="button"
-                              onClick={() =>
-                                setGameChoice((prev) => {
-                                  const next = { ...prev };
-                                  if (game) next[id] = game.name;
-                                  else delete next[id];
-                                  return next;
-                                })
-                              }
-                              className="border px-2.5 py-1.5 font-mono text-[10.5px] tracking-[0.06em] transition-colors"
-                              style={
-                                selected
-                                  ? game
-                                    ? { borderColor: "#ff5c2b", background: "rgba(255,92,43,.12)", color: "#ff5c2b" }
-                                    : { borderColor: "#d8ff3c", background: "rgba(216,255,60,.12)", color: "#d8ff3c" }
-                                  : { borderColor: "rgba(242,240,234,.14)", color: "rgba(242,240,234,.6)" }
-                              }
+                              onClick={() => adjustQuantity(id, -1)}
+                              className="h-11 w-11 border border-[#f2f0ea]/20 font-mono text-lg transition-colors hover:border-[#f2f0ea]"
+                              aria-label={`One fewer ${CONSOLE_LABELS[id] || id}`}
                             >
-                              {game
-                                ? `${game.name} · ₹${game.hourPrice}/hr${game.perPlayer ? " each" : ""}`
-                                : "Any game"}
+                              −
                             </button>
-                          );
-                        })}
+                            <span className="min-w-[24px] text-center text-xl font-black">{qty}</span>
+                            <button
+                              type="button"
+                              onClick={() => adjustQuantity(id, 1)}
+                              disabled={qty >= Math.min(free, 4)}
+                              className="h-11 w-11 bg-[#d8ff3c] font-mono text-lg text-[#0b0b0c] transition-[filter] hover:brightness-110 disabled:bg-[#f2f0ea]/10 disabled:text-[#f2f0ea]/30"
+                              aria-label={`One more ${CONSOLE_LABELS[id] || id}`}
+                            >
+                              +
+                            </button>
+                          </div>
+                        </div>
+
+                        {tooMany && (
+                          <p className="mt-2 font-mono text-[11px] text-[#ff5c2b]">
+                            Only {free} free at this time. Lower the number or pick another time.
+                          </p>
+                        )}
+
+                        {gameOptions.length > 0 && (
+                          <div className="mt-3 flex flex-wrap gap-2">
+                            {[null, ...gameOptions].map((game) => {
+                              const selected = (gameChoice[id] ?? null) === (game?.name ?? null);
+                              return (
+                                <button
+                                  key={game?.id ?? "normal"}
+                                  type="button"
+                                  onClick={() =>
+                                    setGameChoice((prev) => {
+                                      const next = { ...prev };
+                                      if (game) next[id] = game.name;
+                                      else delete next[id];
+                                      return next;
+                                    })
+                                  }
+                                  className="border px-3 py-2 font-mono text-[11px] tracking-[0.06em] transition-colors"
+                                  style={
+                                    selected
+                                      ? game
+                                        ? { borderColor: "#ff5c2b", background: "rgba(255,92,43,.12)", color: "#ff5c2b" }
+                                        : { borderColor: "#d8ff3c", background: "rgba(216,255,60,.12)", color: "#d8ff3c" }
+                                      : { borderColor: "rgba(242,240,234,.14)", color: "rgba(242,240,234,.6)" }
+                                  }
+                                >
+                                  {game
+                                    ? `${game.name.toUpperCase()} · ₹${game.hourPrice}/HR${game.perPlayer ? " EACH" : ""}`
+                                    : "ANY GAME"}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
                       </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </Section>
+                    );
+                  })}
+                </div>
+              )}
+            </Section>
 
-        {/* 2. Day */}
-        <Section number={2} title="Which day?">
-          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:px-0">
-            {days.map((day) => {
-              const on = day.key === selectedDate;
-              return (
-                <button
-                  key={day.key}
-                  type="button"
-                  onClick={() => {
-                    setSelectedDate(day.key);
-                    setSelectedTime("");
-                  }}
-                  className="w-[58px] shrink-0 border py-2 text-center transition-colors"
-                  style={{
-                    borderColor: on ? "#d8ff3c" : "rgba(242,240,234,.16)",
-                    background: on ? "#d8ff3c" : "transparent",
-                    color: on ? "#0b0b0c" : "#f2f0ea",
-                  }}
-                >
-                  <div className="font-mono text-[9.5px] tracking-[0.12em]" style={{ opacity: 0.65 }}>
-                    {day.isToday ? "TODAY" : day.dayName.toUpperCase()}
-                  </div>
-                  <div className="text-lg font-black leading-tight">{day.dayNum}</div>
-                  <div className="font-mono text-[9.5px] tracking-[0.12em]" style={{ opacity: 0.55 }}>
-                    {day.month.toUpperCase()}
-                  </div>
-                </button>
-              );
-            })}
+            {/* 2. Day */}
+            <Section number={2} title="Which day?">
+              <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:px-0">
+                {days.map((day) => {
+                  const on = day.key === selectedDate;
+                  return (
+                    <button
+                      key={day.key}
+                      type="button"
+                      onClick={() => {
+                        setSelectedDate(day.key);
+                        setSelectedTime("");
+                      }}
+                      className="w-[64px] shrink-0 border py-2.5 text-center transition-colors sm:w-[72px]"
+                      style={{
+                        borderColor: on ? "#d8ff3c" : "rgba(242,240,234,.16)",
+                        background: on ? "#d8ff3c" : "transparent",
+                        color: on ? "#0b0b0c" : "#f2f0ea",
+                      }}
+                    >
+                      <div className="font-mono text-[10px] tracking-[0.12em]" style={{ opacity: 0.65 }}>
+                        {day.isToday ? "TODAY" : day.dayName.toUpperCase()}
+                      </div>
+                      <div className="text-[22px] font-black leading-tight">{day.dayNum}</div>
+                      <div className="font-mono text-[10px] tracking-[0.12em]" style={{ opacity: 0.55 }}>
+                        {day.month.toUpperCase()}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </Section>
+
+            {/* 3. Time */}
+            <Section number={3} title="Start time" hint={slots.length > 0 ? "SOONEST TIME IS PICKED FOR YOU" : undefined}>
+              {slots.length === 0 ? (
+                <p className="text-sm text-[#f2f0ea]/55">Nothing left today. Pick another day above.</p>
+              ) : (
+                <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-4 xl:grid-cols-6">
+                  {slots.map((slot) => {
+                    const on = slot.label === selectedTime;
+                    return (
+                      <button
+                        key={slot.label}
+                        type="button"
+                        onClick={() => setSelectedTime(slot.label)}
+                        className="relative border px-1 py-3 text-center font-mono text-[12px] transition-colors sm:text-[13px]"
+                        style={{
+                          borderColor: on ? "#d8ff3c" : "rgba(242,240,234,.14)",
+                          background: on ? "#d8ff3c" : "transparent",
+                          color: on ? "#0b0b0c" : "rgba(242,240,234,.8)",
+                          fontWeight: on ? 700 : 400,
+                        }}
+                      >
+                        {slot.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </Section>
+
+            {/* 4. Length */}
+            <Section number={4} title="How long?">
+              <div className="grid grid-cols-3 gap-2 sm:max-w-[480px]">
+                {([30, 60, 90] as const).map((minutes) => {
+                  const on = duration === minutes;
+                  const fits = lengthFits(minutes);
+                  return (
+                    <button
+                      key={minutes}
+                      type="button"
+                      onClick={() => setDuration(minutes)}
+                      disabled={!fits}
+                      title={fits ? undefined : "Runs past closing time"}
+                      className="border py-4 text-center text-[15px] font-black uppercase transition-colors disabled:cursor-not-allowed disabled:opacity-30"
+                      style={{
+                        borderColor: on ? "#d8ff3c" : "rgba(242,240,234,.16)",
+                        background: on ? "#d8ff3c" : "transparent",
+                        color: on ? "#0b0b0c" : "#f2f0ea",
+                      }}
+                    >
+                      {minutes === 30 ? "30 min" : minutes === 60 ? "1 hour" : "1.5 hours"}
+                    </button>
+                  );
+                })}
+              </div>
+              {!lengthFits(60) && (
+                <p className="mt-2 font-mono text-[11px] text-[#f2f0ea]/45">The café closes soon after this time.</p>
+              )}
+            </Section>
           </div>
-        </Section>
 
-        {/* 3. Time */}
-        <Section number={3} title="Start time" hint={slots.length > 0 ? "Soonest time is picked for you" : undefined}>
-          {slots.length === 0 ? (
-            <p className="text-sm text-[#f2f0ea]/55">Nothing left today. Pick another day above.</p>
-          ) : (
-            <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-6">
-              {slots.map((slot) => {
-                const on = slot.label === selectedTime;
-                return (
-                  <button
-                    key={slot.label}
-                    type="button"
-                    onClick={() => setSelectedTime(slot.label)}
-                    className="relative border px-1 py-2.5 text-center font-mono text-[11.5px] transition-colors sm:text-[12.5px]"
-                    style={{
-                      borderColor: on ? "#d8ff3c" : "rgba(242,240,234,.14)",
-                      background: on ? "#d8ff3c" : "transparent",
-                      color: on ? "#0b0b0c" : "rgba(242,240,234,.8)",
-                      fontWeight: on ? 700 : 400,
-                    }}
-                  >
-                    {slot.label}
-                  </button>
-                );
-              })}
+          {/* On a wide screen the summary stays beside the choices. */}
+          <aside className="sticky top-[170px] mt-10 hidden flex-col gap-5 border border-[#f2f0ea]/[0.16] p-6 lg:flex 2xl:top-[186px]">
+            <div className="font-mono text-[11px] tracking-[0.2em] text-[#f2f0ea]/55">YOUR BOOKING</div>
+            <div>
+              <div className="font-mono text-[10px] tracking-[0.18em] text-[#f2f0ea]/40">WHAT</div>
+              <div className="mt-1 text-lg font-black leading-snug">{totalTickets > 0 ? pickedSummary : "Pick what to play"}</div>
             </div>
-          )}
-        </Section>
-
-        {/* 4. Length */}
-        <Section number={4} title="How long?">
-          <div className="grid grid-cols-3 gap-2 sm:max-w-[420px]">
-            {([30, 60, 90] as const).map((minutes) => {
-              const on = duration === minutes;
-              const fits = lengthFits(minutes);
-              return (
-                <button
-                  key={minutes}
-                  type="button"
-                  onClick={() => setDuration(minutes)}
-                  disabled={!fits}
-                  title={fits ? undefined : "Runs past closing time"}
-                  className="border py-3 text-center text-sm font-extrabold transition-colors disabled:cursor-not-allowed disabled:opacity-30"
-                  style={{
-                    borderColor: on ? "#d8ff3c" : "rgba(242,240,234,.16)",
-                    background: on ? "#d8ff3c" : "transparent",
-                    color: on ? "#0b0b0c" : "#f2f0ea",
-                  }}
-                >
-                  {minutes === 30 ? "30 min" : minutes === 60 ? "1 hour" : "1.5 hours"}
-                </button>
-              );
-            })}
-          </div>
-          {!lengthFits(60) && (
-            <p className="mt-2 font-mono text-[11px] text-[#f2f0ea]/45">The café closes soon after this time.</p>
-          )}
-        </Section>
+            <div>
+              <div className="font-mono text-[10px] tracking-[0.18em] text-[#f2f0ea]/40">WHEN</div>
+              <div className="mt-1 text-[15px] font-bold text-[#f2f0ea]/80">{whenSummary}</div>
+            </div>
+            <div className="flex items-baseline justify-between border-t border-[#f2f0ea]/10 pt-4">
+              <span className="font-mono text-[11px] tracking-[0.18em] text-[#f2f0ea]/55">TOTAL</span>
+              <span className="text-[40px] font-black tracking-[-0.03em]">₹{totalAmount.toLocaleString("en-IN")}</span>
+            </div>
+            {continueButton("w-full py-5 text-[15px]")}
+            <p className="m-0 font-mono text-[10.5px] leading-relaxed tracking-[0.06em] text-[#f2f0ea]/40">
+              NEXT: CHECK THE DETAILS AND PAY. YOUR SEAT IS HELD ONCE YOU BOOK.
+            </p>
+          </aside>
+        </div>
       </div>
 
-      {/* Always in view: what is being booked, the price, and the one button. */}
-      <div className="fixed bottom-0 left-0 right-0 z-[100] border-t border-[#f2f0ea]/[0.12] bg-[#0b0b0c]/95 px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 backdrop-blur-[14px] sm:px-8">
-        <div className="mx-auto flex max-w-[880px] items-center justify-between gap-3">
+      {/* On a phone: what is being booked, the price, and the one button. */}
+      <div className="fixed bottom-0 left-0 right-0 z-[100] border-t border-[#f2f0ea]/[0.12] bg-[#0b0b0c]/95 px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 backdrop-blur-[14px] sm:px-8 lg:hidden">
+        <div className="mx-auto flex max-w-[1240px] items-center justify-between gap-3">
           <div className="min-w-0">
-            <div className="truncate text-[12.5px] text-[#f2f0ea]/60">
-              {selectedTime ? `${dayLabel(selectedDate)} · ${selectedTime} · ${durationLabel}` : "Pick a time"}
-            </div>
-            <div className="mt-0.5 truncate text-[15px] font-extrabold">
-              {totalTickets > 0
-                ? `${pickedMachines
-                    .map(
-                      (id) =>
-                        `${CONSOLE_LABELS[id] || id}${gameChoice[id] ? ` ${gameChoice[id]}` : ""}${(quantities[id] || 0) > 1 ? ` ×${quantities[id]}` : ""}`
-                    )
-                    .join(", ")} · ₹${totalAmount.toLocaleString("en-IN")}`
-                : "Pick what to play"}
+            <div className="truncate font-mono text-[11px] tracking-[0.06em] text-[#f2f0ea]/55">{whenSummary}</div>
+            <div className="mt-0.5 truncate text-[16px] font-black">
+              {totalTickets > 0 ? `${pickedSummary} · ₹${totalAmount.toLocaleString("en-IN")}` : "Pick what to play"}
             </div>
           </div>
-
-          <button
-            type="button"
-            onClick={goToCheckout}
-            disabled={!ready}
-            className="shrink-0 whitespace-nowrap px-5 py-3.5 font-display text-[13px] font-black tracking-[0.1em] transition-[filter] enabled:hover:brightness-110 disabled:cursor-not-allowed sm:px-8"
-            style={{
-              background: ready ? "#d8ff3c" : "rgba(242,240,234,.08)",
-              color: ready ? "#0b0b0c" : "rgba(242,240,234,.35)",
-            }}
-          >
-            CONTINUE →
-          </button>
+          {continueButton("shrink-0 px-5 py-4 text-[13px] sm:px-8")}
         </div>
       </div>
     </div>
@@ -747,11 +790,11 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="px-4 pt-6 sm:px-8 sm:pt-8">
-      <div className="mb-3 flex items-baseline gap-2.5">
-        <span className="font-mono text-[11px] font-semibold text-[#d8ff3c]">{number}</span>
-        <h2 className="m-0 text-[15px] font-extrabold sm:text-base">{title}</h2>
-        {hint && <span className="ml-auto font-mono text-[10.5px] text-[#f2f0ea]/40">{hint}</span>}
+    <section className="mt-10 border-t border-[#f2f0ea]/10 pt-6 sm:mt-12 sm:pt-8">
+      <div className="mb-5 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+        <span className="font-mono text-sm font-semibold text-[#d8ff3c]">{String(number).padStart(2, "0")}</span>
+        <h2 className="m-0 text-[clamp(24px,3vw,34px)] font-black uppercase leading-none tracking-[-0.02em]">{title}</h2>
+        {hint && <span className="ml-auto font-mono text-[10.5px] tracking-[0.12em] text-[#f2f0ea]/40">{hint}</span>}
       </div>
       {children}
     </section>

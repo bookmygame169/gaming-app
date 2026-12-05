@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 type RouteContext = { params: Promise<{ cafeId: string }> };
 
 const CAFE_COLUMNS =
-  "id, name, hourly_price, opening_hours, ps5_count, ps4_count, xbox_count, pc_count, " +
+  "id, name, slug, cover_url, phone, offers, hourly_price, opening_hours, ps5_count, ps4_count, xbox_count, pc_count, " +
   "pool_count, snooker_count, arcade_count, vr_count, steering_wheel_count, racing_sim_count";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
