@@ -454,7 +454,7 @@ export default async function CafePage({ params }: CafePageProps) {
 
       {/* Prices */}
       <section id="prices" className="scroll-mt-[150px] border-t border-[#f2f0ea]/10">
-        <div className="mx-auto flex max-w-[1240px] flex-col gap-8 px-4 py-10 sm:px-8 sm:py-24">
+        <div className="mx-auto flex max-w-[1240px] flex-col gap-8 px-4 py-8 sm:px-8 sm:py-24">
           <div className="flex flex-wrap items-baseline justify-between gap-4">
             <h2 className="m-0 text-[19px] sm:text-[clamp(24px,4.5vw,56px)] font-black uppercase tracking-[-0.03em]">Pick your machine</h2>
             <span className="font-mono text-xs tracking-[0.16em] text-[#f2f0ea]/55">PRICE PER HOUR, ONE PLAYER</span>
@@ -463,7 +463,7 @@ export default async function CafePage({ params }: CafePageProps) {
           {rates.length > 0 ? (
             <div className="grid grid-cols-2 gap-px border border-[#f2f0ea]/10 bg-[#f2f0ea]/10 sm:grid-cols-[repeat(auto-fit,minmax(200px,1fr))]">
               {rates.map((rate) => (
-                <div key={rate.label} className="flex min-h-[150px] flex-col gap-3 bg-[#0b0b0c] p-4 sm:min-h-[220px] sm:gap-4 sm:p-6">
+                <div key={rate.label} className="flex min-h-[112px] flex-col gap-2 bg-[#0b0b0c] p-4 sm:min-h-[220px] sm:gap-4 sm:p-6">
                   <div className="font-mono text-[10px] tracking-[0.16em] text-[#f2f0ea]/50 sm:text-[11px]">
                     {rate.count} STATION{rate.count === 1 ? "" : "S"}
                   </div>
@@ -503,7 +503,7 @@ export default async function CafePage({ params }: CafePageProps) {
       {/* About and games */}
       {(cafe.popular_games || cafe.description) && (
         <section id="about" className="scroll-mt-[150px] border-y border-[#f2f0ea]/10 bg-[#111113]">
-          <div className="mx-auto grid max-w-[1240px] items-start gap-10 px-4 py-10 sm:px-8 sm:py-24 lg:grid-cols-2 lg:gap-14">
+          <div className="mx-auto grid max-w-[1240px] items-start gap-10 px-4 py-8 sm:px-8 sm:py-24 lg:grid-cols-2 lg:gap-14">
             <div className="flex flex-col gap-4">
               <h2 className="m-0 text-[19px] sm:text-[clamp(24px,4.5vw,56px)] font-black uppercase tracking-[-0.03em]">What you can play</h2>
               {cafe.popular_games && (
@@ -526,7 +526,7 @@ export default async function CafePage({ params }: CafePageProps) {
       {/* Passes */}
       {plans.length > 0 && (
         <section id="passes" className="scroll-mt-[150px]">
-          <div className="mx-auto flex max-w-[1240px] flex-col gap-8 px-4 py-10 sm:px-8 sm:py-24">
+          <div className="mx-auto flex max-w-[1240px] flex-col gap-8 px-4 py-8 sm:px-8 sm:py-24">
             <h2 className="m-0 text-[19px] sm:text-[clamp(24px,4.5vw,56px)] font-black uppercase tracking-[-0.03em]">Play more, pay less</h2>
             <div className="grid gap-5 sm:grid-cols-[repeat(auto-fit,minmax(300px,1fr))]">
               {plans.map((plan) => {
@@ -558,7 +558,7 @@ export default async function CafePage({ params }: CafePageProps) {
                     </div>
                     <Link
                       href="/membership"
-                      className={`py-4 text-center text-sm font-extrabold tracking-[0.1em] ${best ? "bg-[#0b0b0c] text-[#d8ff3c]" : "border-[1.5px] border-[#d8ff3c] text-[#d8ff3c]"}`}
+                      className={`py-3 text-center text-[13px] font-extrabold tracking-[0.1em] sm:py-4 sm:text-sm ${best ? "bg-[#0b0b0c] text-[#d8ff3c]" : "border-[1.5px] border-[#d8ff3c] text-[#d8ff3c]"}`}
                     >
                       GET THIS PASS
                     </Link>
@@ -572,7 +572,7 @@ export default async function CafePage({ params }: CafePageProps) {
 
       {tournaments.length > 0 && (
         <section className="border-t border-[#f2f0ea]/10">
-          <div className="mx-auto max-w-[1240px] px-4 py-10 sm:px-8 sm:py-20">
+          <div className="mx-auto max-w-[1240px] px-4 py-8 sm:px-8 sm:py-20">
             <h2 className="m-0 text-[19px] sm:text-[clamp(24px,4.5vw,56px)] font-black uppercase tracking-[-0.03em]">Tournaments</h2>
             <div className="mt-6 flex flex-col border-t border-[#f2f0ea]/10">
               {tournaments.map((t) => (
@@ -600,7 +600,7 @@ export default async function CafePage({ params }: CafePageProps) {
 
       {galleryImages.length > 0 && (
         <section className="border-t border-[#f2f0ea]/10">
-          <div className="mx-auto flex max-w-[1240px] flex-col gap-8 px-4 py-10 sm:px-8 sm:py-20">
+          <div className="mx-auto flex max-w-[1240px] flex-col gap-8 px-4 py-8 sm:px-8 sm:py-20">
             <h2 className="m-0 text-[19px] sm:text-[clamp(24px,4.5vw,56px)] font-black uppercase tracking-[-0.03em]">Inside {cafe.name}</h2>
             <CafeGallery images={galleryImages} />
           </div>
@@ -608,7 +608,7 @@ export default async function CafePage({ params }: CafePageProps) {
       )}
 
       <section id="reviews" className="scroll-mt-[150px] border-t border-[#f2f0ea]/10 bg-[#111113]">
-        <div className="mx-auto max-w-[1240px] px-4 py-10 sm:px-8 sm:py-20">
+        <div className="mx-auto max-w-[1240px] px-4 py-8 sm:px-8 sm:py-20">
           <h2 className="m-0 mb-6 text-[19px] sm:text-[clamp(22px,3.5vw,40px)] font-black uppercase tracking-[-0.02em]">Played here?</h2>
           <CafeReviews cafeId={cafe.id} />
         </div>
@@ -637,7 +637,7 @@ export default async function CafePage({ params }: CafePageProps) {
       {/* Visit */}
       <section id="visit" className="scroll-mt-[150px] border-t border-[#f2f0ea]/10">
         <div className="mx-auto grid max-w-[1240px] lg:grid-cols-2">
-          <div className="flex flex-col gap-7 px-4 py-10 sm:px-8 sm:py-24">
+          <div className="flex flex-col gap-7 px-4 py-8 sm:px-8 sm:py-24">
             <h2 className="m-0 text-[19px] sm:text-[clamp(24px,4.5vw,56px)] font-black uppercase tracking-[-0.03em]">Come over</h2>
             <dl className="m-0 grid grid-cols-[96px_1fr] gap-x-5 gap-y-4 text-[15px] sm:text-[17px] sm:grid-cols-[120px_1fr]">
               {cafe.address && (
