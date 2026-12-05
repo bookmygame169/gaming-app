@@ -418,18 +418,18 @@ export default async function CafePage({ params }: CafePageProps) {
             {cafe.address ? ` on ${cafe.address}` : ""}. Walk in, or book your seat online and it&apos;s held for you.
           </p>
 
-          <div className="flex flex-wrap gap-3">
-            <Link href={bookHref} className="bg-[#d8ff3c] px-5 sm:px-8 py-2.5 sm:py-5 text-[13px] sm:text-base font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110">
+          <div className="flex flex-wrap gap-2 sm:gap-3">
+            <Link href={bookHref} className="bg-[#d8ff3c] px-4 sm:px-8 py-2.5 sm:py-5 text-[13px] sm:text-base font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110">
               BOOK A SEAT →
             </Link>
             {whatsapp && (
-              <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2.5 border-[1.5px] border-[#25d366] px-4 sm:px-6 py-2.5 sm:py-5 font-mono text-[13px] font-semibold tracking-[0.12em] sm:tracking-[0.16em] text-[#25d366] transition-colors hover:bg-[#25d366]/10">
+              <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 border-[1.5px] border-[#25d366] px-3 sm:px-6 py-2.5 sm:py-5 font-mono text-[12px] sm:text-[13px] font-semibold tracking-[0.12em] sm:tracking-[0.16em] text-[#25d366] transition-colors hover:bg-[#25d366]/10">
                 <ChatIcon />
                 WHATSAPP
               </a>
             )}
             {phone && (
-              <a href={`tel:${phone}`} className="border-[1.5px] border-[#f2f0ea]/25 px-4 sm:px-6 py-2.5 sm:py-5 font-mono text-[13px] font-semibold tracking-[0.12em] sm:tracking-[0.16em] text-[#f2f0ea] transition-colors hover:border-[#f2f0ea]">
+              <a href={`tel:${phone}`} className="border-[1.5px] border-[#f2f0ea]/25 px-3 sm:px-6 py-2.5 sm:py-5 font-mono text-[12px] sm:text-[13px] font-semibold tracking-[0.12em] sm:tracking-[0.16em] text-[#f2f0ea] transition-colors hover:border-[#f2f0ea]">
                 CALL
               </a>
             )}
@@ -730,11 +730,11 @@ export default async function CafePage({ params }: CafePageProps) {
         ) : (
           <span className="flex-1" />
         )}
-        <Link href={bookHref} className="bg-[#d8ff3c] px-4 sm:px-6 py-3.5 text-center text-[13px] sm:text-[14px] font-black tracking-[0.12em] text-[#0b0b0c]">
+        <Link href={bookHref} className="bg-[#d8ff3c] px-4 sm:px-6 py-2.5 sm:py-3.5 text-center text-[13px] sm:text-[14px] font-black tracking-[0.12em] text-[#0b0b0c]">
           BOOK A SEAT →
         </Link>
       </div>
-      <div className="h-[72px] md:hidden" />
+      <div className="h-[60px] md:hidden" />
     </main>
   );
 }

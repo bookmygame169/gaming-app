@@ -24,12 +24,12 @@ type Props = {
 export default function CafeSiteHeader({ name, coverUrl, phone, whatsapp, homeHref, sections = [], action }: Props) {
   return (
     <header className="sticky top-[52px] z-30 sm:top-[76px] border-b border-[#f2f0ea]/10 bg-[#0b0b0c]/[0.92] backdrop-blur-[14px] 2xl:top-[92px]">
-      <div className="mx-auto flex max-w-[1240px] items-center gap-4 px-4 py-3 sm:px-8">
+      <div className="mx-auto flex max-w-[1240px] items-center gap-3 px-4 py-2 sm:gap-4 sm:px-8 sm:py-3">
         <Link href={homeHref} className="flex min-w-0 items-center gap-3">
           {coverUrl ? (
-            <img src={coverUrl} alt="" className="h-10 w-10 shrink-0 object-cover sm:h-11 sm:w-11" />
+            <img src={coverUrl} alt="" className="h-8 w-8 shrink-0 object-cover sm:h-11 sm:w-11" />
           ) : (
-            <span className="h-10 w-10 shrink-0 bg-[#d8ff3c]" />
+            <span className="h-8 w-8 shrink-0 bg-[#d8ff3c] sm:h-10 sm:w-10" />
           )}
           <span className="truncate text-[14px] font-black uppercase tracking-[-0.01em] text-[#f2f0ea] sm:text-lg">{name}</span>
         </Link>
@@ -51,7 +51,7 @@ export default function CafeSiteHeader({ name, coverUrl, phone, whatsapp, homeHr
           <a
             href={`tel:${phone}`}
             aria-label={`Call ${name}`}
-            className="flex h-11 w-11 shrink-0 items-center justify-center border border-[#f2f0ea]/20 text-[#f2f0ea] sm:hidden"
+            className="flex h-9 w-9 shrink-0 items-center justify-center border border-[#f2f0ea]/20 text-[#f2f0ea] sm:hidden"
           >
             <PhoneIcon />
           </a>
@@ -62,7 +62,7 @@ export default function CafeSiteHeader({ name, coverUrl, phone, whatsapp, homeHr
             target="_blank"
             rel="noopener noreferrer"
             aria-label={`WhatsApp ${name}`}
-            className="flex h-11 w-11 shrink-0 items-center justify-center border border-[#25d366]/50 text-[#25d366] sm:hidden"
+            className="flex h-9 w-9 shrink-0 items-center justify-center border border-[#25d366]/50 text-[#25d366] sm:hidden"
           >
             <ChatIcon />
           </a>

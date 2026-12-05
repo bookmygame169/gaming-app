@@ -331,7 +331,7 @@ export default function HomeClient({
                     key={entry.key}
                     type="button"
                     onClick={() => setRig(entry.key as RigKey | "all")}
-                    className={`h-11 shrink-0 border-[1.5px] px-5 text-[13px] font-black tracking-[0.1em] transition-colors ${
+                    className={`h-9 shrink-0 border-[1.5px] px-4 text-[12px] font-black sm:h-11 sm:px-5 sm:text-[13px] tracking-[0.1em] transition-colors ${
                       on
                         ? "border-[#d8ff3c] bg-[#d8ff3c] text-[#0b0b0c]"
                         : "border-[#f2f0ea]/20 text-[#f2f0ea]/75 hover:border-[#f2f0ea]"
