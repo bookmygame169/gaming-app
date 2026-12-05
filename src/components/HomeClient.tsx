@@ -446,7 +446,7 @@ function VenueCard({ cafe, open }: { cafe: Cafe; open: boolean | null }) {
       className="group flex flex-col border border-[#f2f0ea]/[0.16] transition-colors hover:border-[#d8ff3c]"
     >
       <div className="relative aspect-[16/10] overflow-hidden border-b border-[#f2f0ea]/10 bg-[#151517]">
-        <CafeHeroImage sources={cafe.cover_url ? [cafe.cover_url] : []} name={cafe.name} containLast />
+        <CafeHeroImage sources={cafe.cover_url ? [cafe.cover_url] : []} name={cafe.name} />
         <span
           className="absolute left-3 top-3 px-2.5 py-[5px] font-mono text-[10.5px] font-semibold tracking-[0.14em]"
           style={
