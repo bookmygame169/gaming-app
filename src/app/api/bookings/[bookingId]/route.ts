@@ -46,7 +46,7 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
     booking.cafe_id
       ? supabase
           .from("cafes")
-          .select("id, name, google_maps_url, instagram_url, address, upi_id, upi_display_name")
+          .select("id, name, slug, cover_url, phone, google_maps_url, instagram_url, address, upi_id, upi_display_name")
           .eq("id", booking.cafe_id)
           .maybeSingle()
       : Promise.resolve({ data: null, error: null }),

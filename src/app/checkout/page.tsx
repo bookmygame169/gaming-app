@@ -391,7 +391,8 @@ export default function CheckoutPage() {
       setSuccessBookingId(bookingId);
       setBookingSuccess(true);
       setPlacing(false);
-      setDraft(null);
+      // The draft stays in memory (it is gone from storage) so the
+      // confirmation keeps the café's own header.
 
     } catch (err) {
       console.error("Place order error", err);
@@ -415,46 +416,62 @@ export default function CheckoutPage() {
     : dueAfterCoupon;
 
   if (bookingSuccess) {
+    const doneCafeHref = draft ? `/cafes/${draft.cafeSlug || draft.cafeId}` : "/";
+    const donePhone = indianPhone(draft?.cafePhone ?? null);
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#0b0b0c] px-4 py-10 font-display text-[#f2f0ea]">
-        <div className="w-full max-w-[460px] border border-[#f2f0ea]/[0.14] p-6 sm:p-8">
-          <div className="font-mono text-[11px] tracking-[0.2em] text-[#d8ff3c]">BOOKING CONFIRMED</div>
-          <h1 className="mt-3 text-[28px] font-black leading-none tracking-[-0.03em]">You&apos;re booked.</h1>
-
-          <div className="mt-5 border-y border-[#f2f0ea]/10 py-4">
-            <div className="font-mono text-[10px] tracking-[0.18em] text-[#f2f0ea]/40">BOOKING REF</div>
-            <div className="mt-1 font-mono text-xl font-semibold tracking-[0.1em]">
-              {successBookingId?.slice(0, 8).toUpperCase()}
-            </div>
+      <div className="min-h-screen bg-[#0b0b0c] pb-16 font-display text-[#f2f0ea]">
+        {draft && (
+          <CafeSiteHeader
+            name={draft.cafeName}
+            coverUrl={draft.cafeLogo}
+            phone={donePhone}
+            whatsapp={whatsappLink(donePhone, draft.cafeName)}
+            homeHref={doneCafeHref}
+            action={{ href: doneCafeHref, label: "← CAFÉ PAGE", tone: "outline" }}
+          />
+        )}
+        <div className="mx-auto max-w-[1240px] px-4 sm:px-8">
+          <div className="flex flex-col gap-3 pt-8 sm:pt-12">
+            <div className="font-mono text-[11px] tracking-[0.2em] text-[#d8ff3c] sm:text-xs">BOOKING CONFIRMED</div>
+            <h1 className="m-0 text-[clamp(40px,6vw,80px)] font-black uppercase leading-[0.9] tracking-[-0.045em]">
+              You&apos;re booked
+            </h1>
           </div>
 
-          <p className="mt-4 text-sm leading-relaxed text-[#f2f0ea]/60">
-            {/* This used to claim the payment had been received on every
-                booking, including pay-at-venue ones where nothing had been
-                taken. It now says what actually happened. */}
-            {settled.walletUsed > 0 && settled.payableAtVenue === 0
-              ? `Paid in full from your wallet — ₹${settled.walletUsed}. Nothing to pay at the café.`
-              : settled.walletUsed > 0
-                ? `₹${settled.walletUsed} came out of your wallet. Pay the remaining ₹${settled.payableAtVenue} at the café.`
-                : `Your seat is reserved. Pay ₹${settled.payableAtVenue} at the café.`}{" "}
-            A confirmation email is on its way.
-          </p>
+          <div className="mt-8 max-w-[560px] border border-[#f2f0ea]/[0.16] p-5 sm:mt-10 sm:p-6">
+            <div className="font-mono text-[11px] tracking-[0.2em] text-[#f2f0ea]/55">BOOKING REF</div>
+            <div className="mt-1 font-mono text-[34px] font-semibold leading-none tracking-[0.1em] text-[#d8ff3c] sm:text-[40px]">
+              {successBookingId?.slice(0, 8).toUpperCase()}
+            </div>
 
-          <div className="mt-6 flex flex-col gap-2">
-            <button
-              type="button"
-              onClick={() => router.push(`/bookings/${successBookingId}`)}
-              className="bg-[#d8ff3c] py-3.5 font-display text-[13px] font-black tracking-[0.12em] text-[#0b0b0c] transition-[filter] hover:brightness-110"
-            >
-              VIEW MY BOOKING →
-            </button>
-            <button
-              type="button"
-              onClick={() => router.push("/")}
-              className="border border-[#f2f0ea]/20 py-3 font-mono text-[11px] tracking-[0.16em] text-[#f2f0ea]/60 transition-colors hover:border-[#f2f0ea] hover:text-[#f2f0ea]"
-            >
-              {isOwner ? "CREATE NEW BOOKING" : "BACK TO HOME"}
-            </button>
+            <p className="mb-0 mt-5 border-t border-[#f2f0ea]/10 pt-4 text-[14px] leading-relaxed text-[#f2f0ea]/65">
+              {/* This used to claim the payment had been received on every
+                  booking, including pay-at-venue ones where nothing had been
+                  taken. It now says what actually happened. */}
+              {settled.walletUsed > 0 && settled.payableAtVenue === 0
+                ? `Paid in full from your wallet — ₹${settled.walletUsed}. Nothing to pay at the café.`
+                : settled.walletUsed > 0
+                  ? `₹${settled.walletUsed} came out of your wallet. Pay the remaining ₹${settled.payableAtVenue} at the café.`
+                  : `Your seat is reserved. Pay ₹${settled.payableAtVenue} at the café.`}{" "}
+              Show the ref at the counter. A confirmation email is on its way.
+            </p>
+
+            <div className="mt-6 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => router.push(`/bookings/${successBookingId}`)}
+                className="bg-[#d8ff3c] py-4 font-display text-[13px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110"
+              >
+                VIEW MY BOOKING →
+              </button>
+              <button
+                type="button"
+                onClick={() => router.push(isOwner ? "/" : doneCafeHref)}
+                className="border-[1.5px] border-[#f2f0ea]/25 py-4 font-display text-[13px] font-black tracking-[0.1em] text-[#f2f0ea] transition-colors hover:border-[#f2f0ea]"
+              >
+                {isOwner ? "CREATE NEW BOOKING" : "BACK TO CAFÉ"}
+              </button>
+            </div>
           </div>
         </div>
       </div>

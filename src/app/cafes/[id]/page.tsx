@@ -607,7 +607,7 @@ export default async function CafePage({ params }: CafePageProps) {
         </section>
       )}
 
-      <section className="border-t border-[#f2f0ea]/10 bg-[#111113]">
+      <section id="reviews" className="scroll-mt-[150px] border-t border-[#f2f0ea]/10 bg-[#111113]">
         <div className="mx-auto max-w-[1240px] px-4 py-16 sm:px-8 sm:py-20">
           <h2 className="m-0 mb-6 text-[clamp(28px,3.5vw,40px)] font-black uppercase tracking-[-0.02em]">Played here?</h2>
           <CafeReviews cafeId={cafe.id} />
