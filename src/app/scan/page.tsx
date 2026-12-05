@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { AlertCircle, Camera, Loader2, X } from 'lucide-react';
 import jsQR from 'jsqr';
 
 /**
@@ -154,8 +153,16 @@ export default function ScanPage() {
         };
     }, [router, stop, tokenFrom]);
 
+    // The four corner marks of the frame, drawn as two lime bars each.
+    const corners = [
+        'left-0 top-0 border-l-[3px] border-t-[3px]',
+        'right-0 top-0 border-r-[3px] border-t-[3px]',
+        'bottom-0 left-0 border-b-[3px] border-l-[3px]',
+        'bottom-0 right-0 border-b-[3px] border-r-[3px]',
+    ];
+
     return (
-        <main className="fixed inset-0 z-50 bg-black">
+        <main className="fixed inset-0 z-50 bg-[#0b0b0c] font-display text-[#f2f0ea]">
             <video
                 ref={videoRef}
                 className="h-full w-full object-cover"
@@ -168,30 +175,41 @@ export default function ScanPage() {
             {/* The frame is only a guide — decoding uses the whole picture, so a
                 code slightly outside it still reads. */}
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                <div className="h-64 w-64 rounded-3xl border-2 border-white/70 shadow-[0_0_0_100vmax_rgba(0,0,0,0.55)]" />
+                <div className="relative h-64 w-64 shadow-[0_0_0_100vmax_rgba(11,11,12,0.62)]">
+                    {corners.map((place) => (
+                        <span
+                            key={place}
+                            className={`absolute h-10 w-10 ${place}`}
+                            style={{ borderColor: status === 'error' ? '#ff5c2b' : '#d8ff3c' }}
+                        />
+                    ))}
+                    {status === 'scanning' && (
+                        <span className="absolute inset-x-3 top-1/2 h-[2px] bg-[#d8ff3c]/70" />
+                    )}
+                </div>
             </div>
 
-            <button
-                type="button"
-                onClick={() => {
-                    stop();
-                    router.back();
-                }}
-                aria-label="Close"
-                className="absolute right-4 top-[max(1rem,env(safe-area-inset-top))] flex h-11 w-11 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur"
-            >
-                <X size={20} />
-            </button>
+            <div className="absolute inset-x-0 top-0 flex items-center justify-between gap-4 px-4 pt-[max(1rem,env(safe-area-inset-top))]">
+                <div className="font-mono text-[11px] tracking-[0.2em] text-[#d8ff3c]">SCAN TO PLAY</div>
+                <button
+                    type="button"
+                    onClick={() => {
+                        stop();
+                        router.back();
+                    }}
+                    aria-label="Close"
+                    className="flex h-11 w-11 items-center justify-center border-[1.5px] border-[#f2f0ea]/25 bg-[#0b0b0c]/70 font-mono text-sm text-[#f2f0ea] backdrop-blur transition-colors hover:border-[#f2f0ea]"
+                >
+                    ✕
+                </button>
+            </div>
 
-            <div className="absolute inset-x-0 bottom-[max(2rem,env(safe-area-inset-bottom))] px-6 text-center">
+            <div className="absolute inset-x-0 bottom-[max(2rem,env(safe-area-inset-bottom))] px-5 text-center">
                 {status === 'starting' && (
-                    <div className="space-y-2">
-                        <p className="flex items-center justify-center gap-2 text-sm text-white/80">
-                            <Loader2 className="h-4 w-4 animate-spin" />
-                            Opening the camera…
-                        </p>
+                    <div className="space-y-3">
+                        <p className="m-0 font-mono text-xs tracking-[0.2em] text-[#f2f0ea]/70">OPENING THE CAMERA…</p>
                         {slow && (
-                            <p className="mx-auto max-w-xs text-xs text-white/60">
+                            <p className="mx-auto m-0 max-w-xs text-[13px] leading-relaxed text-[#f2f0ea]/60">
                                 Waiting for camera permission. If you did not see a prompt,
                                 allow the camera in your browser settings — or ask at the counter.
                             </p>
@@ -200,23 +218,26 @@ export default function ScanPage() {
                 )}
 
                 {status === 'scanning' && (
-                    <p className="flex items-center justify-center gap-2 text-sm font-semibold text-white">
-                        <Camera size={16} />
-                        Point at the code on the PC screen
-                    </p>
+                    <div>
+                        <p className="m-0 text-[22px] font-black uppercase leading-tight tracking-[-0.02em]">
+                            Point at the code
+                        </p>
+                        <p className="m-0 mt-1.5 font-mono text-[11px] tracking-[0.18em] text-[#f2f0ea]/55">
+                            ON THE PC SCREEN
+                        </p>
+                    </div>
                 )}
 
                 {status === 'found' && (
-                    <p className="flex items-center justify-center gap-2 text-sm font-semibold text-emerald-300">
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                        Got it — opening…
+                    <p className="m-0 inline-block bg-[#d8ff3c] px-6 py-3 text-[14px] font-black tracking-[0.1em] text-[#0b0b0c]">
+                        GOT IT — OPENING…
                     </p>
                 )}
 
                 {status === 'error' && error && (
-                    <div className="mx-auto flex max-w-sm items-start gap-2 rounded-xl bg-amber-500/15 p-3 text-left text-sm text-amber-200 backdrop-blur">
-                        <AlertCircle size={16} className="mt-0.5 shrink-0" />
-                        <span>{error}</span>
+                    <div className="mx-auto max-w-sm border border-[#ff5c2b]/50 bg-[#0b0b0c]/85 p-4 text-left backdrop-blur">
+                        <div className="font-mono text-[11px] tracking-[0.2em] text-[#ff5c2b]">CAMERA PROBLEM</div>
+                        <p className="m-0 mt-2 text-[14px] leading-relaxed text-[#f2f0ea]/80">{error}</p>
                     </div>
                 )}
             </div>
