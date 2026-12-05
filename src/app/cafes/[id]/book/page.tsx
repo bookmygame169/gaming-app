@@ -396,6 +396,11 @@ export default function BookCafePage() {
     const draft = {
       cafeId: cafe.id,
       cafeName: cafe.name,
+      // For the café's own header and offer on the checkout page.
+      cafeSlug: cafe.slug ?? null,
+      cafeLogo: cafe.cover_url ?? null,
+      cafePhone: cafe.phone ?? null,
+      cafeOffer: cafe.offers ?? null,
       bookingDate: selectedDate,
       timeSlot: selectedTime,
       durationMinutes: duration,

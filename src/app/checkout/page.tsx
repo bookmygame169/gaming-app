@@ -11,6 +11,8 @@ import { getEndTime } from "@/lib/timeUtils";
 import { QRCodeSVG } from "qrcode.react";
 import { buildUpiAppOptions, buildUpiPaymentUrl, type UpiPayee } from "@/lib/upi";
 import { UpiAppGrid } from "@/components/UpiPayPanel";
+import CafeSiteHeader from "@/components/CafeSiteHeader";
+import { indianPhone, whatsappLink } from "@/lib/cafeWebsite";
 
 type CheckoutTicket = {
   ticketId: string;
@@ -26,6 +28,11 @@ type CheckoutTicket = {
 type CheckoutDraft = {
   cafeId: string;
   cafeName: string;
+  /** For the café's own header; missing on a booking started before they were saved. */
+  cafeSlug?: string | null;
+  cafeLogo?: string | null;
+  cafePhone?: string | null;
+  cafeOffer?: string | null;
   bookingDate: string;
   timeSlot: string;
   tickets: CheckoutTicket[];
@@ -490,162 +497,233 @@ export default function CheckoutPage() {
 
   const fromWallet = walletApplies ? Math.min(walletBalance, dueAfterCoupon) : 0;
 
+  // The café's own header, as on its page and its booking page. A booking
+  // started before these fields were saved has only the id and name.
+  const cafeHref = `/cafes/${draft.cafeSlug || draft.cafeId}`;
+  const phone = indianPhone(draft.cafePhone ?? null);
+  const whatsapp = whatsappLink(phone, draft.cafeName);
+
+  const payLabel =
+    payableNow === 0 ? "Nothing to pay" : payMethod === "upi" ? "To pay by UPI" : "To pay at the café";
+
+  const placeButton = (extra: string) => (
+    <button
+      type="button"
+      disabled={placing}
+      onClick={handlePlaceOrder}
+      className={`whitespace-nowrap bg-[#d8ff3c] font-display font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] enabled:hover:brightness-110 disabled:cursor-wait disabled:opacity-60 ${extra}`}
+    >
+      {!user
+        ? "LOG IN TO BOOK →"
+        : placing
+          ? "PLACING…"
+          : payableNow === 0
+            ? "CONFIRM BOOKING →"
+            : payMethod === "upi"
+              ? `BOOK & PAY ₹${payableNow.toLocaleString("en-IN")} →`
+              : "BOOK NOW →"}
+    </button>
+  );
+
+  // How paying works, in one place.
+  const payNote =
+    payMethod === "upi" && payableNow > 0
+      ? "Tap Book & pay, then choose your UPI app (GPay, PhonePe, Paytm…). Your booking shows Waiting for café until they see the payment, then it turns Confirmed."
+      : payableNow > 0
+        ? "Your seat is held now. Pay at the café when you arrive."
+        : "Your seat is booked as soon as you confirm.";
+
+  const billRows = (
+    <>
+      <Row label="Subtotal" value={`₹${draft.totalAmount.toLocaleString("en-IN")}`} />
+      {appliedCoupon && (
+        <Row label={`Coupon ${appliedCoupon.code}`} value={`−₹${appliedCoupon.discountAmount}`} accent />
+      )}
+      {fromWallet > 0 && <Row label="From wallet" value={`−₹${fromWallet}`} accent />}
+    </>
+  );
+
   return (
-    <div className="min-h-screen bg-[#0b0b0c] pb-[130px] font-display text-[#f2f0ea]">
-      <div className="mx-auto max-w-[620px] px-4 sm:px-8">
-        <div className="flex items-center gap-3 pt-5 font-mono text-[11px] tracking-[0.16em] text-[#f2f0ea]/40 sm:pt-8">
-          <button type="button" onClick={editBooking} className="transition-colors hover:text-[#d8ff3c]">
-            ← CHANGE
-          </button>
-          <span>/</span>
-          <span className="truncate text-[#f2f0ea]/70">{draft.cafeName?.toUpperCase()}</span>
+    <div className="min-h-screen bg-[#0b0b0c] pb-[150px] font-display text-[#f2f0ea] lg:pb-16">
+      <CafeSiteHeader
+        name={draft.cafeName}
+        coverUrl={draft.cafeLogo}
+        phone={phone}
+        whatsapp={whatsapp}
+        homeHref={cafeHref}
+        action={{ href: cafeHref, label: "← CAFÉ PAGE", tone: "outline" }}
+      />
+
+      {draft.cafeOffer && (
+        <div className="bg-[#ff5c2b] text-[#0b0b0c]">
+          <div className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-3.5 px-4 py-3 text-[14px] font-bold leading-snug sm:px-8 sm:text-[15px]">
+            <span className="border-[1.5px] border-[#0b0b0c] px-2 py-0.5 font-mono text-[11px] tracking-[0.18em]">OFFER</span>
+            <span>{draft.cafeOffer}</span>
+          </div>
+        </div>
+      )}
+
+      <div className="mx-auto max-w-[1240px] px-4 sm:px-8">
+        <div className="flex flex-col gap-3 pb-2 pt-8 sm:pt-12">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px] tracking-[0.2em] sm:text-xs">
+            <span className="text-[#d8ff3c]">STEP 2 OF 2 · CHECK AND PAY</span>
+            <button type="button" onClick={editBooking} className="text-[#f2f0ea]/45 transition-colors hover:text-[#d8ff3c]">
+              ← CHANGE BOOKING
+            </button>
+          </div>
+          <h1 className="m-0 text-[clamp(40px,6vw,80px)] font-black uppercase leading-[0.9] tracking-[-0.045em]">Check &amp; pay</h1>
         </div>
 
-        <h1 className="m-0 pt-4 text-[26px] font-black leading-none tracking-[-0.03em] sm:text-[36px]">
-          Check and pay
-        </h1>
+        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-12 lg:grid-cols-[minmax(0,1fr)_360px]">
+          <div>
+            {/* 1. When */}
+            <Section number={1} title="When">
+              <div className="grid grid-cols-3 border-l border-t border-[#f2f0ea]/10">
+                <Fact label="DAY" value={dateLabel} />
+                <Fact label="TIME" value={`${draft.timeSlot} – ${endTime}`} />
+                <Fact label="LENGTH" value={durationText} />
+              </div>
+            </Section>
 
-        {/* When and where */}
-        <section className="mt-6 border border-[#f2f0ea]/[0.14]">
-          <div className="grid grid-cols-3 divide-x divide-[#f2f0ea]/10">
-            <Fact label="DAY" value={dateLabel} />
-            <Fact label="TIME" value={`${draft.timeSlot} – ${endTime}`} />
-            <Fact label="LENGTH" value={durationText} />
-          </div>
-        </section>
+            {/* 2. What */}
+            <Section number={2} title="What you're playing">
+              <div className="border-l border-t border-[#f2f0ea]/10">
+                {draft.tickets.map((t) => {
+                  // The booking screen prices the line as a whole (two PS5s can
+                  // cost less than twice one), so it is not multiplied again.
+                  const lineTotal = t.price;
+                  return (
+                    <div
+                      key={t.ticketId}
+                      className="flex items-center justify-between gap-3 border-b border-r border-[#f2f0ea]/10 px-4 py-4 sm:px-5"
+                    >
+                      <div className="min-w-0">
+                        <div className="truncate text-lg font-black uppercase tracking-[-0.01em] sm:text-xl">
+                          {CONSOLE_LABELS[t.console] || t.console}
+                          {t.game ? <span className="text-[#ff5c2b]"> · {t.game}</span> : null}
+                        </div>
+                        <div className="mt-1 font-mono text-[11px] tracking-[0.1em] text-[#f2f0ea]/45">
+                          {t.quantity} {t.quantity === 1 ? "PLAYER" : "PLAYERS"}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <span className="text-xl font-black tracking-[-0.02em]">₹{lineTotal.toLocaleString("en-IN")}</span>
+                        <button
+                          type="button"
+                          onClick={() => removeTicket(t.ticketId)}
+                          className="h-11 w-11 border border-[#f2f0ea]/15 font-mono text-sm text-[#f2f0ea]/40 transition-colors hover:border-[#ff5c2b] hover:text-[#ff5c2b]"
+                          aria-label={`Remove ${CONSOLE_LABELS[t.console] || t.console}`}
+                          title="Remove"
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </Section>
 
-        {/* What */}
-        <section className="mt-3 border border-[#f2f0ea]/[0.14]">
-          {draft.tickets.map((t) => {
-            // The booking screen prices the line as a whole (two PS5s can
-            // cost less than twice one), so it is not multiplied again.
-            const lineTotal = t.price;
-            return (
-              <div
-                key={t.ticketId}
-                className="flex items-center justify-between gap-3 border-b border-[#f2f0ea]/[0.08] px-4 py-3.5 last:border-b-0"
-              >
-                <div className="min-w-0">
-                  <div className="truncate text-[15px] font-extrabold">
-                    {CONSOLE_LABELS[t.console] || t.console}
-                    {t.game ? <span className="text-[#ff5c2b]"> · {t.game}</span> : null}
-                  </div>
-                  <div className="mt-0.5 font-mono text-[11px] text-[#f2f0ea]/45">
-                    {t.quantity} {t.quantity === 1 ? "player" : "players"}
-                  </div>
-                </div>
-                <div className="flex items-center gap-3">
-                  <span className="text-base font-extrabold">₹{lineTotal.toLocaleString("en-IN")}</span>
+            {/* 3. Money off */}
+            <Section number={3} title="Save money" hint="OPTIONAL">
+              {!appliedCoupon ? (
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    placeholder="Coupon code"
+                    value={couponCode}
+                    onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+                    className="min-w-0 flex-1 border bg-transparent px-4 py-3.5 font-mono text-[14px] tracking-[0.06em] text-[#f2f0ea] outline-none placeholder:text-[#f2f0ea]/30 focus:border-[#d8ff3c]"
+                    style={{ borderColor: couponError ? "#ff5c2b" : "rgba(242,240,234,.16)" }}
+                  />
                   <button
                     type="button"
-                    onClick={() => removeTicket(t.ticketId)}
-                    className="h-8 w-8 border border-[#f2f0ea]/15 font-mono text-sm text-[#f2f0ea]/40 transition-colors hover:border-[#ff5c2b] hover:text-[#ff5c2b]"
-                    aria-label={`Remove ${CONSOLE_LABELS[t.console] || t.console}`}
-                    title="Remove"
+                    onClick={handleApplyCoupon}
+                    disabled={applyingCoupon || !couponCode}
+                    className="border-[1.5px] border-[#f2f0ea]/25 px-5 font-display text-[13px] font-black tracking-[0.12em] text-[#f2f0ea] transition-colors enabled:hover:border-[#d8ff3c] enabled:hover:text-[#d8ff3c] disabled:opacity-40"
                   >
-                    ✕
+                    {applyingCoupon ? "…" : "APPLY"}
                   </button>
                 </div>
-              </div>
-            );
-          })}
-        </section>
-
-        {/* Coupon */}
-        <section className="mt-3">
-          {!appliedCoupon ? (
-            <div className="flex gap-2">
-              <input
-                type="text"
-                placeholder="Coupon code (optional)"
-                value={couponCode}
-                onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
-                className="min-w-0 flex-1 border bg-transparent px-3.5 py-3 font-mono text-[13px] tracking-[0.06em] text-[#f2f0ea] outline-none placeholder:text-[#f2f0ea]/30 focus:border-[#d8ff3c]"
-                style={{ borderColor: couponError ? "#ff5c2b" : "rgba(242,240,234,.14)" }}
-              />
-              <button
-                type="button"
-                onClick={handleApplyCoupon}
-                disabled={applyingCoupon || !couponCode}
-                className="border border-[#f2f0ea]/20 px-4 font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/70 transition-colors enabled:hover:border-[#d8ff3c] enabled:hover:text-[#d8ff3c] disabled:opacity-40"
-              >
-                {applyingCoupon ? "…" : "APPLY"}
-              </button>
-            </div>
-          ) : (
-            <div className="flex items-center justify-between gap-3 border border-[#d8ff3c]/40 bg-[#d8ff3c]/[0.06] px-4 py-3">
-              <div>
-                <div className="font-mono text-[12px] font-semibold tracking-[0.1em] text-[#d8ff3c]">
-                  {appliedCoupon.code} APPLIED
+              ) : (
+                <div className="flex items-center justify-between gap-3 border border-[#d8ff3c]/40 bg-[#d8ff3c]/[0.06] px-4 py-3.5">
+                  <div>
+                    <div className="font-mono text-[12px] font-semibold tracking-[0.1em] text-[#d8ff3c]">
+                      {appliedCoupon.code} APPLIED
+                    </div>
+                    <div className="mt-0.5 text-[13px] text-[#f2f0ea]/60">
+                      You save ₹{appliedCoupon.discountAmount}
+                      {appliedCoupon.bonusMinutes > 0 && ` + ${appliedCoupon.bonusMinutes} min free`}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleRemoveCoupon}
+                    className="px-2 py-2 font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/45 hover:text-[#ff5c2b]"
+                  >
+                    REMOVE
+                  </button>
                 </div>
-                <div className="mt-0.5 text-[12px] text-[#f2f0ea]/60">
-                  You save ₹{appliedCoupon.discountAmount}
-                  {appliedCoupon.bonusMinutes > 0 && ` + ${appliedCoupon.bonusMinutes} min free`}
+              )}
+              {couponError && <p className="mt-2 font-mono text-[11px] text-[#ff5c2b]">{couponError}</p>}
+
+              {/* Money already paid to this café. Offered by default, because a
+                  balance sitting unused is the customer paying twice. */}
+              {walletOffered && (
+                <label className="mt-3 flex cursor-pointer items-center gap-3 border border-[#f2f0ea]/[0.16] px-4 py-3.5">
+                  <input
+                    type="checkbox"
+                    checked={useWallet}
+                    onChange={(e) => setUseWallet(e.target.checked)}
+                    className="h-5 w-5 accent-[#d8ff3c]"
+                  />
+                  <span className="flex-1">
+                    <span className="block text-[15px] font-extrabold">
+                      {walletCoversAll ? "Pay from my wallet" : "Use my wallet"}
+                    </span>
+                    <span className="block font-mono text-[11px] text-[#f2f0ea]/45">
+                      ₹{walletBalance.toLocaleString("en-IN")} at {draft.cafeName}
+                      {walletCoversAll ? " · booked instantly, no UPI needed" : ""}
+                    </span>
+                  </span>
+                </label>
+              )}
+            </Section>
+
+            {/* 4. The bill, on a phone. On a wide screen it sits in the card beside. */}
+            <Section number={4} title="Your bill" className="lg:hidden">
+              <div className="border border-[#f2f0ea]/[0.16] px-4 py-3.5 text-sm">
+                {billRows}
+                <div className="mt-2.5 flex items-baseline justify-between border-t border-[#f2f0ea]/10 pt-3">
+                  <span className="font-extrabold">{payLabel}</span>
+                  <span className="text-[26px] font-black tracking-[-0.02em]">₹{payableNow.toLocaleString("en-IN")}</span>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={handleRemoveCoupon}
-                className="font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/45 hover:text-[#ff5c2b]"
-              >
-                REMOVE
-              </button>
+              <p className="mt-4 text-[13px] leading-relaxed text-[#f2f0ea]/55">{payNote}</p>
+            </Section>
+
+            {error && (
+              <div className="mt-6 border border-[#ff5c2b]/40 bg-[#ff5c2b]/10 px-4 py-3 text-[13px] text-[#ffb59c] lg:hidden">
+                {error}
+              </div>
+            )}
+          </div>
+
+          {/* On a wide screen the bill and the button stay beside the details. */}
+          <aside className="sticky top-[170px] mt-10 hidden flex-col gap-5 border border-[#f2f0ea]/[0.16] p-6 lg:flex 2xl:top-[186px]">
+            <div className="font-mono text-[11px] tracking-[0.2em] text-[#f2f0ea]/55">YOUR BILL</div>
+            <div className="text-sm">{billRows}</div>
+            <div className="flex items-baseline justify-between gap-3 border-t border-[#f2f0ea]/10 pt-4">
+              <span className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#f2f0ea]/55">{payLabel}</span>
+              <span className="text-[40px] font-black tracking-[-0.03em]">₹{payableNow.toLocaleString("en-IN")}</span>
             </div>
-          )}
-          {couponError && <p className="mt-2 font-mono text-[11px] text-[#ff5c2b]">{couponError}</p>}
-        </section>
-
-        {/* Money already paid to this café. Offered by default, because a
-            balance sitting unused is the customer paying twice. */}
-        {walletOffered && (
-          <label className="mt-3 flex cursor-pointer items-center gap-3 border border-[#f2f0ea]/[0.14] px-4 py-3">
-            <input
-              type="checkbox"
-              checked={useWallet}
-              onChange={(e) => setUseWallet(e.target.checked)}
-              className="h-[18px] w-[18px] accent-[#d8ff3c]"
-            />
-            <span className="flex-1">
-              <span className="block text-sm font-extrabold">
-                {walletCoversAll ? "Pay from my wallet" : "Use my wallet"}
-              </span>
-              <span className="block font-mono text-[11px] text-[#f2f0ea]/45">
-                ₹{walletBalance.toLocaleString("en-IN")} at {draft.cafeName}
-                {walletCoversAll ? " · booked instantly, no UPI needed" : ""}
-              </span>
-            </span>
-          </label>
-        )}
-
-        {/* Bill */}
-        <section className="mt-3 border border-[#f2f0ea]/[0.14] px-4 py-3.5 text-sm">
-          <Row label="Subtotal" value={`₹${draft.totalAmount.toLocaleString("en-IN")}`} />
-          {appliedCoupon && (
-            <Row label={`Coupon ${appliedCoupon.code}`} value={`−₹${appliedCoupon.discountAmount}`} accent />
-          )}
-          {fromWallet > 0 && <Row label="From wallet" value={`−₹${fromWallet}`} accent />}
-          <div className="mt-2.5 flex items-baseline justify-between border-t border-[#f2f0ea]/10 pt-3">
-            <span className="font-extrabold">
-              {payableNow === 0 ? "Nothing to pay" : payMethod === "upi" ? "To pay by UPI" : "To pay at the café"}
-            </span>
-            <span className="text-[22px] font-black tracking-[-0.02em]">₹{payableNow.toLocaleString("en-IN")}</span>
-          </div>
-        </section>
-
-        {/* How paying works, in one place. */}
-        <p className="mt-4 text-[13px] leading-relaxed text-[#f2f0ea]/55">
-          {payMethod === "upi" && payableNow > 0
-            ? "Tap Book & pay, then choose your UPI app (GPay, PhonePe, Paytm…). Your booking shows Waiting for café until they see the payment, then it turns Confirmed."
-            : payableNow > 0
-              ? "Your seat is held now. Pay at the café when you arrive."
-              : "Your seat is booked as soon as you confirm."}
-        </p>
-
-        {error && (
-          <div className="mt-4 border border-[#ff5c2b]/40 bg-[#ff5c2b]/10 px-4 py-3 text-[13px] text-[#ffb59c]">
-            {error}
-          </div>
-        )}
+            {placeButton("w-full py-5 text-[15px]")}
+            {error && (
+              <div className="border border-[#ff5c2b]/40 bg-[#ff5c2b]/10 px-4 py-3 text-[13px] text-[#ffb59c]">{error}</div>
+            )}
+            <p className="m-0 text-[13px] leading-relaxed text-[#f2f0ea]/50">{payNote}</p>
+          </aside>
+        </div>
       </div>
 
       {/* "Pay with": opens after Book & pay. The booking already exists and
@@ -715,47 +793,56 @@ export default function CheckoutPage() {
         );
       })()}
 
-      {/* Always in view: the amount and the one button. */}
-      <div className="fixed bottom-0 left-0 right-0 z-[100] border-t border-[#f2f0ea]/[0.12] bg-[#0b0b0c]/95 px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 backdrop-blur-[14px] sm:px-8">
-        <div className="mx-auto flex max-w-[620px] items-center justify-between gap-3">
+      {/* On a phone: the amount and the one button, always in view. */}
+      <div className="fixed bottom-0 left-0 right-0 z-[100] border-t border-[#f2f0ea]/[0.12] bg-[#0b0b0c]/95 px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 backdrop-blur-[14px] sm:px-8 lg:hidden">
+        <div className="mx-auto flex max-w-[1240px] items-center justify-between gap-3">
           <div className="min-w-0">
-            <div className="truncate text-[12.5px] text-[#f2f0ea]/55">
+            <div className="truncate font-mono text-[11px] tracking-[0.06em] text-[#f2f0ea]/55">
               {/* What they actually hand over, not the sticker price — the
                   wallet has already covered the rest. */}
-              {payableNow > 0 ? (payMethod === "upi" ? "Pay now by UPI" : "Pay at the café") : "Total"}
+              {payableNow > 0 ? (payMethod === "upi" ? "PAY NOW BY UPI" : "PAY AT THE CAFÉ") : "TOTAL"}
             </div>
             <div className="text-[22px] font-black leading-tight tracking-[-0.02em]">
               ₹{payableNow.toLocaleString("en-IN")}
             </div>
           </div>
-
-          <button
-            type="button"
-            disabled={placing}
-            onClick={handlePlaceOrder}
-            className="shrink-0 whitespace-nowrap bg-[#d8ff3c] px-5 py-3.5 font-display text-[13px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] enabled:hover:brightness-110 disabled:cursor-wait disabled:opacity-60 sm:px-8"
-          >
-            {!user
-              ? "LOG IN TO BOOK →"
-              : placing
-              ? "PLACING…"
-              : payableNow === 0
-                ? "CONFIRM BOOKING →"
-                : payMethod === "upi"
-                  ? `BOOK & PAY ₹${payableNow.toLocaleString("en-IN")} →`
-                  : "BOOK NOW →"}
-          </button>
+          {placeButton("shrink-0 px-5 py-4 text-[13px] sm:px-8")}
         </div>
       </div>
     </div>
   );
 }
 
+function Section({
+  number,
+  title,
+  hint,
+  className = "",
+  children,
+}: {
+  number: number;
+  title: string;
+  hint?: string;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className={`mt-10 border-t border-[#f2f0ea]/10 pt-6 sm:mt-12 sm:pt-8 ${className}`}>
+      <div className="mb-5 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+        <span className="font-mono text-sm font-semibold text-[#d8ff3c]">{String(number).padStart(2, "0")}</span>
+        <h2 className="m-0 text-[clamp(24px,3vw,34px)] font-black uppercase leading-none tracking-[-0.02em]">{title}</h2>
+        {hint && <span className="ml-auto font-mono text-[10.5px] tracking-[0.12em] text-[#f2f0ea]/40">{hint}</span>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
 function Fact({ label, value }: { label: string; value: string }) {
   return (
-    <div className="min-w-0 px-3 py-3 sm:px-4">
+    <div className="min-w-0 border-b border-r border-[#f2f0ea]/10 px-3 py-4 sm:px-5">
       <div className="font-mono text-[10px] tracking-[0.18em] text-[#f2f0ea]/40">{label}</div>
-      <div className="mt-1 text-[13px] font-extrabold leading-snug sm:text-[15px]">{value}</div>
+      <div className="mt-1.5 text-[14px] font-black leading-snug sm:text-xl">{value}</div>
     </div>
   );
 }
