@@ -219,7 +219,7 @@ export default function ScanPage() {
 
                 {status === 'scanning' && (
                     <div>
-                        <p className="m-0 text-[22px] font-black uppercase leading-tight tracking-[-0.02em]">
+                        <p className="m-0 text-[18px] sm:text-[22px] font-black uppercase leading-tight tracking-[-0.02em]">
                             Point at the code
                         </p>
                         <p className="m-0 mt-1.5 font-mono text-[11px] tracking-[0.18em] text-[#f2f0ea]/55">
@@ -229,7 +229,7 @@ export default function ScanPage() {
                 )}
 
                 {status === 'found' && (
-                    <p className="m-0 inline-block bg-[#d8ff3c] px-6 py-3 text-[14px] font-black tracking-[0.1em] text-[#0b0b0c]">
+                    <p className="m-0 inline-block bg-[#d8ff3c] px-4 sm:px-6 py-3 text-[14px] font-black tracking-[0.1em] text-[#0b0b0c]">
                         GOT IT — OPENING…
                     </p>
                 )}

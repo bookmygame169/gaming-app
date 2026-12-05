@@ -89,7 +89,7 @@ export default function LoginClient({ cafeCount, seatCount, cheapestHour, ticker
                 : "GAMING CAFÉS IN DELHI NCR"}
             </div>
 
-            <h1 className="mt-4 text-[clamp(42px,5.4vw,110px)] font-black uppercase leading-[0.9] tracking-[-0.045em] text-balance sm:mt-6">
+            <h1 className="mt-4 text-[clamp(32px,5.4vw,110px)] font-black uppercase leading-[0.9] tracking-[-0.045em] text-balance sm:mt-6">
               Reserve your
               <br />
               gaming <span className="text-[#d8ff3c]">seat.</span>
@@ -125,7 +125,7 @@ export default function LoginClient({ cafeCount, seatCount, cheapestHour, ticker
             <div className="font-mono text-[11px] tracking-[0.26em] text-[#d8ff3c] sm:text-[13px]">
               SIGN IN
             </div>
-            <h2 className="mt-4 text-[clamp(28px,3.2vw,44px)] font-black uppercase leading-[1.02] tracking-[-0.03em]">
+            <h2 className="mt-4 text-[clamp(22px,3.2vw,44px)] font-black uppercase leading-[1.02] tracking-[-0.03em]">
               Pick up
               <br className="hidden lg:block" /> where you
               <br className="hidden lg:block" /> left off

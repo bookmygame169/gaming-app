@@ -121,7 +121,7 @@ export default function LeaveReviewPrompt() {
   }
 
   return (
-    <div className="mb-5 border border-[#f2f0ea]/[0.14] bg-[#f2f0ea]/[0.02] px-5 py-5 sm:px-6">
+    <div className="mb-5 border border-[#f2f0ea]/[0.14] bg-[#f2f0ea]/[0.02] px-5 py-4 sm:py-5 sm:px-6">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="font-mono text-[10.5px] font-semibold tracking-[0.18em] text-[#facc15]">
@@ -187,7 +187,7 @@ export default function LeaveReviewPrompt() {
             type="button"
             onClick={submit}
             disabled={saving}
-            className="mt-3 inline-flex items-center gap-2 bg-[#d8ff3c] px-6 py-3 text-[13px] font-black tracking-[0.14em] text-[#0b0b0c] transition-[filter] hover:brightness-110 disabled:opacity-60"
+            className="mt-3 inline-flex items-center gap-2 bg-[#d8ff3c] px-4 sm:px-6 py-3 text-[13px] font-black tracking-[0.14em] text-[#0b0b0c] transition-[filter] hover:brightness-110 disabled:opacity-60"
           >
             {saving && <Loader2 size={14} className="animate-spin" />}
             {saving ? "POSTING…" : "POST REVIEW →"}

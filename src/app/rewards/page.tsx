@@ -143,21 +143,21 @@ export default function RewardsPage() {
         <AccountTabs />
 
         <div className="px-4 sm:px-8 lg:px-12">
-          <div className="flex flex-col gap-3 pb-2 pt-8 sm:pt-12">
+          <div className="flex flex-col gap-3 pb-2 pt-5 sm:pt-12">
             <div className="font-mono text-[11px] tracking-[0.2em] text-[#d8ff3c] sm:text-xs">
               EARNED BY PLAYING · SPENT AT THE COUNTER
             </div>
-            <h1 className="m-0 text-[clamp(40px,6vw,80px)] font-black uppercase leading-[0.9] tracking-[-0.045em]">Points</h1>
+            <h1 className="m-0 text-[clamp(30px,6vw,80px)] font-black uppercase leading-[0.9] tracking-[-0.045em]">Points</h1>
           </div>
 
           {loading && (
-            <div className="mt-10 border-t border-[#f2f0ea]/10 py-16 font-mono text-xs tracking-[0.2em] text-[#f2f0ea]/40">
+            <div className="mt-7 sm:mt-10 border-t border-[#f2f0ea]/10 py-16 font-mono text-xs tracking-[0.2em] text-[#f2f0ea]/40">
               LOADING YOUR POINTS…
             </div>
           )}
 
           {error && !loading && (
-            <div className="mt-10 border border-[#ff5c2b]/40 bg-[#ff5c2b]/[0.08] px-6 py-5 text-sm font-semibold text-[#ff5c2b]">
+            <div className="mt-7 sm:mt-10 border border-[#ff5c2b]/40 bg-[#ff5c2b]/[0.08] px-4 sm:px-6 py-4 sm:py-5 text-sm font-semibold text-[#ff5c2b]">
               {error}
             </div>
           )}
@@ -181,13 +181,13 @@ export default function RewardsPage() {
           {ready && signedIn && !needsPhone && (
             <>
               {/* The balance, big, on its lime wash, and how far to the next reward. */}
-              <div className="mt-8 border border-[#d8ff3c]/30 bg-[#d8ff3c]/[0.06] p-6 sm:mt-10 sm:p-8">
+              <div className="mt-6 border border-[#d8ff3c]/30 bg-[#d8ff3c]/[0.06] p-4 sm:mt-10 sm:p-8">
                 <div className="font-mono text-[11px] tracking-[0.2em] text-[#d8ff3c] sm:text-xs">
                   POINTS BALANCE
                   {cafes.length > 1 ? ` · ${cafes.length} CAFÉS` : cafes[0] ? ` · ${cafes[0].cafeName.toUpperCase()}` : ""}
                 </div>
                 <div className="mt-3 flex flex-wrap items-end gap-x-5 gap-y-2">
-                  <span className="text-[clamp(56px,7vw,112px)] font-black leading-[0.9] tracking-[-0.04em]">
+                  <span className="text-[clamp(42px,7vw,112px)] font-black leading-[0.9] tracking-[-0.04em]">
                     {total.toLocaleString("en-IN")}
                   </span>
                   <span className="pb-2 font-mono text-[11px] tracking-[0.16em] text-[#f2f0ea]/55 sm:text-xs">
@@ -231,11 +231,11 @@ export default function RewardsPage() {
                           <div className="font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/45">
                             {reward.cafeName.toUpperCase()}
                           </div>
-                          <div className="mt-1.5 text-[20px] font-black uppercase leading-tight tracking-[-0.01em]">{reward.name}</div>
+                          <div className="mt-1.5 text-[16px] sm:text-[20px] font-black uppercase leading-tight tracking-[-0.01em]">{reward.name}</div>
                           <div className="mt-1 text-[13.5px] text-[#f2f0ea]/55">{reward.detail}</div>
                         </div>
                         <div className="mt-auto flex items-end justify-between gap-3">
-                          <span className="whitespace-nowrap text-[30px] font-black leading-none tracking-[-0.02em] text-[#d8ff3c]">
+                          <span className="whitespace-nowrap text-[24px] sm:text-[30px] font-black leading-none tracking-[-0.02em] text-[#d8ff3c]">
                             {reward.pointsCost}
                             <span className="ml-1 font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/45">PTS</span>
                           </span>
@@ -283,7 +283,7 @@ export default function RewardsPage() {
                           <div className="flex flex-1 flex-col gap-4 p-5">
                             <div>
                               <div
-                                className="whitespace-nowrap text-[44px] font-black leading-none tracking-[-0.03em]"
+                                className="whitespace-nowrap text-[35px] sm:text-[44px] font-black leading-none tracking-[-0.03em]"
                                 style={{ color: cafe.balance > 0 ? "#d8ff3c" : "rgba(242,240,234,.35)" }}
                               >
                                 {cafe.balance.toLocaleString("en-IN")}
@@ -298,13 +298,13 @@ export default function RewardsPage() {
                             <div className="mt-auto grid grid-cols-2 gap-2">
                               <Link
                                 href={`${cafeHref}/book`}
-                                className="bg-[#d8ff3c] py-4 text-center font-display text-[13px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110"
+                                className="bg-[#d8ff3c] py-3 sm:py-4 text-center font-display text-[13px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110"
                               >
                                 BOOK HERE
                               </Link>
                               <Link
                                 href={cafeHref}
-                                className="border-[1.5px] border-[#f2f0ea]/25 py-4 text-center font-display text-[13px] font-black tracking-[0.1em] text-[#f2f0ea] transition-colors hover:border-[#f2f0ea]"
+                                className="border-[1.5px] border-[#f2f0ea]/25 py-3 sm:py-4 text-center font-display text-[13px] font-black tracking-[0.1em] text-[#f2f0ea] transition-colors hover:border-[#f2f0ea]"
                               >
                                 CAFÉ PAGE
                               </Link>
@@ -324,7 +324,7 @@ export default function RewardsPage() {
                     {activity.map((entry) => (
                       <div
                         key={entry.id}
-                        className="grid grid-cols-[62px_minmax(0,1fr)_auto] items-center gap-4 border-b border-[#f2f0ea]/[0.08] px-1 py-5 sm:grid-cols-[110px_minmax(0,1fr)_auto] sm:gap-6 sm:px-3"
+                        className="grid grid-cols-[62px_minmax(0,1fr)_auto] items-center gap-4 border-b border-[#f2f0ea]/[0.08] px-1 py-4 sm:py-5 sm:grid-cols-[110px_minmax(0,1fr)_auto] sm:gap-6 sm:px-3"
                       >
                         <span className="whitespace-nowrap font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/45">
                           {formatDate(entry.createdAt)}
@@ -388,10 +388,10 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="mt-10 border-t border-[#f2f0ea]/10 pt-6 sm:mt-12 sm:pt-8">
+    <section className="mt-7 border-t border-[#f2f0ea]/10 pt-5 sm:mt-12 sm:pt-8">
       <div className="mb-5 flex flex-wrap items-baseline gap-x-4 gap-y-1">
         <span className="font-mono text-sm font-semibold text-[#d8ff3c]">{String(number).padStart(2, "0")}</span>
-        <h2 className="m-0 text-[clamp(24px,3vw,34px)] font-black uppercase leading-none tracking-[-0.02em]">{title}</h2>
+        <h2 className="m-0 text-[clamp(19px,3vw,34px)] font-black uppercase leading-none tracking-[-0.02em]">{title}</h2>
         {hint && <span className="ml-auto font-mono text-[10.5px] tracking-[0.12em] text-[#f2f0ea]/40">{hint}</span>}
       </div>
       {children}
@@ -409,12 +409,12 @@ function Prompt({
   action: { href: string; label: string };
 }) {
   return (
-    <div className="mt-8 border border-[#f2f0ea]/[0.16] p-6 sm:mt-10 sm:p-8">
-      <h2 className="m-0 text-[clamp(22px,2.5vw,30px)] font-black uppercase leading-tight tracking-[-0.02em]">{title}</h2>
+    <div className="mt-6 border border-[#f2f0ea]/[0.16] p-4 sm:mt-10 sm:p-8">
+      <h2 className="m-0 text-[clamp(18px,2.5vw,30px)] font-black uppercase leading-tight tracking-[-0.02em]">{title}</h2>
       <p className="mb-0 mt-2 max-w-[46ch] text-[15px] leading-relaxed text-[#f2f0ea]/55">{body}</p>
       <Link
         href={action.href}
-        className="mt-6 inline-block bg-[#d8ff3c] px-8 py-4 font-display text-[14px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110"
+        className="mt-6 inline-block bg-[#d8ff3c] px-5 sm:px-8 py-3 sm:py-4 font-display text-[13px] sm:text-[14px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110"
       >
         {action.label}
       </Link>

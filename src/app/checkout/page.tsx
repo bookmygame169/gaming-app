@@ -431,14 +431,14 @@ export default function CheckoutPage() {
           />
         )}
         <div className="mx-auto max-w-[1240px] px-4 sm:px-8">
-          <div className="flex flex-col gap-3 pt-8 sm:pt-12">
+          <div className="flex flex-col gap-3 pt-5 sm:pt-12">
             <div className="font-mono text-[11px] tracking-[0.2em] text-[#d8ff3c] sm:text-xs">BOOKING CONFIRMED</div>
-            <h1 className="m-0 text-[clamp(40px,6vw,80px)] font-black uppercase leading-[0.9] tracking-[-0.045em]">
+            <h1 className="m-0 text-[clamp(30px,6vw,80px)] font-black uppercase leading-[0.9] tracking-[-0.045em]">
               You&apos;re booked
             </h1>
           </div>
 
-          <div className="mt-8 max-w-[560px] border border-[#f2f0ea]/[0.16] p-5 sm:mt-10 sm:p-6">
+          <div className="mt-6 max-w-[560px] border border-[#f2f0ea]/[0.16] p-5 sm:mt-10 sm:p-6">
             <div className="font-mono text-[11px] tracking-[0.2em] text-[#f2f0ea]/55">BOOKING REF</div>
             <div className="mt-1 font-mono text-[34px] font-semibold leading-none tracking-[0.1em] text-[#d8ff3c] sm:text-[40px]">
               {successBookingId?.slice(0, 8).toUpperCase()}
@@ -460,14 +460,14 @@ export default function CheckoutPage() {
               <button
                 type="button"
                 onClick={() => router.push(`/bookings/${successBookingId}`)}
-                className="bg-[#d8ff3c] py-4 font-display text-[13px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110"
+                className="bg-[#d8ff3c] py-3 sm:py-4 font-display text-[13px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110"
               >
                 VIEW MY BOOKING →
               </button>
               <button
                 type="button"
                 onClick={() => router.push(isOwner ? "/" : doneCafeHref)}
-                className="border-[1.5px] border-[#f2f0ea]/25 py-4 font-display text-[13px] font-black tracking-[0.1em] text-[#f2f0ea] transition-colors hover:border-[#f2f0ea]"
+                className="border-[1.5px] border-[#f2f0ea]/25 py-3 sm:py-4 font-display text-[13px] font-black tracking-[0.1em] text-[#f2f0ea] transition-colors hover:border-[#f2f0ea]"
               >
                 {isOwner ? "CREATE NEW BOOKING" : "BACK TO CAFÉ"}
               </button>
@@ -489,7 +489,7 @@ export default function CheckoutPage() {
           <button
             type="button"
             onClick={() => router.back()}
-            className="mt-6 bg-[#d8ff3c] px-6 py-3 font-display text-[13px] font-black tracking-[0.12em] text-[#0b0b0c]"
+            className="mt-6 bg-[#d8ff3c] px-4 sm:px-6 py-3 font-display text-[13px] font-black tracking-[0.12em] text-[#0b0b0c]"
           >
             ← GO BACK
           </button>
@@ -582,14 +582,14 @@ export default function CheckoutPage() {
       )}
 
       <div className="mx-auto max-w-[1240px] px-4 sm:px-8">
-        <div className="flex flex-col gap-3 pb-2 pt-8 sm:pt-12">
+        <div className="flex flex-col gap-3 pb-2 pt-5 sm:pt-12">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px] tracking-[0.2em] sm:text-xs">
             <span className="text-[#d8ff3c]">STEP 2 OF 2 · CHECK AND PAY</span>
             <button type="button" onClick={editBooking} className="text-[#f2f0ea]/45 transition-colors hover:text-[#d8ff3c]">
               ← CHANGE BOOKING
             </button>
           </div>
-          <h1 className="m-0 text-[clamp(40px,6vw,80px)] font-black uppercase leading-[0.9] tracking-[-0.045em]">Check &amp; pay</h1>
+          <h1 className="m-0 text-[clamp(30px,6vw,80px)] font-black uppercase leading-[0.9] tracking-[-0.045em]">Check &amp; pay</h1>
         </div>
 
         <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-12 lg:grid-cols-[minmax(0,1fr)_360px]">
@@ -714,7 +714,7 @@ export default function CheckoutPage() {
                 {billRows}
                 <div className="mt-2.5 flex items-baseline justify-between border-t border-[#f2f0ea]/10 pt-3">
                   <span className="font-extrabold">{payLabel}</span>
-                  <span className="text-[26px] font-black tracking-[-0.02em]">₹{payableNow.toLocaleString("en-IN")}</span>
+                  <span className="text-[21px] sm:text-[26px] font-black tracking-[-0.02em]">₹{payableNow.toLocaleString("en-IN")}</span>
                 </div>
               </div>
               <p className="mt-4 text-[13px] leading-relaxed text-[#f2f0ea]/55">{payNote}</p>
@@ -728,14 +728,14 @@ export default function CheckoutPage() {
           </div>
 
           {/* On a wide screen the bill and the button stay beside the details. */}
-          <aside className="sticky top-[170px] mt-10 hidden flex-col gap-5 border border-[#f2f0ea]/[0.16] p-6 lg:flex 2xl:top-[186px]">
+          <aside className="sticky top-[170px] mt-7 sm:mt-10 hidden flex-col gap-5 border border-[#f2f0ea]/[0.16] p-4 sm:p-6 lg:flex 2xl:top-[186px]">
             <div className="font-mono text-[11px] tracking-[0.2em] text-[#f2f0ea]/55">YOUR BILL</div>
             <div className="text-sm">{billRows}</div>
             <div className="flex items-baseline justify-between gap-3 border-t border-[#f2f0ea]/10 pt-4">
               <span className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#f2f0ea]/55">{payLabel}</span>
-              <span className="text-[40px] font-black tracking-[-0.03em]">₹{payableNow.toLocaleString("en-IN")}</span>
+              <span className="text-[32px] sm:text-[40px] font-black tracking-[-0.03em]">₹{payableNow.toLocaleString("en-IN")}</span>
             </div>
-            {placeButton("w-full py-5 text-[15px]")}
+            {placeButton("w-full py-4 sm:py-5 text-[15px]")}
             {error && (
               <div className="border border-[#ff5c2b]/40 bg-[#ff5c2b]/10 px-4 py-3 text-[13px] text-[#ffb59c]">{error}</div>
             )}
@@ -762,7 +762,7 @@ export default function CheckoutPage() {
           >
             <div className="w-full max-w-[460px] border border-[#f2f0ea]/[0.14] bg-[#111113] p-5 pb-[max(20px,env(safe-area-inset-bottom))] font-display text-[#f2f0ea]">
               <p className="font-mono text-[11px] tracking-[0.2em] text-[#d8ff3c]">BOOKING PLACED</p>
-              <p className="mt-2 text-[28px] font-black leading-none tracking-[-0.03em]">
+              <p className="mt-2 text-[22px] sm:text-[28px] font-black leading-none tracking-[-0.03em]">
                 Pay ₹{payNow.amount.toLocaleString("en-IN")}
               </p>
               <p className="mt-2 text-[13px] text-[#f2f0ea]/55">
@@ -820,7 +820,7 @@ export default function CheckoutPage() {
                   wallet has already covered the rest. */}
               {payableNow > 0 ? (payMethod === "upi" ? "PAY NOW BY UPI" : "PAY AT THE CAFÉ") : "TOTAL"}
             </div>
-            <div className="text-[22px] font-black leading-tight tracking-[-0.02em]">
+            <div className="text-[18px] sm:text-[22px] font-black leading-tight tracking-[-0.02em]">
               ₹{payableNow.toLocaleString("en-IN")}
             </div>
           </div>
@@ -845,10 +845,10 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className={`mt-10 border-t border-[#f2f0ea]/10 pt-6 sm:mt-12 sm:pt-8 ${className}`}>
+    <section className={`mt-7 border-t border-[#f2f0ea]/10 pt-5 sm:mt-12 sm:pt-8 ${className}`}>
       <div className="mb-5 flex flex-wrap items-baseline gap-x-4 gap-y-1">
         <span className="font-mono text-sm font-semibold text-[#d8ff3c]">{String(number).padStart(2, "0")}</span>
-        <h2 className="m-0 text-[clamp(24px,3vw,34px)] font-black uppercase leading-none tracking-[-0.02em]">{title}</h2>
+        <h2 className="m-0 text-[clamp(19px,3vw,34px)] font-black uppercase leading-none tracking-[-0.02em]">{title}</h2>
         {hint && <span className="ml-auto font-mono text-[10.5px] tracking-[0.12em] text-[#f2f0ea]/40">{hint}</span>}
       </div>
       {children}

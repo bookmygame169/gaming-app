@@ -22,7 +22,7 @@ export const metadata = {
 export default function TermsPage() {
   return (
     <div className="min-h-screen bg-[#0b0b0c] font-display text-[#f2f0ea]">
-      <div className="mx-auto max-w-[900px] px-4 pb-16 pt-8 sm:px-8 sm:pt-12">
+      <div className="mx-auto max-w-[900px] px-4 pb-16 pt-5 sm:px-8 sm:pt-12">
         {/* Back to Home */}
         <Link
           href="/"
@@ -32,8 +32,8 @@ export default function TermsPage() {
         </Link>
 
         {/* Header */}
-        <header className="mb-6 mt-8 flex flex-col gap-3 sm:mt-10">
-          <h1 className="m-0 text-[clamp(40px,6vw,80px)] font-black uppercase leading-[0.9] tracking-[-0.045em]">
+        <header className="mb-6 mt-6 flex flex-col gap-3 sm:mt-10">
+          <h1 className="m-0 text-[clamp(30px,6vw,80px)] font-black uppercase leading-[0.9] tracking-[-0.045em]">
             Terms of Service
           </h1>
           <p className="m-0 font-mono text-[11px] tracking-[0.2em] text-[#f2f0ea]/45 sm:text-xs">
@@ -274,7 +274,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
         {match && (
           <span className="font-mono text-sm font-semibold text-[#d8ff3c]">{match[1].padStart(2, "0")}</span>
         )}
-        <h2 className="m-0 text-[clamp(22px,2.6vw,30px)] font-black uppercase leading-none tracking-[-0.02em] text-[#f2f0ea]">
+        <h2 className="m-0 text-[clamp(18px,2.6vw,30px)] font-black uppercase leading-none tracking-[-0.02em] text-[#f2f0ea]">
           {match ? match[2] : title}
         </h2>
       </div>

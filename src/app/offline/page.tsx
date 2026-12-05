@@ -14,7 +14,7 @@ export default function OfflinePage() {
                     <span className="block h-2 w-2 bg-[#ff5c2b]" />
                     NO CONNECTION
                 </div>
-                <h1 className="m-0 mt-4 text-[clamp(40px,11vw,64px)] font-black uppercase leading-[0.9] tracking-[-0.045em]">
+                <h1 className="m-0 mt-4 text-[clamp(30px,8.25vw,64px)] font-black uppercase leading-[0.9] tracking-[-0.045em]">
                     You&apos;re offline
                 </h1>
                 <p className="m-0 mt-4 text-[16px] leading-relaxed text-[#f2f0ea]/60">
@@ -24,12 +24,12 @@ export default function OfflinePage() {
                 <button
                     type="button"
                     onClick={() => window.location.reload()}
-                    className="mt-7 w-full bg-[#d8ff3c] px-6 py-4 text-[14px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110"
+                    className="mt-7 w-full bg-[#d8ff3c] px-5 sm:px-6 py-3 sm:py-4 text-[13px] sm:text-[14px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110"
                 >
                     TRY AGAIN
                 </button>
 
-                <div className="mt-8 border border-[#f2f0ea]/[0.16] p-5">
+                <div className="mt-6 sm:mt-8 border border-[#f2f0ea]/[0.16] p-5">
                     <div className="font-mono text-[11px] tracking-[0.2em] text-[#f2f0ea]/50">STILL WORKS OFFLINE</div>
                     <ul className="m-0 mt-3 list-none space-y-2 p-0 text-[15px] text-[#f2f0ea]/70">
                         <li>— Café pages you&apos;ve already opened</li>

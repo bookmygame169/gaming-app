@@ -331,11 +331,11 @@ export default function DashboardPage() {
         <AccountTabs />
 
         <div className="px-4 sm:px-8 lg:px-12">
-          <div className="flex flex-col gap-3 pb-2 pt-8 sm:pt-12">
+          <div className="flex flex-col gap-3 pb-2 pt-5 sm:pt-12">
             <div className="font-mono text-[11px] tracking-[0.2em] text-[#d8ff3c] sm:text-xs">
               {loading ? "YOUR ACCOUNT" : `${upcoming.length} COMING UP · ${past.length} PAST`}
             </div>
-            <h1 className="m-0 text-[clamp(40px,6vw,80px)] font-black uppercase leading-[0.9] tracking-[-0.045em]">
+            <h1 className="m-0 text-[clamp(30px,6vw,80px)] font-black uppercase leading-[0.9] tracking-[-0.045em]">
               My bookings
             </h1>
           </div>
@@ -344,13 +344,13 @@ export default function DashboardPage() {
           <LeaveReviewPrompt />
 
           {loading && (
-            <div className="mt-10 border-t border-[#f2f0ea]/10 py-16 font-mono text-xs tracking-[0.2em] text-[#f2f0ea]/40">
+            <div className="mt-7 sm:mt-10 border-t border-[#f2f0ea]/10 py-16 font-mono text-xs tracking-[0.2em] text-[#f2f0ea]/40">
               LOADING YOUR BOOKINGS…
             </div>
           )}
 
           {errorMsg && !loading && (
-            <div className="mt-10 border border-[#ff5c2b]/40 bg-[#ff5c2b]/[0.08] px-6 py-5 text-sm font-semibold text-[#ff5c2b]">
+            <div className="mt-7 sm:mt-10 border border-[#ff5c2b]/40 bg-[#ff5c2b]/[0.08] px-4 sm:px-6 py-4 sm:py-5 text-sm font-semibold text-[#ff5c2b]">
               {errorMsg}
             </div>
           )}
@@ -359,8 +359,8 @@ export default function DashboardPage() {
           {ready && (
             <Section number={1} title="Coming up" hint={upcoming.length ? `${upcoming.length} BOOKED` : undefined}>
               {upcoming.length === 0 ? (
-                <div className="border border-[#f2f0ea]/[0.16] p-6 sm:p-8">
-                  <p className="m-0 text-[clamp(22px,2.5vw,30px)] font-black uppercase leading-tight tracking-[-0.02em]">
+                <div className="border border-[#f2f0ea]/[0.16] p-4 sm:p-8">
+                  <p className="m-0 text-[clamp(18px,2.5vw,30px)] font-black uppercase leading-tight tracking-[-0.02em]">
                     Nothing booked yet
                   </p>
                   <p className="mb-0 mt-2 max-w-[46ch] text-[15px] leading-relaxed text-[#f2f0ea]/55">
@@ -368,7 +368,7 @@ export default function DashboardPage() {
                   </p>
                   <Link
                     href="/"
-                    className="mt-6 inline-block bg-[#d8ff3c] px-8 py-4 font-display text-[14px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110"
+                    className="mt-6 inline-block bg-[#d8ff3c] px-5 sm:px-8 py-3 sm:py-4 font-display text-[13px] sm:text-[14px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110"
                   >
                     FIND A CAFÉ →
                   </Link>
@@ -408,7 +408,7 @@ export default function DashboardPage() {
 
                         <div className="flex flex-1 flex-col gap-4 p-5">
                           <div>
-                            <div className="text-[clamp(24px,2.6vw,32px)] font-black uppercase leading-[1.05] tracking-[-0.02em]">
+                            <div className="text-[clamp(19px,2.6vw,32px)] font-black uppercase leading-[1.05] tracking-[-0.02em]">
                               {shortDate(booking.booking_date)}
                             </div>
                             <div className="mt-1 text-[16px] font-bold text-[#f2f0ea]/80">
@@ -427,13 +427,13 @@ export default function DashboardPage() {
                           <div className="mt-auto flex items-end justify-between gap-4 border-t border-[#f2f0ea]/10 pt-4">
                             <div>
                               <div className="font-mono text-[10px] tracking-[0.18em] text-[#f2f0ea]/45">BOOKING REF</div>
-                              <div className="mt-1 font-mono text-[26px] font-semibold leading-none tracking-[0.1em] text-[#d8ff3c]">
+                              <div className="mt-1 font-mono text-[21px] sm:text-[26px] font-semibold leading-none tracking-[0.1em] text-[#d8ff3c]">
                                 {booking.id.slice(0, 8).toUpperCase()}
                               </div>
                             </div>
                             <div className="text-right">
                               <div className="font-mono text-[10px] tracking-[0.16em] text-[#f2f0ea]/45">{state.amountLabel}</div>
-                              <div className="mt-1 text-[28px] font-black leading-none tracking-[-0.02em]">
+                              <div className="mt-1 text-[22px] sm:text-[28px] font-black leading-none tracking-[-0.02em]">
                                 ₹{(booking.total_amount ?? 0).toLocaleString("en-IN")}
                               </div>
                             </div>
@@ -442,7 +442,7 @@ export default function DashboardPage() {
                           <div className="grid grid-cols-2 gap-2">
                             <Link
                               href={`/bookings/${booking.id}`}
-                              className="bg-[#d8ff3c] py-4 text-center font-display text-[13px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110"
+                              className="bg-[#d8ff3c] py-3 sm:py-4 text-center font-display text-[13px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110"
                             >
                               VIEW BOOKING
                             </Link>
@@ -451,7 +451,7 @@ export default function DashboardPage() {
                                 href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="border-[1.5px] border-[#f2f0ea]/25 py-4 text-center font-display text-[13px] font-black tracking-[0.1em] text-[#f2f0ea] transition-colors hover:border-[#f2f0ea]"
+                                className="border-[1.5px] border-[#f2f0ea]/25 py-3 sm:py-4 text-center font-display text-[13px] font-black tracking-[0.1em] text-[#f2f0ea] transition-colors hover:border-[#f2f0ea]"
                               >
                                 DIRECTIONS ↗
                               </a>
@@ -493,7 +493,7 @@ export default function DashboardPage() {
                     <Link
                       key={booking.id}
                       href={`/bookings/${booking.id}`}
-                      className="grid grid-cols-[1fr_auto] items-center gap-x-6 gap-y-1 border-b border-[#f2f0ea]/[0.08] px-1 py-5 transition-colors hover:bg-[#f2f0ea]/[0.03] sm:grid-cols-[110px_minmax(0,1fr)_minmax(0,0.8fr)_130px_90px] sm:px-3"
+                      className="grid grid-cols-[1fr_auto] items-center gap-x-6 gap-y-1 border-b border-[#f2f0ea]/[0.08] px-1 py-4 sm:py-5 transition-colors hover:bg-[#f2f0ea]/[0.03] sm:grid-cols-[110px_minmax(0,1fr)_minmax(0,0.8fr)_130px_90px] sm:px-3"
                     >
                       <span className="whitespace-nowrap font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/45">
                         {shortDate(booking.booking_date)}
@@ -526,7 +526,7 @@ export default function DashboardPage() {
               <span className="font-mono text-xs tracking-[0.16em] text-[#f2f0ea]/45">WANT ANOTHER SEAT THIS WEEK?</span>
               <Link
                 href="/"
-                className="border-[1.5px] border-[#d8ff3c] px-7 py-4 font-display text-[13px] font-black tracking-[0.1em] text-[#d8ff3c] transition-colors hover:bg-[#d8ff3c] hover:text-[#0b0b0c]"
+                className="border-[1.5px] border-[#d8ff3c] px-5 sm:px-7 py-3 sm:py-4 font-display text-[13px] font-black tracking-[0.1em] text-[#d8ff3c] transition-colors hover:bg-[#d8ff3c] hover:text-[#0b0b0c]"
               >
                 FIND A CAFÉ →
               </Link>
@@ -550,10 +550,10 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="mt-10 border-t border-[#f2f0ea]/10 pt-6 sm:mt-12 sm:pt-8">
+    <section className="mt-7 border-t border-[#f2f0ea]/10 pt-5 sm:mt-12 sm:pt-8">
       <div className="mb-5 flex flex-wrap items-baseline gap-x-4 gap-y-1">
         <span className="font-mono text-sm font-semibold text-[#d8ff3c]">{String(number).padStart(2, "0")}</span>
-        <h2 className="m-0 text-[clamp(24px,3vw,34px)] font-black uppercase leading-none tracking-[-0.02em]">{title}</h2>
+        <h2 className="m-0 text-[clamp(19px,3vw,34px)] font-black uppercase leading-none tracking-[-0.02em]">{title}</h2>
         {hint && <span className="ml-auto font-mono text-[10.5px] tracking-[0.12em] text-[#f2f0ea]/40">{hint}</span>}
       </div>
       {children}

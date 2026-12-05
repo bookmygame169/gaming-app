@@ -440,7 +440,7 @@ export default function BookCafePage() {
     return (
       <div className="min-h-screen bg-[#0b0b0c] px-5 py-16 font-display text-[#f2f0ea] sm:px-8 lg:px-12">
         <div className="font-mono text-xs tracking-[0.28em] text-[#ff5c2b]">CANNOT BOOK</div>
-        <h1 className="mt-5 text-[clamp(30px,5vw,52px)] font-black uppercase leading-[0.95] tracking-[-0.04em]">
+        <h1 className="mt-5 text-[clamp(22px,5vw,52px)] font-black uppercase leading-[0.95] tracking-[-0.04em]">
           {error || "Café not found."}
         </h1>
       </div>
@@ -505,9 +505,9 @@ export default function BookCafePage() {
       )}
 
       <div className="mx-auto max-w-[1240px] px-4 sm:px-8">
-        <div className="flex flex-col gap-3 pb-2 pt-8 sm:pt-12">
+        <div className="flex flex-col gap-3 pb-2 pt-5 sm:pt-12">
           <div className="font-mono text-[11px] tracking-[0.2em] text-[#d8ff3c] sm:text-xs">STEP 1 OF 2 · PICK YOUR SEAT</div>
-          <h1 className="m-0 text-[clamp(40px,6vw,80px)] font-black uppercase leading-[0.9] tracking-[-0.045em]">Book a seat</h1>
+          <h1 className="m-0 text-[clamp(30px,6vw,80px)] font-black uppercase leading-[0.9] tracking-[-0.045em]">Book a seat</h1>
         </div>
 
         <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-12 lg:grid-cols-[minmax(0,1fr)_360px]">
@@ -674,7 +674,7 @@ export default function BookCafePage() {
                       <div className="font-mono text-[10px] tracking-[0.12em]" style={{ opacity: 0.65 }}>
                         {day.isToday ? "TODAY" : day.dayName.toUpperCase()}
                       </div>
-                      <div className="text-[22px] font-black leading-tight">{day.dayNum}</div>
+                      <div className="text-[18px] sm:text-[22px] font-black leading-tight">{day.dayNum}</div>
                       <div className="font-mono text-[10px] tracking-[0.12em]" style={{ opacity: 0.55 }}>
                         {day.month.toUpperCase()}
                       </div>
@@ -745,7 +745,7 @@ export default function BookCafePage() {
           </div>
 
           {/* On a wide screen the summary stays beside the choices. */}
-          <aside className="sticky top-[170px] mt-10 hidden flex-col gap-5 border border-[#f2f0ea]/[0.16] p-6 lg:flex 2xl:top-[186px]">
+          <aside className="sticky top-[170px] mt-7 sm:mt-10 hidden flex-col gap-5 border border-[#f2f0ea]/[0.16] p-4 sm:p-6 lg:flex 2xl:top-[186px]">
             <div className="font-mono text-[11px] tracking-[0.2em] text-[#f2f0ea]/55">YOUR BOOKING</div>
             <div>
               <div className="font-mono text-[10px] tracking-[0.18em] text-[#f2f0ea]/40">WHAT</div>
@@ -757,9 +757,9 @@ export default function BookCafePage() {
             </div>
             <div className="flex items-baseline justify-between border-t border-[#f2f0ea]/10 pt-4">
               <span className="font-mono text-[11px] tracking-[0.18em] text-[#f2f0ea]/55">TOTAL</span>
-              <span className="text-[40px] font-black tracking-[-0.03em]">₹{totalAmount.toLocaleString("en-IN")}</span>
+              <span className="text-[32px] sm:text-[40px] font-black tracking-[-0.03em]">₹{totalAmount.toLocaleString("en-IN")}</span>
             </div>
-            {continueButton("w-full py-5 text-[15px]")}
+            {continueButton("w-full py-4 sm:py-5 text-[15px]")}
             <p className="m-0 font-mono text-[10.5px] leading-relaxed tracking-[0.06em] text-[#f2f0ea]/40">
               NEXT: CHECK THE DETAILS AND PAY. YOUR SEAT IS HELD ONCE YOU BOOK.
             </p>
@@ -795,10 +795,10 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="mt-10 border-t border-[#f2f0ea]/10 pt-6 sm:mt-12 sm:pt-8">
+    <section className="mt-7 border-t border-[#f2f0ea]/10 pt-5 sm:mt-12 sm:pt-8">
       <div className="mb-5 flex flex-wrap items-baseline gap-x-4 gap-y-1">
         <span className="font-mono text-sm font-semibold text-[#d8ff3c]">{String(number).padStart(2, "0")}</span>
-        <h2 className="m-0 text-[clamp(24px,3vw,34px)] font-black uppercase leading-none tracking-[-0.02em]">{title}</h2>
+        <h2 className="m-0 text-[clamp(19px,3vw,34px)] font-black uppercase leading-none tracking-[-0.02em]">{title}</h2>
         {hint && <span className="ml-auto font-mono text-[10.5px] tracking-[0.12em] text-[#f2f0ea]/40">{hint}</span>}
       </div>
       {children}

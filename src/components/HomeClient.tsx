@@ -209,7 +209,7 @@ export default function HomeClient({
             </span>
           </div>
 
-          <h1 className="mb-0 mt-6 text-[clamp(48px,8vw,140px)] font-black uppercase leading-[0.86] tracking-[-0.05em]">
+          <h1 className="mb-0 mt-6 text-[clamp(36px,6vw,140px)] font-black uppercase leading-[0.86] tracking-[-0.05em]">
             Book the seat.
             <br />
             Skip the <span className="text-[#d8ff3c]">queue.</span>
@@ -220,16 +220,16 @@ export default function HomeClient({
             show your booking code at the counter.
           </p>
 
-          <div className="mt-8 flex flex-wrap gap-3">
+          <div className="mt-6 sm:mt-8 flex flex-wrap gap-3">
             <a
               href="#venues"
-              className="bg-[#d8ff3c] px-8 py-5 text-[15px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110 sm:px-10 sm:text-[16px]"
+              className="bg-[#d8ff3c] px-8 py-4 sm:py-5 text-[15px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110 sm:px-10 sm:text-[16px]"
             >
               FIND A CAFÉ →
             </a>
             <Link
               href="/tournaments"
-              className="border-[1.5px] border-[#f2f0ea]/25 px-7 py-5 text-[15px] font-black tracking-[0.1em] text-[#f2f0ea] transition-colors hover:border-[#f2f0ea] sm:text-[16px]"
+              className="border-[1.5px] border-[#f2f0ea]/25 px-7 py-4 sm:py-5 text-[15px] font-black tracking-[0.1em] text-[#f2f0ea] transition-colors hover:border-[#f2f0ea] sm:text-[16px]"
             >
               TOURNAMENTS
             </Link>
@@ -239,10 +239,10 @@ export default function HomeClient({
         <div className="flex flex-col gap-4">
           <div className="grid grid-cols-2 border-l border-t border-[#f2f0ea]/10">
             {stats.map((stat) => (
-              <div key={stat.label} className="border-b border-r border-[#f2f0ea]/10 px-5 py-5">
+              <div key={stat.label} className="border-b border-r border-[#f2f0ea]/10 px-5 py-4 sm:py-5">
                 <div className="font-mono text-[10.5px] tracking-[0.18em] text-[#f2f0ea]/45">{stat.label}</div>
                 <div
-                  className="mt-2 text-[clamp(30px,3vw,44px)] font-black leading-none tracking-[-0.03em]"
+                  className="mt-2 text-[clamp(22px,3vw,44px)] font-black leading-none tracking-[-0.03em]"
                   style={{ color: stat.accent ? "#d8ff3c" : "#f2f0ea" }}
                 >
                   {stat.value}
@@ -257,7 +257,7 @@ export default function HomeClient({
               className="block border border-[#d8ff3c]/30 bg-[#d8ff3c]/[0.06] p-5 transition-colors hover:bg-[#d8ff3c]/[0.12]"
             >
               <div className="font-mono text-[11px] tracking-[0.2em] text-[#d8ff3c]">NEXT TOURNAMENT</div>
-              <div className="mt-2 text-[22px] font-black uppercase leading-tight tracking-[-0.01em]">
+              <div className="mt-2 text-[18px] sm:text-[22px] font-black uppercase leading-tight tracking-[-0.01em]">
                 {nextTournament.game} · {formatWhen(nextTournament)}
               </div>
               <div className="mt-1.5 font-mono text-[11px] tracking-[0.1em] text-[#f2f0ea]/55">
@@ -276,7 +276,7 @@ export default function HomeClient({
           ) : (
             <div className="border border-[#f2f0ea]/[0.16] p-5">
               <div className="font-mono text-[11px] tracking-[0.2em] text-[#f2f0ea]/50">TOURNAMENTS</div>
-              <div className="mt-2 text-[20px] font-black uppercase leading-tight">Nothing scheduled yet</div>
+              <div className="mt-2 text-[16px] sm:text-[20px] font-black uppercase leading-tight">Nothing scheduled yet</div>
               <div className="mt-1.5 font-mono text-[11px] tracking-[0.1em] text-[#f2f0ea]/45">ASK YOUR CAFÉ ABOUT HOSTING ONE</div>
             </div>
           )}
@@ -304,7 +304,7 @@ export default function HomeClient({
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Search cafés, areas, games…"
                 aria-label="Search cafés"
-                className="w-full border-none bg-transparent py-5 text-[16px] font-bold text-[#f2f0ea] outline-none placeholder:font-normal placeholder:text-[#f2f0ea]/35"
+                className="w-full border-none bg-transparent py-4 sm:py-5 text-[16px] font-bold text-[#f2f0ea] outline-none placeholder:font-normal placeholder:text-[#f2f0ea]/35"
               />
             </div>
 
@@ -344,10 +344,10 @@ export default function HomeClient({
             </div>
           )}
 
-          <div className="mt-8">
+          <div className="mt-6 sm:mt-8">
             {filtered.length === 0 ? (
-              <div className="border border-[#f2f0ea]/[0.16] p-6 sm:p-8">
-                <p className="m-0 text-[clamp(22px,2.5vw,30px)] font-black uppercase leading-tight tracking-[-0.02em]">
+              <div className="border border-[#f2f0ea]/[0.16] p-4 sm:p-8">
+                <p className="m-0 text-[clamp(18px,2.5vw,30px)] font-black uppercase leading-tight tracking-[-0.02em]">
                   Nothing matches that
                 </p>
                 <p className="mb-0 mt-2 text-[15px] text-[#f2f0ea]/55">Try a different search, or pick ALL.</p>
@@ -372,7 +372,7 @@ export default function HomeClient({
             ].map((step, i) => (
               <div key={step.t} className="border-b border-r border-[#f2f0ea]/10 p-5 sm:p-6">
                 <span className="font-mono text-sm font-semibold text-[#d8ff3c]">{String(i + 1).padStart(2, "0")}</span>
-                <div className="mt-2 text-[20px] font-black uppercase leading-tight tracking-[-0.01em]">{step.t}</div>
+                <div className="mt-2 text-[16px] sm:text-[20px] font-black uppercase leading-tight tracking-[-0.01em]">{step.t}</div>
                 <div className="mt-1.5 text-[14px] leading-relaxed text-[#f2f0ea]/55">{step.d}</div>
               </div>
             ))}
@@ -381,9 +381,9 @@ export default function HomeClient({
 
         {/* ── 3. for café owners ─────────────────────────────────────── */}
         <Section number={3} title="Run a gaming café?">
-          <div className="flex flex-col gap-6 border border-[#d8ff3c]/30 bg-[#d8ff3c]/[0.06] p-6 sm:p-8 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-col gap-6 border border-[#d8ff3c]/30 bg-[#d8ff3c]/[0.06] p-4 sm:p-8 lg:flex-row lg:items-center lg:justify-between">
             <div className="max-w-[640px]">
-              <p className="m-0 text-[clamp(24px,2.8vw,36px)] font-black uppercase leading-[1.05] tracking-[-0.02em]">
+              <p className="m-0 text-[clamp(19px,2.8vw,36px)] font-black uppercase leading-[1.05] tracking-[-0.02em]">
                 Your own website, online bookings and a counter dashboard
               </p>
               <p className="mb-0 mt-3 text-[15px] leading-relaxed text-[#f2f0ea]/60">
@@ -393,7 +393,7 @@ export default function HomeClient({
             </div>
             <Link
               href="/contact"
-              className="shrink-0 self-start bg-[#d8ff3c] px-8 py-5 text-[15px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110 lg:self-auto"
+              className="shrink-0 self-start bg-[#d8ff3c] px-8 py-4 sm:py-5 text-[15px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110 lg:self-auto"
             >
               TALK TO US →
             </Link>
@@ -420,10 +420,10 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section id={id} className="mt-12 scroll-mt-[96px] border-t border-[#f2f0ea]/10 pt-6 sm:mt-16 sm:pt-8">
+    <section id={id} className="mt-8 scroll-mt-[96px] border-t border-[#f2f0ea]/10 pt-5 sm:mt-16 sm:pt-8">
       <div className="mb-6 flex flex-wrap items-baseline gap-x-4 gap-y-1">
         <span className="font-mono text-sm font-semibold text-[#d8ff3c]">{String(number).padStart(2, "0")}</span>
-        <h2 className="m-0 text-[clamp(28px,3.4vw,44px)] font-black uppercase leading-none tracking-[-0.02em]">{title}</h2>
+        <h2 className="m-0 text-[clamp(22px,3.4vw,44px)] font-black uppercase leading-none tracking-[-0.02em]">{title}</h2>
         {hint && <span className="ml-auto font-mono text-[10.5px] tracking-[0.12em] text-[#f2f0ea]/40">{hint}</span>}
       </div>
       {children}
@@ -475,7 +475,7 @@ function VenueCard({ cafe, open }: { cafe: Cafe; open: boolean | null }) {
 
       <div className="flex flex-1 flex-col gap-4 p-5">
         <div>
-          <div className="text-[24px] font-black uppercase leading-[1.05] tracking-[-0.02em]">{cafe.name}</div>
+          <div className="text-[19px] sm:text-[24px] font-black uppercase leading-[1.05] tracking-[-0.02em]">{cafe.name}</div>
           {cafe.address && (
             <div className="mt-2 line-clamp-1 text-[14px] text-[#f2f0ea]/55">{cafe.address}</div>
           )}
@@ -501,7 +501,7 @@ function VenueCard({ cafe, open }: { cafe: Cafe; open: boolean | null }) {
         <div className="mt-auto flex items-end justify-between gap-3 border-t border-[#f2f0ea]/10 pt-4">
           <div>
             <div className="whitespace-nowrap font-mono text-[10.5px] tracking-[0.14em] text-[#f2f0ea]/45">FROM / HOUR</div>
-            <div className="mt-1 text-[32px] font-black leading-none tracking-[-0.02em]">{price > 0 ? `₹${price}` : "—"}</div>
+            <div className="mt-1 text-[26px] sm:text-[32px] font-black leading-none tracking-[-0.02em]">{price > 0 ? `₹${price}` : "—"}</div>
           </div>
           <span className="shrink-0 whitespace-nowrap bg-[#d8ff3c] px-5 py-3.5 text-[13px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] group-hover:brightness-110">
             BOOK →

@@ -150,10 +150,10 @@ export default function Navbar() {
   ];
 
   return (
-    <header className="sticky top-0 z-50 flex h-[76px] items-center gap-4 border-b border-[#f2f0ea]/[0.12] bg-[#0b0b0c]/90 px-5 backdrop-blur-[14px] sm:gap-8 sm:px-8 lg:px-12 2xl:h-[92px] 2xl:px-16">
+    <header className="sticky top-0 z-50 flex h-[60px] items-center gap-4 border-b border-[#f2f0ea]/[0.12] bg-[#0b0b0c]/90 px-4 sm:h-[76px] backdrop-blur-[14px] sm:gap-8 sm:px-8 lg:px-12 2xl:h-[92px] 2xl:px-16">
       <Link href="/" className="flex shrink-0 items-center gap-2.5">
         <span className="block h-3.5 w-3.5 bg-[#d8ff3c] 2xl:h-4 2xl:w-4" />
-        <span className="font-display text-[19px] font-black tracking-[-0.01em] text-[#f2f0ea] 2xl:text-[23px]">
+        <span className="font-display text-[17px] font-black tracking-[-0.01em] text-[#f2f0ea] sm:text-[19px] 2xl:text-[23px]">
           BOOKMYGAME
         </span>
       </Link>
@@ -198,7 +198,7 @@ export default function Navbar() {
             <button
               type="button"
               onClick={() => setMenuOpen((open) => !open)}
-              className="flex items-center gap-3 border border-[#f2f0ea]/[0.16] p-2 pr-3.5 transition-colors hover:border-[#f2f0ea]/40"
+              className="flex items-center gap-3 border border-[#f2f0ea]/[0.16] p-1.5 sm:p-2 sm:pr-3.5 transition-colors hover:border-[#f2f0ea]/40"
             >
               <span className="flex h-8 w-8 shrink-0 items-center justify-center bg-[#d8ff3c] font-display text-[13px] font-black text-[#0b0b0c]">
                 {initialsFromUser(user)}
@@ -215,7 +215,7 @@ export default function Navbar() {
 
             {menuOpen && (
               <div className="absolute right-0 top-[calc(100%+14px)] z-[60] max-h-[calc(100dvh-100px)] w-[min(340px,calc(100vw-32px))] overflow-y-auto border border-[#f2f0ea]/[0.14] bg-[#111113] shadow-[0_40px_80px_rgba(0,0,0,0.7)]">
-                <div className="border-b border-[#f2f0ea]/10 px-6 py-5">
+                <div className="border-b border-[#f2f0ea]/10 px-4 sm:px-6 py-4 sm:py-5">
                   <div className="text-base font-extrabold text-[#f2f0ea]">{displayName(user)}</div>
                   <div className="mt-1 truncate font-mono text-xs text-[#f2f0ea]/45">{user.email}</div>
                 </div>
@@ -228,7 +228,7 @@ export default function Navbar() {
                       setMenuOpen(false);
                       router.push(item.href);
                     }}
-                    className="group flex w-full items-center justify-between border-b border-[#f2f0ea]/[0.06] px-6 py-4 text-left transition-all hover:bg-[#d8ff3c]/[0.08] hover:pl-7"
+                    className="group flex w-full items-center justify-between border-b border-[#f2f0ea]/[0.06] px-4 sm:px-6 py-4 text-left transition-all hover:bg-[#d8ff3c]/[0.08] hover:pl-7"
                   >
                     <span className="flex flex-col gap-[3px]">
                       <span className="text-sm font-bold text-[#f2f0ea]">{item.label}</span>
@@ -243,7 +243,7 @@ export default function Navbar() {
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="w-full px-6 py-4 text-left font-mono text-xs font-semibold tracking-[0.18em] text-[#ff5c2b] transition-colors hover:bg-[#ff5c2b]/10"
+                  className="w-full px-4 sm:px-6 py-4 text-left font-mono text-xs font-semibold tracking-[0.18em] text-[#ff5c2b] transition-colors hover:bg-[#ff5c2b]/10"
                 >
                   LOG OUT
                 </button>

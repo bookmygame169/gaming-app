@@ -110,29 +110,29 @@ export default function TournamentsPage() {
   return (
     <div className="min-h-screen bg-[#0b0b0c] pb-16 font-display text-[#f2f0ea]">
       <div className="mx-auto max-w-[1400px] px-4 sm:px-8 lg:px-12">
-        <div className="flex flex-col gap-3 pb-2 pt-8 sm:pt-12">
+        <div className="flex flex-col gap-3 pb-2 pt-5 sm:pt-12">
           <div className="font-mono text-[11px] tracking-[0.2em] text-[#d8ff3c] sm:text-xs">
             {loading ? "LOADING…" : `${openCount} OPEN${liveCount > 0 ? ` · ${liveCount} LIVE` : ""} · RUN BY THE CAFÉS`}
           </div>
-          <h1 className="m-0 text-[clamp(40px,6vw,80px)] font-black uppercase leading-[0.9] tracking-[-0.045em]">Tournaments</h1>
+          <h1 className="m-0 text-[clamp(30px,6vw,80px)] font-black uppercase leading-[0.9] tracking-[-0.045em]">Tournaments</h1>
         </div>
 
         {loading && (
-          <div className="mt-10 border-t border-[#f2f0ea]/10 py-16 font-mono text-xs tracking-[0.2em] text-[#f2f0ea]/40">
+          <div className="mt-7 sm:mt-10 border-t border-[#f2f0ea]/10 py-16 font-mono text-xs tracking-[0.2em] text-[#f2f0ea]/40">
             LOADING THE SCHEDULE…
           </div>
         )}
 
         {error && !loading && (
-          <div className="mt-10 border border-[#ff5c2b]/40 bg-[#ff5c2b]/[0.08] px-6 py-5 text-sm font-semibold text-[#ff5c2b]">
+          <div className="mt-7 sm:mt-10 border border-[#ff5c2b]/40 bg-[#ff5c2b]/[0.08] px-4 sm:px-6 py-4 sm:py-5 text-sm font-semibold text-[#ff5c2b]">
             {error}
           </div>
         )}
 
         {ready && !featured && (
-          <div className="mt-8 border border-[#f2f0ea]/[0.16] p-6 sm:mt-10 sm:p-8">
+          <div className="mt-6 border border-[#f2f0ea]/[0.16] p-4 sm:mt-10 sm:p-8">
             <div className="font-mono text-[11px] tracking-[0.2em] text-[#f2f0ea]/50">NOTHING ON THE CALENDAR</div>
-            <p className="mb-0 mt-3 text-[clamp(26px,3.4vw,44px)] font-black uppercase leading-[0.95] tracking-[-0.03em]">
+            <p className="mb-0 mt-3 text-[clamp(21px,3.4vw,44px)] font-black uppercase leading-[0.95] tracking-[-0.03em]">
               No tournaments running yet
             </p>
             <p className="mb-0 mt-3 max-w-[56ch] text-[15px] leading-relaxed text-[#f2f0ea]/55">
@@ -142,13 +142,13 @@ export default function TournamentsPage() {
             <div className="mt-6 flex flex-wrap gap-3">
               <Link
                 href="/"
-                className="bg-[#d8ff3c] px-8 py-4 text-[14px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110"
+                className="bg-[#d8ff3c] px-5 sm:px-8 py-3 sm:py-4 text-[13px] sm:text-[14px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110"
               >
                 BOOK A SEAT INSTEAD →
               </Link>
               <Link
                 href="/contact"
-                className="border-[1.5px] border-[#f2f0ea]/25 px-7 py-4 text-[14px] font-black tracking-[0.1em] text-[#f2f0ea] transition-colors hover:border-[#f2f0ea]"
+                className="border-[1.5px] border-[#f2f0ea]/25 px-5 sm:px-7 py-3 sm:py-4 text-[13px] sm:text-[14px] font-black tracking-[0.1em] text-[#f2f0ea] transition-colors hover:border-[#f2f0ea]"
               >
                 HOST A TOURNAMENT
               </Link>
@@ -160,7 +160,7 @@ export default function TournamentsPage() {
           <>
             {/* 1. The one happening now, or the next one up. */}
             <Section number={1} title={isLive(featured) ? "Live now" : "Next up"}>
-              <div className="border border-[#d8ff3c]/30 bg-[#d8ff3c]/[0.05] p-5 sm:p-8">
+              <div className="border border-[#d8ff3c]/30 bg-[#d8ff3c]/[0.05] p-4 sm:p-8">
                 <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] tracking-[0.2em]">
                   <span
                     className="px-2.5 py-[5px] font-semibold"
@@ -176,7 +176,7 @@ export default function TournamentsPage() {
                     {[featured.game?.toUpperCase(), featured.location?.toUpperCase()].filter(Boolean).join(" · ")}
                   </span>
                 </div>
-                <h2 className="mb-0 mt-4 text-[clamp(34px,5vw,64px)] font-black uppercase leading-[0.92] tracking-[-0.04em]">
+                <h2 className="mb-0 mt-4 text-[clamp(26px,5vw,64px)] font-black uppercase leading-[0.92] tracking-[-0.04em]">
                   {featured.name}
                 </h2>
 
@@ -194,7 +194,7 @@ export default function TournamentsPage() {
                     <div key={stat.label} className="min-w-0 border-b border-r border-[#f2f0ea]/10 px-4 py-4 sm:px-5">
                       <div className="font-mono text-[10.5px] tracking-[0.18em] text-[#f2f0ea]/45">{stat.label}</div>
                       <div
-                        className="mt-1.5 text-[clamp(18px,2vw,28px)] font-black leading-tight tracking-[-0.02em]"
+                        className="mt-1.5 text-[clamp(14px,2vw,28px)] font-black leading-tight tracking-[-0.02em]"
                         style={{ color: stat.color }}
                       >
                         {stat.value}
@@ -211,13 +211,13 @@ export default function TournamentsPage() {
                   <button
                     type="button"
                     onClick={() => setSelected(featured)}
-                    className="bg-[#d8ff3c] px-8 py-4 text-[14px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110"
+                    className="bg-[#d8ff3c] px-5 sm:px-8 py-3 sm:py-4 text-[13px] sm:text-[14px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110"
                   >
                     FULL DETAILS →
                   </button>
                   <Link
                     href="/contact"
-                    className="border-[1.5px] border-[#f2f0ea]/25 px-7 py-4 text-[14px] font-black tracking-[0.1em] text-[#f2f0ea] transition-colors hover:border-[#f2f0ea]"
+                    className="border-[1.5px] border-[#f2f0ea]/25 px-5 sm:px-7 py-3 sm:py-4 text-[13px] sm:text-[14px] font-black tracking-[0.1em] text-[#f2f0ea] transition-colors hover:border-[#f2f0ea]"
                   >
                     ASK ABOUT ENTRY
                   </Link>
@@ -241,14 +241,14 @@ export default function TournamentsPage() {
                         className="flex flex-col gap-4 border border-[#f2f0ea]/[0.16] p-5 text-left transition-colors hover:border-[#d8ff3c]"
                       >
                         <div className="flex items-baseline justify-between gap-3">
-                          <span className="text-[34px] font-black leading-none tracking-[-0.02em]">{dayOf(t.tournament_date)}</span>
+                          <span className="text-[27px] sm:text-[34px] font-black leading-none tracking-[-0.02em]">{dayOf(t.tournament_date)}</span>
                           <span className="font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/50">
                             {monthOf(t.tournament_date)}
                             {t.tournament_time ? ` · ${t.tournament_time}` : ""}
                           </span>
                         </div>
                         <div>
-                          <div className="text-[20px] font-black uppercase leading-tight tracking-[-0.01em]">{t.name}</div>
+                          <div className="text-[16px] sm:text-[20px] font-black uppercase leading-tight tracking-[-0.01em]">{t.name}</div>
                           <div className="mt-1 font-mono text-[11px] tracking-[0.12em] text-[#f2f0ea]/50">
                             {[t.game?.toUpperCase(), t.location?.toUpperCase()].filter(Boolean).join(" · ")}
                           </div>
@@ -256,7 +256,7 @@ export default function TournamentsPage() {
                         <div className="mt-auto flex items-end justify-between gap-4 border-t border-[#f2f0ea]/10 pt-4">
                           <div>
                             <div className="font-mono text-[10.5px] tracking-[0.16em] text-[#f2f0ea]/45">PRIZE</div>
-                            <div className="mt-1 text-[24px] font-black leading-none text-[#d8ff3c]">{prizeOf(t)}</div>
+                            <div className="mt-1 text-[19px] sm:text-[24px] font-black leading-none text-[#d8ff3c]">{prizeOf(t)}</div>
                           </div>
                           <div className="w-[110px]">
                             <div className="flex justify-between font-mono text-[10.5px] tracking-[0.14em] text-[#f2f0ea]/45">
@@ -279,13 +279,13 @@ export default function TournamentsPage() {
 
             {/* 3. For cafés. */}
             <Section number={rest.length > 0 ? 3 : 2} title="Host a tournament">
-              <div className="flex flex-col gap-5 border border-[#f2f0ea]/[0.16] p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8">
+              <div className="flex flex-col gap-5 border border-[#f2f0ea]/[0.16] p-4 sm:flex-row sm:items-center sm:justify-between sm:p-8">
                 <p className="m-0 max-w-[56ch] text-[15px] leading-relaxed text-[#f2f0ea]/60">
                   Run a café? Tell us about your tournament and we will list it here with its prize, slots and date.
                 </p>
                 <Link
                   href="/contact"
-                  className="shrink-0 self-start bg-[#d8ff3c] px-8 py-4 text-[14px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110 sm:self-auto"
+                  className="shrink-0 self-start bg-[#d8ff3c] px-5 sm:px-8 py-3 sm:py-4 text-[13px] sm:text-[14px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110 sm:self-auto"
                 >
                   TALK TO US →
                 </Link>
@@ -306,10 +306,10 @@ export default function TournamentsPage() {
             className="max-h-[88vh] w-full max-w-[620px] overflow-y-auto border border-[#f2f0ea]/[0.16] bg-[#111113] pb-[env(safe-area-inset-bottom)]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-start justify-between gap-5 border-b border-[#f2f0ea]/10 p-6">
+            <div className="flex items-start justify-between gap-5 border-b border-[#f2f0ea]/10 p-4 sm:p-6">
               <div>
                 <div className="font-mono text-[11px] tracking-[0.2em] text-[#d8ff3c]">{selected.game?.toUpperCase()}</div>
-                <h3 className="mb-0 mt-2 text-[28px] font-black uppercase leading-[1.02] tracking-[-0.03em]">{selected.name}</h3>
+                <h3 className="mb-0 mt-2 text-[22px] sm:text-[28px] font-black uppercase leading-[1.02] tracking-[-0.03em]">{selected.name}</h3>
               </div>
               <button
                 type="button"
@@ -328,7 +328,7 @@ export default function TournamentsPage() {
                 { k: "PRIZE", v: prizeOf(selected) },
                 { k: "SLOTS", v: `${selected.current_participants}/${selected.max_participants}` },
               ].map((row) => (
-                <div key={row.k} className="border-b border-r border-[#f2f0ea]/[0.08] px-6 py-4">
+                <div key={row.k} className="border-b border-r border-[#f2f0ea]/[0.08] px-4 sm:px-6 py-4">
                   <div className="font-mono text-[10.5px] tracking-[0.18em] text-[#f2f0ea]/45">{row.k}</div>
                   <div className="mt-1.5 text-[17px] font-black">{row.v}</div>
                 </div>
@@ -336,10 +336,10 @@ export default function TournamentsPage() {
             </div>
 
             {selected.description && (
-              <p className="m-0 px-6 py-5 text-[15px] leading-relaxed text-[#f2f0ea]/60">{selected.description}</p>
+              <p className="m-0 px-4 sm:px-6 py-4 sm:py-5 text-[15px] leading-relaxed text-[#f2f0ea]/60">{selected.description}</p>
             )}
 
-            <div className="border-t border-[#f2f0ea]/10 p-6">
+            <div className="border-t border-[#f2f0ea]/10 p-4 sm:p-6">
               <p className="m-0 text-[14px] leading-relaxed text-[#f2f0ea]/55">
                 {isFull(selected)
                   ? "This one is full. Ask the café whether anyone drops out."
@@ -347,7 +347,7 @@ export default function TournamentsPage() {
               </p>
               <Link
                 href="/contact"
-                className="mt-5 inline-block bg-[#d8ff3c] px-8 py-4 text-[14px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110"
+                className="mt-5 inline-block bg-[#d8ff3c] px-5 sm:px-8 py-3 sm:py-4 text-[13px] sm:text-[14px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110"
               >
                 ASK ABOUT ENTRY →
               </Link>
@@ -371,10 +371,10 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="mt-10 border-t border-[#f2f0ea]/10 pt-6 sm:mt-12 sm:pt-8">
+    <section className="mt-7 border-t border-[#f2f0ea]/10 pt-5 sm:mt-12 sm:pt-8">
       <div className="mb-5 flex flex-wrap items-baseline gap-x-4 gap-y-1">
         <span className="font-mono text-sm font-semibold text-[#d8ff3c]">{String(number).padStart(2, "0")}</span>
-        <h2 className="m-0 text-[clamp(24px,3vw,34px)] font-black uppercase leading-none tracking-[-0.02em]">{title}</h2>
+        <h2 className="m-0 text-[clamp(19px,3vw,34px)] font-black uppercase leading-none tracking-[-0.02em]">{title}</h2>
         {hint && <span className="ml-auto font-mono text-[10.5px] tracking-[0.12em] text-[#f2f0ea]/40">{hint}</span>}
       </div>
       {children}
