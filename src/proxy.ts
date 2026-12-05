@@ -23,7 +23,7 @@ export function proxy(request: NextRequest) {
     "font-src 'self' https://fonts.gstatic.com; " +
     "img-src 'self' data: https: blob:; " +
     "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://accounts.google.com https://fonts.googleapis.com https://fonts.gstatic.com; " +
-    "frame-src 'self' https://accounts.google.com;"
+    "frame-src 'self' https://accounts.google.com https://www.google.com https://maps.google.com;"
   );
 
   // CORS headers for API routes

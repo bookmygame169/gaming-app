@@ -66,7 +66,7 @@ const TAB_TITLES: Record<string, string> = {
     payments: 'Payments',
     wallet: 'Wallet',
     settings: 'Settings',
-    'cafe-details': 'Café details',
+    'cafe-details': 'Your website',
 };
 
 /**

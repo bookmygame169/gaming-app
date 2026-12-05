@@ -144,9 +144,9 @@ export default function TermsPage() {
           <Section title="5. Cancellation and Refunds">
             <p>
               Please refer to our{" "}
-              <a href="/refund" style={{ color: colors.cyan }}>
+              <Link href="/refund" style={{ color: colors.cyan }}>
                 Refund Policy
-              </a>{" "}
+              </Link>{" "}
               for detailed information about cancellations, refunds, and rescheduling.
             </p>
           </Section>
@@ -192,9 +192,9 @@ export default function TermsPage() {
           <Section title="9. Privacy">
             <p>
               Your privacy is important to us. Please review our{" "}
-              <a href="/privacy" style={{ color: colors.cyan }}>
+              <Link href="/privacy" style={{ color: colors.cyan }}>
                 Privacy Policy
-              </a>{" "}
+              </Link>{" "}
               to understand how we collect, use, and protect your personal information.
             </p>
           </Section>

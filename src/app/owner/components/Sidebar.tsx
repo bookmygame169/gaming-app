@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { LucideIcon } from 'lucide-react';
+import { LucideIcon, Globe } from 'lucide-react';
 import { ownerPathForTab } from '../navigation';
 import {
     LayoutDashboard,
@@ -51,6 +51,7 @@ const NAV = [
     { id: 'tournaments', label: 'Tournaments', icon: Trophy },
     { id: 'loyalty', label: 'Loyalty', icon: Sparkles },
     { id: 'reviews', label: 'Reviews', icon: Star },
+    { id: 'cafe-details', label: 'Your website', icon: Globe },
     { id: 'payments', label: 'Payments', icon: IndianRupee },
     { id: 'wallet', label: 'Wallet', icon: Wallet },
     { id: 'settings', label: 'Settings', icon: Settings },

@@ -306,9 +306,9 @@ export default function RefundPage() {
             </ol>
             <p className="mt-3">
               For unresolved disputes, refer to our{" "}
-              <a href="/terms" style={{ color: colors.cyan }}>
+              <Link href="/terms" style={{ color: colors.cyan }}>
                 Terms of Service
-              </a>{" "}
+              </Link>{" "}
               for arbitration procedures.
             </p>
           </Section>
