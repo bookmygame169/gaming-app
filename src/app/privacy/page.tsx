@@ -274,8 +274,8 @@ export default function PrivacyPage() {
               </p>
               <p className="my-1">
                 <strong>Phone:</strong>{" "}
-                <a href="tel:+919910457855" style={{ color: colors.cyan }}>
-                  +91 99104 57855
+                <a href="tel:+919315319103" style={{ color: colors.cyan }}>
+                  +91 93153 19103
                 </a>
               </p>
               <p className="my-1">

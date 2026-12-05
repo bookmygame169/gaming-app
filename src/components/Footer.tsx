@@ -72,8 +72,8 @@ export default function Footer() {
         <a href="mailto:bookmygame169@gmail.com" className="transition-colors hover:text-[#d8ff3c]">
           BOOKMYGAME169@GMAIL.COM
         </a>
-        <a href="tel:+919910457855" className="transition-colors hover:text-[#d8ff3c]">
-          +91 99104 57855
+        <a href="tel:+919315319103" className="transition-colors hover:text-[#d8ff3c]">
+          +91 93153 19103
         </a>
         <span>© {new Date().getFullYear()} BOOKMYGAME</span>
       </div>
