@@ -63,7 +63,7 @@ export default function PrivacyPage() {
               2.1 Personal Information
             </h3>
             <p>When you create an account or make a booking, we collect:</p>
-            <ul className="pl-4 sm:pl-5 mt-3 space-y-1.5 sm:space-y-2">
+            <ul className="list-disc pl-5 sm:pl-6 mt-3 space-y-1.5 sm:space-y-2">
               <li><strong>Account Information:</strong> Name, email address, phone number</li>
               <li><strong>Profile Data:</strong> Username, profile picture (if using Google login)</li>
               <li><strong>Payment Information:</strong> Billing details, transaction history</li>
@@ -74,7 +74,7 @@ export default function PrivacyPage() {
               2.2 Automatically Collected Information
             </h3>
             <p>When you use our platform, we automatically collect:</p>
-            <ul className="pl-4 sm:pl-5 mt-3 space-y-1.5 sm:space-y-2">
+            <ul className="list-disc pl-5 sm:pl-6 mt-3 space-y-1.5 sm:space-y-2">
               <li><strong>Device Information:</strong> IP address, browser type, operating system</li>
               <li><strong>Usage Data:</strong> Pages visited, features used, time spent on platform</li>
               <li><strong>Location Data:</strong> Approximate location based on IP address (for showing nearby cafés)</li>
@@ -92,7 +92,7 @@ export default function PrivacyPage() {
 
           <Section title="3. How We Use Your Information">
             <p>We use your information for the following purposes:</p>
-            <ul className="pl-4 sm:pl-5 mt-3 space-y-1.5 sm:space-y-2">
+            <ul className="list-disc pl-5 sm:pl-6 mt-3 space-y-1.5 sm:space-y-2">
               <li><strong>Service Delivery:</strong> Process bookings, manage reservations, send confirmations</li>
               <li><strong>Account Management:</strong> Create and maintain your user account</li>
               <li><strong>Payment Processing:</strong> Handle transactions and generate receipts</li>
@@ -118,7 +118,7 @@ export default function PrivacyPage() {
               4.2 Service Providers
             </h3>
             <p>We share data with trusted third-party providers who help us operate the platform:</p>
-            <ul className="pl-4 sm:pl-5 mt-3 space-y-1.5 sm:space-y-2">
+            <ul className="list-disc pl-5 sm:pl-6 mt-3 space-y-1.5 sm:space-y-2">
               <li><strong>Supabase:</strong> Database and authentication services</li>
               <li><strong>Payment Processors:</strong> Secure payment gateway partners</li>
               <li><strong>Email Services:</strong> For sending booking confirmations and notifications</li>
@@ -146,7 +146,7 @@ export default function PrivacyPage() {
             <p>
               We implement industry-standard security measures to protect your information:
             </p>
-            <ul className="pl-4 sm:pl-5 mt-3 space-y-1.5 sm:space-y-2">
+            <ul className="list-disc pl-5 sm:pl-6 mt-3 space-y-1.5 sm:space-y-2">
               <li>Encrypted data transmission using HTTPS/SSL</li>
               <li>Secure authentication through Supabase</li>
               <li>Regular security audits and updates</li>
@@ -161,7 +161,7 @@ export default function PrivacyPage() {
 
           <Section title="6. Your Privacy Rights">
             <p>You have the following rights regarding your personal information:</p>
-            <ul className="pl-4 sm:pl-5 mt-3 space-y-1.5 sm:space-y-2">
+            <ul className="list-disc pl-5 sm:pl-6 mt-3 space-y-1.5 sm:space-y-2">
               <li>
                 <strong>Access:</strong> Request a copy of the personal information we hold about you
               </li>
@@ -201,7 +201,7 @@ export default function PrivacyPage() {
             <h3 className="text-base sm:text-lg font-semibold mt-4 sm:mt-5 mb-2 sm:mb-3" style={{ color: colors.textPrimary }}>
               7.2 Types of Cookies We Use
             </h3>
-            <ul className="pl-4 sm:pl-5 mt-3 space-y-1.5 sm:space-y-2">
+            <ul className="list-disc pl-5 sm:pl-6 mt-3 space-y-1.5 sm:space-y-2">
               <li><strong>Essential Cookies:</strong> Required for login and basic functionality</li>
               <li><strong>Preference Cookies:</strong> Remember your settings and choices</li>
               <li><strong>Analytics Cookies:</strong> Help us understand how users interact with the platform</li>
@@ -232,7 +232,7 @@ export default function PrivacyPage() {
               We retain your personal information for as long as necessary to provide our services
               and comply with legal obligations:
             </p>
-            <ul className="pl-4 sm:pl-5 mt-3 space-y-1.5 sm:space-y-2">
+            <ul className="list-disc pl-5 sm:pl-6 mt-3 space-y-1.5 sm:space-y-2">
               <li><strong>Account Data:</strong> Retained while your account is active</li>
               <li><strong>Booking History:</strong> Stored for 3 years for accounting purposes</li>
               <li><strong>Payment Records:</strong> Retained as required by Indian tax laws</li>

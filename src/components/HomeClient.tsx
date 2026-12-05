@@ -197,7 +197,7 @@ export default function HomeClient({
       <ActiveSessionTimer />
 
       {/* ── hero ─────────────────────────────────────────────────────── */}
-      <section className="mx-auto grid max-w-[1400px] grid-cols-[minmax(0,1fr)] items-end gap-10 px-4 pb-12 pt-10 sm:px-8 sm:pt-16 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,0.7fr)] lg:gap-14 lg:px-12 lg:pb-16 lg:pt-20">
+      <section className="mx-auto grid max-w-[1400px] grid-cols-[minmax(0,1fr)] items-end gap-10 px-4 pb-8 pt-6 sm:px-8 sm:pb-12 sm:pt-16 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,0.7fr)] lg:gap-14 lg:px-12 lg:pb-16 lg:pt-20">
         <div>
           <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] tracking-[0.22em] sm:text-xs">
             <span className="flex items-center gap-2 bg-[#d8ff3c] px-2.5 py-[5px] font-semibold text-[#0b0b0c]">

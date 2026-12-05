@@ -109,7 +109,7 @@ export default function RefundPage() {
               3.1 Online Cancellation
             </h3>
             <p>You can cancel your booking through your account:</p>
-            <ol className="pl-4 sm:pl-5 mt-3 space-y-1.5 sm:space-y-2">
+            <ol className="list-decimal pl-5 sm:pl-6 mt-3 space-y-1.5 sm:space-y-2">
               <li>Log in to your BookMyGame account</li>
               <li>Go to "My Bookings" in your dashboard</li>
               <li>Find the booking you want to cancel</li>
@@ -121,7 +121,7 @@ export default function RefundPage() {
               3.2 Customer Support Cancellation
             </h3>
             <p>If you're unable to cancel online, contact us immediately:</p>
-            <ul className="pl-4 sm:pl-5 mt-3 space-y-1.5 sm:space-y-2">
+            <ul className="list-disc pl-5 sm:pl-6 mt-3 space-y-1.5 sm:space-y-2">
               <li>
                 Email:{" "}
                 <a href="mailto:bookmygame169@gmail.com" style={{ color: colors.cyan }}>
@@ -147,7 +147,7 @@ export default function RefundPage() {
             <p>
               Refunds are processed to your original payment method:
             </p>
-            <ul className="pl-4 sm:pl-5 mt-3 space-y-1.5 sm:space-y-2">
+            <ul className="list-disc pl-5 sm:pl-6 mt-3 space-y-1.5 sm:space-y-2">
               <li><strong>UPI/Digital Wallets:</strong> 3-5 business days</li>
               <li><strong>Credit/Debit Cards:</strong> 5-7 business days</li>
               <li><strong>Net Banking:</strong> 5-7 business days</li>
@@ -159,7 +159,7 @@ export default function RefundPage() {
             <p>
               You'll receive an email confirmation when:
             </p>
-            <ul className="pl-4 sm:pl-5 mt-3 space-y-1.5 sm:space-y-2">
+            <ul className="list-disc pl-5 sm:pl-6 mt-3 space-y-1.5 sm:space-y-2">
               <li>Your cancellation is processed</li>
               <li>Refund amount is calculated</li>
               <li>Refund is initiated to your payment method</li>
@@ -177,7 +177,7 @@ export default function RefundPage() {
             <p>
               If a gaming café cancels your booking or is unable to provide the booked service:
             </p>
-            <ul className="pl-4 sm:pl-5 mt-3 space-y-1.5 sm:space-y-2">
+            <ul className="list-disc pl-5 sm:pl-6 mt-3 space-y-1.5 sm:space-y-2">
               <li><strong>Full refund (100%)</strong> regardless of timing</li>
               <li>Refund processed within 3-5 business days</li>
               <li>We'll help you find an alternative café if needed</li>
@@ -189,7 +189,7 @@ export default function RefundPage() {
             <p>
               If you experience technical issues at the café (equipment malfunction, internet outage):
             </p>
-            <ul className="pl-4 sm:pl-5 mt-3 space-y-1.5 sm:space-y-2">
+            <ul className="list-disc pl-5 sm:pl-6 mt-3 space-y-1.5 sm:space-y-2">
               <li>Report the issue to café staff immediately</li>
               <li>Contact BookMyGame support within 24 hours</li>
               <li>We'll investigate and issue a partial or full refund if appropriate</li>
@@ -201,7 +201,7 @@ export default function RefundPage() {
             <p>
               In case of genuine medical emergencies with valid documentation:
             </p>
-            <ul className="pl-4 sm:pl-5 mt-3 space-y-1.5 sm:space-y-2">
+            <ul className="list-disc pl-5 sm:pl-6 mt-3 space-y-1.5 sm:space-y-2">
               <li>Contact support within 48 hours with medical proof</li>
               <li>We may offer a full refund or reschedule option</li>
               <li>Each case is reviewed individually</li>
@@ -213,7 +213,7 @@ export default function RefundPage() {
             <p>
               For cancellations due to natural disasters, severe weather, or other force majeure events:
             </p>
-            <ul className="pl-4 sm:pl-5 mt-3 space-y-1.5 sm:space-y-2">
+            <ul className="list-disc pl-5 sm:pl-6 mt-3 space-y-1.5 sm:space-y-2">
               <li>Full refund or free rescheduling option</li>
               <li>Applies to both user and café-initiated cancellations</li>
             </ul>
@@ -231,7 +231,7 @@ export default function RefundPage() {
             <h3 className="text-base sm:text-lg font-semibold mt-4 sm:mt-5 mb-2 sm:mb-3" style={{ color: colors.textPrimary }}>
               6.2 How to Reschedule
             </h3>
-            <ol className="pl-4 sm:pl-5 mt-3 space-y-1.5 sm:space-y-2">
+            <ol className="list-decimal pl-5 sm:pl-6 mt-3 space-y-1.5 sm:space-y-2">
               <li>Go to "My Bookings" in your dashboard</li>
               <li>Select the booking you want to reschedule</li>
               <li>Click "Reschedule" and choose a new date/time</li>
@@ -244,7 +244,7 @@ export default function RefundPage() {
 
           <Section title="7. Non-Refundable Scenarios">
             <p>The following situations are <strong>not eligible for refunds</strong>:</p>
-            <ul className="pl-4 sm:pl-5 mt-3 space-y-1.5 sm:space-y-2">
+            <ul className="list-disc pl-5 sm:pl-6 mt-3 space-y-1.5 sm:space-y-2">
               <li>
                 <strong>No-shows:</strong> Failing to show up for your booking without cancellation
               </li>
@@ -270,7 +270,7 @@ export default function RefundPage() {
             <p>
               If you disagree with a refund decision or have concerns:
             </p>
-            <ol className="pl-4 sm:pl-5 mt-3 space-y-1.5 sm:space-y-2">
+            <ol className="list-decimal pl-5 sm:pl-6 mt-3 space-y-1.5 sm:space-y-2">
               <li>
                 Contact our support team at{" "}
                 <a href="mailto:bookmygame169@gmail.com" style={{ color: colors.cyan }}>
@@ -336,7 +336,7 @@ export default function RefundPage() {
             <p className="text-xs sm:text-sm m-0 mb-2" style={{ color: colors.textSecondary }}>
               <strong>Pro Tip:</strong> To avoid cancellation fees, we recommend:
             </p>
-            <ul className="pl-4 sm:pl-5 mt-2 space-y-1 text-xs sm:text-sm" style={{ color: colors.textSecondary }}>
+            <ul className="list-disc pl-5 sm:pl-6 mt-2 space-y-1 text-xs sm:text-sm" style={{ color: colors.textSecondary }}>
               <li>Book only when you're certain about your plans</li>
               <li>Cancel as early as possible if plans change</li>
               <li>Use the free rescheduling option if you need flexibility</li>

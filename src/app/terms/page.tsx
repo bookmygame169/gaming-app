@@ -58,7 +58,7 @@ export default function TermsPage() {
             <p>
               BookMyGame is India's premier gaming café booking platform that allows users to:
             </p>
-            <ul className="pl-4 sm:pl-5 mt-3 space-y-1.5 sm:space-y-2">
+            <ul className="list-disc pl-5 sm:pl-6 mt-3 space-y-1.5 sm:space-y-2">
               <li>Search and discover gaming cafés across India</li>
               <li>Book gaming sessions at partner cafés</li>
               <li>View café facilities, equipment, and pricing</li>
@@ -132,7 +132,7 @@ export default function TermsPage() {
 
           <Section title="6. User Conduct">
             <p>You agree NOT to:</p>
-            <ul className="pl-4 sm:pl-5 mt-3 space-y-1.5 sm:space-y-2">
+            <ul className="list-disc pl-5 sm:pl-6 mt-3 space-y-1.5 sm:space-y-2">
               <li>Provide false or misleading information</li>
               <li>Use the platform for any illegal or unauthorized purpose</li>
               <li>Interfere with or disrupt the platform's functionality</li>
@@ -148,7 +148,7 @@ export default function TermsPage() {
               Gaming cafés listed on BookMyGame are independent businesses. While we facilitate
               bookings, the cafés are responsible for:
             </p>
-            <ul className="pl-4 sm:pl-5 mt-3 space-y-1.5 sm:space-y-2">
+            <ul className="list-disc pl-5 sm:pl-6 mt-3 space-y-1.5 sm:space-y-2">
               <li>Providing the gaming equipment and facilities as advertised</li>
               <li>Maintaining a safe and clean environment</li>
               <li>Honoring confirmed bookings</li>
@@ -183,7 +183,7 @@ export default function TermsPage() {
               BookMyGame provides the platform "as is" without warranties of any kind. We are not
               liable for:
             </p>
-            <ul className="pl-4 sm:pl-5 mt-3 space-y-1.5 sm:space-y-2">
+            <ul className="list-disc pl-5 sm:pl-6 mt-3 space-y-1.5 sm:space-y-2">
               <li>Direct or indirect damages arising from platform use</li>
               <li>Loss of data, bookings, or account access</li>
               <li>Issues arising at gaming café premises</li>
