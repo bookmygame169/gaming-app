@@ -41,13 +41,40 @@ export default function CafeHeroImage({
     );
   }
 
+  const isLogo = containLast && index === sources.length - 1;
+
+  if (isLogo) {
+    // A logo is usually square, and the frame is a wide rectangle. Shown
+    // whole on its own it sat as a small square in a dark box. Behind it now
+    // is a blurred, enlarged copy of the same picture, so its own colours run
+    // edge to edge and the frame reads as one banner - without cropping the
+    // logo itself, which would cut off its name or tagline.
+    return (
+      <div className="relative h-full w-full overflow-hidden">
+        <img
+          src={src}
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 h-full w-full scale-125 object-cover opacity-70 blur-2xl"
+        />
+        <img
+          ref={imgRef}
+          src={src}
+          alt={name}
+          onError={() => setIndex((i) => i + 1)}
+          className="relative h-full w-full object-contain p-[4%]"
+        />
+      </div>
+    );
+  }
+
   return (
     <img
       ref={imgRef}
       src={src}
       alt={name}
       onError={() => setIndex((i) => i + 1)}
-      className={`h-full w-full ${containLast && index === sources.length - 1 ? "object-contain p-[12%]" : "object-cover"}`}
+      className="h-full w-full object-cover"
     />
   );
 }
