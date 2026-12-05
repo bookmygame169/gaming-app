@@ -293,150 +293,120 @@ function ProfilePageContent() {
     { k: "DATE OF BIRTH", v: dobDisplay || "Not set" },
   ];
 
+  const statsLine = [
+    memberSince ? `MEMBER SINCE ${memberSince}` : null,
+    `${bookingStats.total} BOOKING${bookingStats.total === 1 ? "" : "S"}`,
+    bookingStats.upcoming > 0 ? `${bookingStats.upcoming} UPCOMING` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
   return (
-    <div className="min-h-screen bg-[#0b0b0c] font-display text-[#f2f0ea]">
+    <div className="min-h-screen bg-[#0b0b0c] pb-16 font-display text-[#f2f0ea]">
       <AccountTabs />
 
-      <div className="flex flex-wrap items-center gap-[22px] border-b border-[#f2f0ea]/[0.12] px-5 py-10 sm:px-8 lg:px-12">
-        <span className="flex h-[82px] w-[82px] shrink-0 items-center justify-center bg-[#d8ff3c] text-[30px] font-black text-[#0b0b0c]">
-          {initials}
-        </span>
-        <div className="min-w-0">
-          <div className="text-[clamp(28px,3.4vw,42px)] font-black leading-none tracking-[-0.03em]">
-            {displayName}
+      <div className="px-4 sm:px-8 lg:px-12">
+        {/* Who is signed in. */}
+        <div className="flex flex-wrap items-end gap-x-6 gap-y-5 pb-2 pt-8 sm:pt-12">
+          <span className="flex h-[72px] w-[72px] shrink-0 items-center justify-center bg-[#d8ff3c] text-[28px] font-black text-[#0b0b0c] sm:h-[88px] sm:w-[88px] sm:text-[34px]">
+            {initials}
+          </span>
+          <div className="flex min-w-0 flex-1 flex-col gap-3">
+            <div className="font-mono text-[11px] tracking-[0.2em] text-[#d8ff3c] sm:text-xs">SETTINGS · {statsLine}</div>
+            <h1 className="m-0 break-words text-[clamp(34px,5.5vw,72px)] font-black uppercase leading-[0.9] tracking-[-0.045em]">
+              {displayName}
+            </h1>
           </div>
-          <div className="mt-3 font-mono text-xs tracking-[0.16em] text-[#f2f0ea]/45">
-            {[
-              memberSince ? `MEMBER SINCE ${memberSince}` : null,
-              `${bookingStats.total} BOOKING${bookingStats.total === 1 ? "" : "S"}`,
-              bookingStats.upcoming > 0 ? `${bookingStats.upcoming} UPCOMING` : null,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </div>
+          <button
+            type="button"
+            onClick={handleLogout}
+            disabled={loggingOut}
+            className="w-full whitespace-nowrap border-[1.5px] border-[#ff5c2b]/60 px-6 py-3.5 font-display text-[13px] font-black tracking-[0.1em] text-[#ff5c2b] transition-colors hover:bg-[#ff5c2b] hover:text-[#0b0b0c] disabled:opacity-50 sm:w-auto"
+          >
+            {loggingOut ? "SIGNING OUT…" : "SIGN OUT"}
+          </button>
         </div>
-        <span className="min-w-[12px] flex-1" />
-        <button
-          type="button"
-          onClick={handleLogout}
-          disabled={loggingOut}
-          className="whitespace-nowrap border border-[#ff5c2b]/50 px-6 py-[15px] font-mono text-[11px] tracking-[0.18em] text-[#ff5c2b] transition-colors hover:bg-[#ff5c2b] hover:text-[#0b0b0c] disabled:opacity-50"
-        >
-          {loggingOut ? "SIGNING OUT…" : "SIGN OUT"}
-        </button>
-      </div>
 
-      <div className="grid lg:grid-cols-[minmax(0,1.4fr)_minmax(280px,0.6fr)]">
-        <div className="border-[#f2f0ea]/[0.12] lg:border-r">
-          {saveError && (
-            <div className="mx-5 mt-6 border border-[#ff5c2b]/40 bg-[#ff5c2b]/[0.08] px-6 py-4 text-sm font-semibold text-[#ff5c2b] sm:mx-8 lg:mx-12">
-              {saveError}
-            </div>
-          )}
-          {saveMessage && (
-            <div className="mx-5 mt-6 border border-[#d8ff3c]/40 bg-[#d8ff3c]/[0.08] px-6 py-4 text-sm font-semibold text-[#d8ff3c] sm:mx-8 lg:mx-12">
-              {saveMessage}
-            </div>
-          )}
-
-          <div className="flex items-center justify-between gap-4 px-5 pb-2 pt-8 sm:px-8 lg:px-12">
-            <span className="font-mono text-[11px] tracking-[0.2em] text-[#f2f0ea]/40">ACCOUNT</span>
-            {!isEditing && (
-              <button
-                type="button"
-                onClick={() => setIsEditing(true)}
-                className="font-mono text-[11px] tracking-[0.16em] text-[#d8ff3c] transition-opacity hover:opacity-80"
-              >
-                EDIT
-              </button>
-            )}
+        {saveError && (
+          <div className="mt-8 border border-[#ff5c2b]/40 bg-[#ff5c2b]/[0.08] px-6 py-4 text-sm font-semibold text-[#ff5c2b]">
+            {saveError}
           </div>
+        )}
+        {saveMessage && (
+          <div className="mt-8 border border-[#d8ff3c]/40 bg-[#d8ff3c]/[0.08] px-6 py-4 text-sm font-semibold text-[#d8ff3c]">
+            {saveMessage}
+          </div>
+        )}
 
+        {/* 1. The account's own details. */}
+        <Section number={1} title="Your details" hint={isEditing ? "EDITING" : undefined}>
           {!isEditing ? (
             <>
-              {rows.map((row) => (
-                <div
-                  key={row.k}
-                  className="grid grid-cols-[130px_minmax(0,1fr)] items-center gap-5 border-t border-[#f2f0ea]/[0.08] px-5 py-[19px] sm:grid-cols-[190px_minmax(0,1fr)] sm:px-8 lg:px-12"
+              <div className="grid grid-cols-[minmax(0,1fr)] border-l border-t border-[#f2f0ea]/10 sm:grid-cols-2">
+                {rows.map((row) => {
+                  const missing = row.v === "Not set";
+                  const phoneMissing = row.k === "PHONE" && missing;
+                  return (
+                    <div
+                      key={row.k}
+                      className="min-w-0 border-b border-r border-[#f2f0ea]/10 px-5 py-4"
+                      style={phoneMissing ? { background: "rgba(255,92,43,.08)" } : undefined}
+                    >
+                      <div className="font-mono text-[10px] tracking-[0.18em] text-[#f2f0ea]/45">{row.k}</div>
+                      <div
+                        className="mt-1.5 truncate text-[18px] font-black sm:text-[20px]"
+                        style={{ color: phoneMissing ? "#ff5c2b" : missing ? "rgba(242,240,234,.35)" : "#f2f0ea" }}
+                      >
+                        {phoneMissing ? "Not set — needed for wallet & points" : row.v}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-4">
+                <button
+                  type="button"
+                  onClick={() => setIsEditing(true)}
+                  className="bg-[#d8ff3c] px-8 py-4 font-display text-[14px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110"
                 >
-                  <span className="whitespace-nowrap font-mono text-[11px] tracking-[0.16em] text-[#f2f0ea]/[0.38]">
-                    {row.k}
-                  </span>
-                  <span
-                    className="truncate text-base font-bold"
-                    style={{ color: row.v === "Not set" ? "rgba(242,240,234,.35)" : "#f2f0ea" }}
-                  >
-                    {row.v}
-                  </span>
-                </div>
-              ))}
-
-              <div className="border-t border-[#f2f0ea]/[0.08] px-5 py-6 sm:px-8 lg:px-12">
-                <p className="max-w-[52ch] font-mono text-[11px] leading-[1.9] tracking-[0.1em] text-[#f2f0ea]/[0.38]">
-                  YOUR PHONE NUMBER IS WHAT THE CAFÉS MATCH ON. WALLET, POINTS AND PASSES ARE ALL
-                  HELD AGAINST IT — NOT AGAINST THIS LOGIN — SO IT HAS TO BE THE NUMBER YOU GIVE
-                  AT THE COUNTER.
+                  EDIT DETAILS
+                </button>
+                <p className="m-0 max-w-[60ch] text-[13.5px] leading-relaxed text-[#f2f0ea]/55">
+                  Your phone number is what the cafés match on. Wallet, points and passes are held against it, not
+                  against this login, so use the number you give at the counter.
                 </p>
               </div>
             </>
           ) : (
             <form onSubmit={handleSaveProfile}>
-              {[
-                {
-                  label: "FIRST NAME",
-                  value: firstName,
-                  onChange: setFirstName,
-                  placeholder: "Your first name",
-                  type: "text",
-                },
-                {
-                  label: "LAST NAME",
-                  value: lastName,
-                  onChange: setLastName,
-                  placeholder: "Your last name",
-                  type: "text",
-                },
-                {
-                  label: "PHONE",
-                  value: phone,
-                  onChange: setPhone,
-                  placeholder: "10-digit number",
-                  type: "tel",
-                },
-                {
-                  label: "DATE OF BIRTH",
-                  value: dobDisplay,
-                  onChange: handleDateChange,
-                  placeholder: "DD/MM/YYYY",
-                  type: "text",
-                },
-              ].map((field) => (
-                <div
-                  key={field.label}
-                  className="grid grid-cols-1 items-center gap-3 border-t border-[#f2f0ea]/[0.08] px-5 py-4 sm:grid-cols-[190px_minmax(0,1fr)] sm:gap-5 sm:px-8 lg:px-12"
-                >
-                  <label
-                    htmlFor={field.label}
-                    className="whitespace-nowrap font-mono text-[11px] tracking-[0.16em] text-[#f2f0ea]/[0.38]"
-                  >
-                    {field.label}
-                  </label>
-                  <input
-                    id={field.label}
-                    type={field.type}
-                    value={field.value}
-                    onChange={(e) => field.onChange(e.target.value)}
-                    placeholder={field.placeholder}
-                    className="w-full border border-[#f2f0ea]/[0.16] bg-transparent px-4 py-3 text-base font-bold text-[#f2f0ea] outline-none transition-colors placeholder:font-normal placeholder:text-[#f2f0ea]/25 focus:border-[#d8ff3c]"
-                  />
-                </div>
-              ))}
+              <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2">
+                {[
+                  { label: "FIRST NAME", value: firstName, onChange: setFirstName, placeholder: "Your first name", type: "text" },
+                  { label: "LAST NAME", value: lastName, onChange: setLastName, placeholder: "Your last name", type: "text" },
+                  { label: "PHONE", value: phone, onChange: setPhone, placeholder: "10-digit number", type: "tel" },
+                  { label: "DATE OF BIRTH", value: dobDisplay, onChange: handleDateChange, placeholder: "DD/MM/YYYY", type: "text" },
+                ].map((field) => (
+                  <div key={field.label} className="flex flex-col gap-2">
+                    <label htmlFor={field.label} className="font-mono text-[11px] tracking-[0.16em] text-[#f2f0ea]/55">
+                      {field.label}
+                    </label>
+                    <input
+                      id={field.label}
+                      type={field.type}
+                      value={field.value}
+                      onChange={(e) => field.onChange(e.target.value)}
+                      placeholder={field.placeholder}
+                      className="w-full border-[1.5px] border-[#f2f0ea]/[0.18] bg-transparent px-4 py-3.5 text-[17px] font-bold text-[#f2f0ea] outline-none transition-colors placeholder:font-normal placeholder:text-[#f2f0ea]/25 focus:border-[#d8ff3c]"
+                    />
+                  </div>
+                ))}
+              </div>
 
-              <div className="flex flex-wrap gap-3 border-t border-[#f2f0ea]/[0.08] px-5 py-6 sm:px-8 lg:px-12">
+              <div className="mt-6 flex flex-wrap gap-3">
                 <button
                   type="submit"
                   disabled={saving}
-                  className="bg-[#d8ff3c] px-8 py-4 font-display text-[13px] font-black tracking-[0.14em] text-[#0b0b0c] transition-[filter] hover:brightness-110 disabled:opacity-50"
+                  className="bg-[#d8ff3c] px-8 py-4 font-display text-[14px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110 disabled:opacity-50"
                 >
                   {saving ? "SAVING…" : "SAVE CHANGES"}
                 </button>
@@ -444,7 +414,7 @@ function ProfilePageContent() {
                   <button
                     type="button"
                     onClick={() => setIsEditing(false)}
-                    className="border border-[#f2f0ea]/20 px-8 py-4 font-mono text-[11px] tracking-[0.18em] text-[#f2f0ea]/60 transition-colors hover:border-[#f2f0ea] hover:text-[#f2f0ea]"
+                    className="border-[1.5px] border-[#f2f0ea]/25 px-8 py-4 font-display text-[14px] font-black tracking-[0.1em] text-[#f2f0ea] transition-colors hover:border-[#f2f0ea]"
                   >
                     CANCEL
                   </button>
@@ -452,61 +422,86 @@ function ProfilePageContent() {
               </div>
             </form>
           )}
+        </Section>
 
-          <div className="h-10" />
-        </div>
-
-        <div className="flex flex-col border-t border-[#f2f0ea]/[0.12] lg:border-t-0">
-          <div className="border-b border-[#f2f0ea]/[0.12] px-8 py-[26px]">
-            <div className="font-mono text-xs tracking-[0.24em] text-[#d8ff3c]">YOUR THINGS</div>
+        {/* 2. Shortcuts to the rest of the account. */}
+        <Section number={2} title="Your things">
+          <div className="grid grid-cols-2 border-l border-t border-[#f2f0ea]/10 lg:grid-cols-4">
+            {[
+              { href: "/dashboard", label: "Bookings", note: "UPCOMING AND PAST" },
+              { href: "/membership", label: "Passes", note: "HOURS LEFT ON EACH" },
+              { href: "/wallet", label: "Wallet", note: "BALANCE PER CAFÉ" },
+              { href: "/rewards", label: "Points", note: "WHAT THEY CLAIM" },
+            ].map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                className="group flex min-h-[110px] flex-col justify-between gap-3 border-b border-r border-[#f2f0ea]/10 p-5 transition-colors hover:bg-[#d8ff3c]/[0.06]"
+              >
+                <span className="font-mono text-[10.5px] tracking-[0.14em] text-[#f2f0ea]/45">{item.note}</span>
+                <span className="flex items-baseline justify-between gap-2">
+                  <span className="text-[22px] font-black uppercase tracking-[-0.01em] sm:text-[26px]">{item.label}</span>
+                  <span className="font-mono text-sm text-[#d8ff3c] transition-transform group-hover:translate-x-1">→</span>
+                </span>
+              </Link>
+            ))}
           </div>
+        </Section>
 
-          {[
-            { href: "/dashboard", label: "Bookings", note: "UPCOMING AND PAST" },
-            { href: "/membership", label: "Passes", note: "HOURS LEFT ON EACH" },
-            { href: "/wallet", label: "Wallet", note: "BALANCE PER CAFÉ" },
-            { href: "/rewards", label: "Points", note: "WHAT THEY CLAIM" },
-          ].map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className="group flex items-center justify-between gap-4 border-b border-[#f2f0ea]/[0.07] px-8 py-[17px] transition-colors hover:bg-[#d8ff3c]/[0.06]"
-            >
-              <div className="min-w-0">
-                <div className="text-[15px] font-bold">{item.label}</div>
-                <div className="mt-1 font-mono text-[10px] tracking-[0.14em] text-[#f2f0ea]/35">
-                  {item.note}
-                </div>
-              </div>
-              <span className="font-mono text-xs text-[#d8ff3c] opacity-0 transition-opacity group-hover:opacity-100">
-                →
-              </span>
-            </Link>
-          ))}
-
-          <div className="mt-auto bg-[#f2f0ea]/[0.03] px-8 py-[26px] font-mono text-[11px] leading-[1.9] tracking-[0.1em] text-[#f2f0ea]/35">
+        {/* 3. Where to get help. */}
+        <Section number={3} title="Help">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              SUPPORT ·{" "}
-              <a href="mailto:bookmygame169@gmail.com" className="hover:text-[#d8ff3c]">
-                BOOKMYGAME169@GMAIL.COM
+              <div className="font-mono text-[11px] tracking-[0.16em] text-[#f2f0ea]/45">SUPPORT</div>
+              <a
+                href="mailto:bookmygame169@gmail.com"
+                className="mt-1.5 block break-all text-[18px] font-black hover:text-[#d8ff3c] sm:text-[20px]"
+              >
+                bookmygame169@gmail.com
               </a>
             </div>
-            <div className="mt-1.5 flex flex-wrap gap-x-3">
-              <Link href="/privacy" className="hover:text-[#d8ff3c]">
-                PRIVACY
-              </Link>
-              ·
-              <Link href="/terms" className="hover:text-[#d8ff3c]">
-                TERMS
-              </Link>
-              ·
-              <Link href="/refund" className="hover:text-[#d8ff3c]">
-                REFUNDS
-              </Link>
+            <div className="flex flex-wrap gap-2">
+              {[
+                { href: "/help", label: "HELP" },
+                { href: "/privacy", label: "PRIVACY" },
+                { href: "/terms", label: "TERMS" },
+                { href: "/refund", label: "REFUNDS" },
+              ].map((link) => (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  className="border-[1.5px] border-[#f2f0ea]/20 px-4 py-3 font-display text-[12px] font-black tracking-[0.1em] text-[#f2f0ea]/80 transition-colors hover:border-[#f2f0ea] hover:text-[#f2f0ea]"
+                >
+                  {link.label}
+                </Link>
+              ))}
             </div>
           </div>
-        </div>
+        </Section>
       </div>
     </div>
+  );
+}
+
+function Section({
+  number,
+  title,
+  hint,
+  children,
+}: {
+  number: number;
+  title: string;
+  hint?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="mt-10 border-t border-[#f2f0ea]/10 pt-6 sm:mt-12 sm:pt-8">
+      <div className="mb-5 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+        <span className="font-mono text-sm font-semibold text-[#d8ff3c]">{String(number).padStart(2, "0")}</span>
+        <h2 className="m-0 text-[clamp(24px,3vw,34px)] font-black uppercase leading-none tracking-[-0.02em]">{title}</h2>
+        {hint && <span className="ml-auto font-mono text-[10.5px] tracking-[0.12em] text-[#f2f0ea]/40">{hint}</span>}
+      </div>
+      {children}
+    </section>
   );
 }
