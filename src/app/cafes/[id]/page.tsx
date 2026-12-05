@@ -4,6 +4,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { loadCafeGames } from "@/lib/gamePricing";
 import dynamicImport from "next/dynamic";
 import Link from "next/link";
+import CafeHeroImage from "@/components/CafeHeroImage";
 import type { Metadata } from "next";
 import {
   cafeJsonLd,
@@ -298,7 +299,6 @@ export default async function CafePage({ params }: CafePageProps) {
     .filter((game): game is NonNullable<typeof game> => game !== null);
 
   const plans = planRows ?? [];
-  const cheapestPlan = plans[0] ?? null;
   const totalSeats = availableConsoles.reduce((sum, entry) => sum + entry.count, 0);
   const bookHref = `/cafes/${cafe.slug || cafe.id}/book`;
 
@@ -344,422 +344,403 @@ export default async function CafePage({ params }: CafePageProps) {
     ? `https://www.google.com/maps?q=${encodeURIComponent(`${cafe.name}, ${cafe.address}`)}&output=embed`
     : null;
 
+  const minPrice = allPrices.length ? Math.min(...rates.map((r) => r.price as number).filter((n) => n > 0), ...gameRates.map((g) => g.hourPrice)) : Number(cafe.hourly_price) || null;
+  const hoursShort = hours
+    ? `${clock(hours.opens)}–${clock(hours.closes)}`
+    : null;
+  const machineList = availableConsoles.map((entry) => entry.label.replace("RACING SIM", "racing sims").replace("STEERING WHEEL", "steering wheels")).join(", ");
+  const heroSources = [...galleryImages.map((img) => img.url), ...(cafe.cover_url ? [cafe.cover_url] : [])];
+  const bestPlanId = plans.length > 1 ? [...plans].sort((a, b) => Number(b.price) - Number(a.price))[0]?.id : null;
+
   return (
-    <main className="min-h-screen bg-[#0b0b0c] font-display text-[#f2f0ea]">
+    <main id="top" className="min-h-screen bg-[#0b0b0c] font-display text-[#f2f0ea]">
       {/* Read by Google to show the café as a business: address, hours, rating. */}
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
       />
-      <div className="flex items-center gap-3.5 border-b border-[#f2f0ea]/[0.12] px-5 py-[22px] font-mono text-xs tracking-[0.18em] text-[#f2f0ea]/40 sm:px-8 lg:px-12">
-        <Link href="/" className="transition-colors hover:text-[#d8ff3c]">
-          ← CAFES
-        </Link>
-        <span>/</span>
-        <span className="truncate text-[#f2f0ea]">{cafe.name?.toUpperCase()}</span>
-      </div>
+
+      {/* The café's own header: its logo and name, its sections, Book. */}
+      <header className="sticky top-0 z-30 border-b border-[#f2f0ea]/10 bg-[#0b0b0c]/[0.92] backdrop-blur-[14px]">
+        <div className="mx-auto flex max-w-[1240px] items-center gap-4 px-4 py-3 sm:px-8">
+          <a href="#top" className="flex min-w-0 items-center gap-3">
+            {cafe.cover_url ? (
+              <img src={cafe.cover_url} alt="" className="h-10 w-10 shrink-0 object-cover sm:h-11 sm:w-11" />
+            ) : (
+              <span className="h-10 w-10 shrink-0 bg-[#d8ff3c]" />
+            )}
+            <span className="truncate text-[15px] font-black uppercase tracking-[-0.01em] sm:text-lg">{cafe.name}</span>
+          </a>
+          <nav aria-label="Sections" className="hidden flex-1 justify-center gap-7 font-mono text-xs tracking-[0.16em] text-[#f2f0ea]/65 lg:flex">
+            <a href="#prices" className="hover:text-[#d8ff3c]">PRICES</a>
+            {(cafe.popular_games || cafe.description) && <a href="#about" className="hover:text-[#d8ff3c]">GAMES</a>}
+            {plans.length > 0 && <a href="#passes" className="hover:text-[#d8ff3c]">PASSES</a>}
+            <a href="#visit" className="hover:text-[#d8ff3c]">VISIT</a>
+          </nav>
+          <span className="flex-1 lg:hidden" />
+          {phone && (
+            <a href={`tel:${phone}`} aria-label={`Call ${cafe.name}`} className="flex h-11 w-11 shrink-0 items-center justify-center border border-[#f2f0ea]/20 text-[#f2f0ea] sm:hidden">
+              <PhoneIcon />
+            </a>
+          )}
+          {whatsapp && (
+            <a href={whatsapp} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp ${cafe.name}`} className="flex h-11 w-11 shrink-0 items-center justify-center border border-[#25d366]/50 text-[#25d366] sm:hidden">
+              <ChatIcon />
+            </a>
+          )}
+          <Link href={bookHref} className="hidden shrink-0 bg-[#d8ff3c] px-5 py-3.5 text-sm font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110 sm:block">
+            BOOK A SEAT →
+          </Link>
+        </div>
+      </header>
 
       {cafe.offers && (
-        <div className="flex items-start gap-3 border-b border-[#ff5c2b]/30 bg-[#ff5c2b]/[0.08] px-5 py-4 sm:px-8 lg:px-12">
-          <span className="shrink-0 bg-[#ff5c2b] px-2 py-1 font-mono text-[10px] font-semibold tracking-[0.16em] text-[#0b0b0c]">
-            OFFER
-          </span>
-          <p className="m-0 text-[14px] font-semibold leading-relaxed text-[#f2f0ea]/90">{cafe.offers}</p>
+        <div className="bg-[#ff5c2b] text-[#0b0b0c]">
+          <div className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-3.5 px-4 py-3 text-[15px] font-bold leading-snug sm:px-8">
+            <span className="border-[1.5px] border-[#0b0b0c] px-2 py-0.5 font-mono text-[11px] tracking-[0.18em]">OFFER</span>
+            <span>{cafe.offers}</span>
+          </div>
         </div>
       )}
 
-      <section className="grid border-b border-[#f2f0ea]/[0.12] lg:grid-cols-[1.4fr_0.6fr]">
-        <div className="border-[#f2f0ea]/[0.12] px-5 py-10 sm:px-8 lg:border-r lg:p-12">
-          <div
-            className="flex flex-wrap items-center gap-3 font-mono text-xs tracking-[0.26em]"
-            style={{ color: openNow === false ? "#ff5c2b" : "#d8ff3c" }}
-          >
-            <span className="h-2 w-2" style={{ background: openNow === false ? "#ff5c2b" : "#d8ff3c" }} />
-            {openNow === true ? "OPEN NOW" : openNow === false ? "CLOSED NOW" : null}
-            {openNow !== null && cafe.opening_hours ? <span className="text-[#f2f0ea]/40">·</span> : null}
-            <span className={openNow !== null ? "text-[#f2f0ea]/55" : undefined}>
-              {cafe.opening_hours ? String(cafe.opening_hours).toUpperCase() : openNow === null ? "OPEN TODAY" : ""}
+      {/* Hero */}
+      <section className="mx-auto grid max-w-[1240px] items-center gap-12 px-4 pb-14 pt-10 sm:px-8 sm:pt-16 lg:grid-cols-[1fr_1fr] lg:gap-14 lg:pb-20">
+        <div className="flex flex-col gap-6">
+          <div className="flex flex-wrap items-center gap-2.5 font-mono text-xs tracking-[0.2em]">
+            <span className="h-[9px] w-[9px]" style={{ background: openNow === false ? "#ff5c2b" : "#d8ff3c" }} />
+            <span style={{ color: openNow === false ? "#ff5c2b" : "#d8ff3c" }}>
+              {openNow === true ? "OPEN NOW" : openNow === false ? "CLOSED NOW" : "OPEN TODAY"}
             </span>
+            {hours && (
+              <span className="text-[#f2f0ea]/55">
+                · {openNow === false ? `OPENS ${clock(hours.opens)}` : `UNTIL ${clock(hours.closes)}`}
+              </span>
+            )}
           </div>
 
-          <h1 className="mt-5 text-[clamp(30px,5.4vw,74px)] font-black uppercase leading-[0.92] tracking-[-0.04em]">
+          <h1 className="m-0 text-[clamp(44px,7vw,92px)] font-black uppercase leading-[0.9] tracking-[-0.045em]">
             {cafe.name}
           </h1>
 
-          <div className="mt-4 font-mono text-[13px] tracking-[0.14em] text-[#f2f0ea]/45">
-            {[cafe.address, totalSeats > 0 ? `${totalSeats} STATIONS` : null]
-              .filter(Boolean)
-              .join(" · ")
-              .toUpperCase()}
-          </div>
+          <p className="m-0 max-w-[520px] text-[17px] leading-[1.55] text-[#f2f0ea]/72 sm:text-[19px]">
+            {totalSeats > 0 ? `${totalSeats} stations` : "Gaming stations"}
+            {machineList ? ` of ${machineList}` : ""}
+            {cafe.address ? ` on ${cafe.address}` : ""}. Walk in, or book your seat online and it&apos;s held for you.
+          </p>
 
-          {cafe.description && (
-            <p className="mt-5 line-clamp-4 max-w-[600px] font-mono text-[13px] leading-[1.7] text-[#f2f0ea]/50 sm:line-clamp-none sm:text-[15px] sm:leading-[1.8]">
-              {cafe.description}
-            </p>
-          )}
-
-          {availableConsoles.length > 0 && (
-            <div className="mt-6 flex flex-wrap gap-2.5">
-              {availableConsoles.map((entry) => (
-                <span
-                  key={entry.key}
-                  className="whitespace-nowrap border border-[#f2f0ea]/[0.14] px-3.5 py-[9px] font-mono text-[11px] tracking-[0.12em] text-[#f2f0ea]/60"
-                >
-                  {entry.count} {entry.label}
-                </span>
-              ))}
-            </div>
-          )}
-
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Link
-              href={bookHref}
-              className="bg-[#d8ff3c] px-9 py-[19px] font-display text-[15px] font-black tracking-[0.12em] text-[#0b0b0c] transition-[filter] hover:brightness-110"
-            >
+          <div className="flex flex-wrap gap-3">
+            <Link href={bookHref} className="bg-[#d8ff3c] px-8 py-5 text-base font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110">
               BOOK A SEAT →
             </Link>
-            {phone && (
-              <a
-                href={`tel:${phone}`}
-                className="border border-[#f2f0ea]/20 px-[30px] py-[19px] font-mono text-[13px] font-semibold tracking-[0.18em] text-[#f2f0ea]/70 transition-colors hover:border-[#f2f0ea] hover:text-[#f2f0ea]"
-              >
-                CALL
-              </a>
-            )}
             {whatsapp && (
-              <a
-                href={whatsapp}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="border border-[#25d366]/40 px-[30px] py-[19px] font-mono text-[13px] font-semibold tracking-[0.18em] text-[#25d366] transition-colors hover:border-[#25d366] hover:bg-[#25d366]/10"
-              >
+              <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2.5 border-[1.5px] border-[#25d366] px-6 py-5 font-mono text-[13px] font-semibold tracking-[0.16em] text-[#25d366] transition-colors hover:bg-[#25d366]/10">
+                <ChatIcon />
                 WHATSAPP
               </a>
             )}
-            {mapsUrl && (
-              <a
-                href={mapsUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="border border-[#f2f0ea]/20 px-[30px] py-[19px] font-mono text-[13px] font-semibold tracking-[0.18em] text-[#f2f0ea]/70 transition-colors hover:border-[#f2f0ea] hover:text-[#f2f0ea]"
-              >
-                GET DIRECTIONS
-              </a>
-            )}
-            {instagram && (
-              <a
-                href={instagram.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2.5 border border-[#f2f0ea]/20 px-[30px] py-[19px] font-mono text-[13px] font-semibold tracking-[0.18em] text-[#f2f0ea]/70 transition-colors hover:border-[#ff5c2b] hover:text-[#ff5c2b]"
-              >
-                <InstagramIcon />
-                {instagram.handle ? `@${instagram.handle.toUpperCase()}` : "INSTAGRAM"}
+            {phone && (
+              <a href={`tel:${phone}`} className="border-[1.5px] border-[#f2f0ea]/25 px-6 py-5 font-mono text-[13px] font-semibold tracking-[0.16em] text-[#f2f0ea] transition-colors hover:border-[#f2f0ea]">
+                CALL
               </a>
             )}
           </div>
+
+          <div className="grid grid-cols-3 gap-4 border-t border-[#f2f0ea]/[0.12] pt-5">
+            <Stat value={totalSeats > 0 ? String(totalSeats) : "—"} label="STATIONS" />
+            <Stat value={minPrice ? `₹${minPrice}` : "—"} label="FROM / HOUR" />
+            <Stat value={hoursShort ?? "—"} label={hours && hours.fromDay === 0 && hours.toDay === 6 ? "EVERY DAY" : "HOURS"} />
+          </div>
         </div>
 
-        <div className="flex flex-col">
+        <div className="relative">
+          <div className="aspect-[4/3.4] overflow-hidden border border-[#f2f0ea]/10 bg-[#151517]">
+            <CafeHeroImage sources={heroSources} name={cafe.name} />
+          </div>
+          <div className="mt-4 w-full sm:absolute sm:-bottom-7 sm:-left-7 sm:mt-0 sm:w-[300px]">
+            <LiveAvailability cafeId={cafe.id} variant="arena" />
+          </div>
+        </div>
+      </section>
+
+      {/* Prices */}
+      <section id="prices" className="scroll-mt-20 border-t border-[#f2f0ea]/10">
+        <div className="mx-auto flex max-w-[1240px] flex-col gap-8 px-4 py-16 sm:px-8 sm:py-24">
+          <div className="flex flex-wrap items-baseline justify-between gap-4">
+            <h2 className="m-0 text-[clamp(32px,4.5vw,56px)] font-black uppercase tracking-[-0.03em]">Pick your machine</h2>
+            <span className="font-mono text-xs tracking-[0.16em] text-[#f2f0ea]/55">PRICE PER HOUR, ONE PLAYER</span>
+          </div>
+
           {rates.length > 0 ? (
-            rates.map((rate) => (
-              <div
-                key={rate.label}
-                className="flex flex-1 items-center justify-between gap-4 border-b border-[#f2f0ea]/10 px-6 py-[22px] sm:px-8"
-              >
-                <div className="min-w-0">
-                  <div className="whitespace-nowrap text-base font-extrabold">{rate.label}</div>
-                  <div className="mt-1 font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/40">
-                    {rate.count} AVAILABLE
+            <div className="grid grid-cols-2 gap-px border border-[#f2f0ea]/10 bg-[#f2f0ea]/10 sm:grid-cols-[repeat(auto-fit,minmax(200px,1fr))]">
+              {rates.map((rate) => (
+                <div key={rate.label} className="flex min-h-[150px] flex-col gap-3 bg-[#0b0b0c] p-4 sm:min-h-[220px] sm:gap-4 sm:p-6">
+                  <div className="font-mono text-[10px] tracking-[0.16em] text-[#f2f0ea]/50 sm:text-[11px]">
+                    {rate.count} STATION{rate.count === 1 ? "" : "S"}
+                  </div>
+                  <div className="text-xl font-black uppercase sm:text-[28px]">{rate.label}</div>
+                  <div className="mt-auto flex items-baseline gap-1.5">
+                    <span className="text-[30px] font-black tracking-[-0.03em] text-[#d8ff3c] sm:text-[44px]">₹{rate.price}</span>
+                    <span className="font-mono text-[11px] text-[#f2f0ea]/50">/ HR</span>
                   </div>
                 </div>
-                <div className="shrink-0 text-right">
-                  <div className="whitespace-nowrap text-2xl font-black tracking-[-0.02em]">
-                    ₹{rate.price}
-                  </div>
-                  <div className="font-mono text-[10px] tracking-[0.14em] text-[#f2f0ea]/35">
-                    PER HOUR
-                  </div>
-                </div>
-              </div>
-            ))
-          ) : (
-            <div className="flex flex-1 items-center justify-between gap-4 border-b border-[#f2f0ea]/10 px-6 py-[22px] sm:px-8">
-              <div className="text-base font-extrabold">FROM</div>
-              <div className="text-right">
-                <div className="text-2xl font-black tracking-[-0.02em]">
-                  ₹{cafe.hourly_price ?? 0}
-                </div>
-                <div className="font-mono text-[10px] tracking-[0.14em] text-[#f2f0ea]/35">
-                  PER HOUR
-                </div>
-              </div>
+              ))}
             </div>
+          ) : (
+            <div className="border border-[#f2f0ea]/10 p-6 text-2xl font-black">From ₹{cafe.hourly_price ?? 0} an hour</div>
           )}
 
           {gameRates.map((game) => (
-            <div
-              key={game.id}
-              className="flex flex-1 items-center justify-between gap-4 border-b border-[#f2f0ea]/10 bg-[#ff5c2b]/[0.05] px-6 py-[22px] sm:px-8"
-            >
-              <div className="min-w-0">
-                <div className="whitespace-nowrap text-base font-extrabold">{game.name.toUpperCase()}</div>
-                <div className="mt-1 font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/40">
-                  ON {game.consoleLabel} · ₹{game.halfHourPrice} / 30 MIN
-                  {game.perPlayer ? " · PER PLAYER" : ""}
+            <div key={game.id} className="flex flex-wrap items-center gap-x-10 gap-y-4 border-[1.5px] border-[#ff5c2b] px-5 py-6 sm:px-7">
+              <span className="bg-[#ff5c2b] px-2.5 py-1 font-mono text-[11px] font-semibold tracking-[0.18em] text-[#0b0b0c]">SPECIAL</span>
+              <div className="min-w-[220px] flex-1">
+                <div className="text-[22px] font-black sm:text-[26px]">{game.name} on {game.consoleLabel === "PS5" ? "PS5" : game.consoleLabel}</div>
+                <div className="mt-1 text-[15px] text-[#f2f0ea]/65">
+                  ₹{game.halfHourPrice} for 30 minutes{game.perPlayer ? " · price is per player" : ""}
                 </div>
               </div>
-              <div className="shrink-0 text-right">
-                <div className="whitespace-nowrap text-2xl font-black tracking-[-0.02em] text-[#ff5c2b]">
-                  ₹{game.hourPrice}
-                </div>
-                <div className="font-mono text-[10px] tracking-[0.14em] text-[#f2f0ea]/35">
-                  PER HOUR
-                </div>
+              <div className="flex items-baseline gap-1.5">
+                <span className="text-[36px] font-black text-[#ff5c2b] sm:text-[44px]">₹{game.hourPrice}</span>
+                <span className="font-mono text-xs text-[#f2f0ea]/50">/ HR</span>
               </div>
+              <Link href={bookHref} className="bg-[#ff5c2b] px-5 py-4 text-sm font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110">
+                BOOK {game.name.toUpperCase()} →
+              </Link>
             </div>
           ))}
-
-          {plans.length > 0 && (
-            <Link href="/membership" className="bg-[#d8ff3c]/[0.06] px-6 py-6 sm:px-8">
-              <div className="font-mono text-[11px] tracking-[0.2em] text-[#d8ff3c]">
-                THIS CAFÉ&apos;S MEMBERSHIP
-              </div>
-              <div className="mt-2.5 text-[19px] font-extrabold leading-[1.3]">
-                {cheapestPlan?.is_unlimited
-                  ? "Unlimited play, one price"
-                  : `Passes from ₹${Number(cheapestPlan?.price ?? 0).toLocaleString("en-IN")}`}
-              </div>
-              <div className="mt-2 font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/45">
-                SEE {plans.length} PLAN{plans.length === 1 ? "" : "S"} →
-              </div>
-            </Link>
-          )}
         </div>
       </section>
 
-      <section className="border-b border-[#f2f0ea]/[0.12] px-5 py-10 sm:px-8 lg:px-12">
-        <div className="flex items-baseline gap-[18px]">
-          <h2 className="m-0 text-[clamp(24px,3vw,32px)] font-black uppercase tracking-[-0.02em]">
-            Free right now
-          </h2>
-          <span className="h-px flex-1 bg-[#f2f0ea]/[0.12]" />
-        </div>
-        <div className="mt-5">
-          <LiveAvailability cafeId={cafe.id} />
-        </div>
-        <Link
-          href={bookHref}
-          className="mt-7 inline-block bg-[#d8ff3c] px-9 py-[19px] font-display text-[15px] font-black tracking-[0.12em] text-[#0b0b0c] transition-[filter] hover:brightness-110"
-        >
-          BOOK A SEAT →
-        </Link>
-      </section>
-
-      {(cafe.popular_games || gameRates.length > 0) && (
-        <section className="border-b border-[#f2f0ea]/[0.12] px-5 py-10 sm:px-8 lg:px-12">
-          <SectionTitle>Games</SectionTitle>
-          {cafe.popular_games && (
-            <p className="mt-5 max-w-[70ch] text-[15px] leading-[1.8] text-[#f2f0ea]/70">{cafe.popular_games}</p>
-          )}
-          {gameRates.length > 0 && (
-            <div className="mt-5 flex flex-wrap gap-2.5">
-              {gameRates.map((game) => (
-                <span key={game.id} className="border border-[#ff5c2b]/40 px-3.5 py-[9px] font-mono text-[11px] tracking-[0.12em] text-[#ff5c2b]">
-                  {game.name.toUpperCase()} · {game.consoleLabel} · ₹{game.hourPrice}/HR
-                </span>
-              ))}
+      {/* About and games */}
+      {(cafe.popular_games || cafe.description) && (
+        <section id="about" className="scroll-mt-20 border-y border-[#f2f0ea]/10 bg-[#111113]">
+          <div className="mx-auto grid max-w-[1240px] items-start gap-10 px-4 py-16 sm:px-8 sm:py-24 lg:grid-cols-2 lg:gap-14">
+            <div className="flex flex-col gap-4">
+              <h2 className="m-0 text-[clamp(32px,4.5vw,56px)] font-black uppercase tracking-[-0.03em]">What you can play</h2>
+              {cafe.popular_games && (
+                <p className="m-0 text-[17px] leading-[1.65] text-[#f2f0ea]/75 sm:text-lg">{cafe.popular_games}</p>
+              )}
+              <p className="m-0 font-mono text-xs tracking-[0.12em] text-[#f2f0ea]/45">
+                DON&apos;T SEE YOURS? {whatsapp ? "ASK ON WHATSAPP BEFORE YOU COME." : "ASK BEFORE YOU COME."}
+              </p>
             </div>
-          )}
+            {cafe.description && (
+              <div className="flex flex-col gap-3 border-t border-[#f2f0ea]/10 pt-8 lg:border-l lg:border-t-0 lg:pl-14 lg:pt-0">
+                <div className="font-mono text-[11px] tracking-[0.2em] text-[#f2f0ea]/45">ABOUT {cafe.name?.toUpperCase()}</div>
+                <p className="m-0 text-base leading-[1.75] text-[#f2f0ea]/65">{cafe.description}</p>
+              </div>
+            )}
+          </div>
         </section>
       )}
 
+      {/* Passes */}
       {plans.length > 0 && (
-        <section className="border-b border-[#f2f0ea]/[0.12] px-5 py-10 sm:px-8 lg:px-12">
-          <SectionTitle>Memberships</SectionTitle>
-          <div className="mt-6 grid gap-px border border-[#f2f0ea]/10 bg-[#f2f0ea]/10 sm:grid-cols-2 lg:grid-cols-3">
-            {plans.map((plan) => (
-              <div key={plan.id} className="flex flex-col gap-2 bg-[#0b0b0c] p-5">
-                <div className="text-[17px] font-extrabold leading-tight">{plan.name}</div>
-                <div className="font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/45">
-                  {[
-                    plan.is_unlimited ? "UNLIMITED PLAY" : plan.hours ? `${plan.hours} HOURS` : null,
-                    plan.console_type ? String(plan.console_type).toUpperCase() : null,
-                    plan.validity_days ? `${plan.validity_days} DAYS` : null,
-                  ].filter(Boolean).join(" · ")}
-                </div>
-                {plan.description && (
-                  <p className="m-0 text-[13px] leading-relaxed text-[#f2f0ea]/55">{plan.description}</p>
-                )}
-                <div className="mt-auto pt-2 text-2xl font-black tracking-[-0.02em] text-[#d8ff3c]">
-                  ₹{Number(plan.price ?? 0).toLocaleString("en-IN")}
-                </div>
-              </div>
-            ))}
+        <section id="passes" className="scroll-mt-20">
+          <div className="mx-auto flex max-w-[1240px] flex-col gap-8 px-4 py-16 sm:px-8 sm:py-24">
+            <h2 className="m-0 text-[clamp(32px,4.5vw,56px)] font-black uppercase tracking-[-0.03em]">Play more, pay less</h2>
+            <div className="grid gap-5 sm:grid-cols-[repeat(auto-fit,minmax(300px,1fr))]">
+              {plans.map((plan) => {
+                const best = plan.id === bestPlanId;
+                const detail = [
+                  plan.console_type ? String(plan.console_type).toUpperCase() : null,
+                  plan.validity_days ? `${plan.validity_days} DAY${Number(plan.validity_days) === 1 ? "" : "S"}` : null,
+                  best ? "BEST VALUE" : null,
+                ].filter(Boolean).join(" · ");
+                return (
+                  <div
+                    key={plan.id}
+                    className={`flex flex-col gap-3 p-6 sm:p-8 ${best ? "bg-[#d8ff3c] text-[#0b0b0c]" : "border border-[#f2f0ea]/[0.14]"}`}
+                  >
+                    {detail && (
+                      <div className={`font-mono text-[11px] tracking-[0.18em] ${best ? "" : "text-[#f2f0ea]/55"}`}>{detail}</div>
+                    )}
+                    <div className="text-[26px] font-black">{plan.name}</div>
+                    <div className={`text-[15px] ${best ? "opacity-75" : "text-[#f2f0ea]/65"}`}>
+                      {plan.description ||
+                        (plan.is_unlimited
+                          ? "Come as often as you like."
+                          : plan.hours
+                            ? `${plan.hours} hours of play.`
+                            : "")}
+                    </div>
+                    <div className="mt-2 text-[44px] font-black tracking-[-0.03em]">
+                      ₹{Number(plan.price ?? 0).toLocaleString("en-IN")}
+                    </div>
+                    <Link
+                      href="/membership"
+                      className={`py-4 text-center text-sm font-extrabold tracking-[0.1em] ${best ? "bg-[#0b0b0c] text-[#d8ff3c]" : "border-[1.5px] border-[#d8ff3c] text-[#d8ff3c]"}`}
+                    >
+                      GET THIS PASS
+                    </Link>
+                  </div>
+                );
+              })}
+            </div>
           </div>
-          <Link href="/membership" className="mt-5 inline-block font-mono text-xs tracking-[0.2em] text-[#d8ff3c] hover:underline">
-            BUY A PASS →
-          </Link>
         </section>
       )}
 
       {tournaments.length > 0 && (
-        <section className="border-b border-[#f2f0ea]/[0.12] px-5 py-10 sm:px-8 lg:px-12">
-          <SectionTitle>Tournaments</SectionTitle>
-          <div className="mt-6 flex flex-col border-t border-[#f2f0ea]/10">
-            {tournaments.map((t) => (
-              <Link
-                key={t.id}
-                href={`/tournaments/${t.id}`}
-                className="flex flex-wrap items-center justify-between gap-3 border-b border-[#f2f0ea]/10 py-4 transition-colors hover:text-[#d8ff3c]"
-              >
-                <div>
-                  <div className="text-[17px] font-extrabold">{t.name}</div>
-                  <div className="mt-1 font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/45">
-                    {[t.game?.toUpperCase(), shortDate(t.tournament_date), t.tournament_time].filter(Boolean).join(" · ")}
+        <section className="border-t border-[#f2f0ea]/10">
+          <div className="mx-auto max-w-[1240px] px-4 py-16 sm:px-8 sm:py-20">
+            <h2 className="m-0 text-[clamp(32px,4.5vw,56px)] font-black uppercase tracking-[-0.03em]">Tournaments</h2>
+            <div className="mt-6 flex flex-col border-t border-[#f2f0ea]/10">
+              {tournaments.map((t) => (
+                <Link
+                  key={t.id}
+                  href={`/tournaments/${t.id}`}
+                  className="flex flex-wrap items-center justify-between gap-3 border-b border-[#f2f0ea]/10 py-5 transition-colors hover:text-[#d8ff3c]"
+                >
+                  <div>
+                    <div className="text-lg font-extrabold">{t.name}</div>
+                    <div className="mt-1 font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/45">
+                      {[t.game?.toUpperCase(), shortDate(t.tournament_date), t.tournament_time].filter(Boolean).join(" · ")}
+                    </div>
                   </div>
-                </div>
-                <div className="text-right font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/60">
-                  {t.prize_amount ? `PRIZE ₹${Number(t.prize_amount).toLocaleString("en-IN")}` : ""}
-                  {t.registration_fee ? ` · ENTRY ₹${t.registration_fee}` : ""}
-                </div>
-              </Link>
-            ))}
+                  <div className="text-right font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/60">
+                    {t.prize_amount ? `PRIZE ₹${Number(t.prize_amount).toLocaleString("en-IN")}` : ""}
+                    {t.registration_fee ? ` · ENTRY ₹${t.registration_fee}` : ""}
+                  </div>
+                </Link>
+              ))}
+            </div>
           </div>
         </section>
       )}
-
-      <section className="border-b border-[#f2f0ea]/[0.12] px-5 py-10 sm:px-8 lg:px-12">
-        <CafeDetailsAccordion
-          // Hours, games and offers have their own sections above now.
-          opening_hours={null}
-          peak_hours={null}
-          popular_games={null}
-          offers={null}
-          monitor_details={cafe.monitor_details}
-          processor_details={cafe.processor_details}
-          gpu_details={cafe.gpu_details}
-          ram_details={cafe.ram_details}
-          accessories_details={cafe.accessories_details}
-          show_tech_specs={cafe.show_tech_specs ?? true}
-        />
-      </section>
-
-      <section className="border-b border-[#f2f0ea]/[0.12] px-5 py-10 sm:px-8 lg:px-12">
-        <div className="flex items-baseline gap-[18px] pb-6">
-          <h2 className="m-0 text-[clamp(24px,3vw,32px)] font-black uppercase tracking-[-0.02em]">
-            What people say
-          </h2>
-          <span className="h-px flex-1 bg-[#f2f0ea]/[0.12]" />
-        </div>
-        <CafeReviews cafeId={cafe.id} />
-      </section>
 
       {galleryImages.length > 0 && (
-        <section className="border-b border-[#f2f0ea]/[0.12] px-5 py-10 sm:px-8 lg:px-12">
-          <div className="flex items-baseline gap-[18px] pb-6">
-            <h2 className="m-0 text-[clamp(24px,3vw,32px)] font-black uppercase tracking-[-0.02em]">
-              The place
-            </h2>
-            <span className="h-px flex-1 bg-[#f2f0ea]/[0.12]" />
+        <section className="border-t border-[#f2f0ea]/10">
+          <div className="mx-auto flex max-w-[1240px] flex-col gap-8 px-4 py-16 sm:px-8 sm:py-20">
+            <h2 className="m-0 text-[clamp(32px,4.5vw,56px)] font-black uppercase tracking-[-0.03em]">Inside {cafe.name}</h2>
+            <CafeGallery images={galleryImages} />
           </div>
-          <CafeGallery images={galleryImages} />
         </section>
       )}
 
-      <section className="grid border-b border-[#f2f0ea]/[0.12] lg:grid-cols-2">
-        <div className="px-5 py-10 sm:px-8 lg:border-r lg:border-[#f2f0ea]/[0.12] lg:px-12">
-          <SectionTitle>Visit us</SectionTitle>
-          <dl className="mt-6 grid gap-5">
-            {cafe.address && (
-              <div>
-                <dt className="font-mono text-[11px] tracking-[0.2em] text-[#f2f0ea]/40">ADDRESS</dt>
-                <dd className="m-0 mt-1.5 max-w-[46ch] text-lg font-extrabold leading-[1.4]">{cafe.address}</dd>
-              </div>
-            )}
-            {cafe.opening_hours && (
-              <div>
-                <dt className="font-mono text-[11px] tracking-[0.2em] text-[#f2f0ea]/40">HOURS</dt>
-                <dd className="m-0 mt-1.5 text-lg font-extrabold">
-                  {cafe.opening_hours}
-                  {openNow !== null && (
-                    <span className="ml-3 font-mono text-[11px] tracking-[0.16em]" style={{ color: openNow ? "#d8ff3c" : "#ff5c2b" }}>
-                      {openNow ? "OPEN NOW" : "CLOSED NOW"}
-                    </span>
-                  )}
-                </dd>
-              </div>
-            )}
-            {cafe.peak_hours && (
-              <div>
-                <dt className="font-mono text-[11px] tracking-[0.2em] text-[#f2f0ea]/40">BUSIEST</dt>
-                <dd className="m-0 mt-1.5 text-[15px] text-[#f2f0ea]/70">{cafe.peak_hours}</dd>
-              </div>
-            )}
-            {phone && (
-              <div>
-                <dt className="font-mono text-[11px] tracking-[0.2em] text-[#f2f0ea]/40">PHONE</dt>
-                <dd className="m-0 mt-1.5 text-lg font-extrabold">
-                  <a href={`tel:${phone}`} className="hover:text-[#d8ff3c]">
-                    {phone.replace(/^\+91(\d{5})(\d{5})$/, "+91 $1 $2")}
-                  </a>
-                </dd>
-              </div>
-            )}
-          </dl>
-          <div className="mt-7 flex flex-wrap gap-3">
-            {mapsUrl && (
-              <a
-                href={mapsUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="border border-[#d8ff3c] px-7 py-4 font-mono text-xs font-semibold tracking-[0.2em] text-[#d8ff3c] transition-colors hover:bg-[#d8ff3c] hover:text-[#0b0b0c]"
-              >
-                GET DIRECTIONS
-              </a>
-            )}
-            {whatsapp && (
-              <a
-                href={whatsapp}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="border border-[#25d366]/40 px-7 py-4 font-mono text-xs font-semibold tracking-[0.2em] text-[#25d366] transition-colors hover:bg-[#25d366]/10"
-              >
-                WHATSAPP
-              </a>
-            )}
-            {instagram && (
-              <a
-                href={instagram.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 border border-[#f2f0ea]/25 px-7 py-4 font-mono text-xs font-semibold tracking-[0.2em] text-[#f2f0ea]/80 transition-colors hover:border-[#ff5c2b] hover:text-[#ff5c2b]"
-              >
-                <InstagramIcon />
-                INSTAGRAM
-              </a>
-            )}
-          </div>
+      <section className="border-t border-[#f2f0ea]/10 bg-[#111113]">
+        <div className="mx-auto max-w-[1240px] px-4 py-16 sm:px-8 sm:py-20">
+          <h2 className="m-0 mb-6 text-[clamp(28px,3.5vw,40px)] font-black uppercase tracking-[-0.02em]">Played here?</h2>
+          <CafeReviews cafeId={cafe.id} />
         </div>
-        {mapEmbed && (
-          <iframe
-            title={`Map to ${cafe.name}`}
-            src={mapEmbed}
-            loading="lazy"
-            referrerPolicy="no-referrer-when-downgrade"
-            className="h-[320px] w-full border-0 grayscale-[0.4] invert-[0.9] hue-rotate-180 lg:h-full lg:min-h-[420px]"
-          />
-        )}
       </section>
 
-      {/* On a phone the Book button scrolls away under the description and
-          the price list. This keeps it one tap away, just above the tab bar. */}
-      <div className="fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom,0px))] z-40 border-t border-[#f2f0ea]/[0.12] bg-[#0b0b0c]/95 px-4 py-2.5 backdrop-blur-[14px] md:hidden">
-        <Link
-          href={bookHref}
-          className="block bg-[#d8ff3c] py-3.5 text-center font-display text-[14px] font-black tracking-[0.12em] text-[#0b0b0c]"
-        >
+      {cafe.show_tech_specs !== false &&
+        (cafe.monitor_details || cafe.processor_details || cafe.gpu_details || cafe.ram_details || cafe.accessories_details) && (
+          <section className="border-t border-[#f2f0ea]/10">
+            <div className="mx-auto max-w-[1240px] px-4 py-12 sm:px-8">
+              <CafeDetailsAccordion
+                opening_hours={null}
+                peak_hours={null}
+                popular_games={null}
+                offers={null}
+                monitor_details={cafe.monitor_details}
+                processor_details={cafe.processor_details}
+                gpu_details={cafe.gpu_details}
+                ram_details={cafe.ram_details}
+                accessories_details={cafe.accessories_details}
+                show_tech_specs={cafe.show_tech_specs ?? true}
+              />
+            </div>
+          </section>
+        )}
+
+      {/* Visit */}
+      <section id="visit" className="scroll-mt-20 border-t border-[#f2f0ea]/10">
+        <div className="mx-auto grid max-w-[1240px] lg:grid-cols-2">
+          <div className="flex flex-col gap-7 px-4 py-16 sm:px-8 sm:py-24">
+            <h2 className="m-0 text-[clamp(32px,4.5vw,56px)] font-black uppercase tracking-[-0.03em]">Come over</h2>
+            <dl className="m-0 grid grid-cols-[96px_1fr] gap-x-5 gap-y-4 text-[17px] sm:grid-cols-[120px_1fr]">
+              {cafe.address && (
+                <>
+                  <dt className="pt-1 font-mono text-[11px] tracking-[0.18em] text-[#f2f0ea]/50">ADDRESS</dt>
+                  <dd className="m-0 font-extrabold">{cafe.address}{cafe.city ? `, ${cafe.city}` : ""}</dd>
+                </>
+              )}
+              {cafe.opening_hours && (
+                <>
+                  <dt className="pt-1 font-mono text-[11px] tracking-[0.18em] text-[#f2f0ea]/50">HOURS</dt>
+                  <dd className="m-0 font-extrabold">
+                    {cafe.opening_hours}
+                    {openNow !== null && (
+                      <span className="ml-3 font-mono text-[11px] font-medium tracking-[0.16em]" style={{ color: openNow ? "#d8ff3c" : "#ff5c2b" }}>
+                        {openNow ? "OPEN NOW" : "CLOSED NOW"}
+                      </span>
+                    )}
+                  </dd>
+                </>
+              )}
+              {cafe.peak_hours && (
+                <>
+                  <dt className="pt-1 font-mono text-[11px] tracking-[0.18em] text-[#f2f0ea]/50">BUSIEST</dt>
+                  <dd className="m-0 text-[#f2f0ea]/70">{cafe.peak_hours}. Book ahead for those hours.</dd>
+                </>
+              )}
+              {phone && (
+                <>
+                  <dt className="pt-1 font-mono text-[11px] tracking-[0.18em] text-[#f2f0ea]/50">PHONE</dt>
+                  <dd className="m-0 font-extrabold">
+                    <a href={`tel:${phone}`} className="text-[#f2f0ea] hover:text-[#d8ff3c]">
+                      {phone.replace(/^\+91(\d{5})(\d{5})$/, "+91 $1 $2")}
+                    </a>
+                  </dd>
+                </>
+              )}
+            </dl>
+            <div className="flex flex-wrap gap-3">
+              {mapsUrl && (
+                <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="bg-[#d8ff3c] px-5 py-4 text-sm font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110">
+                  GET DIRECTIONS
+                </a>
+              )}
+              {whatsapp && (
+                <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="border-[1.5px] border-[#25d366] px-5 py-4 font-mono text-xs font-semibold tracking-[0.16em] text-[#25d366] transition-colors hover:bg-[#25d366]/10">
+                  WHATSAPP
+                </a>
+              )}
+              {instagram && (
+                <a href={instagram.href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 border-[1.5px] border-[#f2f0ea]/25 px-5 py-4 font-mono text-xs font-semibold tracking-[0.16em] text-[#f2f0ea] transition-colors hover:border-[#ff5c2b] hover:text-[#ff5c2b]">
+                  <InstagramIcon />
+                  {instagram.handle ? `@${instagram.handle.toUpperCase()}` : "INSTAGRAM"}
+                </a>
+              )}
+            </div>
+          </div>
+          {mapEmbed ? (
+            <iframe
+              title={`Map to ${cafe.name}`}
+              src={mapEmbed}
+              loading="lazy"
+              referrerPolicy="no-referrer-when-downgrade"
+              className="h-[320px] w-full border-0 grayscale-[0.4] invert-[0.9] hue-rotate-180 lg:h-full lg:min-h-[460px]"
+            />
+          ) : (
+            <div className="min-h-[240px] bg-[#151517]" />
+          )}
+        </div>
+      </section>
+
+      <footer className="border-t border-[#f2f0ea]/10">
+        <div className="mx-auto flex max-w-[1240px] flex-wrap justify-between gap-4 px-4 py-8 font-mono text-[11px] tracking-[0.16em] text-[#f2f0ea]/45 sm:px-8">
+          <span>© {cafe.name?.toUpperCase()}{cafe.city ? ` · ${cafe.city.toUpperCase()}` : ""}</span>
+          <span>
+            BOOKINGS BY{" "}
+            <Link href="/" className="text-[#f2f0ea]/70 hover:text-[#d8ff3c]">BOOKMYGAME</Link>
+          </span>
+        </div>
+      </footer>
+
+      {/* On a phone the Book button scrolls away; this keeps it one tap away,
+          just above the tab bar. */}
+      <div className="fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom,0px))] z-40 flex items-center gap-3 border-t border-[#f2f0ea]/[0.12] bg-[#0b0b0c]/95 px-4 py-2.5 backdrop-blur-[14px] md:hidden">
+        {minPrice ? (
+          <div className="flex-1">
+            <div className="font-mono text-[10px] tracking-[0.14em] text-[#f2f0ea]/55">FROM</div>
+            <div className="text-lg font-black leading-tight">₹{minPrice}/hr</div>
+          </div>
+        ) : (
+          <span className="flex-1" />
+        )}
+        <Link href={bookHref} className="bg-[#d8ff3c] px-6 py-3.5 text-center text-[14px] font-black tracking-[0.12em] text-[#0b0b0c]">
           BOOK A SEAT →
         </Link>
       </div>
@@ -799,15 +780,6 @@ function InstagramIcon() {
   );
 }
 
-function SectionTitle({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="flex items-baseline gap-[18px]">
-      <h2 className="m-0 text-[clamp(24px,3vw,32px)] font-black uppercase tracking-[-0.02em]">{children}</h2>
-      <span className="h-px flex-1 bg-[#f2f0ea]/[0.12]" />
-    </div>
-  );
-}
-
 /** "2026-12-24" as "WED, 24 DEC". */
 function shortDate(iso: string): string {
   const date = new Date(`${iso}T12:00:00+05:30`);
@@ -815,4 +787,38 @@ function shortDate(iso: string): string {
   return date
     .toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kolkata" })
     .toUpperCase();
+}
+
+function Stat({ value, label }: { value: string; label: string }) {
+  return (
+    <div>
+      <div className="text-[26px] font-black sm:text-[30px]">{value}</div>
+      <div className="font-mono text-[10px] tracking-[0.16em] text-[#f2f0ea]/55 sm:text-[11px]">{label}</div>
+    </div>
+  );
+}
+
+/** Minutes after midnight as "10 AM", "10:30 PM". */
+function clock(minutes: number): string {
+  const m = minutes % (24 * 60);
+  const h = Math.floor(m / 60);
+  const mm = m % 60;
+  const h12 = h % 12 || 12;
+  return `${h12}${mm ? `:${String(mm).padStart(2, "0")}` : ""} ${h < 12 ? "AM" : "PM"}`;
+}
+
+function PhoneIcon() {
+  return (
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z" />
+    </svg>
+  );
+}
+
+function ChatIcon() {
+  return (
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M21 11.5a8.4 8.4 0 0 1-12.6 7.3L3 21l2.2-5.2A8.4 8.4 0 1 1 21 11.5z" />
+    </svg>
+  );
 }

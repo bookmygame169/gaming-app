@@ -31,8 +31,11 @@ type Payload = {
 
 interface LiveAvailabilityProps {
   cafeId: string;
-  /** Compact fits on a café card in a list; full is for the café's own page. */
-  variant?: "compact" | "full";
+  /**
+   * Compact fits on a café card in a list; full is the old boxed card;
+   * arena is the café page's square "FREE RIGHT NOW" panel.
+   */
+  variant?: "compact" | "full" | "arena";
 }
 
 /** Re-checked while the page is open, because "right now" stops being true. */
@@ -125,6 +128,28 @@ export default function LiveAvailability({ cafeId, variant = "full" }: LiveAvail
           }
         `}</style>
       </span>
+    );
+  }
+
+  if (variant === "arena") {
+    return (
+      <div className="flex flex-col gap-2.5 border border-[#f2f0ea]/[0.16] bg-[#0b0b0c] p-5">
+        <div className="flex items-center justify-between font-mono text-[11px] tracking-[0.18em]">
+          <span>{isLive ? "FREE RIGHT NOW" : "NOT BOOKED NOW"}</span>
+          {isLive && <span className="text-[#d8ff3c]">● LIVE</span>}
+        </div>
+        {data.consoles.map((entry) => (
+          <div key={entry.console} className="flex items-center justify-between text-[15px] font-bold">
+            <span>{CONSOLE_LABELS[entry.console as ConsoleId] || entry.console.toUpperCase()}</span>
+            <span className={`font-mono font-medium ${entry.free > 0 ? "text-[#f2f0ea]/75" : "text-[#ff5c2b]"}`}>
+              {entry.free > 0 ? `${entry.free} of ${entry.total}` : "FULL"}
+            </span>
+          </div>
+        ))}
+        <div className="font-mono text-[10px] tracking-[0.14em] text-[#f2f0ea]/40">
+          {isLive ? "FROM THE CAFÉ'S OWN MACHINES" : "FROM TODAY'S BOOKINGS"}
+        </div>
+      </div>
     );
   }
 
