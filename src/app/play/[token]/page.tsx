@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { AlertCircle, Check, ChevronLeft, Clock, Loader2, Lock, ScanLine, Smartphone, Wallet } from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient';
 import { UpiAppGrid, UpiManualPay } from '@/components/UpiPayPanel';
 import type { UpiAppOption } from '@/lib/upi';
@@ -388,44 +387,31 @@ export default function PlayPage() {
     if (loading) {
         return (
             <Shell>
-                <div className="flex flex-col items-center gap-3 py-20 text-slate-400">
-                    <Loader2 className="h-7 w-7 animate-spin text-rose-400" />
-                    <p className="text-sm">Reading the code…</p>
-                </div>
+                <p className="m-0 py-20 font-mono text-xs tracking-[0.2em] text-[#f2f0ea]/50">READING THE CODE…</p>
             </Shell>
         );
     }
 
     if (onPlan) {
         return (
-            <Shell>
-                <div className="relative overflow-hidden rounded-[28px] border border-emerald-400/20 bg-gradient-to-b from-emerald-500/15 to-white/[0.03] px-6 py-12 text-center">
-                    <div className="pointer-events-none absolute -top-16 left-1/2 h-40 w-40 -translate-x-1/2 rounded-full bg-emerald-400/20 blur-3xl" />
-                    <div className="relative mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-emerald-500 text-emerald-950 shadow-[0_0_40px_rgba(16,185,129,0.45)]">
-                        <Check className="h-10 w-10" strokeWidth={3} />
-                    </div>
-                    <h1 className="relative mt-6 text-3xl font-black tracking-tight text-white">
-                        {onPlan.station.toUpperCase()} unlocked
-                    </h1>
-                    <p className="relative mt-2 text-sm text-emerald-100/70">
-                        Playing on your plan. Nothing has come off it yet.
-                    </p>
-                    <div className="relative mt-5 rounded-2xl border border-white/[0.10] bg-black/30 px-4 py-3 text-left">
-                        <p className="text-xs font-bold text-white">When you finish</p>
+            <Shell label="YOU'RE IN">
+                <Unlocked station={onPlan.station} line="Playing on your plan. Nothing has come off it yet." />
+                <div className="mt-4 border border-[#f2f0ea]/[0.16] p-5">
+                    <div className="font-mono text-[11px] tracking-[0.2em] text-[#f2f0ea]/50">WHEN YOU FINISH</div>
+                    <p className="m-0 mt-2 text-[15px] leading-relaxed text-[#f2f0ea]/70">
+                        Press <span className="font-bold text-[#f2f0ea]">End session</span> on the PC
                         {onPlan.unlimited ? (
-                            <p className="mt-1 text-xs leading-relaxed text-slate-400">
-                                Press <span className="font-semibold text-slate-200">End session</span> on the PC
-                                so the next person can use it. Your membership is{' '}
-                                <span className="font-semibold text-emerald-300">unlimited</span> — playing costs you nothing.
-                            </p>
+                            <>
+                                {' '}so the next person can use it. Your membership is{' '}
+                                <span className="font-bold text-[#d8ff3c]">unlimited</span> — playing costs you nothing.
+                            </>
                         ) : (
-                            <p className="mt-1 text-xs leading-relaxed text-slate-400">
-                                Press <span className="font-semibold text-slate-200">End session</span> on the PC.
-                                Only the time you actually played comes off your{' '}
-                                <span className="font-semibold text-emerald-300">{onPlan.hoursOnPlan}h</span> — the rest stays for next time.
-                            </p>
+                            <>
+                                . Only the time you actually played comes off your{' '}
+                                <span className="font-bold text-[#d8ff3c]">{onPlan.hoursOnPlan}h</span> — the rest stays for next time.
+                            </>
                         )}
-                    </div>
+                    </p>
                 </div>
             </Shell>
         );
@@ -433,32 +419,24 @@ export default function PlayPage() {
 
     if (done) {
         return (
-            <Shell>
-                <div className="relative overflow-hidden rounded-[28px] border border-emerald-400/20 bg-gradient-to-b from-emerald-500/15 to-white/[0.03] px-6 py-12 text-center">
-                    <div className="pointer-events-none absolute -top-16 left-1/2 h-40 w-40 -translate-x-1/2 rounded-full bg-emerald-400/20 blur-3xl" />
-                    <div className="relative mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-emerald-500 text-emerald-950 shadow-[0_0_40px_rgba(16,185,129,0.45)]">
-                        <Check className="h-10 w-10" strokeWidth={3} />
-                    </div>
-                    <h1 className="relative mt-6 text-3xl font-black tracking-tight text-white">
-                        {done.station.toUpperCase()} unlocked
-                    </h1>
-                    <p className="relative mt-2 text-sm text-emerald-100/70">
-                        {done.minutes} minutes, starting now. Sit down and pick a game.
-                    </p>
-                </div>
+            <Shell label="YOU'RE IN">
+                <Unlocked station={done.station} line={`${done.minutes} minutes, starting now. Sit down and pick a game.`} />
             </Shell>
         );
     }
 
     if (rejected) {
         return (
-            <Shell>
-                <div className="rounded-[28px] border border-rose-500/20 bg-rose-500/[0.08] px-6 py-10 text-center">
-                    <h1 className="text-2xl font-black text-white">Payment not confirmed</h1>
-                    <p className="mt-2 text-sm text-rose-100/70">
+            <Shell label="PAYMENT">
+                <div className="border border-[#ff5c2b]/50 bg-[#ff5c2b]/[0.08] p-6">
+                    <div className="font-mono text-[11px] tracking-[0.2em] text-[#ff5c2b]">NOT CONFIRMED</div>
+                    <h1 className="m-0 mt-3 text-[32px] font-black uppercase leading-[0.95] tracking-[-0.03em]">
+                        Payment not found
+                    </h1>
+                    <p className="m-0 mt-3 text-[15px] leading-relaxed text-[#f2f0ea]/70">
                         {rejected || 'The café could not find that payment.'}
                     </p>
-                    <p className="mt-5 text-sm text-slate-400">
+                    <p className="m-0 mt-4 text-[15px] leading-relaxed text-[#f2f0ea]/55">
                         Show the payment at the counter — they can start your session there.
                     </p>
                 </div>
@@ -468,31 +446,23 @@ export default function PlayPage() {
 
     if (pending) {
         return (
-            <Shell>
-                <div className="relative overflow-hidden rounded-[28px] border border-white/[0.08] bg-gradient-to-br from-white/[0.08] via-white/[0.03] to-transparent p-5">
-                    <div className="pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full bg-rose-500/20 blur-3xl" />
-                    <div className="pointer-events-none absolute -bottom-12 -left-8 h-32 w-32 rounded-full bg-cyan-400/10 blur-3xl" />
-                    <p className="relative text-[11px] font-semibold uppercase tracking-[0.22em] text-rose-300">
-                        {pending.station.toUpperCase()} · {pending.durationMinutes} min
-                    </p>
-                    <p className="relative mt-3 text-5xl font-black tracking-tight text-white">
-                        ₹{pending.amount}
-                    </p>
-                    <p className="relative mt-2 text-sm font-semibold text-slate-200">
-                        {pending.upi.payeeName}
-                    </p>
-                    <p className="relative mt-0.5 truncate text-xs text-slate-500">
-                        {pending.upi.payeeUpiId}
-                    </p>
+            <Shell label="PAY TO START">
+                <div className="border border-[#d8ff3c]/30 bg-[#d8ff3c]/[0.05] p-5">
+                    <div className="font-mono text-[11px] tracking-[0.2em] text-[#d8ff3c]">
+                        {pending.station.toUpperCase()} · {pending.durationMinutes} MIN
+                    </div>
+                    <div className="mt-3 text-[56px] font-black leading-none tracking-[-0.04em]">₹{pending.amount}</div>
+                    <div className="mt-3 text-[15px] font-bold">{pending.upi.payeeName}</div>
+                    <div className="mt-0.5 truncate font-mono text-xs text-[#f2f0ea]/45">{pending.upi.payeeUpiId}</div>
                 </div>
 
                 {error && <div className="mt-4"><Problem message={error} /></div>}
 
                 {!claimed ? (
-                    <div className="mt-6">
-                        <div className="mb-3 flex items-end justify-between">
-                            <p className="text-sm font-bold text-white">Choose your UPI app</p>
-                            <p className="text-[11px] text-slate-500">Opens that app only</p>
+                    <div className="mt-7">
+                        <div className="mb-3 flex items-baseline justify-between gap-3">
+                            <h2 className="m-0 text-[20px] font-black uppercase tracking-[-0.01em]">Choose your UPI app</h2>
+                            <span className="font-mono text-[10.5px] tracking-[0.12em] text-[#f2f0ea]/40">OPENS THAT APP ONLY</span>
                         </div>
 
                         <UpiAppGrid apps={pending.upi.apps} isAndroid={isAndroid} onOpen={openNamedApp} />
@@ -509,52 +479,50 @@ export default function PlayPage() {
                             type="button"
                             onClick={() => raiseClaim(pending)}
                             disabled={submitting}
-                            className="mt-5 w-full rounded-2xl bg-gradient-to-r from-rose-500 to-orange-500 px-5 py-4 text-sm font-black text-white shadow-[0_12px_30px_-12px_rgba(244,63,94,0.8)] disabled:opacity-40"
+                            className="mt-5 w-full bg-[#d8ff3c] px-5 py-4 text-[14px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110 disabled:opacity-40"
                         >
-                            {submitting ? 'Telling the café…' : 'I have paid'}
+                            {submitting ? 'TELLING THE CAFÉ…' : 'I HAVE PAID →'}
                         </button>
-                        <p className="mt-2 text-center text-[11px] text-slate-500">
+                        <p className="m-0 mt-2.5 text-center font-mono text-[11px] tracking-[0.08em] text-[#f2f0ea]/45">
                             Pay first, then tap this. The PC unlocks when the café confirms.
                         </p>
                     </div>
                 ) : (
-                    <div className="mt-8 text-center">
-                        <div className="relative mx-auto h-20 w-20">
-                            <span className="absolute inset-0 animate-ping rounded-full bg-amber-400/20" />
-                            <span className="absolute inset-2 animate-pulse rounded-full bg-amber-400/10" />
-                            <div className="relative flex h-20 w-20 items-center justify-center rounded-full border border-amber-400/30 bg-amber-500/15">
-                                <Clock className="h-8 w-8 text-amber-300" />
-                            </div>
+                    <div className="mt-6 border border-[#facc15]/40 bg-[#facc15]/[0.06] p-6">
+                        <div className="flex items-center gap-2.5 font-mono text-[11px] tracking-[0.2em] text-[#facc15]">
+                            <span className="block h-2 w-2 animate-pulse bg-[#facc15]" />
+                            WAITING FOR THE CAFÉ
                         </div>
-                        <p className="mt-5 text-xl font-black text-white">Waiting for the café</p>
-                        <p className="mt-2 text-sm leading-relaxed text-slate-400">
-                            {pending.station.toUpperCase()} unlocks by itself the moment they confirm.
-                            Keep this screen open.
+                        <p className="m-0 mt-3 text-[24px] font-black uppercase leading-tight tracking-[-0.02em]">
+                            Keep this screen open
                         </p>
-                        <div className="mx-auto mt-5 h-1.5 w-40 overflow-hidden rounded-full bg-white/10">
-                            <div className="h-full w-1/2 animate-[pulse_1.4s_ease-in-out_infinite] rounded-full bg-gradient-to-r from-amber-400 to-rose-400" />
+                        <p className="m-0 mt-2 text-[15px] leading-relaxed text-[#f2f0ea]/65">
+                            {pending.station.toUpperCase()} unlocks by itself the moment they confirm.
+                        </p>
+                        <div className="mt-5 h-1.5 overflow-hidden bg-[#f2f0ea]/10">
+                            <div className="h-full w-1/2 animate-[pulse_1.4s_ease-in-out_infinite] bg-[#facc15]" />
                         </div>
 
                         {resumed && (
-                            <p className="mt-5 text-xs text-slate-500">
+                            <p className="m-0 mt-5 text-[13px] text-[#f2f0ea]/55">
                                 You already had a payment waiting for this PC — you have not been charged twice.
                             </p>
+                        )}
+
+                        {givenUp && (
+                            <div className="mt-5">
+                                <Problem message="This is taking longer than usual. Please ask at the counter — your payment is safe and they can start your session." />
+                            </div>
                         )}
 
                         <button
                             type="button"
                             onClick={abandon}
                             disabled={submitting}
-                            className="mt-8 text-xs font-semibold text-slate-500 underline decoration-slate-700 underline-offset-4 hover:text-slate-300 disabled:opacity-40"
+                            className="mt-6 border-[1.5px] border-[#f2f0ea]/25 px-5 py-3 font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/70 transition-colors hover:border-[#f2f0ea] hover:text-[#f2f0ea] disabled:opacity-40"
                         >
-                            {submitting ? 'Cancelling…' : 'Cancel and start again'}
+                            {submitting ? 'CANCELLING…' : 'CANCEL AND START AGAIN'}
                         </button>
-
-                        {givenUp && (
-                            <div className="mt-6 text-left">
-                                <Problem message="This is taking longer than usual. Please ask at the counter — your payment is safe and they can start your session." />
-                            </div>
-                        )}
                     </div>
                 )}
             </Shell>
@@ -565,16 +533,15 @@ export default function PlayPage() {
         return (
             <Shell>
                 <Problem message={error || 'Could not read that code'} />
-                <p className="mt-4 text-center text-xs text-slate-500">
-                    Codes last a couple of minutes.
+                <p className="m-0 mt-4 font-mono text-[11px] tracking-[0.12em] text-[#f2f0ea]/45">
+                    CODES LAST A COUPLE OF MINUTES.
                 </p>
                 <button
                     type="button"
                     onClick={() => router.replace('/scan')}
-                    className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-rose-500 px-5 py-4 text-sm font-bold text-white transition-colors hover:bg-rose-400"
+                    className="mt-5 w-full bg-[#d8ff3c] px-5 py-4 text-[14px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110"
                 >
-                    <ScanLine size={16} />
-                    Scan again
+                    SCAN AGAIN →
                 </button>
             </Shell>
         );
@@ -588,27 +555,25 @@ export default function PlayPage() {
     // the one person the scan refused to offer it to.
     const hasPlan = info.planUnlimited || info.planHours > 0;
 
+    const durationTile =
+        'flex flex-col gap-2 border-b border-r border-[#f2f0ea]/10 p-4 text-left transition-colors hover:bg-[#d8ff3c]/[0.06]';
+
     return (
-        <Shell>
-            <div className="relative overflow-hidden rounded-[28px] border border-white/[0.08] bg-gradient-to-br from-white/[0.08] via-white/[0.03] to-transparent p-5">
-                <div className="pointer-events-none absolute -right-8 -top-10 h-32 w-32 rounded-full bg-rose-500/25 blur-3xl" />
-                <p className="relative text-[11px] font-semibold uppercase tracking-[0.22em] text-rose-300">
-                    {info.cafeName}
-                </p>
-                <h1 className="relative mt-2 text-4xl font-black tracking-tight text-white">
-                    {info.station.toUpperCase()}
-                </h1>
-                <div className="relative mt-4 flex flex-wrap gap-2">
-                    {hasPlan && (
-                        <span className="flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-500/15 px-3 py-1.5 text-xs font-bold text-emerald-300">
-                            <Clock size={13} />
-                            {info.planUnlimited ? 'Unlimited membership' : `${info.planHours}h on plan`}
-                        </span>
-                    )}
-                    <span className="flex items-center gap-1.5 rounded-full border border-white/[0.10] bg-black/30 px-3 py-1.5 text-xs font-bold text-slate-200">
-                        <Wallet size={13} />
-                        ₹{info.walletBalance} wallet
-                    </span>
+        <Shell label={info.cafeName.toUpperCase()}>
+            <h1 className="m-0 text-[clamp(44px,12vw,64px)] font-black uppercase leading-[0.9] tracking-[-0.045em]">
+                {info.station.toUpperCase()}
+            </h1>
+
+            <div className="mt-5 grid grid-cols-2 border-l border-t border-[#f2f0ea]/10">
+                <div className="min-w-0 border-b border-r border-[#f2f0ea]/10 px-4 py-3">
+                    <div className="font-mono text-[10.5px] tracking-[0.16em] text-[#f2f0ea]/45">WALLET</div>
+                    <div className="mt-1 text-[22px] font-black">₹{info.walletBalance}</div>
+                </div>
+                <div className="min-w-0 border-b border-r border-[#f2f0ea]/10 px-4 py-3">
+                    <div className="font-mono text-[10.5px] tracking-[0.16em] text-[#f2f0ea]/45">PLAN</div>
+                    <div className="mt-1 text-[22px] font-black" style={{ color: hasPlan ? '#d8ff3c' : 'rgba(242,240,234,0.4)' }}>
+                        {info.planUnlimited ? 'Unlimited' : hasPlan ? `${info.planHours}h left` : 'None'}
+                    </div>
                 </div>
             </div>
 
@@ -633,56 +598,42 @@ export default function PlayPage() {
                 below, for topping up or for a longer stretch than they hold. */}
             {canPlay && !chosen && hasPlan && (
                 <>
-                    <p className="mt-7 text-sm font-bold text-white">
-                        {info.planUnlimited ? 'Your membership covers this' : 'You have hours on your plan'}
-                    </p>
+                    <Heading>{info.planUnlimited ? 'Your membership covers this' : 'You have hours on your plan'}</Heading>
                     <button
                         type="button"
                         onClick={startOnPlan}
                         disabled={starting !== null}
-                        className="mt-3 flex w-full items-center justify-between gap-3 rounded-[22px] bg-emerald-500 px-5 py-4 text-left text-emerald-950 shadow-[0_12px_30px_-12px_rgba(16,185,129,0.85)] transition active:scale-[0.98] disabled:opacity-50"
+                        className="flex w-full items-center justify-between gap-3 bg-[#d8ff3c] px-5 py-4 text-left text-[#0b0b0c] transition-[filter] hover:brightness-110 disabled:opacity-50"
                     >
                         <span>
-                            <span className="flex items-center gap-2 text-base font-black">
-                                <Clock size={16} />
-                                {starting === -1 ? 'Starting…' : 'Start playing'}
+                            <span className="block text-[17px] font-black uppercase tracking-[0.02em]">
+                                {starting === -1 ? 'Starting…' : 'Start playing →'}
                             </span>
-                            <span className="mt-0.5 block text-xs font-semibold opacity-80">
+                            <span className="mt-0.5 block text-[13px] font-semibold opacity-75">
                                 {info.planUnlimited
                                     ? 'Play as long as you like — nothing comes off'
                                     : 'Play as long as you like — only what you use comes off'}
                             </span>
                         </span>
-                        <span className="shrink-0 text-right">
-                            {info.planUnlimited ? (
-                                <>
-                                    <span className="block text-2xl font-black leading-none">∞</span>
-                                    <span className="mt-0.5 block text-[9px] font-black tracking-[0.12em]">
-                                        UNLIMITED
-                                    </span>
-                                </>
-                            ) : (
-                                <span className="text-xl font-black">{info.planHours}h</span>
-                            )}
+                        <span className="shrink-0 text-right text-[24px] font-black leading-none">
+                            {info.planUnlimited ? '∞' : `${info.planHours}h`}
                         </span>
                     </button>
 
-                    <p className="mt-6 text-sm font-bold text-white">Or buy time</p>
-                    <div className="mt-3 grid grid-cols-2 gap-2.5">
+                    <Heading>Or buy time</Heading>
+                    <div className="grid grid-cols-2 border-l border-t border-[#f2f0ea]/10">
                         {info.options.map((option) => (
                             <button
                                 key={option.durationMinutes}
                                 type="button"
                                 onClick={() => setChosen(option)}
-                                className="rounded-[22px] border border-white/[0.08] bg-white/[0.04] p-4 text-left transition hover:border-rose-400/40 hover:bg-white/[0.07] active:scale-[0.98]"
+                                className={durationTile}
                             >
-                                <span className="block text-2xl font-black text-white">
+                                <span className="text-[26px] font-black leading-none">
                                     {option.durationMinutes}
-                                    <span className="ml-1 text-sm font-semibold text-slate-500">min</span>
+                                    <span className="ml-1 font-mono text-xs font-normal text-[#f2f0ea]/45">MIN</span>
                                 </span>
-                                <span className="mt-2 block text-sm font-bold text-slate-300">
-                                    ₹{option.price}
-                                </span>
+                                <span className="text-[16px] font-black text-[#d8ff3c]">₹{option.price}</span>
                             </button>
                         ))}
                     </div>
@@ -691,8 +642,8 @@ export default function PlayPage() {
 
             {canPlay && !chosen && !hasPlan && (
                 <>
-                    <p className="mt-7 text-sm font-bold text-white">How long?</p>
-                    <div className="mt-3 grid grid-cols-2 gap-2.5">
+                    <Heading>How long?</Heading>
+                    <div className="grid grid-cols-2 border-l border-t border-[#f2f0ea]/10">
                         {info.options.map((option) => {
                             const hoursWanted = option.durationMinutes / 60;
                             const fromPlan = Math.min(info.planHours, hoursWanted);
@@ -704,18 +655,16 @@ export default function PlayPage() {
                                     key={option.durationMinutes}
                                     type="button"
                                     onClick={() => setChosen(option)}
-                                    className="rounded-[22px] border border-white/[0.08] bg-white/[0.04] p-4 text-left transition hover:border-rose-400/40 hover:bg-white/[0.07] active:scale-[0.98]"
+                                    className={durationTile}
                                 >
-                                    <span className="block text-2xl font-black text-white">
+                                    <span className="text-[26px] font-black leading-none">
                                         {option.durationMinutes}
-                                        <span className="ml-1 text-sm font-semibold text-slate-500">min</span>
+                                        <span className="ml-1 font-mono text-xs font-normal text-[#f2f0ea]/45">MIN</span>
                                     </span>
                                     {coveredByPlan ? (
-                                        <span className="mt-2 inline-flex rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-bold text-emerald-300">
-                                            On your plan
-                                        </span>
+                                        <span className="font-mono text-[11px] tracking-[0.12em] text-[#d8ff3c]">ON YOUR PLAN</span>
                                     ) : (
-                                        <span className="mt-2 block text-base font-bold text-rose-300">₹{option.price}</span>
+                                        <span className="text-[16px] font-black text-[#d8ff3c]">₹{option.price}</span>
                                     )}
                                 </button>
                             );
@@ -732,36 +681,35 @@ export default function PlayPage() {
                 const affordable = cash <= info.walletBalance;
                 const busy = starting !== null;
 
+                const lime = 'bg-[#d8ff3c] text-[#0b0b0c] hover:brightness-110';
+                const outline = 'border-[1.5px] border-[#f2f0ea]/25 text-[#f2f0ea] hover:border-[#f2f0ea]';
+
                 return (
                     <>
                         <button
                             type="button"
                             onClick={() => setChosen(null)}
-                            className="mt-6 flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-slate-300"
+                            className="mt-7 border-[1.5px] border-[#f2f0ea]/25 px-4 py-2.5 font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/70 transition-colors hover:border-[#f2f0ea] hover:text-[#f2f0ea]"
                         >
-                            <ChevronLeft size={14} />
-                            {chosen.durationMinutes} min · change
+                            ← {chosen.durationMinutes} MIN · CHANGE
                         </button>
 
-                        <p className="mt-4 text-sm font-bold text-white">Pay and start</p>
+                        <Heading>Pay and start</Heading>
 
-                        <div className="mt-3 space-y-2.5">
+                        <div className="space-y-3">
                             <button
                                 type="button"
                                 onClick={() => start(chosen, 'wallet')}
                                 disabled={busy || !affordable}
-                                className={`flex w-full items-center justify-between gap-3 rounded-[22px] px-5 py-4 text-left transition disabled:opacity-50 ${
-                                    affordable
-                                        ? 'bg-emerald-500 text-emerald-950 shadow-[0_12px_30px_-12px_rgba(16,185,129,0.85)]'
-                                        : 'border border-white/[0.10] text-slate-400'
+                                className={`flex w-full items-center justify-between gap-3 px-5 py-4 text-left transition-[filter,border-color] disabled:opacity-50 ${
+                                    affordable ? lime : outline
                                 }`}
                             >
                                 <span>
-                                    <span className="flex items-center gap-2 text-base font-black">
-                                        <Wallet size={16} />
+                                    <span className="block text-[17px] font-black uppercase tracking-[0.02em]">
                                         {coveredByPlan ? 'Start on my plan' : 'Wallet'}
                                     </span>
-                                    <span className="mt-0.5 block text-xs font-semibold opacity-80">
+                                    <span className="mt-0.5 block text-[13px] font-semibold opacity-75">
                                         {coveredByPlan
                                             ? 'Unlocks immediately'
                                             : affordable
@@ -769,9 +717,7 @@ export default function PlayPage() {
                                                 : `Need ₹${cash} · you have ₹${info.walletBalance}`}
                                     </span>
                                 </span>
-                                <span className="text-xl font-black">
-                                    {coveredByPlan ? '' : `₹${cash}`}
-                                </span>
+                                <span className="text-[22px] font-black">{coveredByPlan ? '' : `₹${cash}`}</span>
                             </button>
 
                             {!coveredByPlan && (
@@ -779,48 +725,43 @@ export default function PlayPage() {
                                     type="button"
                                     onClick={() => start(chosen, 'upi')}
                                     disabled={busy}
-                                    className={`flex w-full items-center justify-between gap-3 rounded-[22px] px-5 py-4 text-left transition disabled:opacity-40 ${
-                                        affordable
-                                            ? 'border border-white/[0.12] bg-white/[0.04] hover:bg-white/[0.07]'
-                                            : 'bg-gradient-to-r from-rose-500 to-orange-500 text-white shadow-[0_12px_30px_-12px_rgba(244,63,94,0.8)]'
+                                    className={`flex w-full items-center justify-between gap-3 px-5 py-4 text-left transition-[filter,border-color] disabled:opacity-40 ${
+                                        affordable ? outline : lime
                                     }`}
                                 >
                                     <span>
-                                        <span className={`flex items-center gap-2 text-base font-black ${affordable ? 'text-white' : ''}`}>
-                                            <Smartphone size={16} />
-                                            UPI
-                                        </span>
-                                        <span className={`mt-0.5 block text-xs ${affordable ? 'text-slate-500' : 'font-semibold opacity-90'}`}>
+                                        <span className="block text-[17px] font-black uppercase tracking-[0.02em]">UPI</span>
+                                        <span className="mt-0.5 block text-[13px] font-semibold opacity-75">
                                             Pick Paytm, GPay, FamPay and more
                                         </span>
                                     </span>
-                                    <span className={`text-xl font-black ${affordable ? 'text-white' : ''}`}>₹{chosen.price}</span>
+                                    <span className="text-[22px] font-black">₹{chosen.price}</span>
                                 </button>
                             )}
                         </div>
 
                         {busy && (
-                            <p className="mt-4 flex items-center justify-center gap-2 text-xs text-slate-500">
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                Setting up…
+                            <p className="m-0 mt-4 text-center font-mono text-[11px] tracking-[0.16em] text-[#f2f0ea]/50">
+                                SETTING UP…
                             </p>
                         )}
                     </>
                 );
             })()}
-
         </Shell>
     );
 }
 
-function Shell({ children }: { children: React.ReactNode }) {
+function Shell({ children, label }: { children: React.ReactNode; label?: string }) {
     return (
-        <main className="relative min-h-screen overflow-hidden bg-[#08080c] px-5 py-10">
-            <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(255,7,58,0.18),transparent_42%),radial-gradient(circle_at_80%_20%,rgba(0,240,255,0.08),transparent_30%)]" />
-            <div className="relative mx-auto w-full max-w-md">
-                <div className="mb-6 flex items-center gap-2 text-slate-500">
-                    <Lock size={14} />
-                    <span className="text-xs font-semibold uppercase tracking-[0.18em]">Start a session</span>
+        <main className="min-h-screen bg-[#0b0b0c] px-4 pb-16 pt-8 font-display text-[#f2f0ea] sm:px-8 sm:pt-12">
+            <div className="mx-auto w-full max-w-md">
+                <div className="mb-4 flex items-center justify-between gap-3 font-mono text-[11px] tracking-[0.2em]">
+                    <span className="flex items-center gap-2 text-[#f2f0ea]/50">
+                        <span className="block h-2 w-2 bg-[#d8ff3c]" />
+                        START A SESSION
+                    </span>
+                    {label && <span className="truncate text-[#d8ff3c]">{label}</span>}
                 </div>
                 {children}
             </div>
@@ -828,11 +769,32 @@ function Shell({ children }: { children: React.ReactNode }) {
     );
 }
 
+function Heading({ children }: { children: React.ReactNode }) {
+    return (
+        <h2 className="mb-3 mt-8 border-t border-[#f2f0ea]/10 pt-5 text-[20px] font-black uppercase leading-none tracking-[-0.01em]">
+            {children}
+        </h2>
+    );
+}
+
+function Unlocked({ station, line }: { station: string; line: string }) {
+    return (
+        <div className="border border-[#d8ff3c]/40 bg-[#d8ff3c]/[0.06] p-6">
+            <div className="flex h-14 w-14 items-center justify-center bg-[#d8ff3c] text-[28px] font-black text-[#0b0b0c]">✓</div>
+            <h1 className="m-0 mt-5 text-[clamp(36px,10vw,52px)] font-black uppercase leading-[0.92] tracking-[-0.04em]">
+                {station.toUpperCase()}
+                <br />
+                <span className="text-[#d8ff3c]">unlocked</span>
+            </h1>
+            <p className="m-0 mt-3 text-[15px] leading-relaxed text-[#f2f0ea]/70">{line}</p>
+        </div>
+    );
+}
+
 function Problem({ message }: { message: string }) {
     return (
-        <div className="flex items-start gap-2 rounded-xl border border-amber-500/25 bg-amber-500/[0.06] p-3 text-sm text-amber-300">
-            <AlertCircle size={16} className="mt-0.5 shrink-0" />
-            <span>{message}</span>
+        <div className="border border-[#ff5c2b]/50 bg-[#ff5c2b]/[0.08] px-4 py-3 text-[14px] font-semibold leading-relaxed text-[#ff5c2b]">
+            {message}
         </div>
     );
 }
