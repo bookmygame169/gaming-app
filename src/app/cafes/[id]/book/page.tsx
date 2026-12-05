@@ -505,14 +505,14 @@ export default function BookCafePage() {
           <h1 className="m-0 text-[clamp(40px,6vw,80px)] font-black uppercase leading-[0.9] tracking-[-0.045em]">Book a seat</h1>
         </div>
 
-        <div className="grid items-start gap-x-12 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-12 lg:grid-cols-[minmax(0,1fr)_360px]">
           <div>
             {/* 1. What */}
             <Section number={1} title="Pick your machine" hint="PRICE FOR THE LENGTH BELOW">
               {availableConsoles.length === 0 ? (
                 <p className="text-sm text-[#f2f0ea]/50">This café has no machines listed for booking yet.</p>
               ) : (
-                <div className="grid grid-cols-2 gap-px border border-[#f2f0ea]/10 bg-[#f2f0ea]/10 sm:grid-cols-3">
+                <div className="grid grid-cols-2 border-l border-t border-[#f2f0ea]/10 sm:grid-cols-3">
                   {availableConsoles.map((id) => {
                     const picked = (quantities[id] || 0) > 0;
                     const free = freeFor(id);
@@ -525,7 +525,7 @@ export default function BookCafePage() {
                         onClick={() => toggleConsole(id)}
                         disabled={full && !picked}
                         aria-pressed={picked}
-                        className="relative flex min-h-[132px] flex-col gap-2 p-4 text-left outline-offset-[-2px] transition-colors disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-[160px] sm:p-5"
+                        className="relative flex min-h-[132px] flex-col gap-2 border-b border-r border-[#f2f0ea]/10 p-4 text-left outline-offset-[-2px] transition-colors disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-[160px] sm:p-5"
                         style={{
                           background: picked ? "rgba(216,255,60,.1)" : "#0b0b0c",
                           outline: picked ? "2px solid #d8ff3c" : "none",
