@@ -58,7 +58,8 @@ export function CafeDetailsTab() {
 
   /** A printable A5-ish poster: café name, the QR, and the address under it. */
   const downloadPoster = () => {
-    const qr = qrRef.current?.querySelector('canvas');
+    // The hidden full-size QR, so a printed poster stays sharp.
+    const qr = qrRef.current?.querySelector<HTMLCanvasElement>('canvas[data-poster]');
     if (!qr) return;
 
     const width = 1200;
@@ -87,6 +88,7 @@ export function CafeDetailsTab() {
     const size = 760;
     ctx.fillStyle = '#ffffff';
     ctx.fillRect((width - size) / 2 - 30, 470, size + 60, size + 60);
+    ctx.imageSmoothingEnabled = false;
     ctx.drawImage(qr, (width - size) / 2, 500, size, size);
 
     ctx.fillStyle = '#f2f0ea';
@@ -157,6 +159,7 @@ export function CafeDetailsTab() {
             <div className="bg-white p-2.5">
               <QRCodeCanvas value={url} size={132} level="M" marginSize={0} />
             </div>
+            <QRCodeCanvas value={url} size={760} level="M" marginSize={0} data-poster="" className="hidden" />
           </div>
         </div>
       </section>
