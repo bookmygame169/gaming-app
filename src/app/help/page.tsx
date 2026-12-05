@@ -3,316 +3,188 @@
 import { useState } from "react";
 import Link from "next/link";
 
+/**
+ * Help, in the Arena design.
+ *
+ * The answers are written against what the site actually does. The old ones
+ * promised card and net-banking payments through a gateway that does not
+ * exist, a "Forgot password" link on a Google-only sign-in, and refund
+ * windows that did not match the refund policy - and several showed a literal
+ * "&apos;" because they were JS strings, not JSX.
+ */
+type Faq = { q: string; a: string };
+
+const FAQS: { category: string; questions: Faq[] }[] = [
+  {
+    category: "Booking",
+    questions: [
+      {
+        q: "How do I book a seat?",
+        a: "Open a café from the home page, pick the day, time, how long and which console or PC, then check and confirm. You get a booking ref straight away and an email with the details.",
+      },
+      {
+        q: "How do I pay?",
+        a: "By UPI if the café takes it online, or at the café when you arrive. If you have credit in your wallet at that café, it comes off first.",
+      },
+      {
+        q: "Can I cancel?",
+        a: "Yes — open My bookings and cancel any booking that hasn't started yet. If you already paid, the café sorts out the money; see the refund policy for the details.",
+      },
+      {
+        q: "Do I need an account?",
+        a: "Yes. Sign in with Google — one tap, no password to remember. Your bookings, wallet and points then follow you to every café.",
+      },
+    ],
+  },
+  {
+    category: "At the café",
+    questions: [
+      {
+        q: "How do I start playing on a PC?",
+        a: "Tap Scan in the app and point it at the code on the locked PC's screen. Pick how long, pay from your wallet, plan or UPI, and the PC unlocks.",
+      },
+      {
+        q: "What do I show at the counter?",
+        a: "Your booking ref. It's on the confirmation screen, in the email and under My bookings.",
+      },
+    ],
+  },
+  {
+    category: "Wallet, points & passes",
+    questions: [
+      {
+        q: "How does money get into my wallet?",
+        a: "You pay at the counter and the café adds it to your wallet. It's kept per café and is linked to the phone number on your account, so add your number in Settings.",
+      },
+      {
+        q: "How do points work?",
+        a: "You earn points on days you play at a café, and swap them for rewards that café offers. Your balance is on the Points page.",
+      },
+      {
+        q: "What is a pass?",
+        a: "A bundle of hours or a monthly membership, bought at the café's counter. Hours on a pass are used before anything else when you scan to play.",
+      },
+    ],
+  },
+  {
+    category: "Café owners",
+    questions: [
+      {
+        q: "How do I list my café?",
+        a: "Send us a message from the Contact page and we'll set you up. Already listed? Use Partner sign in to open your dashboard.",
+      },
+    ],
+  },
+];
+
 export default function HelpPage() {
-  const [searchQuery, setSearchQuery] = useState("");
-  const [expandedFaq, setExpandedFaq] = useState<number | null>(null);
+  const [search, setSearch] = useState("");
+  const [open, setOpen] = useState<string | null>(null);
 
-  const faqs = [
-    {
-      category: "Booking",
-      questions: [
-        {
-          q: "How do I book a gaming session?",
-          a: "Browse cafés on our homepage, select your preferred café, choose your console and time slot, then complete the payment to confirm your booking.",
-        },
-        {
-          q: "Can I cancel or modify my booking?",
-          a: "Yes, you can cancel bookings up to 2 hours before your session starts for a full refund. To modify, cancel and create a new booking.",
-        },
-        {
-          q: "What payment methods do you accept?",
-          a: "We accept UPI, credit/debit cards, net banking, and digital wallets through our secure payment gateway.",
-        },
-        {
-          q: "Do I need to create an account to book?",
-          a: "Yes, you&apos;ll need to create a free account to make bookings and track your gaming history.",
-        },
-      ],
-    },
-    {
-      category: "Gaming Cafés",
-      questions: [
-        {
-          q: "How do I find cafés near me?",
-          a: "Use the search and filter options on the homepage. You can filter by location, console type, and pricing.",
-        },
-        {
-          q: "What consoles are available?",
-          a: "Our partner cafés offer PC gaming, PS4, PS5, Xbox Series X, Xbox One, Nintendo Switch, VR setups, and more.",
-        },
-        {
-          q: "Are the cafés verified?",
-          a: "Yes, all cafés on our platform are verified partners that meet our quality and service standards.",
-        },
-      ],
-    },
-    {
-      category: "Pricing & Payments",
-      questions: [
-        {
-          q: "How is pricing determined?",
-          a: "Each café sets its own hourly rates based on console type and location. Prices are clearly displayed before booking.",
-        },
-        {
-          q: "Are there any booking fees?",
-          a: "No, we don&apos;t charge any additional booking fees. You only pay the café&apos;s hourly rate.",
-        },
-        {
-          q: "Can I get a refund?",
-          a: "Yes, cancellations made at least 2 hours before your session are eligible for a full refund within 5-7 business days.",
-        },
-      ],
-    },
-    {
-      category: "Café Owners",
-      questions: [
-        {
-          q: "How can I list my café?",
-          a: "Visit our café owner portal and complete the registration process. Our team will verify your café and help you get started.",
-        },
-        {
-          q: "What are the benefits of listing?",
-          a: "Get more bookings, manage your café digitally, accept online payments, and reach thousands of gamers across India.",
-        },
-        {
-          q: "Is there a commission or fee?",
-          a: "We charge a small commission on each booking. Contact us for detailed pricing information.",
-        },
-      ],
-    },
-    {
-      category: "Account & Profile",
-      questions: [
-        {
-          q: "How do I update my profile?",
-          a: "Log in to your account and go to Profile settings to update your personal information, phone number, and preferences.",
-        },
-        {
-          q: "I forgot my password. What should I do?",
-          a: "Click &apos;Forgot Password&apos; on the login page and follow the instructions sent to your registered email.",
-        },
-        {
-          q: "How do I view my booking history?",
-          a: "Go to your Dashboard after logging in to see all your past and upcoming bookings.",
-        },
-      ],
-    },
-  ];
-
-  const filteredFaqs = faqs.map((category) => ({
-    ...category,
-    questions: category.questions.filter(
-      (item) =>
-        item.q.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        item.a.toLowerCase().includes(searchQuery.toLowerCase())
+  const term = search.trim().toLowerCase();
+  const filtered = FAQS.map((group) => ({
+    ...group,
+    questions: group.questions.filter(
+      (item) => !term || item.q.toLowerCase().includes(term) || item.a.toLowerCase().includes(term)
     ),
-  })).filter((category) => category.questions.length > 0);
+  })).filter((group) => group.questions.length > 0);
 
   return (
-    <div style={{ minHeight: "100vh", background: "#000", color: "#fff", paddingTop: "80px" }}>
-      <div style={{ maxWidth: "1000px", margin: "0 auto", padding: "40px 20px" }}>
-        <Link
-          href="/"
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: "8px",
-            color: "#888",
-            textDecoration: "none",
-            marginBottom: "32px",
-            fontSize: "14px",
-          }}
-        >
-          ← Back to Home
-        </Link>
-
-        <h1 style={{ fontSize: "48px", fontWeight: 700, marginBottom: "16px" }}>
-          Help Center
-        </h1>
-        <p style={{ fontSize: "18px", color: "#888", marginBottom: "48px" }}>
-          Find answers to common questions about BookMyGame
-        </p>
-
-        {/* Search Bar */}
-        <div style={{ marginBottom: "48px" }}>
-          <input
-            type="text"
-            placeholder="Search for help..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            style={{
-              width: "100%",
-              padding: "16px 20px",
-              background: "rgba(255, 255, 255, 0.05)",
-              border: "1px solid rgba(255, 255, 255, 0.1)",
-              borderRadius: "12px",
-              color: "#fff",
-              fontSize: "16px",
-            }}
-          />
+    <div className="min-h-screen bg-[#0b0b0c] pb-16 font-display text-[#f2f0ea]">
+      <div className="mx-auto max-w-[1100px] px-4 sm:px-8 lg:px-12">
+        <div className="flex flex-col gap-3 pb-2 pt-8 sm:pt-12">
+          <div className="font-mono text-[11px] tracking-[0.2em] text-[#d8ff3c] sm:text-xs">QUESTIONS & ANSWERS</div>
+          <h1 className="m-0 text-[clamp(40px,6vw,80px)] font-black uppercase leading-[0.9] tracking-[-0.045em]">Help</h1>
         </div>
 
-        {/* Quick Links */}
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(250px, 1fr))",
-            gap: "16px",
-            marginBottom: "48px",
-          }}
-        >
-          <Link
-            href="/contact"
-            style={{
-              padding: "24px",
-              background: "rgba(255, 7, 58, 0.1)",
-              border: "1px solid rgba(255, 7, 58, 0.3)",
-              borderRadius: "12px",
-              textDecoration: "none",
-              color: "#fff",
-              display: "flex",
-              alignItems: "center",
-              gap: "12px",
-            }}
-          >
-            <div style={{ fontSize: "32px" }}>📧</div>
-            <div>
-              <div style={{ fontSize: "16px", fontWeight: 600, marginBottom: "4px" }}>Contact Support</div>
-              <div style={{ fontSize: "14px", color: "#888" }}>Get help from our team</div>
-            </div>
-          </Link>
-          <Link
-            href="/owner/login"
-            style={{
-              padding: "24px",
-              background: "rgba(59, 130, 246, 0.1)",
-              border: "1px solid rgba(59, 130, 246, 0.3)",
-              borderRadius: "12px",
-              textDecoration: "none",
-              color: "#fff",
-              display: "flex",
-              alignItems: "center",
-              gap: "12px",
-            }}
-          >
-            <div style={{ fontSize: "32px" }}>🏪</div>
-            <div>
-              <div style={{ fontSize: "16px", fontWeight: 600, marginBottom: "4px" }}>Café Owner Portal</div>
-              <div style={{ fontSize: "14px", color: "#888" }}>Manage your café</div>
-            </div>
-          </Link>
-        </div>
+        <input
+          type="search"
+          placeholder="Search — e.g. cancel, wallet, scan"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="mt-6 w-full border border-[#f2f0ea]/[0.16] bg-[#f2f0ea]/[0.03] px-4 py-4 text-[16px] text-[#f2f0ea] outline-none transition-colors placeholder:text-[#f2f0ea]/30 focus:border-[#d8ff3c]"
+        />
 
-        {/* FAQs */}
-        <h2 style={{ fontSize: "32px", fontWeight: 600, marginBottom: "32px" }}>
-          Frequently Asked Questions
-        </h2>
-
-        {filteredFaqs.length === 0 && (
-          <div
-            style={{
-              padding: "48px",
-              textAlign: "center",
-              background: "rgba(255, 255, 255, 0.03)",
-              borderRadius: "12px",
-            }}
-          >
-            <div style={{ fontSize: "48px", marginBottom: "16px" }}>🔍</div>
-            <p style={{ color: "#888" }}>No results found for &quot;{searchQuery}&quot;</p>
+        {filtered.length === 0 && (
+          <div className="mt-8 border border-[#f2f0ea]/[0.16] p-6">
+            <p className="m-0 text-[15px] text-[#f2f0ea]/60">
+              Nothing matches “{search}”. Ask us directly instead.
+            </p>
+            <Link
+              href="/contact"
+              className="mt-4 inline-block bg-[#d8ff3c] px-7 py-3.5 text-[14px] font-black tracking-[0.1em] text-[#0b0b0c]"
+            >
+              CONTACT US →
+            </Link>
           </div>
         )}
 
-        {filteredFaqs.map((category, categoryIndex) => (
-          <div key={categoryIndex} style={{ marginBottom: "48px" }}>
-            <h3 style={{ fontSize: "24px", fontWeight: 600, marginBottom: "24px", color: "#ff073a" }}>
-              {category.category}
-            </h3>
-            <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-              {category.questions.map((item, index) => {
-                const globalIndex = categoryIndex * 100 + index;
-                const isExpanded = expandedFaq === globalIndex;
-
+        {filtered.map((group, index) => (
+          <section key={group.category} className="mt-10 border-t border-[#f2f0ea]/10 pt-6 sm:mt-12 sm:pt-8">
+            <div className="mb-5 flex items-baseline gap-4">
+              <span className="font-mono text-sm font-semibold text-[#d8ff3c]">{String(index + 1).padStart(2, "0")}</span>
+              <h2 className="m-0 text-[clamp(24px,3vw,34px)] font-black uppercase leading-none tracking-[-0.02em]">
+                {group.category}
+              </h2>
+            </div>
+            <div className="border-t border-[#f2f0ea]/10">
+              {group.questions.map((item) => {
+                const id = `${group.category}:${item.q}`;
+                const isOpen = open === id || Boolean(term);
                 return (
-                  <div
-                    key={index}
-                    style={{
-                      background: "rgba(255, 255, 255, 0.03)",
-                      border: "1px solid rgba(255, 255, 255, 0.1)",
-                      borderRadius: "12px",
-                      overflow: "hidden",
-                    }}
-                  >
+                  <div key={id} className="border-b border-[#f2f0ea]/10">
                     <button
-                      onClick={() => setExpandedFaq(isExpanded ? null : globalIndex)}
-                      style={{
-                        width: "100%",
-                        padding: "20px 24px",
-                        background: "transparent",
-                        border: "none",
-                        color: "#fff",
-                        fontSize: "16px",
-                        fontWeight: 600,
-                        textAlign: "left",
-                        cursor: "pointer",
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                      }}
+                      type="button"
+                      onClick={() => setOpen(open === id ? null : id)}
+                      aria-expanded={isOpen}
+                      className="flex w-full items-center justify-between gap-4 py-4 text-left"
                     >
-                      {item.q}
-                      <span style={{ fontSize: "20px" }}>{isExpanded ? "−" : "+"}</span>
+                      <span className="text-[17px] font-bold leading-snug">{item.q}</span>
+                      <span className="shrink-0 font-mono text-lg text-[#d8ff3c]">{isOpen ? "−" : "+"}</span>
                     </button>
-                    {isExpanded && (
-                      <div
-                        style={{
-                          padding: "0 24px 20px 24px",
-                          color: "#888",
-                          fontSize: "15px",
-                          lineHeight: 1.6,
-                        }}
-                      >
-                        {item.a}
-                      </div>
+                    {isOpen && (
+                      <p className="m-0 max-w-[70ch] pb-5 text-[15px] leading-relaxed text-[#f2f0ea]/65">{item.a}</p>
                     )}
                   </div>
                 );
               })}
             </div>
-          </div>
+          </section>
         ))}
 
-        {/* Still Need Help */}
-        <div
-          style={{
-            marginTop: "64px",
-            padding: "32px",
-            background: "rgba(255, 255, 255, 0.03)",
-            borderRadius: "12px",
-            border: "1px solid rgba(255, 255, 255, 0.1)",
-            textAlign: "center",
-          }}
-        >
-          <h2 style={{ fontSize: "24px", fontWeight: 600, marginBottom: "12px" }}>
-            Still need help?
-          </h2>
-          <p style={{ color: "#888", marginBottom: "24px" }}>
-            Can&apos;t find what you&apos;re looking for? Our support team is here to help.
-          </p>
-          <Link
-            href="/contact"
-            style={{
-              display: "inline-block",
-              background: "#ff073a",
-              color: "#fff",
-              padding: "12px 32px",
-              borderRadius: "8px",
-              textDecoration: "none",
-              fontWeight: 600,
-            }}
-          >
-            Contact Support
-          </Link>
-        </div>
+        <section className="mt-10 border-t border-[#f2f0ea]/10 pt-6 sm:mt-12 sm:pt-8">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2">
+            <Link
+              href="/contact"
+              className="border border-[#d8ff3c]/40 bg-[#d8ff3c]/[0.05] p-6 transition-colors hover:border-[#d8ff3c]"
+            >
+              <div className="font-mono text-[11px] tracking-[0.2em] text-[#d8ff3c]">STILL STUCK?</div>
+              <div className="mt-2 text-[24px] font-black uppercase leading-tight">Contact us →</div>
+            </Link>
+            <Link
+              href="/owner/login"
+              className="border border-[#f2f0ea]/[0.16] p-6 transition-colors hover:border-[#f2f0ea]/50"
+            >
+              <div className="font-mono text-[11px] tracking-[0.2em] text-[#f2f0ea]/50">RUN A CAFÉ?</div>
+              <div className="mt-2 text-[24px] font-black uppercase leading-tight">Partner sign in →</div>
+            </Link>
+          </div>
+          <div className="mt-6 flex flex-wrap gap-3">
+            {[
+              { href: "/refund", label: "REFUNDS" },
+              { href: "/terms", label: "TERMS" },
+              { href: "/privacy", label: "PRIVACY" },
+            ].map((link) => (
+              <Link
+                key={link.href}
+                href={link.href}
+                className="border-[1.5px] border-[#f2f0ea]/25 px-5 py-3 font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/70 transition-colors hover:border-[#f2f0ea] hover:text-[#f2f0ea]"
+              >
+                {link.label}
+              </Link>
+            ))}
+          </div>
+        </section>
       </div>
     </div>
   );

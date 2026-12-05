@@ -1,6 +1,18 @@
 // src/app/privacy/page.tsx
 import Link from "next/link";
-import { colors, fonts } from "@/lib/constants";
+
+// The Arena palette, under the names this page already used.
+const colors = {
+  cyan: "#d8ff3c",
+  red: "#ff5c2b",
+  orange: "#facc15",
+  textPrimary: "#f2f0ea",
+  textSecondary: "rgba(242, 240, 234, 0.72)",
+  textMuted: "rgba(242, 240, 234, 0.45)",
+  border: "rgba(242, 240, 234, 0.12)",
+  darkCard: "transparent",
+  darkerCard: "rgba(242, 240, 234, 0.04)",
+};
 
 export const metadata = {
   title: "Privacy Policy - BookMyGame",
@@ -9,61 +21,28 @@ export const metadata = {
 
 export default function PrivacyPage() {
   return (
-    <div
-      style={{
-        minHeight: "100vh",
-        background: `radial-gradient(circle at top, #1e1b4b 0%, #050509 45%)`,
-        fontFamily: fonts.body,
-        color: colors.textPrimary,
-      }}
-    >
-      <div
-        style={{
-          maxWidth: "900px",
-          margin: "0 auto",
-          padding: "16px",
-        }}
-        className="sm:px-6 sm:py-10 md:px-8 md:py-12 lg:py-16"
-      >
+    <div className="min-h-screen bg-[#0b0b0c] font-display text-[#f2f0ea]">
+      <div className="mx-auto max-w-[900px] px-4 pb-16 pt-8 sm:px-8 sm:pt-12">
         {/* Back to Home */}
         <Link
           href="/"
-          className="inline-flex items-center gap-2 text-xs sm:text-sm mb-6 sm:mb-8 md:mb-10 transition-all hover:gap-3"
-          style={{
-            color: colors.cyan,
-            textDecoration: "none",
-          }}
-        >
-          ← Back to Home
+          className="inline-block border-[1.5px] border-[#f2f0ea]/25 px-4 py-2.5 font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/70 transition-colors hover:border-[#f2f0ea] hover:text-[#f2f0ea]"
+          >
+          ← BACK TO HOME
         </Link>
 
         {/* Header */}
-        <header className="mb-8 sm:mb-10 md:mb-12">
-          <h1
-            className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-extrabold mb-3 sm:mb-4"
-            style={{
-              fontFamily: fonts.heading,
-              background: `linear-gradient(135deg, ${colors.red} 0%, ${colors.cyan} 100%)`,
-              WebkitBackgroundClip: "text",
-              WebkitTextFillColor: "transparent",
-              backgroundClip: "text",
-            }}
-          >
+        <header className="mb-6 mt-8 flex flex-col gap-3 sm:mt-10">
+          <h1 className="m-0 text-[clamp(40px,6vw,80px)] font-black uppercase leading-[0.9] tracking-[-0.045em]">
             Privacy Policy
           </h1>
-          <p className="text-sm sm:text-base" style={{ color: colors.textMuted }}>
-            Last Updated: December 11, 2024
+          <p className="m-0 font-mono text-[11px] tracking-[0.2em] text-[#f2f0ea]/45 sm:text-xs">
+            LAST UPDATED: December 11, 2024
           </p>
         </header>
 
         {/* Content */}
-        <div
-          className="p-4 sm:p-6 md:p-8 lg:p-10 rounded-lg sm:rounded-xl md:rounded-2xl"
-          style={{
-            background: colors.darkCard,
-            border: `1px solid ${colors.border}`,
-          }}
-        >
+        <div>
           <Section title="1. Introduction">
             <p>
               At BookMyGame, we respect your privacy and are committed to protecting your personal
@@ -174,7 +153,7 @@ export default function PrivacyPage() {
               <li>Access controls and password protection</li>
               <li>Payment data handled by PCI-compliant processors</li>
             </ul>
-            <p className="mt-3 p-3 sm:p-4 rounded-lg" style={{ background: "rgba(255, 107, 0, 0.1)", border: `1px solid rgba(255, 107, 0, 0.3)` }}>
+            <p className="mt-3 p-3 sm:p-4" style={{ background: "rgba(255, 92, 43, 0.06)", border: `1px solid rgba(255, 107, 0, 0.3)` }}>
               <strong>Note:</strong> No method of transmission over the internet is 100% secure.
               While we strive to protect your information, we cannot guarantee absolute security.
             </p>
@@ -286,7 +265,7 @@ export default function PrivacyPage() {
               If you have questions, concerns, or requests regarding this Privacy Policy or your
               personal information, please contact us:
             </p>
-            <div className="mt-3 sm:mt-4 p-3 sm:p-4 rounded-lg" style={{ background: colors.darkerCard }}>
+            <div className="mt-3 sm:mt-4 p-3 sm:p-4" style={{ background: colors.darkerCard }}>
               <p className="my-1">
                 <strong>Email:</strong>{" "}
                 <a href="mailto:bookmygame169@gmail.com" className="break-all" style={{ color: colors.cyan }}>
@@ -306,10 +285,10 @@ export default function PrivacyPage() {
           </Section>
 
           <div
-            className="mt-6 sm:mt-8 md:mt-10 p-4 sm:p-5 rounded-lg sm:rounded-xl"
+            className="mt-6 sm:mt-8 md:mt-10 p-4 sm:p-5"
             style={{
-              background: "rgba(0, 240, 255, 0.1)",
-              border: `1px solid ${colors.cyan}`,
+              background: "rgba(216, 255, 60, 0.06)",
+              border: "1px solid rgba(216, 255, 60, 0.35)",
             }}
           >
             <p className="text-xs sm:text-sm m-0" style={{ color: colors.textSecondary }}>
@@ -325,18 +304,19 @@ export default function PrivacyPage() {
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  // Titles arrive as "3. How to Cancel"; the number becomes the lime marker.
+  const match = title.match(/^(\d+)\.\s*(.*)$/);
   return (
-    <section className="mb-6 sm:mb-8 md:mb-10">
-      <h2
-        className="text-lg sm:text-xl md:text-2xl font-bold mb-3 sm:mb-4"
-        style={{
-          color: colors.textPrimary,
-          fontFamily: fonts.heading,
-        }}
-      >
-        {title}
-      </h2>
-      <div className="text-sm sm:text-base leading-relaxed" style={{ color: colors.textSecondary }}>
+    <section className="border-t border-[#f2f0ea]/10 py-7 sm:py-9">
+      <div className="mb-4 flex items-baseline gap-4">
+        {match && (
+          <span className="font-mono text-sm font-semibold text-[#d8ff3c]">{match[1].padStart(2, "0")}</span>
+        )}
+        <h2 className="m-0 text-[clamp(22px,2.6vw,30px)] font-black uppercase leading-none tracking-[-0.02em] text-[#f2f0ea]">
+          {match ? match[2] : title}
+        </h2>
+      </div>
+      <div className="text-[15px] leading-relaxed sm:text-base" style={{ color: colors.textSecondary }}>
         {children}
       </div>
     </section>
