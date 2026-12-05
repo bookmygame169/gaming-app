@@ -210,7 +210,7 @@ export default function RewardsPage() {
                     { label: "CAFÉS", value: String(cafes.length) },
                   ].map((stat) => (
                     <div key={stat.label} className="min-w-0 border-b border-r border-[#f2f0ea]/10 px-3 py-4 sm:px-5">
-                      <div className="truncate font-mono text-[10px] tracking-[0.16em] text-[#f2f0ea]/45">{stat.label}</div>
+                      <div className="font-mono text-[10px] leading-snug tracking-[0.12em] text-[#f2f0ea]/45 sm:tracking-[0.16em]">{stat.label}</div>
                       <div className="mt-1.5 text-[22px] font-black tracking-[-0.02em] sm:text-[28px]">{stat.value}</div>
                     </div>
                   ))}
