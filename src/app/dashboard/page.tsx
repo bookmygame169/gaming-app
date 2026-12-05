@@ -331,11 +331,11 @@ export default function DashboardPage() {
         <AccountTabs />
 
         <div className="px-4 sm:px-8 lg:px-12">
-          <div className="flex flex-col gap-3 pb-2 pt-5 sm:pt-12">
-            <div className="font-mono text-[11px] tracking-[0.2em] text-[#d8ff3c] sm:text-xs">
+          <div className="flex flex-col gap-3 pb-2 pt-4 sm:pt-12">
+            <div className="font-mono text-[11px] tracking-[0.14em] sm:tracking-[0.2em] text-[#d8ff3c] sm:text-xs">
               {loading ? "YOUR ACCOUNT" : `${upcoming.length} COMING UP · ${past.length} PAST`}
             </div>
-            <h1 className="m-0 text-[28px] sm:text-[clamp(30px,6vw,80px)] font-black uppercase leading-[0.9] tracking-[-0.045em]">
+            <h1 className="m-0 text-[22px] sm:text-[clamp(30px,6vw,80px)] font-black uppercase leading-[0.9] tracking-[-0.045em]">
               My bookings
             </h1>
           </div>
@@ -344,7 +344,7 @@ export default function DashboardPage() {
           <LeaveReviewPrompt />
 
           {loading && (
-            <div className="mt-7 sm:mt-10 border-t border-[#f2f0ea]/10 py-16 font-mono text-xs tracking-[0.2em] text-[#f2f0ea]/40">
+            <div className="mt-7 sm:mt-10 border-t border-[#f2f0ea]/10 py-16 font-mono text-xs tracking-[0.14em] sm:tracking-[0.2em] text-[#f2f0ea]/40">
               LOADING YOUR BOOKINGS…
             </div>
           )}
@@ -359,16 +359,16 @@ export default function DashboardPage() {
           {ready && (
             <Section number={1} title="Coming up" hint={upcoming.length ? `${upcoming.length} BOOKED` : undefined}>
               {upcoming.length === 0 ? (
-                <div className="border border-[#f2f0ea]/[0.16] p-4 sm:p-8">
-                  <p className="m-0 text-[15px] sm:text-[clamp(18px,2.5vw,30px)] font-black uppercase leading-tight tracking-[-0.02em]">
+                <div className="border border-[#f2f0ea]/[0.16] p-3 sm:p-8">
+                  <p className="m-0 text-[14px] sm:text-[clamp(18px,2.5vw,30px)] font-black uppercase leading-tight tracking-[-0.02em]">
                     Nothing booked yet
                   </p>
-                  <p className="mb-0 mt-2 max-w-[46ch] text-[15px] leading-relaxed text-[#f2f0ea]/55">
+                  <p className="mb-0 mt-2 max-w-[46ch] text-[14px] sm:text-[15px] leading-relaxed text-[#f2f0ea]/55">
                     Pick a café, pick an hour, and your seat is held.
                   </p>
                   <Link
                     href="/"
-                    className="mt-6 inline-block bg-[#d8ff3c] px-5 sm:px-8 py-3 sm:py-4 font-display text-[13px] sm:text-[14px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110"
+                    className="mt-6 inline-block bg-[#d8ff3c] px-5 sm:px-8 py-2.5 sm:py-4 font-display text-[13px] sm:text-[14px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110"
                   >
                     FIND A CAFÉ →
                   </Link>
@@ -392,11 +392,11 @@ export default function DashboardPage() {
                             <span className="h-10 w-10 shrink-0 bg-[#d8ff3c]" />
                           )}
                           {cafeHref ? (
-                            <Link href={cafeHref} className="min-w-0 flex-1 truncate text-[15px] font-black uppercase tracking-[-0.01em] hover:text-[#d8ff3c]">
+                            <Link href={cafeHref} className="min-w-0 flex-1 truncate text-[14px] sm:text-[15px] font-black uppercase tracking-[-0.01em] hover:text-[#d8ff3c]">
                               {cafe?.name}
                             </Link>
                           ) : (
-                            <span className="min-w-0 flex-1 truncate text-[15px] font-black uppercase">Your booking</span>
+                            <span className="min-w-0 flex-1 truncate text-[14px] sm:text-[15px] font-black uppercase">Your booking</span>
                           )}
                           <span
                             className="shrink-0 whitespace-nowrap px-2.5 py-[5px] font-mono text-[10.5px] font-semibold tracking-[0.14em]"
@@ -408,7 +408,7 @@ export default function DashboardPage() {
 
                         <div className="flex flex-1 flex-col gap-4 p-4 sm:p-5">
                           <div>
-                            <div className="text-[15px] sm:text-[clamp(19px,2.6vw,32px)] font-black uppercase leading-[1.05] tracking-[-0.02em]">
+                            <div className="text-[14px] sm:text-[clamp(19px,2.6vw,32px)] font-black uppercase leading-[1.05] tracking-[-0.02em]">
                               {shortDate(booking.booking_date)}
                             </div>
                             <div className="mt-1 text-[16px] font-bold text-[#f2f0ea]/80">
@@ -426,14 +426,14 @@ export default function DashboardPage() {
 
                           <div className="mt-auto flex items-end justify-between gap-4 border-t border-[#f2f0ea]/10 pt-4">
                             <div>
-                              <div className="font-mono text-[10px] tracking-[0.18em] text-[#f2f0ea]/45">BOOKING REF</div>
-                              <div className="mt-1 font-mono text-[18px] sm:text-[26px] font-semibold leading-none tracking-[0.1em] text-[#d8ff3c]">
+                              <div className="font-mono text-[10px] tracking-[0.13em] sm:tracking-[0.18em] text-[#f2f0ea]/45">BOOKING REF</div>
+                              <div className="mt-1 font-mono text-[16px] sm:text-[26px] font-semibold leading-none tracking-[0.1em] text-[#d8ff3c]">
                                 {booking.id.slice(0, 8).toUpperCase()}
                               </div>
                             </div>
                             <div className="text-right">
-                              <div className="font-mono text-[10px] tracking-[0.16em] text-[#f2f0ea]/45">{state.amountLabel}</div>
-                              <div className="mt-1 text-[19px] sm:text-[28px] font-black leading-none tracking-[-0.02em]">
+                              <div className="font-mono text-[10px] tracking-[0.12em] sm:tracking-[0.16em] text-[#f2f0ea]/45">{state.amountLabel}</div>
+                              <div className="mt-1 text-[16px] sm:text-[28px] font-black leading-none tracking-[-0.02em]">
                                 ₹{(booking.total_amount ?? 0).toLocaleString("en-IN")}
                               </div>
                             </div>
@@ -442,7 +442,7 @@ export default function DashboardPage() {
                           <div className="grid grid-cols-2 gap-2">
                             <Link
                               href={`/bookings/${booking.id}`}
-                              className="bg-[#d8ff3c] py-3 sm:py-4 text-center font-display text-[13px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110"
+                              className="bg-[#d8ff3c] py-2.5 sm:py-4 text-center font-display text-[13px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110"
                             >
                               VIEW BOOKING
                             </Link>
@@ -451,7 +451,7 @@ export default function DashboardPage() {
                                 href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="border-[1.5px] border-[#f2f0ea]/25 py-3 sm:py-4 text-center font-display text-[13px] font-black tracking-[0.1em] text-[#f2f0ea] transition-colors hover:border-[#f2f0ea]"
+                                className="border-[1.5px] border-[#f2f0ea]/25 py-2.5 sm:py-4 text-center font-display text-[13px] font-black tracking-[0.1em] text-[#f2f0ea] transition-colors hover:border-[#f2f0ea]"
                               >
                                 DIRECTIONS ↗
                               </a>
@@ -464,7 +464,7 @@ export default function DashboardPage() {
                               type="button"
                               onClick={(e) => handleCancelBooking(booking.id, e)}
                               disabled={cancelingId === booking.id}
-                              className="py-1 text-center font-mono text-[11px] tracking-[0.16em] text-[#ff5c2b]/80 transition-colors hover:text-[#ff5c2b] disabled:opacity-50"
+                              className="py-1 text-center font-mono text-[11px] tracking-[0.12em] sm:tracking-[0.16em] text-[#ff5c2b]/80 transition-colors hover:text-[#ff5c2b] disabled:opacity-50"
                             >
                               {cancelingId === booking.id ? "CANCELLING…" : "CANCEL BOOKING"}
                             </button>
@@ -498,7 +498,7 @@ export default function DashboardPage() {
                       <span className="whitespace-nowrap font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/45">
                         {shortDate(booking.booking_date)}
                       </span>
-                      <span className="row-start-2 truncate text-[15px] sm:text-[17px] font-black uppercase tracking-[-0.01em] sm:row-start-auto">
+                      <span className="row-start-2 truncate text-[14px] sm:text-[17px] font-black uppercase tracking-[-0.01em] sm:row-start-auto">
                         {booking.cafe?.name || "Booking"}
                       </span>
                       <span className="hidden truncate font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/40 sm:block">
@@ -511,7 +511,7 @@ export default function DashboardPage() {
                       >
                         {state.label}
                       </span>
-                      <span className="row-start-2 justify-self-end whitespace-nowrap text-[15px] sm:text-[17px] font-black sm:row-start-auto">
+                      <span className="row-start-2 justify-self-end whitespace-nowrap text-[14px] sm:text-[17px] font-black sm:row-start-auto">
                         ₹{(booking.total_amount ?? 0).toLocaleString("en-IN")}
                       </span>
                     </Link>
@@ -523,10 +523,10 @@ export default function DashboardPage() {
 
           {ready && upcoming.length > 0 && (
             <div className="mt-12 flex flex-wrap items-center justify-between gap-6 border-t border-[#f2f0ea]/10 pt-8">
-              <span className="font-mono text-xs tracking-[0.16em] text-[#f2f0ea]/45">WANT ANOTHER SEAT THIS WEEK?</span>
+              <span className="font-mono text-xs tracking-[0.12em] sm:tracking-[0.16em] text-[#f2f0ea]/45">WANT ANOTHER SEAT THIS WEEK?</span>
               <Link
                 href="/"
-                className="border-[1.5px] border-[#d8ff3c] px-5 sm:px-7 py-3 sm:py-4 font-display text-[13px] font-black tracking-[0.1em] text-[#d8ff3c] transition-colors hover:bg-[#d8ff3c] hover:text-[#0b0b0c]"
+                className="border-[1.5px] border-[#d8ff3c] px-5 sm:px-7 py-2.5 sm:py-4 font-display text-[13px] font-black tracking-[0.1em] text-[#d8ff3c] transition-colors hover:bg-[#d8ff3c] hover:text-[#0b0b0c]"
               >
                 FIND A CAFÉ →
               </Link>
@@ -550,10 +550,10 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="mt-6 border-t border-[#f2f0ea]/10 pt-5 sm:mt-12 sm:pt-8">
+    <section className="mt-5 border-t border-[#f2f0ea]/10 pt-4 sm:mt-12 sm:pt-8">
       <div className="mb-3 sm:mb-5 flex flex-wrap items-baseline gap-x-4 gap-y-1">
         <span className="font-mono text-sm font-semibold text-[#d8ff3c]">{String(number).padStart(2, "0")}</span>
-        <h2 className="m-0 text-[15px] sm:text-[clamp(19px,3vw,34px)] font-black uppercase leading-none tracking-[-0.02em]">{title}</h2>
+        <h2 className="m-0 text-[14px] sm:text-[clamp(19px,3vw,34px)] font-black uppercase leading-none tracking-[-0.02em]">{title}</h2>
         {hint && <span className="ml-auto font-mono text-[10.5px] tracking-[0.12em] text-[#f2f0ea]/40">{hint}</span>}
       </div>
       {children}

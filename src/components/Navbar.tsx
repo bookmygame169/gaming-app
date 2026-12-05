@@ -150,10 +150,10 @@ export default function Navbar() {
   ];
 
   return (
-    <header className="sticky top-0 z-50 flex h-[60px] items-center gap-4 border-b border-[#f2f0ea]/[0.12] bg-[#0b0b0c]/90 px-4 sm:h-[76px] backdrop-blur-[14px] sm:gap-8 sm:px-8 lg:px-12 2xl:h-[92px] 2xl:px-16">
+    <header className="sticky top-0 z-50 flex h-[52px] items-center gap-4 border-b border-[#f2f0ea]/[0.12] bg-[#0b0b0c]/90 px-4 sm:h-[76px] backdrop-blur-[14px] sm:gap-8 sm:px-8 lg:px-12 2xl:h-[92px] 2xl:px-16">
       <Link href="/" className="flex shrink-0 items-center gap-2.5">
         <span className="block h-3.5 w-3.5 bg-[#d8ff3c] 2xl:h-4 2xl:w-4" />
-        <span className="font-display text-[15px] font-black tracking-[-0.01em] text-[#f2f0ea] sm:text-[19px] 2xl:text-[23px]">
+        <span className="font-display text-[14px] font-black tracking-[-0.01em] text-[#f2f0ea] sm:text-[19px] 2xl:text-[23px]">
           BOOKMYGAME
         </span>
       </Link>
@@ -185,7 +185,7 @@ export default function Navbar() {
         {walletBalance !== null && walletBalance > 0 && (
           <Link
             href="/wallet"
-            className="hidden whitespace-nowrap border border-[#f2f0ea]/[0.18] px-4 py-[11px] font-mono text-xs font-semibold tracking-[0.18em] text-[#f2f0ea]/70 transition-colors hover:border-[#d8ff3c] hover:text-[#d8ff3c] sm:block"
+            className="hidden whitespace-nowrap border border-[#f2f0ea]/[0.18] px-4 py-[11px] font-mono text-xs font-semibold tracking-[0.13em] sm:tracking-[0.18em] text-[#f2f0ea]/70 transition-colors hover:border-[#d8ff3c] hover:text-[#d8ff3c] sm:block"
           >
             ₹ {walletBalance.toLocaleString("en-IN")}
           </Link>
@@ -207,7 +207,7 @@ export default function Navbar() {
                 <span className="whitespace-nowrap text-[13px] font-bold leading-none text-[#f2f0ea]">
                   {displayName(user)}
                 </span>
-                <span className="font-mono text-[10px] tracking-[0.16em] text-[#d8ff3c]">
+                <span className="font-mono text-[10px] tracking-[0.12em] sm:tracking-[0.16em] text-[#d8ff3c]">
                   {(userRole ? userRole : "player").toUpperCase()}
                 </span>
               </span>
@@ -243,7 +243,7 @@ export default function Navbar() {
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="w-full px-4 sm:px-6 py-3 sm:py-4 text-left font-mono text-xs font-semibold tracking-[0.18em] text-[#ff5c2b] transition-colors hover:bg-[#ff5c2b]/10"
+                  className="w-full px-4 sm:px-6 py-2.5 sm:py-4 text-left font-mono text-xs font-semibold tracking-[0.13em] sm:tracking-[0.18em] text-[#ff5c2b] transition-colors hover:bg-[#ff5c2b]/10"
                 >
                   LOG OUT
                 </button>

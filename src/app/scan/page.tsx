@@ -190,7 +190,7 @@ export default function ScanPage() {
             </div>
 
             <div className="absolute inset-x-0 top-0 flex items-center justify-between gap-4 px-4 pt-[max(1rem,env(safe-area-inset-top))]">
-                <div className="font-mono text-[11px] tracking-[0.2em] text-[#d8ff3c]">SCAN TO PLAY</div>
+                <div className="font-mono text-[11px] tracking-[0.14em] sm:tracking-[0.2em] text-[#d8ff3c]">SCAN TO PLAY</div>
                 <button
                     type="button"
                     onClick={() => {
@@ -207,7 +207,7 @@ export default function ScanPage() {
             <div className="absolute inset-x-0 bottom-[max(2rem,env(safe-area-inset-bottom))] px-5 text-center">
                 {status === 'starting' && (
                     <div className="space-y-3">
-                        <p className="m-0 font-mono text-xs tracking-[0.2em] text-[#f2f0ea]/70">OPENING THE CAMERA…</p>
+                        <p className="m-0 font-mono text-xs tracking-[0.14em] sm:tracking-[0.2em] text-[#f2f0ea]/70">OPENING THE CAMERA…</p>
                         {slow && (
                             <p className="mx-auto m-0 max-w-xs text-[13px] leading-relaxed text-[#f2f0ea]/60">
                                 Waiting for camera permission. If you did not see a prompt,
@@ -219,10 +219,10 @@ export default function ScanPage() {
 
                 {status === 'scanning' && (
                     <div>
-                        <p className="m-0 text-[15px] sm:text-[22px] font-black uppercase leading-tight tracking-[-0.02em]">
+                        <p className="m-0 text-[14px] sm:text-[22px] font-black uppercase leading-tight tracking-[-0.02em]">
                             Point at the code
                         </p>
-                        <p className="m-0 mt-1.5 font-mono text-[11px] tracking-[0.18em] text-[#f2f0ea]/55">
+                        <p className="m-0 mt-1.5 font-mono text-[11px] tracking-[0.13em] sm:tracking-[0.18em] text-[#f2f0ea]/55">
                             ON THE PC SCREEN
                         </p>
                     </div>
@@ -235,8 +235,8 @@ export default function ScanPage() {
                 )}
 
                 {status === 'error' && error && (
-                    <div className="mx-auto max-w-sm border border-[#ff5c2b]/50 bg-[#0b0b0c]/85 p-4 text-left backdrop-blur">
-                        <div className="font-mono text-[11px] tracking-[0.2em] text-[#ff5c2b]">CAMERA PROBLEM</div>
+                    <div className="mx-auto max-w-sm border border-[#ff5c2b]/50 bg-[#0b0b0c]/85 p-3 sm:p-4 text-left backdrop-blur">
+                        <div className="font-mono text-[11px] tracking-[0.14em] sm:tracking-[0.2em] text-[#ff5c2b]">CAMERA PROBLEM</div>
                         <p className="m-0 mt-2 text-[14px] leading-relaxed text-[#f2f0ea]/80">{error}</p>
                     </div>
                 )}

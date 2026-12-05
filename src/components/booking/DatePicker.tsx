@@ -19,7 +19,7 @@ interface DatePickerProps {
 export function DatePicker({ dates, selectedDate, onSelect }: DatePickerProps) {
   return (
     <section>
-      <h2 className="m-0 font-mono text-[11px] tracking-[0.2em] text-[#f2f0ea]/40">WHICH DAY</h2>
+      <h2 className="m-0 font-mono text-[11px] tracking-[0.14em] sm:tracking-[0.2em] text-[#f2f0ea]/40">WHICH DAY</h2>
 
       <div className="mt-3.5 flex gap-2.5 overflow-x-auto pb-2 [scrollbar-width:none]">
         {dates.map((day) => {
@@ -38,12 +38,12 @@ export function DatePicker({ dates, selectedDate, onSelect }: DatePickerProps) {
               }}
             >
               <div
-                className="font-mono text-[10px] tracking-[0.16em]"
+                className="font-mono text-[10px] tracking-[0.12em] sm:tracking-[0.16em]"
                 style={{ color: on ? "rgba(11,11,12,.65)" : "rgba(242,240,234,.4)" }}
               >
                 {day.isToday ? "TODAY" : day.dayName.toUpperCase()}
               </div>
-              <div className="mt-1.5 text-[17px] sm:text-xl font-black tracking-[-0.01em]">{day.dayNum}</div>
+              <div className="mt-1.5 text-[15px] sm:text-xl font-black tracking-[-0.01em]">{day.dayNum}</div>
               <div
                 className="mt-1 font-mono text-[10px] tracking-[0.14em]"
                 style={{ color: on ? "rgba(11,11,12,.65)" : "rgba(242,240,234,.35)" }}

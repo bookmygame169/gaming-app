@@ -25,7 +25,7 @@ export function TimeSlotGrid({
   if (slots.length === 0) {
     return (
       <section>
-        <h2 className="m-0 font-mono text-[11px] tracking-[0.2em] text-[#f2f0ea]/40">START TIME</h2>
+        <h2 className="m-0 font-mono text-[11px] tracking-[0.14em] sm:tracking-[0.2em] text-[#f2f0ea]/40">START TIME</h2>
         <div className="mt-3.5 border border-[#f2f0ea]/[0.14] px-4 sm:px-6 py-8">
           <p className="text-base font-extrabold text-[#f2f0ea]">Nothing left today</p>
           <p className="mt-2 font-mono text-xs tracking-[0.14em] text-[#f2f0ea]/40">
@@ -38,7 +38,7 @@ export function TimeSlotGrid({
 
   return (
     <section>
-      <h2 className="m-0 font-mono text-[11px] tracking-[0.2em] text-[#f2f0ea]/40">START TIME</h2>
+      <h2 className="m-0 font-mono text-[11px] tracking-[0.14em] sm:tracking-[0.2em] text-[#f2f0ea]/40">START TIME</h2>
 
       <div className="mt-3.5 flex flex-wrap gap-2.5">
         {slots.map((slot) => {

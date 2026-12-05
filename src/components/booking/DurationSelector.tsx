@@ -21,7 +21,7 @@ interface DurationSelectorProps {
 export function DurationSelector({ selectedDuration, onSelect }: DurationSelectorProps) {
   return (
     <div>
-      <h2 className="m-0 font-mono text-[11px] tracking-[0.2em] text-[#f2f0ea]/40">HOW LONG</h2>
+      <h2 className="m-0 font-mono text-[11px] tracking-[0.14em] sm:tracking-[0.2em] text-[#f2f0ea]/40">HOW LONG</h2>
 
       <div className="mt-3.5 flex flex-wrap gap-2.5">
         {OPTIONS.map((option) => {
@@ -39,11 +39,11 @@ export function DurationSelector({ selectedDuration, onSelect }: DurationSelecto
                 color: on ? "#0b0b0c" : "#f2f0ea",
               }}
             >
-              <div className="text-[18px] sm:text-[26px] font-black leading-none tracking-[-0.02em]">
+              <div className="text-[16px] sm:text-[26px] font-black leading-none tracking-[-0.02em]">
                 {option.big}
               </div>
               <div
-                className="mt-1.5 font-mono text-[10px] tracking-[0.18em]"
+                className="mt-1.5 font-mono text-[10px] tracking-[0.13em] sm:tracking-[0.18em]"
                 style={{ color: on ? "rgba(11,11,12,.65)" : "rgba(242,240,234,.4)" }}
               >
                 {option.note}

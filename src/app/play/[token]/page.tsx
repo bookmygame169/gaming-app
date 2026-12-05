@@ -387,7 +387,7 @@ export default function PlayPage() {
     if (loading) {
         return (
             <Shell>
-                <p className="m-0 py-20 font-mono text-xs tracking-[0.2em] text-[#f2f0ea]/50">READING THE CODE…</p>
+                <p className="m-0 py-20 font-mono text-xs tracking-[0.14em] sm:tracking-[0.2em] text-[#f2f0ea]/50">READING THE CODE…</p>
             </Shell>
         );
     }
@@ -396,9 +396,9 @@ export default function PlayPage() {
         return (
             <Shell label="YOU'RE IN">
                 <Unlocked station={onPlan.station} line="Playing on your plan. Nothing has come off it yet." />
-                <div className="mt-4 border border-[#f2f0ea]/[0.16] p-4 sm:p-5">
-                    <div className="font-mono text-[11px] tracking-[0.2em] text-[#f2f0ea]/50">WHEN YOU FINISH</div>
-                    <p className="m-0 mt-2 text-[15px] leading-relaxed text-[#f2f0ea]/70">
+                <div className="mt-4 border border-[#f2f0ea]/[0.16] p-3 sm:p-5">
+                    <div className="font-mono text-[11px] tracking-[0.14em] sm:tracking-[0.2em] text-[#f2f0ea]/50">WHEN YOU FINISH</div>
+                    <p className="m-0 mt-2 text-[14px] sm:text-[15px] leading-relaxed text-[#f2f0ea]/70">
                         Press <span className="font-bold text-[#f2f0ea]">End session</span> on the PC
                         {onPlan.unlimited ? (
                             <>
@@ -428,15 +428,15 @@ export default function PlayPage() {
     if (rejected) {
         return (
             <Shell label="PAYMENT">
-                <div className="border border-[#ff5c2b]/50 bg-[#ff5c2b]/[0.08] p-4 sm:p-6">
-                    <div className="font-mono text-[11px] tracking-[0.2em] text-[#ff5c2b]">NOT CONFIRMED</div>
-                    <h1 className="m-0 mt-3 text-[21px] sm:text-[32px] font-black uppercase leading-[0.95] tracking-[-0.03em]">
+                <div className="border border-[#ff5c2b]/50 bg-[#ff5c2b]/[0.08] p-3 sm:p-6">
+                    <div className="font-mono text-[11px] tracking-[0.14em] sm:tracking-[0.2em] text-[#ff5c2b]">NOT CONFIRMED</div>
+                    <h1 className="m-0 mt-3 text-[17px] sm:text-[32px] font-black uppercase leading-[0.95] tracking-[-0.03em]">
                         Payment not found
                     </h1>
-                    <p className="m-0 mt-3 text-[15px] leading-relaxed text-[#f2f0ea]/70">
+                    <p className="m-0 mt-3 text-[14px] sm:text-[15px] leading-relaxed text-[#f2f0ea]/70">
                         {rejected || 'The café could not find that payment.'}
                     </p>
-                    <p className="m-0 mt-4 text-[15px] leading-relaxed text-[#f2f0ea]/55">
+                    <p className="m-0 mt-4 text-[14px] sm:text-[15px] leading-relaxed text-[#f2f0ea]/55">
                         Show the payment at the counter — they can start your session there.
                     </p>
                 </div>
@@ -447,12 +447,12 @@ export default function PlayPage() {
     if (pending) {
         return (
             <Shell label="PAY TO START">
-                <div className="border border-[#d8ff3c]/30 bg-[#d8ff3c]/[0.05] p-4 sm:p-5">
-                    <div className="font-mono text-[11px] tracking-[0.2em] text-[#d8ff3c]">
+                <div className="border border-[#d8ff3c]/30 bg-[#d8ff3c]/[0.05] p-3 sm:p-5">
+                    <div className="font-mono text-[11px] tracking-[0.14em] sm:tracking-[0.2em] text-[#d8ff3c]">
                         {pending.station.toUpperCase()} · {pending.durationMinutes} MIN
                     </div>
                     <div className="mt-3 text-[31px] sm:text-[56px] font-black leading-none tracking-[-0.04em]">₹{pending.amount}</div>
-                    <div className="mt-3 text-[15px] font-bold">{pending.upi.payeeName}</div>
+                    <div className="mt-3 text-[14px] sm:text-[15px] font-bold">{pending.upi.payeeName}</div>
                     <div className="mt-0.5 truncate font-mono text-xs text-[#f2f0ea]/45">{pending.upi.payeeUpiId}</div>
                 </div>
 
@@ -461,7 +461,7 @@ export default function PlayPage() {
                 {!claimed ? (
                     <div className="mt-7">
                         <div className="mb-3 flex items-baseline justify-between gap-3">
-                            <h2 className="m-0 text-[16px] sm:text-[20px] font-black uppercase tracking-[-0.01em]">Choose your UPI app</h2>
+                            <h2 className="m-0 text-[15px] sm:text-[20px] font-black uppercase tracking-[-0.01em]">Choose your UPI app</h2>
                             <span className="font-mono text-[10.5px] tracking-[0.12em] text-[#f2f0ea]/40">OPENS THAT APP ONLY</span>
                         </div>
 
@@ -479,7 +479,7 @@ export default function PlayPage() {
                             type="button"
                             onClick={() => raiseClaim(pending)}
                             disabled={submitting}
-                            className="mt-5 w-full bg-[#d8ff3c] px-5 py-3 sm:py-4 text-[13px] sm:text-[14px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110 disabled:opacity-40"
+                            className="mt-5 w-full bg-[#d8ff3c] px-5 py-2.5 sm:py-4 text-[13px] sm:text-[14px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110 disabled:opacity-40"
                         >
                             {submitting ? 'TELLING THE CAFÉ…' : 'I HAVE PAID →'}
                         </button>
@@ -488,15 +488,15 @@ export default function PlayPage() {
                         </p>
                     </div>
                 ) : (
-                    <div className="mt-6 border border-[#facc15]/40 bg-[#facc15]/[0.06] p-4 sm:p-6">
-                        <div className="flex items-center gap-2.5 font-mono text-[11px] tracking-[0.2em] text-[#facc15]">
+                    <div className="mt-6 border border-[#facc15]/40 bg-[#facc15]/[0.06] p-3 sm:p-6">
+                        <div className="flex items-center gap-2.5 font-mono text-[11px] tracking-[0.14em] sm:tracking-[0.2em] text-[#facc15]">
                             <span className="block h-2 w-2 animate-pulse bg-[#facc15]" />
                             WAITING FOR THE CAFÉ
                         </div>
-                        <p className="m-0 mt-3 text-[15px] sm:text-[24px] font-black uppercase leading-tight tracking-[-0.02em]">
+                        <p className="m-0 mt-3 text-[14px] sm:text-[24px] font-black uppercase leading-tight tracking-[-0.02em]">
                             Keep this screen open
                         </p>
-                        <p className="m-0 mt-2 text-[15px] leading-relaxed text-[#f2f0ea]/65">
+                        <p className="m-0 mt-2 text-[14px] sm:text-[15px] leading-relaxed text-[#f2f0ea]/65">
                             {pending.station.toUpperCase()} unlocks by itself the moment they confirm.
                         </p>
                         <div className="mt-5 h-1.5 overflow-hidden bg-[#f2f0ea]/10">
@@ -539,7 +539,7 @@ export default function PlayPage() {
                 <button
                     type="button"
                     onClick={() => router.replace('/scan')}
-                    className="mt-5 w-full bg-[#d8ff3c] px-5 py-3 sm:py-4 text-[13px] sm:text-[14px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110"
+                    className="mt-5 w-full bg-[#d8ff3c] px-5 py-2.5 sm:py-4 text-[13px] sm:text-[14px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110"
                 >
                     SCAN AGAIN →
                 </button>
@@ -560,18 +560,18 @@ export default function PlayPage() {
 
     return (
         <Shell label={info.cafeName.toUpperCase()}>
-            <h1 className="m-0 text-[28px] sm:text-[clamp(33px,9vw,64px)] font-black uppercase leading-[0.9] tracking-[-0.045em]">
+            <h1 className="m-0 text-[22px] sm:text-[clamp(33px,9vw,64px)] font-black uppercase leading-[0.9] tracking-[-0.045em]">
                 {info.station.toUpperCase()}
             </h1>
 
             <div className="mt-5 grid grid-cols-2 border-l border-t border-[#f2f0ea]/10">
                 <div className="min-w-0 border-b border-r border-[#f2f0ea]/10 px-4 py-3">
-                    <div className="font-mono text-[10.5px] tracking-[0.16em] text-[#f2f0ea]/45">WALLET</div>
-                    <div className="mt-1 text-[15px] sm:text-[22px] font-black">₹{info.walletBalance}</div>
+                    <div className="font-mono text-[10.5px] tracking-[0.12em] sm:tracking-[0.16em] text-[#f2f0ea]/45">WALLET</div>
+                    <div className="mt-1 text-[14px] sm:text-[22px] font-black">₹{info.walletBalance}</div>
                 </div>
                 <div className="min-w-0 border-b border-r border-[#f2f0ea]/10 px-4 py-3">
-                    <div className="font-mono text-[10.5px] tracking-[0.16em] text-[#f2f0ea]/45">PLAN</div>
-                    <div className="mt-1 text-[15px] sm:text-[22px] font-black" style={{ color: hasPlan ? '#d8ff3c' : 'rgba(242,240,234,0.4)' }}>
+                    <div className="font-mono text-[10.5px] tracking-[0.12em] sm:tracking-[0.16em] text-[#f2f0ea]/45">PLAN</div>
+                    <div className="mt-1 text-[14px] sm:text-[22px] font-black" style={{ color: hasPlan ? '#d8ff3c' : 'rgba(242,240,234,0.4)' }}>
                         {info.planUnlimited ? 'Unlimited' : hasPlan ? `${info.planHours}h left` : 'None'}
                     </div>
                 </div>
@@ -606,7 +606,7 @@ export default function PlayPage() {
                         className="flex w-full items-center justify-between gap-3 bg-[#d8ff3c] px-5 py-4 text-left text-[#0b0b0c] transition-[filter] hover:brightness-110 disabled:opacity-50"
                     >
                         <span>
-                            <span className="block text-[15px] sm:text-[17px] font-black uppercase tracking-[0.02em]">
+                            <span className="block text-[14px] sm:text-[17px] font-black uppercase tracking-[0.02em]">
                                 {starting === -1 ? 'Starting…' : 'Start playing →'}
                             </span>
                             <span className="mt-0.5 block text-[13px] font-semibold opacity-75">
@@ -615,7 +615,7 @@ export default function PlayPage() {
                                     : 'Play as long as you like — only what you use comes off'}
                             </span>
                         </span>
-                        <span className="shrink-0 text-right text-[15px] sm:text-[24px] font-black leading-none">
+                        <span className="shrink-0 text-right text-[14px] sm:text-[24px] font-black leading-none">
                             {info.planUnlimited ? '∞' : `${info.planHours}h`}
                         </span>
                     </button>
@@ -629,11 +629,11 @@ export default function PlayPage() {
                                 onClick={() => setChosen(option)}
                                 className={durationTile}
                             >
-                                <span className="text-[18px] sm:text-[26px] font-black leading-none">
+                                <span className="text-[16px] sm:text-[26px] font-black leading-none">
                                     {option.durationMinutes}
                                     <span className="ml-1 font-mono text-xs font-normal text-[#f2f0ea]/45">MIN</span>
                                 </span>
-                                <span className="text-[16px] font-black text-[#d8ff3c]">₹{option.price}</span>
+                                <span className="text-[15px] sm:text-[16px] font-black text-[#d8ff3c]">₹{option.price}</span>
                             </button>
                         ))}
                     </div>
@@ -657,14 +657,14 @@ export default function PlayPage() {
                                     onClick={() => setChosen(option)}
                                     className={durationTile}
                                 >
-                                    <span className="text-[18px] sm:text-[26px] font-black leading-none">
+                                    <span className="text-[16px] sm:text-[26px] font-black leading-none">
                                         {option.durationMinutes}
                                         <span className="ml-1 font-mono text-xs font-normal text-[#f2f0ea]/45">MIN</span>
                                     </span>
                                     {coveredByPlan ? (
                                         <span className="font-mono text-[11px] tracking-[0.12em] text-[#d8ff3c]">ON YOUR PLAN</span>
                                     ) : (
-                                        <span className="text-[16px] font-black text-[#d8ff3c]">₹{option.price}</span>
+                                        <span className="text-[15px] sm:text-[16px] font-black text-[#d8ff3c]">₹{option.price}</span>
                                     )}
                                 </button>
                             );
@@ -706,7 +706,7 @@ export default function PlayPage() {
                                 }`}
                             >
                                 <span>
-                                    <span className="block text-[15px] sm:text-[17px] font-black uppercase tracking-[0.02em]">
+                                    <span className="block text-[14px] sm:text-[17px] font-black uppercase tracking-[0.02em]">
                                         {coveredByPlan ? 'Start on my plan' : 'Wallet'}
                                     </span>
                                     <span className="mt-0.5 block text-[13px] font-semibold opacity-75">
@@ -717,7 +717,7 @@ export default function PlayPage() {
                                                 : `Need ₹${cash} · you have ₹${info.walletBalance}`}
                                     </span>
                                 </span>
-                                <span className="text-[15px] sm:text-[22px] font-black">{coveredByPlan ? '' : `₹${cash}`}</span>
+                                <span className="text-[14px] sm:text-[22px] font-black">{coveredByPlan ? '' : `₹${cash}`}</span>
                             </button>
 
                             {!coveredByPlan && (
@@ -730,18 +730,18 @@ export default function PlayPage() {
                                     }`}
                                 >
                                     <span>
-                                        <span className="block text-[15px] sm:text-[17px] font-black uppercase tracking-[0.02em]">UPI</span>
+                                        <span className="block text-[14px] sm:text-[17px] font-black uppercase tracking-[0.02em]">UPI</span>
                                         <span className="mt-0.5 block text-[13px] font-semibold opacity-75">
                                             Pick Paytm, GPay, FamPay and more
                                         </span>
                                     </span>
-                                    <span className="text-[15px] sm:text-[22px] font-black">₹{chosen.price}</span>
+                                    <span className="text-[14px] sm:text-[22px] font-black">₹{chosen.price}</span>
                                 </button>
                             )}
                         </div>
 
                         {busy && (
-                            <p className="m-0 mt-4 text-center font-mono text-[11px] tracking-[0.16em] text-[#f2f0ea]/50">
+                            <p className="m-0 mt-4 text-center font-mono text-[11px] tracking-[0.12em] sm:tracking-[0.16em] text-[#f2f0ea]/50">
                                 SETTING UP…
                             </p>
                         )}
@@ -754,9 +754,9 @@ export default function PlayPage() {
 
 function Shell({ children, label }: { children: React.ReactNode; label?: string }) {
     return (
-        <main className="min-h-screen bg-[#0b0b0c] px-4 pb-16 pt-5 font-display text-[#f2f0ea] sm:px-8 sm:pt-12">
+        <main className="min-h-screen bg-[#0b0b0c] px-4 pb-16 pt-4 font-display text-[#f2f0ea] sm:px-8 sm:pt-12">
             <div className="mx-auto w-full max-w-md">
-                <div className="mb-4 flex items-center justify-between gap-3 font-mono text-[11px] tracking-[0.2em]">
+                <div className="mb-4 flex items-center justify-between gap-3 font-mono text-[11px] tracking-[0.14em] sm:tracking-[0.2em]">
                     <span className="flex items-center gap-2 text-[#f2f0ea]/50">
                         <span className="block h-2 w-2 bg-[#d8ff3c]" />
                         START A SESSION
@@ -771,7 +771,7 @@ function Shell({ children, label }: { children: React.ReactNode; label?: string 
 
 function Heading({ children }: { children: React.ReactNode }) {
     return (
-        <h2 className="mb-3 mt-6 sm:mt-8 border-t border-[#f2f0ea]/10 pt-5 text-[16px] sm:text-[20px] font-black uppercase leading-none tracking-[-0.01em]">
+        <h2 className="mb-3 mt-6 sm:mt-8 border-t border-[#f2f0ea]/10 pt-5 text-[15px] sm:text-[20px] font-black uppercase leading-none tracking-[-0.01em]">
             {children}
         </h2>
     );
@@ -779,14 +779,14 @@ function Heading({ children }: { children: React.ReactNode }) {
 
 function Unlocked({ station, line }: { station: string; line: string }) {
     return (
-        <div className="border border-[#d8ff3c]/40 bg-[#d8ff3c]/[0.06] p-4 sm:p-6">
-            <div className="flex h-14 w-14 items-center justify-center bg-[#d8ff3c] text-[19px] sm:text-[28px] font-black text-[#0b0b0c]">✓</div>
-            <h1 className="m-0 mt-5 text-[22px] sm:text-[clamp(27px,7.5vw,52px)] font-black uppercase leading-[0.92] tracking-[-0.04em]">
+        <div className="border border-[#d8ff3c]/40 bg-[#d8ff3c]/[0.06] p-3 sm:p-6">
+            <div className="flex h-14 w-14 items-center justify-center bg-[#d8ff3c] text-[16px] sm:text-[28px] font-black text-[#0b0b0c]">✓</div>
+            <h1 className="m-0 mt-5 text-[18px] sm:text-[clamp(27px,7.5vw,52px)] font-black uppercase leading-[0.92] tracking-[-0.04em]">
                 {station.toUpperCase()}
                 <br />
                 <span className="text-[#d8ff3c]">unlocked</span>
             </h1>
-            <p className="m-0 mt-3 text-[15px] leading-relaxed text-[#f2f0ea]/70">{line}</p>
+            <p className="m-0 mt-3 text-[14px] sm:text-[15px] leading-relaxed text-[#f2f0ea]/70">{line}</p>
         </div>
     );
 }

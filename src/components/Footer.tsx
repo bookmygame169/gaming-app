@@ -44,11 +44,11 @@ export default function Footer() {
   if (hidden) return null;
 
   return (
-    <footer className="border-t border-[#f2f0ea]/[0.12] bg-[#0b0b0c] px-5 pb-28 pt-9 font-mono text-xs tracking-[0.18em] text-[#f2f0ea]/35 sm:px-8 sm:pb-9 lg:px-12">
+    <footer className="border-t border-[#f2f0ea]/[0.12] bg-[#0b0b0c] px-5 pb-28 pt-9 font-mono text-xs tracking-[0.13em] sm:tracking-[0.18em] text-[#f2f0ea]/35 sm:px-8 sm:pb-9 lg:px-12">
       <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-6">
         <Link href="/" className="flex items-center gap-2.5">
           <span className="block h-2.5 w-2.5 bg-[#d8ff3c]" />
-          <span className="font-display text-[15px] font-black tracking-normal text-[#f2f0ea]">
+          <span className="font-display text-[14px] sm:text-[15px] font-black tracking-normal text-[#f2f0ea]">
             BOOKMYGAME
           </span>
         </Link>

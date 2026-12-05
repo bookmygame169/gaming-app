@@ -43,8 +43,8 @@ export default function AccountTabs() {
             ref={active ? activeRef : undefined}
             className={
               active
-                ? "shrink-0 whitespace-nowrap border border-[#d8ff3c] bg-[#d8ff3c] px-3.5 py-[9px] sm:px-5 sm:py-[11px] font-mono text-[11px] font-semibold tracking-[0.18em] 2xl:px-6 2xl:py-3.5 2xl:text-[13px] text-[#0b0b0c]"
-                : "shrink-0 whitespace-nowrap border border-[#f2f0ea]/[0.16] px-3.5 py-[9px] sm:px-5 sm:py-[11px] font-mono text-[11px] font-semibold tracking-[0.18em] 2xl:px-6 2xl:py-3.5 2xl:text-[13px] text-[#f2f0ea]/55 transition-colors hover:border-[#d8ff3c] hover:text-[#f2f0ea]"
+                ? "shrink-0 whitespace-nowrap border border-[#d8ff3c] bg-[#d8ff3c] px-3.5 py-[9px] sm:px-5 sm:py-[11px] font-mono text-[11px] font-semibold tracking-[0.13em] sm:tracking-[0.18em] 2xl:px-6 2xl:py-3.5 2xl:text-[13px] text-[#0b0b0c]"
+                : "shrink-0 whitespace-nowrap border border-[#f2f0ea]/[0.16] px-3.5 py-[9px] sm:px-5 sm:py-[11px] font-mono text-[11px] font-semibold tracking-[0.13em] sm:tracking-[0.18em] 2xl:px-6 2xl:py-3.5 2xl:text-[13px] text-[#f2f0ea]/55 transition-colors hover:border-[#d8ff3c] hover:text-[#f2f0ea]"
             }
           >
             {tab.label}

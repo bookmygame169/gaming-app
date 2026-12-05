@@ -41,18 +41,18 @@ export function BookingBottomBar({
     <div className="fixed bottom-0 left-0 right-0 z-[100] border-t border-[#f2f0ea]/[0.12] bg-[#0b0b0c]/95 px-5 py-4 backdrop-blur-[14px] sm:px-8 lg:px-12">
       <div className="mx-auto flex max-w-[1100px] items-center justify-between gap-5">
         <div className="min-w-0">
-          <div className="font-mono text-[10px] tracking-[0.2em] text-[#f2f0ea]/40">
+          <div className="font-mono text-[10px] tracking-[0.14em] sm:tracking-[0.2em] text-[#f2f0ea]/40">
             {step === 1 ? "WHEN" : "TOTAL"}
           </div>
           {step === 1 ? (
-            <div className="mt-1.5 truncate text-[15px] font-extrabold text-[#f2f0ea]">
+            <div className="mt-1.5 truncate text-[14px] sm:text-[15px] font-extrabold text-[#f2f0ea]">
               {selectedTime
                 ? `${dateLabel ? `${dateLabel} · ` : ""}${selectedTime}`
                 : "Pick a day and a time"}
             </div>
           ) : (
             <div className="mt-1 flex items-baseline gap-2.5">
-              <span className="text-[19px] sm:text-[28px] font-black leading-none tracking-[-0.03em] text-[#f2f0ea]">
+              <span className="text-[16px] sm:text-[28px] font-black leading-none tracking-[-0.03em] text-[#f2f0ea]">
                 ₹{totalAmount.toLocaleString("en-IN")}
               </span>
               <span className="font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/40">

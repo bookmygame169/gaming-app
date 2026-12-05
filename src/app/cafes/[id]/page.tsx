@@ -19,7 +19,7 @@ import {
 // Lazy load heavy components
 const CafeGallery = dynamicImport(() => import("@/components/CafeGallery"), {
   loading: () => (
-    <div className="px-5 py-6 font-mono text-xs tracking-[0.2em] text-[#f2f0ea]/35">
+    <div className="px-5 py-6 font-mono text-xs tracking-[0.14em] sm:tracking-[0.2em] text-[#f2f0ea]/35">
       LOADING PHOTOS…
     </div>
   ),
@@ -27,7 +27,7 @@ const CafeGallery = dynamicImport(() => import("@/components/CafeGallery"), {
 
 const CafeDetailsAccordion = dynamicImport(() => import("@/components/CafeDetailsAccordion"), {
   loading: () => (
-    <div className="px-5 py-6 font-mono text-xs tracking-[0.2em] text-[#f2f0ea]/35">
+    <div className="px-5 py-6 font-mono text-xs tracking-[0.14em] sm:tracking-[0.2em] text-[#f2f0ea]/35">
       LOADING DETAILS…
     </div>
   ),
@@ -39,7 +39,7 @@ const LiveAvailability = dynamicImport(() => import("@/components/LiveAvailabili
 
 const CafeReviews = dynamicImport(() => import("@/components/CafeReviews"), {
   loading: () => (
-    <div className="px-5 py-6 font-mono text-xs tracking-[0.2em] text-[#f2f0ea]/35">
+    <div className="px-5 py-6 font-mono text-xs tracking-[0.14em] sm:tracking-[0.2em] text-[#f2f0ea]/35">
       LOADING REVIEWS…
     </div>
   ),
@@ -386,8 +386,8 @@ export default async function CafePage({ params }: CafePageProps) {
 
       {cafe.offers && (
         <div className="bg-[#ff5c2b] text-[#0b0b0c]">
-          <div className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-3.5 px-4 py-3 text-[15px] font-bold leading-snug sm:px-8">
-            <span className="border-[1.5px] border-[#0b0b0c] px-2 py-0.5 font-mono text-[11px] tracking-[0.18em]">OFFER</span>
+          <div className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-3.5 px-4 py-3 text-[14px] sm:text-[15px] font-bold leading-snug sm:px-8">
+            <span className="border-[1.5px] border-[#0b0b0c] px-2 py-0.5 font-mono text-[11px] tracking-[0.13em] sm:tracking-[0.18em]">OFFER</span>
             <span>{cafe.offers}</span>
           </div>
         </div>
@@ -396,7 +396,7 @@ export default async function CafePage({ params }: CafePageProps) {
       {/* Hero */}
       <section className="mx-auto grid max-w-[1240px] items-center gap-12 px-4 pb-10 pt-6 sm:px-8 sm:pb-14 sm:pt-16 lg:grid-cols-[1fr_1fr] lg:gap-14 lg:pb-20">
         <div className="flex flex-col gap-6">
-          <div className="flex flex-wrap items-center gap-2.5 font-mono text-xs tracking-[0.2em]">
+          <div className="flex flex-wrap items-center gap-2.5 font-mono text-xs tracking-[0.14em] sm:tracking-[0.2em]">
             <span className="h-[9px] w-[9px]" style={{ background: openNow === false ? "#ff5c2b" : "#d8ff3c" }} />
             <span style={{ color: openNow === false ? "#ff5c2b" : "#d8ff3c" }}>
               {openNow === true ? "OPEN NOW" : openNow === false ? "CLOSED NOW" : "OPEN TODAY"}
@@ -408,28 +408,28 @@ export default async function CafePage({ params }: CafePageProps) {
             )}
           </div>
 
-          <h1 className="m-0 text-[28px] sm:text-[clamp(33px,7vw,92px)] font-black uppercase leading-[0.9] tracking-[-0.045em]">
+          <h1 className="m-0 text-[22px] sm:text-[clamp(33px,7vw,92px)] font-black uppercase leading-[0.9] tracking-[-0.045em]">
             {cafe.name}
           </h1>
 
-          <p className="m-0 max-w-[520px] text-[15px] leading-[1.55] text-[#f2f0ea]/72 sm:text-[19px]">
+          <p className="m-0 max-w-[520px] text-[14px] leading-[1.55] text-[#f2f0ea]/72 sm:text-[19px]">
             {totalSeats > 0 ? `${totalSeats} stations` : "Gaming stations"}
             {machineList ? ` of ${machineList}` : ""}
             {cafe.address ? ` on ${cafe.address}` : ""}. Walk in, or book your seat online and it&apos;s held for you.
           </p>
 
           <div className="flex flex-wrap gap-3">
-            <Link href={bookHref} className="bg-[#d8ff3c] px-5 sm:px-8 py-3 sm:py-5 text-[13px] sm:text-base font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110">
+            <Link href={bookHref} className="bg-[#d8ff3c] px-5 sm:px-8 py-2.5 sm:py-5 text-[13px] sm:text-base font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110">
               BOOK A SEAT →
             </Link>
             {whatsapp && (
-              <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2.5 border-[1.5px] border-[#25d366] px-4 sm:px-6 py-3 sm:py-5 font-mono text-[13px] font-semibold tracking-[0.16em] text-[#25d366] transition-colors hover:bg-[#25d366]/10">
+              <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2.5 border-[1.5px] border-[#25d366] px-4 sm:px-6 py-2.5 sm:py-5 font-mono text-[13px] font-semibold tracking-[0.12em] sm:tracking-[0.16em] text-[#25d366] transition-colors hover:bg-[#25d366]/10">
                 <ChatIcon />
                 WHATSAPP
               </a>
             )}
             {phone && (
-              <a href={`tel:${phone}`} className="border-[1.5px] border-[#f2f0ea]/25 px-4 sm:px-6 py-3 sm:py-5 font-mono text-[13px] font-semibold tracking-[0.16em] text-[#f2f0ea] transition-colors hover:border-[#f2f0ea]">
+              <a href={`tel:${phone}`} className="border-[1.5px] border-[#f2f0ea]/25 px-4 sm:px-6 py-2.5 sm:py-5 font-mono text-[13px] font-semibold tracking-[0.12em] sm:tracking-[0.16em] text-[#f2f0ea] transition-colors hover:border-[#f2f0ea]">
                 CALL
               </a>
             )}
@@ -456,43 +456,43 @@ export default async function CafePage({ params }: CafePageProps) {
       <section id="prices" className="scroll-mt-[150px] border-t border-[#f2f0ea]/10">
         <div className="mx-auto flex max-w-[1240px] flex-col gap-8 px-4 py-8 sm:px-8 sm:py-24">
           <div className="flex flex-wrap items-baseline justify-between gap-4">
-            <h2 className="m-0 text-[19px] sm:text-[clamp(24px,4.5vw,56px)] font-black uppercase tracking-[-0.03em]">Pick your machine</h2>
-            <span className="font-mono text-xs tracking-[0.16em] text-[#f2f0ea]/55">PRICE PER HOUR, ONE PLAYER</span>
+            <h2 className="m-0 text-[16px] sm:text-[clamp(24px,4.5vw,56px)] font-black uppercase tracking-[-0.03em]">Pick your machine</h2>
+            <span className="font-mono text-xs tracking-[0.12em] sm:tracking-[0.16em] text-[#f2f0ea]/55">PRICE PER HOUR, ONE PLAYER</span>
           </div>
 
           {rates.length > 0 ? (
             <div className="grid grid-cols-2 gap-px border border-[#f2f0ea]/10 bg-[#f2f0ea]/10 sm:grid-cols-[repeat(auto-fit,minmax(200px,1fr))]">
               {rates.map((rate) => (
                 <div key={rate.label} className="flex min-h-[112px] flex-col gap-2 bg-[#0b0b0c] p-4 sm:min-h-[220px] sm:gap-4 sm:p-6">
-                  <div className="font-mono text-[10px] tracking-[0.16em] text-[#f2f0ea]/50 sm:text-[11px]">
+                  <div className="font-mono text-[10px] tracking-[0.12em] sm:tracking-[0.16em] text-[#f2f0ea]/50 sm:text-[11px]">
                     {rate.count} STATION{rate.count === 1 ? "" : "S"}
                   </div>
-                  <div className="text-[17px] font-black uppercase sm:text-[28px]">{rate.label}</div>
+                  <div className="text-[15px] font-black uppercase sm:text-[28px]">{rate.label}</div>
                   <div className="mt-auto flex items-baseline gap-1.5">
-                    <span className="text-[22px] font-black tracking-[-0.03em] text-[#d8ff3c] sm:text-[44px]">₹{rate.price}</span>
+                    <span className="text-[18px] font-black tracking-[-0.03em] text-[#d8ff3c] sm:text-[44px]">₹{rate.price}</span>
                     <span className="font-mono text-[11px] text-[#f2f0ea]/50">/ HR</span>
                   </div>
                 </div>
               ))}
             </div>
           ) : (
-            <div className="border border-[#f2f0ea]/10 p-4 sm:p-6 text-[19px] sm:text-2xl font-black">From ₹{cafe.hourly_price ?? 0} an hour</div>
+            <div className="border border-[#f2f0ea]/10 p-3 sm:p-6 text-[16px] sm:text-2xl font-black">From ₹{cafe.hourly_price ?? 0} an hour</div>
           )}
 
           {gameRates.map((game) => (
             <div key={game.id} className="flex flex-wrap items-center gap-x-10 gap-y-4 border-[1.5px] border-[#ff5c2b] px-5 py-6 sm:px-7">
-              <span className="bg-[#ff5c2b] px-2.5 py-1 font-mono text-[11px] font-semibold tracking-[0.18em] text-[#0b0b0c]">SPECIAL</span>
+              <span className="bg-[#ff5c2b] px-2.5 py-1 font-mono text-[11px] font-semibold tracking-[0.13em] sm:tracking-[0.18em] text-[#0b0b0c]">SPECIAL</span>
               <div className="min-w-[220px] flex-1">
-                <div className="text-[19px] font-black sm:text-[26px]">{game.name} on {game.consoleLabel === "PS5" ? "PS5" : game.consoleLabel}</div>
-                <div className="mt-1 text-[15px] text-[#f2f0ea]/65">
+                <div className="text-[16px] font-black sm:text-[26px]">{game.name} on {game.consoleLabel === "PS5" ? "PS5" : game.consoleLabel}</div>
+                <div className="mt-1 text-[14px] sm:text-[15px] text-[#f2f0ea]/65">
                   ₹{game.halfHourPrice} for 30 minutes{game.perPlayer ? " · price is per player" : ""}
                 </div>
               </div>
               <div className="flex items-baseline gap-1.5">
-                <span className="text-[26px] font-black text-[#ff5c2b] sm:text-[44px]">₹{game.hourPrice}</span>
+                <span className="text-[20px] font-black text-[#ff5c2b] sm:text-[44px]">₹{game.hourPrice}</span>
                 <span className="font-mono text-xs text-[#f2f0ea]/50">/ HR</span>
               </div>
-              <Link href={bookHref} className="bg-[#ff5c2b] px-5 py-3 sm:py-4 text-[13px] sm:text-sm font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110">
+              <Link href={bookHref} className="bg-[#ff5c2b] px-5 py-2.5 sm:py-4 text-[13px] sm:text-sm font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110">
                 BOOK {game.name.toUpperCase()} →
               </Link>
             </div>
@@ -505,9 +505,9 @@ export default async function CafePage({ params }: CafePageProps) {
         <section id="about" className="scroll-mt-[150px] border-y border-[#f2f0ea]/10 bg-[#111113]">
           <div className="mx-auto grid max-w-[1240px] items-start gap-10 px-4 py-8 sm:px-8 sm:py-24 lg:grid-cols-2 lg:gap-14">
             <div className="flex flex-col gap-4">
-              <h2 className="m-0 text-[19px] sm:text-[clamp(24px,4.5vw,56px)] font-black uppercase tracking-[-0.03em]">What you can play</h2>
+              <h2 className="m-0 text-[16px] sm:text-[clamp(24px,4.5vw,56px)] font-black uppercase tracking-[-0.03em]">What you can play</h2>
               {cafe.popular_games && (
-                <p className="m-0 text-[15px] leading-[1.65] text-[#f2f0ea]/75 sm:text-lg">{cafe.popular_games}</p>
+                <p className="m-0 text-[14px] leading-[1.65] text-[#f2f0ea]/75 sm:text-lg">{cafe.popular_games}</p>
               )}
               <p className="m-0 font-mono text-xs tracking-[0.12em] text-[#f2f0ea]/45">
                 DON&apos;T SEE YOURS? {whatsapp ? "ASK ON WHATSAPP BEFORE YOU COME." : "ASK BEFORE YOU COME."}
@@ -515,7 +515,7 @@ export default async function CafePage({ params }: CafePageProps) {
             </div>
             {cafe.description && (
               <div className="flex flex-col gap-3 border-t border-[#f2f0ea]/10 pt-8 lg:border-l lg:border-t-0 lg:pl-14 lg:pt-0">
-                <div className="font-mono text-[11px] tracking-[0.2em] text-[#f2f0ea]/45">ABOUT {cafe.name?.toUpperCase()}</div>
+                <div className="font-mono text-[11px] tracking-[0.14em] sm:tracking-[0.2em] text-[#f2f0ea]/45">ABOUT {cafe.name?.toUpperCase()}</div>
                 <p className="m-0 text-base leading-[1.75] text-[#f2f0ea]/65">{cafe.description}</p>
               </div>
             )}
@@ -527,7 +527,7 @@ export default async function CafePage({ params }: CafePageProps) {
       {plans.length > 0 && (
         <section id="passes" className="scroll-mt-[150px]">
           <div className="mx-auto flex max-w-[1240px] flex-col gap-8 px-4 py-8 sm:px-8 sm:py-24">
-            <h2 className="m-0 text-[19px] sm:text-[clamp(24px,4.5vw,56px)] font-black uppercase tracking-[-0.03em]">Play more, pay less</h2>
+            <h2 className="m-0 text-[16px] sm:text-[clamp(24px,4.5vw,56px)] font-black uppercase tracking-[-0.03em]">Play more, pay less</h2>
             <div className="grid gap-5 sm:grid-cols-[repeat(auto-fit,minmax(300px,1fr))]">
               {plans.map((plan) => {
                 const best = plan.id === bestPlanId;
@@ -539,13 +539,13 @@ export default async function CafePage({ params }: CafePageProps) {
                 return (
                   <div
                     key={plan.id}
-                    className={`flex flex-col gap-3 p-4 sm:p-8 ${best ? "bg-[#d8ff3c] text-[#0b0b0c]" : "border border-[#f2f0ea]/[0.14]"}`}
+                    className={`flex flex-col gap-3 p-3 sm:p-8 ${best ? "bg-[#d8ff3c] text-[#0b0b0c]" : "border border-[#f2f0ea]/[0.14]"}`}
                   >
                     {detail && (
-                      <div className={`font-mono text-[11px] tracking-[0.18em] ${best ? "" : "text-[#f2f0ea]/55"}`}>{detail}</div>
+                      <div className={`font-mono text-[11px] tracking-[0.13em] sm:tracking-[0.18em] ${best ? "" : "text-[#f2f0ea]/55"}`}>{detail}</div>
                     )}
-                    <div className="text-[18px] sm:text-[26px] font-black">{plan.name}</div>
-                    <div className={`text-[15px] ${best ? "opacity-75" : "text-[#f2f0ea]/65"}`}>
+                    <div className="text-[16px] sm:text-[26px] font-black">{plan.name}</div>
+                    <div className={`text-[14px] sm:text-[15px] ${best ? "opacity-75" : "text-[#f2f0ea]/65"}`}>
                       {plan.description ||
                         (plan.is_unlimited
                           ? "Come as often as you like."
@@ -553,12 +553,12 @@ export default async function CafePage({ params }: CafePageProps) {
                             ? `${plan.hours} hours of play.`
                             : "")}
                     </div>
-                    <div className="mt-2 text-[25px] sm:text-[44px] font-black tracking-[-0.03em]">
+                    <div className="mt-2 text-[20px] sm:text-[44px] font-black tracking-[-0.03em]">
                       ₹{Number(plan.price ?? 0).toLocaleString("en-IN")}
                     </div>
                     <Link
                       href="/membership"
-                      className={`py-3 text-center text-[13px] font-extrabold tracking-[0.1em] sm:py-4 sm:text-sm ${best ? "bg-[#0b0b0c] text-[#d8ff3c]" : "border-[1.5px] border-[#d8ff3c] text-[#d8ff3c]"}`}
+                      className={`py-2.5 text-center text-[13px] font-extrabold tracking-[0.1em] sm:py-4 sm:text-sm ${best ? "bg-[#0b0b0c] text-[#d8ff3c]" : "border-[1.5px] border-[#d8ff3c] text-[#d8ff3c]"}`}
                     >
                       GET THIS PASS
                     </Link>
@@ -573,7 +573,7 @@ export default async function CafePage({ params }: CafePageProps) {
       {tournaments.length > 0 && (
         <section className="border-t border-[#f2f0ea]/10">
           <div className="mx-auto max-w-[1240px] px-4 py-8 sm:px-8 sm:py-20">
-            <h2 className="m-0 text-[19px] sm:text-[clamp(24px,4.5vw,56px)] font-black uppercase tracking-[-0.03em]">Tournaments</h2>
+            <h2 className="m-0 text-[16px] sm:text-[clamp(24px,4.5vw,56px)] font-black uppercase tracking-[-0.03em]">Tournaments</h2>
             <div className="mt-6 flex flex-col border-t border-[#f2f0ea]/10">
               {tournaments.map((t) => (
                 <Link
@@ -582,7 +582,7 @@ export default async function CafePage({ params }: CafePageProps) {
                   className="flex flex-wrap items-center justify-between gap-3 border-b border-[#f2f0ea]/10 py-3 sm:py-5 transition-colors hover:text-[#d8ff3c]"
                 >
                   <div>
-                    <div className="text-[15px] sm:text-lg font-extrabold">{t.name}</div>
+                    <div className="text-[14px] sm:text-lg font-extrabold">{t.name}</div>
                     <div className="mt-1 font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/45">
                       {[t.game?.toUpperCase(), shortDate(t.tournament_date), t.tournament_time].filter(Boolean).join(" · ")}
                     </div>
@@ -601,7 +601,7 @@ export default async function CafePage({ params }: CafePageProps) {
       {galleryImages.length > 0 && (
         <section className="border-t border-[#f2f0ea]/10">
           <div className="mx-auto flex max-w-[1240px] flex-col gap-8 px-4 py-8 sm:px-8 sm:py-20">
-            <h2 className="m-0 text-[19px] sm:text-[clamp(24px,4.5vw,56px)] font-black uppercase tracking-[-0.03em]">Inside {cafe.name}</h2>
+            <h2 className="m-0 text-[16px] sm:text-[clamp(24px,4.5vw,56px)] font-black uppercase tracking-[-0.03em]">Inside {cafe.name}</h2>
             <CafeGallery images={galleryImages} />
           </div>
         </section>
@@ -609,7 +609,7 @@ export default async function CafePage({ params }: CafePageProps) {
 
       <section id="reviews" className="scroll-mt-[150px] border-t border-[#f2f0ea]/10 bg-[#111113]">
         <div className="mx-auto max-w-[1240px] px-4 py-8 sm:px-8 sm:py-20">
-          <h2 className="m-0 mb-6 text-[19px] sm:text-[clamp(22px,3.5vw,40px)] font-black uppercase tracking-[-0.02em]">Played here?</h2>
+          <h2 className="m-0 mb-6 text-[16px] sm:text-[clamp(22px,3.5vw,40px)] font-black uppercase tracking-[-0.02em]">Played here?</h2>
           <CafeReviews cafeId={cafe.id} />
         </div>
       </section>
@@ -638,21 +638,21 @@ export default async function CafePage({ params }: CafePageProps) {
       <section id="visit" className="scroll-mt-[150px] border-t border-[#f2f0ea]/10">
         <div className="mx-auto grid max-w-[1240px] lg:grid-cols-2">
           <div className="flex flex-col gap-7 px-4 py-8 sm:px-8 sm:py-24">
-            <h2 className="m-0 text-[19px] sm:text-[clamp(24px,4.5vw,56px)] font-black uppercase tracking-[-0.03em]">Come over</h2>
-            <dl className="m-0 grid grid-cols-[96px_1fr] gap-x-5 gap-y-4 text-[15px] sm:text-[17px] sm:grid-cols-[120px_1fr]">
+            <h2 className="m-0 text-[16px] sm:text-[clamp(24px,4.5vw,56px)] font-black uppercase tracking-[-0.03em]">Come over</h2>
+            <dl className="m-0 grid grid-cols-[96px_1fr] gap-x-5 gap-y-4 text-[14px] sm:text-[17px] sm:grid-cols-[120px_1fr]">
               {cafe.address && (
                 <>
-                  <dt className="pt-1 font-mono text-[11px] tracking-[0.18em] text-[#f2f0ea]/50">ADDRESS</dt>
+                  <dt className="pt-1 font-mono text-[11px] tracking-[0.13em] sm:tracking-[0.18em] text-[#f2f0ea]/50">ADDRESS</dt>
                   <dd className="m-0 font-extrabold">{cafe.address}{cafe.city ? `, ${cafe.city}` : ""}</dd>
                 </>
               )}
               {cafe.opening_hours && (
                 <>
-                  <dt className="pt-1 font-mono text-[11px] tracking-[0.18em] text-[#f2f0ea]/50">HOURS</dt>
+                  <dt className="pt-1 font-mono text-[11px] tracking-[0.13em] sm:tracking-[0.18em] text-[#f2f0ea]/50">HOURS</dt>
                   <dd className="m-0 font-extrabold">
                     {cafe.opening_hours}
                     {openNow !== null && (
-                      <span className="ml-3 font-mono text-[11px] font-medium tracking-[0.16em]" style={{ color: openNow ? "#d8ff3c" : "#ff5c2b" }}>
+                      <span className="ml-3 font-mono text-[11px] font-medium tracking-[0.12em] sm:tracking-[0.16em]" style={{ color: openNow ? "#d8ff3c" : "#ff5c2b" }}>
                         {openNow ? "OPEN NOW" : "CLOSED NOW"}
                       </span>
                     )}
@@ -661,13 +661,13 @@ export default async function CafePage({ params }: CafePageProps) {
               )}
               {cafe.peak_hours && (
                 <>
-                  <dt className="pt-1 font-mono text-[11px] tracking-[0.18em] text-[#f2f0ea]/50">BUSIEST</dt>
+                  <dt className="pt-1 font-mono text-[11px] tracking-[0.13em] sm:tracking-[0.18em] text-[#f2f0ea]/50">BUSIEST</dt>
                   <dd className="m-0 text-[#f2f0ea]/70">{cafe.peak_hours}. Book ahead for those hours.</dd>
                 </>
               )}
               {phone && (
                 <>
-                  <dt className="pt-1 font-mono text-[11px] tracking-[0.18em] text-[#f2f0ea]/50">PHONE</dt>
+                  <dt className="pt-1 font-mono text-[11px] tracking-[0.13em] sm:tracking-[0.18em] text-[#f2f0ea]/50">PHONE</dt>
                   <dd className="m-0 font-extrabold">
                     <a href={`tel:${phone}`} className="text-[#f2f0ea] hover:text-[#d8ff3c]">
                       {phone.replace(/^\+91(\d{5})(\d{5})$/, "+91 $1 $2")}
@@ -678,17 +678,17 @@ export default async function CafePage({ params }: CafePageProps) {
             </dl>
             <div className="flex flex-wrap gap-3">
               {mapsUrl && (
-                <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="bg-[#d8ff3c] px-5 py-3 sm:py-4 text-[13px] sm:text-sm font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110">
+                <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="bg-[#d8ff3c] px-5 py-2.5 sm:py-4 text-[13px] sm:text-sm font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110">
                   GET DIRECTIONS
                 </a>
               )}
               {whatsapp && (
-                <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="border-[1.5px] border-[#25d366] px-5 py-3 sm:py-4 font-mono text-xs font-semibold tracking-[0.16em] text-[#25d366] transition-colors hover:bg-[#25d366]/10">
+                <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="border-[1.5px] border-[#25d366] px-5 py-2.5 sm:py-4 font-mono text-xs font-semibold tracking-[0.12em] sm:tracking-[0.16em] text-[#25d366] transition-colors hover:bg-[#25d366]/10">
                   WHATSAPP
                 </a>
               )}
               {instagram && (
-                <a href={instagram.href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 border-[1.5px] border-[#f2f0ea]/25 px-5 py-3 sm:py-4 font-mono text-xs font-semibold tracking-[0.16em] text-[#f2f0ea] transition-colors hover:border-[#ff5c2b] hover:text-[#ff5c2b]">
+                <a href={instagram.href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 border-[1.5px] border-[#f2f0ea]/25 px-5 py-2.5 sm:py-4 font-mono text-xs font-semibold tracking-[0.12em] sm:tracking-[0.16em] text-[#f2f0ea] transition-colors hover:border-[#ff5c2b] hover:text-[#ff5c2b]">
                   <InstagramIcon />
                   {instagram.handle ? `@${instagram.handle.toUpperCase()}` : "INSTAGRAM"}
                 </a>
@@ -710,7 +710,7 @@ export default async function CafePage({ params }: CafePageProps) {
       </section>
 
       <footer className="border-t border-[#f2f0ea]/10">
-        <div className="mx-auto flex max-w-[1240px] flex-wrap justify-between gap-4 px-4 py-8 font-mono text-[11px] tracking-[0.16em] text-[#f2f0ea]/45 sm:px-8">
+        <div className="mx-auto flex max-w-[1240px] flex-wrap justify-between gap-4 px-4 py-8 font-mono text-[11px] tracking-[0.12em] sm:tracking-[0.16em] text-[#f2f0ea]/45 sm:px-8">
           <span>© {cafe.name?.toUpperCase()}{cafe.city ? ` · ${cafe.city.toUpperCase()}` : ""}</span>
           <span>
             BOOKINGS BY{" "}
@@ -725,7 +725,7 @@ export default async function CafePage({ params }: CafePageProps) {
         {minPrice ? (
           <div className="flex-1">
             <div className="font-mono text-[10px] tracking-[0.14em] text-[#f2f0ea]/55">FROM</div>
-            <div className="text-[15px] sm:text-lg font-black leading-tight">₹{minPrice}/hr</div>
+            <div className="text-[14px] sm:text-lg font-black leading-tight">₹{minPrice}/hr</div>
           </div>
         ) : (
           <span className="flex-1" />
@@ -743,7 +743,7 @@ function NotFound({ message }: { message: string }) {
   return (
     <main className="min-h-screen bg-[#0b0b0c] px-5 py-16 font-display text-[#f2f0ea] sm:px-8 lg:px-12">
       <div className="font-mono text-xs tracking-[0.28em] text-[#ff5c2b]">NOT FOUND</div>
-      <h1 className="mt-5 text-[19px] sm:text-[clamp(24px,5vw,56px)] font-black uppercase leading-[0.95] tracking-[-0.04em]">
+      <h1 className="mt-5 text-[16px] sm:text-[clamp(24px,5vw,56px)] font-black uppercase leading-[0.95] tracking-[-0.04em]">
         Café not found
       </h1>
       <p className="mt-5 max-w-[46ch] font-mono text-[13px] leading-[1.9] text-[#f2f0ea]/45">
@@ -751,7 +751,7 @@ function NotFound({ message }: { message: string }) {
       </p>
       <Link
         href="/"
-        className="mt-6 sm:mt-8 inline-block bg-[#d8ff3c] px-5 sm:px-8 py-3 sm:py-4 font-display text-[13px] font-black tracking-[0.14em] text-[#0b0b0c] transition-[filter] hover:brightness-110"
+        className="mt-6 sm:mt-8 inline-block bg-[#d8ff3c] px-5 sm:px-8 py-2.5 sm:py-4 font-display text-[13px] font-black tracking-[0.14em] text-[#0b0b0c] transition-[filter] hover:brightness-110"
       >
         BROWSE CAFÉS →
       </Link>
@@ -782,8 +782,8 @@ function shortDate(iso: string): string {
 function Stat({ value, label }: { value: string; label: string }) {
   return (
     <div>
-      <div className="whitespace-nowrap text-[19px] font-black leading-tight sm:text-[28px]">{value}</div>
-      <div className="font-mono text-[10px] tracking-[0.16em] text-[#f2f0ea]/55 sm:text-[11px]">{label}</div>
+      <div className="whitespace-nowrap text-[16px] font-black leading-tight sm:text-[28px]">{value}</div>
+      <div className="font-mono text-[10px] tracking-[0.12em] sm:tracking-[0.16em] text-[#f2f0ea]/55 sm:text-[11px]">{label}</div>
     </div>
   );
 }

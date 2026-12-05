@@ -89,13 +89,13 @@ export default function LoginClient({ cafeCount, seatCount, cheapestHour, ticker
                 : "GAMING CAFÉS IN DELHI NCR"}
             </div>
 
-            <h1 className="mt-4 text-[28px] sm:text-[clamp(32px,5.4vw,110px)] font-black uppercase leading-[0.9] tracking-[-0.045em] text-balance sm:mt-6">
+            <h1 className="mt-4 text-[22px] sm:text-[clamp(32px,5.4vw,110px)] font-black uppercase leading-[0.9] tracking-[-0.045em] text-balance sm:mt-6">
               Reserve your
               <br />
               gaming <span className="text-[#d8ff3c]">seat.</span>
             </h1>
 
-            <p className="mt-4 max-w-[540px] font-mono text-[15px] leading-[1.8] text-[#f2f0ea]/55 sm:mt-6 sm:text-[17px]">
+            <p className="mt-4 max-w-[540px] font-mono text-[14px] leading-[1.8] text-[#f2f0ea]/55 sm:mt-6 sm:text-[17px]">
               Sign in once. Your hours, your credit and your bookings follow you to every
               partner café.
             </p>
@@ -105,7 +105,7 @@ export default function LoginClient({ cafeCount, seatCount, cheapestHour, ticker
             {proof.map((item) => (
               <div key={item.label} className="border-r border-[#f2f0ea]/10 px-3.5 py-4 sm:px-[22px] sm:py-6">
                 <div
-                  className="whitespace-nowrap text-[21px] font-black leading-none tracking-[-0.03em] sm:text-[clamp(30px,3.2vw,44px)]"
+                  className="whitespace-nowrap text-[17px] font-black leading-none tracking-[-0.03em] sm:text-[clamp(30px,3.2vw,44px)]"
                   style={{ color: item.accent ? "#d8ff3c" : "#f2f0ea" }}
                 >
                   {item.value}
@@ -122,15 +122,15 @@ export default function LoginClient({ cafeCount, seatCount, cheapestHour, ticker
         {/* sign in — top of the rail on desktop, straight after the figures on a phone */}
         <div className="flex min-w-0 flex-col border-[#f2f0ea]/[0.12] lg:col-start-2 lg:row-start-1">
           <div className="border-b border-[#f2f0ea]/[0.12] px-[18px] pb-6 pt-7 sm:px-8 lg:px-10 lg:pt-12">
-            <div className="font-mono text-[11px] tracking-[0.26em] text-[#d8ff3c] sm:text-[13px]">
+            <div className="font-mono text-[11px] tracking-[0.16em] sm:tracking-[0.26em] text-[#d8ff3c] sm:text-[13px]">
               SIGN IN
             </div>
-            <h2 className="mt-4 text-[19px] sm:text-[clamp(22px,3.2vw,44px)] font-black uppercase leading-[1.02] tracking-[-0.03em]">
+            <h2 className="mt-4 text-[16px] sm:text-[clamp(22px,3.2vw,44px)] font-black uppercase leading-[1.02] tracking-[-0.03em]">
               Pick up
               <br className="hidden lg:block" /> where you
               <br className="hidden lg:block" /> left off
             </h2>
-            <p className="mt-4 font-mono text-[15px] leading-[1.8] text-[#f2f0ea]/50">
+            <p className="mt-4 font-mono text-[14px] sm:text-[15px] leading-[1.8] text-[#f2f0ea]/50">
               One tap. We read your name and email, nothing else.
             </p>
           </div>
@@ -167,7 +167,7 @@ export default function LoginClient({ cafeCount, seatCount, cheapestHour, ticker
                 <span className="w-[22px] shrink-0 font-mono text-[11px] text-[#d8ff3c] sm:w-[26px] sm:text-xs">
                   {benefit.n}
                 </span>
-                <div className="min-w-0 text-[15px] font-bold sm:text-lg">{benefit.title}</div>
+                <div className="min-w-0 text-[14px] font-bold sm:text-lg">{benefit.title}</div>
               </div>
             ))}
           </div>
@@ -185,8 +185,8 @@ export default function LoginClient({ cafeCount, seatCount, cheapestHour, ticker
             href="/owner/login"
             className="flex items-center justify-between gap-4 border-b border-[#f2f0ea]/[0.12] px-[18px] py-6 transition-colors hover:bg-[#d8ff3c]/[0.06] sm:px-8 lg:border-b-0 lg:px-10"
           >
-            <span className="text-[15px] font-extrabold sm:text-lg">Run a café?</span>
-            <span className="whitespace-nowrap font-mono text-xs tracking-[0.16em] text-[#d8ff3c]">
+            <span className="text-[14px] font-extrabold sm:text-lg">Run a café?</span>
+            <span className="whitespace-nowrap font-mono text-xs tracking-[0.12em] sm:tracking-[0.16em] text-[#d8ff3c]">
               PARTNER SIGN IN →
             </span>
           </Link>
@@ -205,7 +205,7 @@ export default function LoginClient({ cafeCount, seatCount, cheapestHour, ticker
             </div>
             <Link
               href="/"
-              className="mt-4 inline-block font-mono text-xs tracking-[0.16em] text-[#f2f0ea]/50 transition-colors hover:text-[#d8ff3c]"
+              className="mt-4 inline-block font-mono text-xs tracking-[0.12em] sm:tracking-[0.16em] text-[#f2f0ea]/50 transition-colors hover:text-[#d8ff3c]"
             >
               ← BACK TO HOME
             </Link>

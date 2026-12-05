@@ -339,7 +339,7 @@ export default function BookingDetailsPage() {
 
   if (loading) {
     return (
-      <div className="grid min-h-screen place-items-center bg-[#0b0b0c] font-mono text-xs tracking-[0.2em] text-[#f2f0ea]/40">
+      <div className="grid min-h-screen place-items-center bg-[#0b0b0c] font-mono text-xs tracking-[0.14em] sm:tracking-[0.2em] text-[#f2f0ea]/40">
         LOADING…
       </div>
     );
@@ -349,8 +349,8 @@ export default function BookingDetailsPage() {
     return (
       <div className="min-h-screen bg-[#0b0b0c] px-4 py-16 font-display text-[#f2f0ea] sm:px-8">
         <div className="mx-auto max-w-[560px]">
-          <div className="font-mono text-[11px] tracking-[0.2em] text-[#ff5c2b]">BOOKING NOT FOUND</div>
-          <p className="mt-3 text-[15px] sm:text-lg font-extrabold">
+          <div className="font-mono text-[11px] tracking-[0.14em] sm:tracking-[0.2em] text-[#ff5c2b]">BOOKING NOT FOUND</div>
+          <p className="mt-3 text-[14px] sm:text-lg font-extrabold">
             {errorMsg || "This booking doesn't exist."} If you booked with another account, sign in with that one.
           </p>
           <button
@@ -450,8 +450,8 @@ export default function BookingDetailsPage() {
 
       <div className="mx-auto max-w-[1240px] px-4 sm:px-8">
         {/* Where the booking stands, in one big line. */}
-        <div className="flex flex-col gap-3 pb-2 pt-5 sm:pt-12">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-[11px] tracking-[0.2em] sm:text-xs">
+        <div className="flex flex-col gap-3 pb-2 pt-4 sm:pt-12">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-[11px] tracking-[0.14em] sm:tracking-[0.2em] sm:text-xs">
             <span
               className="px-2.5 py-[5px] text-[10.5px] font-semibold tracking-[0.14em]"
               style={{ background: state.bg, color: state.fg }}
@@ -467,7 +467,7 @@ export default function BookingDetailsPage() {
               ← MY BOOKINGS
             </Link>
           </div>
-          <h1 className="m-0 text-[28px] sm:text-[clamp(30px,6vw,80px)] font-black uppercase leading-[0.9] tracking-[-0.045em]">
+          <h1 className="m-0 text-[22px] sm:text-[clamp(30px,6vw,80px)] font-black uppercase leading-[0.9] tracking-[-0.045em]">
             {state.headline}
           </h1>
         </div>
@@ -477,8 +477,8 @@ export default function BookingDetailsPage() {
               on a phone, beside the details on a wide screen. */}
           <aside className="mt-6 sm:mt-8 flex flex-col gap-5 border border-[#f2f0ea]/[0.16] p-5 sm:p-6 lg:sticky lg:top-[170px] lg:col-start-2 lg:row-start-1 lg:mt-10 2xl:top-[186px]">
             <div>
-              <div className="font-mono text-[11px] tracking-[0.2em] text-[#f2f0ea]/55">BOOKING REF</div>
-              <div className="mt-1 font-mono text-[24px] font-semibold leading-none tracking-[0.1em] text-[#d8ff3c] sm:text-[40px]">
+              <div className="font-mono text-[11px] tracking-[0.14em] sm:tracking-[0.2em] text-[#f2f0ea]/55">BOOKING REF</div>
+              <div className="mt-1 font-mono text-[19px] font-semibold leading-none tracking-[0.1em] text-[#d8ff3c] sm:text-[40px]">
                 {ref}
               </div>
               {!isPaymentPending && status !== "cancelled" && isUpcoming && (
@@ -488,15 +488,15 @@ export default function BookingDetailsPage() {
               )}
             </div>
             <div className="flex items-baseline justify-between gap-3 border-t border-[#f2f0ea]/10 pt-4">
-              <span className="font-mono text-[11px] tracking-[0.18em] text-[#f2f0ea]/55">{amountLabel}</span>
-              <span className="text-[23px] sm:text-[40px] font-black leading-none tracking-[-0.03em]">
+              <span className="font-mono text-[11px] tracking-[0.13em] sm:tracking-[0.18em] text-[#f2f0ea]/55">{amountLabel}</span>
+              <span className="text-[18px] sm:text-[40px] font-black leading-none tracking-[-0.03em]">
                 ₹{Number(data.total_amount || 0).toLocaleString("en-IN")}
               </span>
             </div>
             <div className="grid grid-cols-2 gap-2">
               <Link
                 href={data.cafe ? `${cafeHref}/book` : "/"}
-                className="bg-[#d8ff3c] py-3 sm:py-4 text-center font-display text-[13px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110"
+                className="bg-[#d8ff3c] py-2.5 sm:py-4 text-center font-display text-[13px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110"
               >
                 BOOK AGAIN
               </Link>
@@ -506,7 +506,7 @@ export default function BookingDetailsPage() {
                   void navigator.clipboard?.writeText(window.location.href);
                   setShareCopied(true);
                 }}
-                className="border-[1.5px] border-[#f2f0ea]/25 py-3 sm:py-4 font-display text-[13px] font-black tracking-[0.1em] text-[#f2f0ea] transition-colors hover:border-[#f2f0ea]"
+                className="border-[1.5px] border-[#f2f0ea]/25 py-2.5 sm:py-4 font-display text-[13px] font-black tracking-[0.1em] text-[#f2f0ea] transition-colors hover:border-[#f2f0ea]"
               >
                 {shareCopied ? "COPIED" : "COPY LINK"}
               </button>
@@ -516,7 +516,7 @@ export default function BookingDetailsPage() {
                 type="button"
                 onClick={handleCancelBooking}
                 disabled={isCancelling}
-                className="py-2 font-mono text-[11px] tracking-[0.16em] text-[#ff5c2b]/80 transition-colors hover:text-[#ff5c2b] disabled:opacity-50"
+                className="py-2 font-mono text-[11px] tracking-[0.12em] sm:tracking-[0.16em] text-[#ff5c2b]/80 transition-colors hover:text-[#ff5c2b] disabled:opacity-50"
               >
                 {isCancelling ? "CANCELLING…" : "CANCEL BOOKING"}
               </button>
@@ -527,7 +527,7 @@ export default function BookingDetailsPage() {
           <div className="lg:col-start-1 lg:row-start-1">
             {/* Where the booking stands, and the one thing to do about it. */}
             {waitingForCafe && (
-              <section className="mt-6 sm:mt-8 border border-[#facc15]/35 bg-[#facc15]/[0.07] p-4 sm:p-5 lg:mt-10">
+              <section className="mt-6 sm:mt-8 border border-[#facc15]/35 bg-[#facc15]/[0.07] p-3 sm:p-5 lg:mt-10">
                 <p className="m-0 text-[16px] font-extrabold text-[#fde68a]">Waiting for the café to confirm your payment</p>
                 <p className="mb-0 mt-1 text-[13.5px] leading-relaxed text-[#f2f0ea]/65">
                   {cafeName} checks its UPI account for ₹{amountDue} and confirms. This page changes to Confirmed by
@@ -554,7 +554,7 @@ export default function BookingDetailsPage() {
             )}
 
             {paymentRejected && (
-              <section className="mt-6 sm:mt-8 border border-[#ff5c2b]/40 bg-[#ff5c2b]/[0.08] p-4 sm:p-5 lg:mt-10">
+              <section className="mt-6 sm:mt-8 border border-[#ff5c2b]/40 bg-[#ff5c2b]/[0.08] p-3 sm:p-5 lg:mt-10">
                 <p className="m-0 text-[16px] font-extrabold text-[#ff9b7a]">The café couldn&apos;t find your payment</p>
                 <p className="mb-0 mt-1 text-[13.5px] leading-relaxed text-[#f2f0ea]/65">
                   So this booking was cancelled. If money left your account, contact {cafeName} with your UPI
@@ -564,7 +564,7 @@ export default function BookingDetailsPage() {
             )}
 
             {isPaymentPending && !canPayOnline && !waitingForCafe && (
-              <section className="mt-6 sm:mt-8 border border-[#facc15]/35 bg-[#facc15]/[0.07] p-4 text-[14px] text-[#f2f0ea]/75 sm:p-5 lg:mt-10">
+              <section className="mt-6 sm:mt-8 border border-[#facc15]/35 bg-[#facc15]/[0.07] p-3 text-[14px] text-[#f2f0ea]/75 sm:p-5 lg:mt-10">
                 Pay ₹{amountDue} at the counter when you arrive.
               </section>
             )}
@@ -575,7 +575,7 @@ export default function BookingDetailsPage() {
                 <p className="m-0 text-[13.5px] text-[#f2f0ea]/55">
                   {cafeName} confirms your booking once the payment shows in their account.
                 </p>
-                <p className="mb-3 mt-4 font-mono text-[11px] tracking-[0.18em] text-[#f2f0ea]/45">PAY WITH</p>
+                <p className="mb-3 mt-4 font-mono text-[11px] tracking-[0.13em] sm:tracking-[0.18em] text-[#f2f0ea]/45">PAY WITH</p>
                 <UpiAppGrid apps={upiAppOptions} isAndroid={isAndroid} />
                 <div className="mt-3">
                   <UpiManualPay payeeUpiId={payee.upiId} amount={amountDue} paymentUrl={paymentUrl} />
@@ -590,7 +590,7 @@ export default function BookingDetailsPage() {
                     </p>
                   ) : (
                     <>
-                      <p className="m-0 font-mono text-[11px] tracking-[0.16em] text-[#f2f0ea]/45">ALREADY PAID?</p>
+                      <p className="m-0 font-mono text-[11px] tracking-[0.12em] sm:tracking-[0.16em] text-[#f2f0ea]/45">ALREADY PAID?</p>
                       <p className="mb-0 mt-1 text-[13.5px] text-[#f2f0ea]/60">
                         Enter the reference (UTR) number from your payment app.
                       </p>
@@ -639,13 +639,13 @@ export default function BookingDetailsPage() {
                       className="flex items-center justify-between gap-3 border-b border-r border-[#f2f0ea]/10 px-4 py-4 sm:px-5"
                     >
                       <div className="min-w-0">
-                        <div className="truncate text-[15px] font-black uppercase tracking-[-0.01em] sm:text-xl">{ticketLabel(item)}</div>
+                        <div className="truncate text-[14px] font-black uppercase tracking-[-0.01em] sm:text-xl">{ticketLabel(item)}</div>
                         <div className="mt-1 font-mono text-[11px] tracking-[0.1em] text-[#f2f0ea]/45">
                           {/* price is the whole line, not one seat */}
                           {item.quantity ?? 1} {(item.quantity ?? 1) === 1 ? "PLAYER" : "PLAYERS"}
                         </div>
                       </div>
-                      <span className="shrink-0 text-[17px] sm:text-xl font-black tracking-[-0.02em]">₹{item.price ?? 0}</span>
+                      <span className="shrink-0 text-[15px] sm:text-xl font-black tracking-[-0.02em]">₹{item.price ?? 0}</span>
                     </div>
                   ))}
                 </div>
@@ -656,7 +656,7 @@ export default function BookingDetailsPage() {
             {(mapsUrl || instagramUrl || data.cafe?.address) && (
               <Section number={3} title="Getting there">
                 {data.cafe?.address && (
-                  <p className="mb-4 mt-0 text-[15px] font-bold leading-relaxed text-[#f2f0ea]/80">
+                  <p className="mb-4 mt-0 text-[14px] sm:text-[15px] font-bold leading-relaxed text-[#f2f0ea]/80">
                     {cafeName}
                     <span className="block font-normal text-[#f2f0ea]/55">{data.cafe.address}</span>
                   </p>
@@ -723,12 +723,12 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="mt-6 border-t border-[#f2f0ea]/10 pt-5 sm:mt-12 sm:pt-8">
+    <section className="mt-5 border-t border-[#f2f0ea]/10 pt-4 sm:mt-12 sm:pt-8">
       <div className="mb-3 sm:mb-5 flex flex-wrap items-baseline gap-x-4 gap-y-1">
         {number > 0 && (
           <span className="font-mono text-sm font-semibold text-[#d8ff3c]">{String(number).padStart(2, "0")}</span>
         )}
-        <h2 className="m-0 text-[15px] sm:text-[clamp(19px,3vw,34px)] font-black uppercase leading-none tracking-[-0.02em]">{title}</h2>
+        <h2 className="m-0 text-[14px] sm:text-[clamp(19px,3vw,34px)] font-black uppercase leading-none tracking-[-0.02em]">{title}</h2>
         {hint && <span className="ml-auto font-mono text-[10.5px] tracking-[0.12em] text-[#f2f0ea]/40">{hint}</span>}
       </div>
       {children}
@@ -739,7 +739,7 @@ function Section({
 function Fact({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0 border-b border-r border-[#f2f0ea]/10 px-3 py-4 sm:px-5">
-      <div className="font-mono text-[10px] tracking-[0.18em] text-[#f2f0ea]/40">{label}</div>
+      <div className="font-mono text-[10px] tracking-[0.13em] sm:tracking-[0.18em] text-[#f2f0ea]/40">{label}</div>
       <div className="mt-1.5 text-[14px] font-black leading-snug sm:text-xl">{value}</div>
     </div>
   );

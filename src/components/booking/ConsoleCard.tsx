@@ -53,11 +53,11 @@ export function ConsoleCard({
       className="w-[112px] shrink-0 border px-3 py-3.5 text-center transition-colors disabled:cursor-not-allowed"
       style={{ borderColor: border, background, color: foreground }}
     >
-      <div className="font-mono text-[10px] tracking-[0.16em]" style={{ color: muted }}>
+      <div className="font-mono text-[10px] tracking-[0.12em] sm:tracking-[0.16em]" style={{ color: muted }}>
         {console.label.toUpperCase()}
       </div>
 
-      <div className="mt-1.5 text-[15px] sm:text-[19px] font-black tracking-[-0.01em]">₹{price}</div>
+      <div className="mt-1.5 text-[14px] sm:text-[19px] font-black tracking-[-0.01em]">₹{price}</div>
 
       <div
         className="mt-1.5 font-mono text-[9px] tracking-[0.14em]"

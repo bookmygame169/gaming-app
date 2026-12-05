@@ -19,11 +19,11 @@ type Props = {
  * page): its logo and name, its sections, one main button, and Call /
  * WhatsApp on a phone.
  *
- * Sticks just under the BookMyGame bar (60px on phones, 76px, 92px on very wide screens).
+ * Sticks just under the BookMyGame bar (52px on phones, 76px, 92px on very wide screens).
  */
 export default function CafeSiteHeader({ name, coverUrl, phone, whatsapp, homeHref, sections = [], action }: Props) {
   return (
-    <header className="sticky top-[60px] z-30 sm:top-[76px] border-b border-[#f2f0ea]/10 bg-[#0b0b0c]/[0.92] backdrop-blur-[14px] 2xl:top-[92px]">
+    <header className="sticky top-[52px] z-30 sm:top-[76px] border-b border-[#f2f0ea]/10 bg-[#0b0b0c]/[0.92] backdrop-blur-[14px] 2xl:top-[92px]">
       <div className="mx-auto flex max-w-[1240px] items-center gap-4 px-4 py-3 sm:px-8">
         <Link href={homeHref} className="flex min-w-0 items-center gap-3">
           {coverUrl ? (
@@ -31,11 +31,11 @@ export default function CafeSiteHeader({ name, coverUrl, phone, whatsapp, homeHr
           ) : (
             <span className="h-10 w-10 shrink-0 bg-[#d8ff3c]" />
           )}
-          <span className="truncate text-[15px] font-black uppercase tracking-[-0.01em] text-[#f2f0ea] sm:text-lg">{name}</span>
+          <span className="truncate text-[14px] font-black uppercase tracking-[-0.01em] text-[#f2f0ea] sm:text-lg">{name}</span>
         </Link>
 
         {sections.length > 0 ? (
-          <nav aria-label="Sections" className="hidden flex-1 justify-center gap-7 font-mono text-xs tracking-[0.16em] text-[#f2f0ea]/65 lg:flex">
+          <nav aria-label="Sections" className="hidden flex-1 justify-center gap-7 font-mono text-xs tracking-[0.12em] sm:tracking-[0.16em] text-[#f2f0ea]/65 lg:flex">
             {sections.map((section) => (
               <Link key={section.href} href={section.href} className="hover:text-[#d8ff3c]">
                 {section.label}

@@ -20,7 +20,7 @@ export default function ProfilePage() {
   return (
     <Suspense
       fallback={
-        <div className="grid min-h-screen place-items-center bg-[#0b0b0c] font-mono text-xs tracking-[0.2em] text-[#f2f0ea]/40">
+        <div className="grid min-h-screen place-items-center bg-[#0b0b0c] font-mono text-xs tracking-[0.14em] sm:tracking-[0.2em] text-[#f2f0ea]/40">
           LOADING…
         </div>
       }
@@ -280,7 +280,7 @@ function ProfilePageContent() {
 
   if (loading || profileLoading) {
     return (
-      <div className="grid min-h-screen place-items-center bg-[#0b0b0c] font-mono text-xs tracking-[0.2em] text-[#f2f0ea]/40">
+      <div className="grid min-h-screen place-items-center bg-[#0b0b0c] font-mono text-xs tracking-[0.14em] sm:tracking-[0.2em] text-[#f2f0ea]/40">
         LOADING…
       </div>
     );
@@ -307,13 +307,13 @@ function ProfilePageContent() {
 
       <div className="px-4 sm:px-8 lg:px-12">
         {/* Who is signed in. */}
-        <div className="flex flex-wrap items-end gap-x-6 gap-y-5 pb-2 pt-5 sm:pt-12">
-          <span className="flex h-[72px] w-[72px] shrink-0 items-center justify-center bg-[#d8ff3c] text-[22px] font-black text-[#0b0b0c] sm:h-[88px] sm:w-[88px] sm:text-[34px]">
+        <div className="flex flex-wrap items-end gap-x-6 gap-y-5 pb-2 pt-4 sm:pt-12">
+          <span className="flex h-[72px] w-[72px] shrink-0 items-center justify-center bg-[#d8ff3c] text-[18px] font-black text-[#0b0b0c] sm:h-[88px] sm:w-[88px] sm:text-[34px]">
             {initials}
           </span>
           <div className="flex min-w-0 flex-1 flex-col gap-3">
-            <div className="font-mono text-[11px] tracking-[0.2em] text-[#d8ff3c] sm:text-xs">SETTINGS · {statsLine}</div>
-            <h1 className="m-0 break-words text-[21px] sm:text-[clamp(26px,5.5vw,72px)] font-black uppercase leading-[0.9] tracking-[-0.045em]">
+            <div className="font-mono text-[11px] tracking-[0.14em] sm:tracking-[0.2em] text-[#d8ff3c] sm:text-xs">SETTINGS · {statsLine}</div>
+            <h1 className="m-0 break-words text-[17px] sm:text-[clamp(26px,5.5vw,72px)] font-black uppercase leading-[0.9] tracking-[-0.045em]">
               {displayName}
             </h1>
           </div>
@@ -352,9 +352,9 @@ function ProfilePageContent() {
                       className="min-w-0 border-b border-r border-[#f2f0ea]/10 px-5 py-4"
                       style={phoneMissing ? { background: "rgba(255,92,43,.08)" } : undefined}
                     >
-                      <div className="font-mono text-[10px] tracking-[0.18em] text-[#f2f0ea]/45">{row.k}</div>
+                      <div className="font-mono text-[10px] tracking-[0.13em] sm:tracking-[0.18em] text-[#f2f0ea]/45">{row.k}</div>
                       <div
-                        className="mt-1.5 truncate text-[15px] font-black sm:text-[20px]"
+                        className="mt-1.5 truncate text-[14px] font-black sm:text-[20px]"
                         style={{ color: phoneMissing ? "#ff5c2b" : missing ? "rgba(242,240,234,.35)" : "#f2f0ea" }}
                       >
                         {phoneMissing ? "Not set — needed for wallet & points" : row.v}
@@ -367,7 +367,7 @@ function ProfilePageContent() {
                 <button
                   type="button"
                   onClick={() => setIsEditing(true)}
-                  className="bg-[#d8ff3c] px-5 sm:px-8 py-3 sm:py-4 font-display text-[13px] sm:text-[14px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110"
+                  className="bg-[#d8ff3c] px-5 sm:px-8 py-2.5 sm:py-4 font-display text-[13px] sm:text-[14px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110"
                 >
                   EDIT DETAILS
                 </button>
@@ -387,7 +387,7 @@ function ProfilePageContent() {
                   { label: "DATE OF BIRTH", value: dobDisplay, onChange: handleDateChange, placeholder: "DD/MM/YYYY", type: "text" },
                 ].map((field) => (
                   <div key={field.label} className="flex flex-col gap-2">
-                    <label htmlFor={field.label} className="font-mono text-[11px] tracking-[0.16em] text-[#f2f0ea]/55">
+                    <label htmlFor={field.label} className="font-mono text-[11px] tracking-[0.12em] sm:tracking-[0.16em] text-[#f2f0ea]/55">
                       {field.label}
                     </label>
                     <input
@@ -406,7 +406,7 @@ function ProfilePageContent() {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="bg-[#d8ff3c] px-5 sm:px-8 py-3 sm:py-4 font-display text-[13px] sm:text-[14px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110 disabled:opacity-50"
+                  className="bg-[#d8ff3c] px-5 sm:px-8 py-2.5 sm:py-4 font-display text-[13px] sm:text-[14px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110 disabled:opacity-50"
                 >
                   {saving ? "SAVING…" : "SAVE CHANGES"}
                 </button>
@@ -414,7 +414,7 @@ function ProfilePageContent() {
                   <button
                     type="button"
                     onClick={() => setIsEditing(false)}
-                    className="border-[1.5px] border-[#f2f0ea]/25 px-5 sm:px-8 py-3 sm:py-4 font-display text-[13px] sm:text-[14px] font-black tracking-[0.1em] text-[#f2f0ea] transition-colors hover:border-[#f2f0ea]"
+                    className="border-[1.5px] border-[#f2f0ea]/25 px-5 sm:px-8 py-2.5 sm:py-4 font-display text-[13px] sm:text-[14px] font-black tracking-[0.1em] text-[#f2f0ea] transition-colors hover:border-[#f2f0ea]"
                   >
                     CANCEL
                   </button>
@@ -436,11 +436,11 @@ function ProfilePageContent() {
               <Link
                 key={item.href}
                 href={item.href}
-                className="group flex min-h-[110px] flex-col justify-between gap-3 border-b border-r border-[#f2f0ea]/10 p-4 sm:p-5 transition-colors hover:bg-[#d8ff3c]/[0.06]"
+                className="group flex min-h-[110px] flex-col justify-between gap-3 border-b border-r border-[#f2f0ea]/10 p-3 sm:p-5 transition-colors hover:bg-[#d8ff3c]/[0.06]"
               >
                 <span className="font-mono text-[10.5px] tracking-[0.14em] text-[#f2f0ea]/45">{item.note}</span>
                 <span className="flex items-baseline justify-between gap-2">
-                  <span className="text-[19px] font-black uppercase tracking-[-0.01em] sm:text-[26px]">{item.label}</span>
+                  <span className="text-[16px] font-black uppercase tracking-[-0.01em] sm:text-[26px]">{item.label}</span>
                   <span className="font-mono text-sm text-[#d8ff3c] transition-transform group-hover:translate-x-1">→</span>
                 </span>
               </Link>
@@ -452,10 +452,10 @@ function ProfilePageContent() {
         <Section number={3} title="Help">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <div className="font-mono text-[11px] tracking-[0.16em] text-[#f2f0ea]/45">SUPPORT</div>
+              <div className="font-mono text-[11px] tracking-[0.12em] sm:tracking-[0.16em] text-[#f2f0ea]/45">SUPPORT</div>
               <a
                 href="mailto:bookmygame169@gmail.com"
-                className="mt-1.5 block break-all text-[15px] font-black hover:text-[#d8ff3c] sm:text-[20px]"
+                className="mt-1.5 block break-all text-[14px] font-black hover:text-[#d8ff3c] sm:text-[20px]"
               >
                 bookmygame169@gmail.com
               </a>
@@ -495,10 +495,10 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="mt-6 border-t border-[#f2f0ea]/10 pt-5 sm:mt-12 sm:pt-8">
+    <section className="mt-5 border-t border-[#f2f0ea]/10 pt-4 sm:mt-12 sm:pt-8">
       <div className="mb-3 sm:mb-5 flex flex-wrap items-baseline gap-x-4 gap-y-1">
         <span className="font-mono text-sm font-semibold text-[#d8ff3c]">{String(number).padStart(2, "0")}</span>
-        <h2 className="m-0 text-[15px] sm:text-[clamp(19px,3vw,34px)] font-black uppercase leading-none tracking-[-0.02em]">{title}</h2>
+        <h2 className="m-0 text-[14px] sm:text-[clamp(19px,3vw,34px)] font-black uppercase leading-none tracking-[-0.02em]">{title}</h2>
         {hint && <span className="ml-auto font-mono text-[10.5px] tracking-[0.12em] text-[#f2f0ea]/40">{hint}</span>}
       </div>
       {children}

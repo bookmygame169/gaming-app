@@ -73,9 +73,9 @@ export function UpiManualPay({
   };
 
   return (
-    <div className="border border-[#f2f0ea]/[0.16] p-4">
+    <div className="border border-[#f2f0ea]/[0.16] p-3 sm:p-4">
       <div className="flex items-center justify-between gap-3">
-        <p className="m-0 font-mono text-[11px] tracking-[0.2em] text-[#f2f0ea]/50">
+        <p className="m-0 font-mono text-[11px] tracking-[0.14em] sm:tracking-[0.2em] text-[#f2f0ea]/50">
           OTHER APPS
         </p>
         <button
@@ -102,7 +102,7 @@ export function UpiManualPay({
         className="mt-3 flex w-full items-center gap-3 border border-[#f2f0ea]/10 bg-[#f2f0ea]/[0.03] px-4 py-3 text-left"
       >
         <span className="min-w-0 flex-1">
-          <span className="block font-mono text-[10px] tracking-[0.16em] text-[#f2f0ea]/45">UPI ID</span>
+          <span className="block font-mono text-[10px] tracking-[0.12em] sm:tracking-[0.16em] text-[#f2f0ea]/45">UPI ID</span>
           <span className="block truncate text-sm font-bold text-[#f2f0ea]">{payeeUpiId}</span>
         </span>
         <span className="flex items-center gap-1 font-mono text-[11px] font-bold tracking-[0.1em] text-[#d8ff3c]">
@@ -117,7 +117,7 @@ export function UpiManualPay({
         className="mt-2 flex w-full items-center gap-3 border border-[#f2f0ea]/10 bg-[#f2f0ea]/[0.03] px-4 py-3 text-left"
       >
         <span className="min-w-0 flex-1">
-          <span className="block font-mono text-[10px] tracking-[0.16em] text-[#f2f0ea]/45">AMOUNT</span>
+          <span className="block font-mono text-[10px] tracking-[0.12em] sm:tracking-[0.16em] text-[#f2f0ea]/45">AMOUNT</span>
           <span className="block text-sm font-bold text-[#f2f0ea]">₹{amount}</span>
         </span>
         <span className="flex items-center gap-1 font-mono text-[11px] font-bold tracking-[0.1em] text-[#d8ff3c]">
