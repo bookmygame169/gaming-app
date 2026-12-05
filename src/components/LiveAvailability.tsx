@@ -133,7 +133,7 @@ export default function LiveAvailability({ cafeId, variant = "full" }: LiveAvail
 
   if (variant === "arena") {
     return (
-      <div className="flex flex-col gap-2.5 border border-[#f2f0ea]/[0.16] bg-[#0b0b0c] p-5">
+      <div className="flex flex-col gap-2.5 border border-[#f2f0ea]/[0.16] bg-[#0b0b0c] p-4 sm:p-5">
         <div className="flex items-center justify-between font-mono text-[11px] tracking-[0.18em]">
           <span>{isLive ? "FREE RIGHT NOW" : "NOT BOOKED NOW"}</span>
           {isLive && <span className="text-[#d8ff3c]">● LIVE</span>}

@@ -114,7 +114,7 @@ export default function TournamentsPage() {
           <div className="font-mono text-[11px] tracking-[0.2em] text-[#d8ff3c] sm:text-xs">
             {loading ? "LOADING…" : `${openCount} OPEN${liveCount > 0 ? ` · ${liveCount} LIVE` : ""} · RUN BY THE CAFÉS`}
           </div>
-          <h1 className="m-0 text-[clamp(30px,6vw,80px)] font-black uppercase leading-[0.9] tracking-[-0.045em]">Tournaments</h1>
+          <h1 className="m-0 text-[28px] sm:text-[clamp(30px,6vw,80px)] font-black uppercase leading-[0.9] tracking-[-0.045em]">Tournaments</h1>
         </div>
 
         {loading && (
@@ -124,7 +124,7 @@ export default function TournamentsPage() {
         )}
 
         {error && !loading && (
-          <div className="mt-7 sm:mt-10 border border-[#ff5c2b]/40 bg-[#ff5c2b]/[0.08] px-4 sm:px-6 py-4 sm:py-5 text-sm font-semibold text-[#ff5c2b]">
+          <div className="mt-7 sm:mt-10 border border-[#ff5c2b]/40 bg-[#ff5c2b]/[0.08] px-4 sm:px-6 py-3 sm:py-5 text-sm font-semibold text-[#ff5c2b]">
             {error}
           </div>
         )}
@@ -132,7 +132,7 @@ export default function TournamentsPage() {
         {ready && !featured && (
           <div className="mt-6 border border-[#f2f0ea]/[0.16] p-4 sm:mt-10 sm:p-8">
             <div className="font-mono text-[11px] tracking-[0.2em] text-[#f2f0ea]/50">NOTHING ON THE CALENDAR</div>
-            <p className="mb-0 mt-3 text-[clamp(21px,3.4vw,44px)] font-black uppercase leading-[0.95] tracking-[-0.03em]">
+            <p className="mb-0 mt-3 text-[18px] sm:text-[clamp(21px,3.4vw,44px)] font-black uppercase leading-[0.95] tracking-[-0.03em]">
               No tournaments running yet
             </p>
             <p className="mb-0 mt-3 max-w-[56ch] text-[15px] leading-relaxed text-[#f2f0ea]/55">
@@ -176,7 +176,7 @@ export default function TournamentsPage() {
                     {[featured.game?.toUpperCase(), featured.location?.toUpperCase()].filter(Boolean).join(" · ")}
                   </span>
                 </div>
-                <h2 className="mb-0 mt-4 text-[clamp(26px,5vw,64px)] font-black uppercase leading-[0.92] tracking-[-0.04em]">
+                <h2 className="mb-0 mt-4 text-[21px] sm:text-[clamp(26px,5vw,64px)] font-black uppercase leading-[0.92] tracking-[-0.04em]">
                   {featured.name}
                 </h2>
 
@@ -238,10 +238,10 @@ export default function TournamentsPage() {
                         key={t.id}
                         type="button"
                         onClick={() => setSelected(t)}
-                        className="flex flex-col gap-4 border border-[#f2f0ea]/[0.16] p-5 text-left transition-colors hover:border-[#d8ff3c]"
+                        className="flex flex-col gap-4 border border-[#f2f0ea]/[0.16] p-4 sm:p-5 text-left transition-colors hover:border-[#d8ff3c]"
                       >
                         <div className="flex items-baseline justify-between gap-3">
-                          <span className="text-[27px] sm:text-[34px] font-black leading-none tracking-[-0.02em]">{dayOf(t.tournament_date)}</span>
+                          <span className="text-[22px] sm:text-[34px] font-black leading-none tracking-[-0.02em]">{dayOf(t.tournament_date)}</span>
                           <span className="font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/50">
                             {monthOf(t.tournament_date)}
                             {t.tournament_time ? ` · ${t.tournament_time}` : ""}
@@ -256,7 +256,7 @@ export default function TournamentsPage() {
                         <div className="mt-auto flex items-end justify-between gap-4 border-t border-[#f2f0ea]/10 pt-4">
                           <div>
                             <div className="font-mono text-[10.5px] tracking-[0.16em] text-[#f2f0ea]/45">PRIZE</div>
-                            <div className="mt-1 text-[19px] sm:text-[24px] font-black leading-none text-[#d8ff3c]">{prizeOf(t)}</div>
+                            <div className="mt-1 text-[15px] sm:text-[24px] font-black leading-none text-[#d8ff3c]">{prizeOf(t)}</div>
                           </div>
                           <div className="w-[110px]">
                             <div className="flex justify-between font-mono text-[10.5px] tracking-[0.14em] text-[#f2f0ea]/45">
@@ -309,7 +309,7 @@ export default function TournamentsPage() {
             <div className="flex items-start justify-between gap-5 border-b border-[#f2f0ea]/10 p-4 sm:p-6">
               <div>
                 <div className="font-mono text-[11px] tracking-[0.2em] text-[#d8ff3c]">{selected.game?.toUpperCase()}</div>
-                <h3 className="mb-0 mt-2 text-[22px] sm:text-[28px] font-black uppercase leading-[1.02] tracking-[-0.03em]">{selected.name}</h3>
+                <h3 className="mb-0 mt-2 text-[19px] sm:text-[28px] font-black uppercase leading-[1.02] tracking-[-0.03em]">{selected.name}</h3>
               </div>
               <button
                 type="button"
@@ -330,13 +330,13 @@ export default function TournamentsPage() {
               ].map((row) => (
                 <div key={row.k} className="border-b border-r border-[#f2f0ea]/[0.08] px-4 sm:px-6 py-4">
                   <div className="font-mono text-[10.5px] tracking-[0.18em] text-[#f2f0ea]/45">{row.k}</div>
-                  <div className="mt-1.5 text-[17px] font-black">{row.v}</div>
+                  <div className="mt-1.5 text-[15px] sm:text-[17px] font-black">{row.v}</div>
                 </div>
               ))}
             </div>
 
             {selected.description && (
-              <p className="m-0 px-4 sm:px-6 py-4 sm:py-5 text-[15px] leading-relaxed text-[#f2f0ea]/60">{selected.description}</p>
+              <p className="m-0 px-4 sm:px-6 py-3 sm:py-5 text-[15px] leading-relaxed text-[#f2f0ea]/60">{selected.description}</p>
             )}
 
             <div className="border-t border-[#f2f0ea]/10 p-4 sm:p-6">
@@ -371,10 +371,10 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="mt-7 border-t border-[#f2f0ea]/10 pt-5 sm:mt-12 sm:pt-8">
-      <div className="mb-5 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+    <section className="mt-6 border-t border-[#f2f0ea]/10 pt-5 sm:mt-12 sm:pt-8">
+      <div className="mb-3 sm:mb-5 flex flex-wrap items-baseline gap-x-4 gap-y-1">
         <span className="font-mono text-sm font-semibold text-[#d8ff3c]">{String(number).padStart(2, "0")}</span>
-        <h2 className="m-0 text-[clamp(19px,3vw,34px)] font-black uppercase leading-none tracking-[-0.02em]">{title}</h2>
+        <h2 className="m-0 text-[15px] sm:text-[clamp(19px,3vw,34px)] font-black uppercase leading-none tracking-[-0.02em]">{title}</h2>
         {hint && <span className="ml-auto font-mono text-[10.5px] tracking-[0.12em] text-[#f2f0ea]/40">{hint}</span>}
       </div>
       {children}

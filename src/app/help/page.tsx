@@ -94,7 +94,7 @@ export default function HelpPage() {
       <div className="mx-auto max-w-[1100px] px-4 sm:px-8 lg:px-12">
         <div className="flex flex-col gap-3 pb-2 pt-5 sm:pt-12">
           <div className="font-mono text-[11px] tracking-[0.2em] text-[#d8ff3c] sm:text-xs">QUESTIONS & ANSWERS</div>
-          <h1 className="m-0 text-[clamp(30px,6vw,80px)] font-black uppercase leading-[0.9] tracking-[-0.045em]">Help</h1>
+          <h1 className="m-0 text-[28px] sm:text-[clamp(30px,6vw,80px)] font-black uppercase leading-[0.9] tracking-[-0.045em]">Help</h1>
         </div>
 
         <input
@@ -112,7 +112,7 @@ export default function HelpPage() {
             </p>
             <Link
               href="/contact"
-              className="mt-4 inline-block bg-[#d8ff3c] px-7 py-3.5 text-[14px] font-black tracking-[0.1em] text-[#0b0b0c]"
+              className="mt-4 inline-block bg-[#d8ff3c] px-5 sm:px-7 py-3.5 text-[13px] sm:text-[14px] font-black tracking-[0.1em] text-[#0b0b0c]"
             >
               CONTACT US →
             </Link>
@@ -120,10 +120,10 @@ export default function HelpPage() {
         )}
 
         {filtered.map((group, index) => (
-          <section key={group.category} className="mt-7 border-t border-[#f2f0ea]/10 pt-5 sm:mt-12 sm:pt-8">
-            <div className="mb-5 flex items-baseline gap-4">
+          <section key={group.category} className="mt-6 border-t border-[#f2f0ea]/10 pt-5 sm:mt-12 sm:pt-8">
+            <div className="mb-3 sm:mb-5 flex items-baseline gap-4">
               <span className="font-mono text-sm font-semibold text-[#d8ff3c]">{String(index + 1).padStart(2, "0")}</span>
-              <h2 className="m-0 text-[clamp(19px,3vw,34px)] font-black uppercase leading-none tracking-[-0.02em]">
+              <h2 className="m-0 text-[15px] sm:text-[clamp(19px,3vw,34px)] font-black uppercase leading-none tracking-[-0.02em]">
                 {group.category}
               </h2>
             </div>
@@ -139,8 +139,8 @@ export default function HelpPage() {
                       aria-expanded={isOpen}
                       className="flex w-full items-center justify-between gap-4 py-4 text-left"
                     >
-                      <span className="text-[17px] font-bold leading-snug">{item.q}</span>
-                      <span className="shrink-0 font-mono text-lg text-[#d8ff3c]">{isOpen ? "−" : "+"}</span>
+                      <span className="text-[15px] sm:text-[17px] font-bold leading-snug">{item.q}</span>
+                      <span className="shrink-0 font-mono text-[15px] sm:text-lg text-[#d8ff3c]">{isOpen ? "−" : "+"}</span>
                     </button>
                     {isOpen && (
                       <p className="m-0 max-w-[70ch] pb-5 text-[15px] leading-relaxed text-[#f2f0ea]/65">{item.a}</p>
@@ -152,21 +152,21 @@ export default function HelpPage() {
           </section>
         ))}
 
-        <section className="mt-7 border-t border-[#f2f0ea]/10 pt-5 sm:mt-12 sm:pt-8">
+        <section className="mt-6 border-t border-[#f2f0ea]/10 pt-5 sm:mt-12 sm:pt-8">
           <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2">
             <Link
               href="/contact"
               className="border border-[#d8ff3c]/40 bg-[#d8ff3c]/[0.05] p-4 sm:p-6 transition-colors hover:border-[#d8ff3c]"
             >
               <div className="font-mono text-[11px] tracking-[0.2em] text-[#d8ff3c]">STILL STUCK?</div>
-              <div className="mt-2 text-[19px] sm:text-[24px] font-black uppercase leading-tight">Contact us →</div>
+              <div className="mt-2 text-[15px] sm:text-[24px] font-black uppercase leading-tight">Contact us →</div>
             </Link>
             <Link
               href="/owner/login"
               className="border border-[#f2f0ea]/[0.16] p-4 sm:p-6 transition-colors hover:border-[#f2f0ea]/50"
             >
               <div className="font-mono text-[11px] tracking-[0.2em] text-[#f2f0ea]/50">RUN A CAFÉ?</div>
-              <div className="mt-2 text-[19px] sm:text-[24px] font-black uppercase leading-tight">Partner sign in →</div>
+              <div className="mt-2 text-[15px] sm:text-[24px] font-black uppercase leading-tight">Partner sign in →</div>
             </Link>
           </div>
           <div className="mt-6 flex flex-wrap gap-3">

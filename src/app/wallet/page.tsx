@@ -117,7 +117,7 @@ export default function WalletPage() {
             <div className="font-mono text-[11px] tracking-[0.2em] text-[#d8ff3c] sm:text-xs">
               MONEY PAID UP FRONT · SPENT BY THE HOUR
             </div>
-            <h1 className="m-0 text-[clamp(30px,6vw,80px)] font-black uppercase leading-[0.9] tracking-[-0.045em]">Wallet</h1>
+            <h1 className="m-0 text-[28px] sm:text-[clamp(30px,6vw,80px)] font-black uppercase leading-[0.9] tracking-[-0.045em]">Wallet</h1>
           </div>
 
           {loading && (
@@ -127,7 +127,7 @@ export default function WalletPage() {
           )}
 
           {error && !loading && (
-            <div className="mt-7 sm:mt-10 border border-[#ff5c2b]/40 bg-[#ff5c2b]/[0.08] px-4 sm:px-6 py-4 sm:py-5 text-sm font-semibold text-[#ff5c2b]">
+            <div className="mt-7 sm:mt-10 border border-[#ff5c2b]/40 bg-[#ff5c2b]/[0.08] px-4 sm:px-6 py-3 sm:py-5 text-sm font-semibold text-[#ff5c2b]">
               {error}
             </div>
           )}
@@ -154,7 +154,7 @@ export default function WalletPage() {
               <div className="mt-6 flex flex-wrap items-end justify-between gap-6 border border-[#d8ff3c]/30 bg-[#d8ff3c]/[0.06] p-4 sm:mt-10 sm:p-8">
                 <div className="min-w-0">
                   <div className="font-mono text-[11px] tracking-[0.2em] text-[#d8ff3c] sm:text-xs">SPENDABLE BALANCE</div>
-                  <div className="mt-3 whitespace-nowrap text-[clamp(42px,7vw,112px)] font-black leading-[0.9] tracking-[-0.04em]">
+                  <div className="mt-3 whitespace-nowrap text-[29px] sm:text-[clamp(42px,7vw,112px)] font-black leading-[0.9] tracking-[-0.04em]">
                     ₹{total.toLocaleString("en-IN")}
                   </div>
                   <div className="mt-3 font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/50 sm:text-xs">
@@ -165,7 +165,7 @@ export default function WalletPage() {
                 </div>
                 <Link
                   href={playHref}
-                  className="w-full bg-[#d8ff3c] px-8 py-4 sm:py-5 text-center font-display text-[15px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110 sm:w-auto"
+                  className="w-full bg-[#d8ff3c] px-5 sm:px-8 py-3 sm:py-5 text-center font-display text-[13px] sm:text-[15px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110 sm:w-auto"
                 >
                   {total > 0 ? "PLAY IT DOWN →" : "FIND A CAFÉ →"}
                 </Link>
@@ -189,10 +189,10 @@ export default function WalletPage() {
                               {cafe.cafeName}
                             </Link>
                           </div>
-                          <div className="flex flex-1 flex-col gap-4 p-5">
+                          <div className="flex flex-1 flex-col gap-4 p-4 sm:p-5">
                             <div>
                               <div
-                                className="whitespace-nowrap text-[35px] sm:text-[44px] font-black leading-none tracking-[-0.03em]"
+                                className="whitespace-nowrap text-[25px] sm:text-[44px] font-black leading-none tracking-[-0.03em]"
                                 style={{ color: cafe.balance > 0 ? "#d8ff3c" : "rgba(242,240,234,.35)" }}
                               >
                                 ₹{cafe.balance.toLocaleString("en-IN")}
@@ -230,7 +230,7 @@ export default function WalletPage() {
                     {activity.map((entry) => (
                       <div
                         key={entry.id}
-                        className="grid grid-cols-[62px_minmax(0,1fr)_auto] items-center gap-4 border-b border-[#f2f0ea]/[0.08] px-1 py-4 sm:py-5 sm:grid-cols-[110px_minmax(0,1fr)_auto] sm:gap-6 sm:px-3"
+                        className="grid grid-cols-[62px_minmax(0,1fr)_auto] items-center gap-4 border-b border-[#f2f0ea]/[0.08] px-1 py-3 sm:py-5 sm:grid-cols-[110px_minmax(0,1fr)_auto] sm:gap-6 sm:px-3"
                       >
                         <span className="whitespace-nowrap font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/45">
                           {formatDate(entry.createdAt)}
@@ -245,7 +245,7 @@ export default function WalletPage() {
                           </div>
                         </div>
                         <span
-                          className="whitespace-nowrap text-[18px] font-black"
+                          className="whitespace-nowrap text-[15px] sm:text-[18px] font-black"
                           style={{ color: entry.amount >= 0 ? "#d8ff3c" : "#ff5c2b" }}
                         >
                           {entry.amount >= 0 ? "+" : "−"}₹{Math.abs(entry.amount).toLocaleString("en-IN")}
@@ -275,9 +275,9 @@ export default function WalletPage() {
                     { n: "02", t: "Give your number", d: "The same number on your profile. That is what the balance is held against." },
                     { n: "03", t: "Play it down", d: "Every session comes off the balance at that café until it runs out." },
                   ].map((step) => (
-                    <div key={step.n} className="border-b border-r border-[#f2f0ea]/10 p-5">
+                    <div key={step.n} className="border-b border-r border-[#f2f0ea]/10 p-4 sm:p-5">
                       <span className="font-mono text-sm font-semibold text-[#d8ff3c]">{step.n}</span>
-                      <div className="mt-2 text-[18px] font-black uppercase tracking-[-0.01em]">{step.t}</div>
+                      <div className="mt-2 text-[15px] sm:text-[18px] font-black uppercase tracking-[-0.01em]">{step.t}</div>
                       <div className="mt-1.5 text-[13.5px] leading-relaxed text-[#f2f0ea]/55">{step.d}</div>
                     </div>
                   ))}
@@ -307,10 +307,10 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="mt-7 border-t border-[#f2f0ea]/10 pt-5 sm:mt-12 sm:pt-8">
-      <div className="mb-5 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+    <section className="mt-6 border-t border-[#f2f0ea]/10 pt-5 sm:mt-12 sm:pt-8">
+      <div className="mb-3 sm:mb-5 flex flex-wrap items-baseline gap-x-4 gap-y-1">
         <span className="font-mono text-sm font-semibold text-[#d8ff3c]">{String(number).padStart(2, "0")}</span>
-        <h2 className="m-0 text-[clamp(19px,3vw,34px)] font-black uppercase leading-none tracking-[-0.02em]">{title}</h2>
+        <h2 className="m-0 text-[15px] sm:text-[clamp(19px,3vw,34px)] font-black uppercase leading-none tracking-[-0.02em]">{title}</h2>
         {hint && <span className="ml-auto font-mono text-[10.5px] tracking-[0.12em] text-[#f2f0ea]/40">{hint}</span>}
       </div>
       {children}
@@ -329,7 +329,7 @@ function Prompt({
 }) {
   return (
     <div className="mt-6 border border-[#f2f0ea]/[0.16] p-4 sm:mt-10 sm:p-8">
-      <h2 className="m-0 text-[clamp(18px,2.5vw,30px)] font-black uppercase leading-tight tracking-[-0.02em]">{title}</h2>
+      <h2 className="m-0 text-[15px] sm:text-[clamp(18px,2.5vw,30px)] font-black uppercase leading-tight tracking-[-0.02em]">{title}</h2>
       <p className="mb-0 mt-2 max-w-[46ch] text-[15px] leading-relaxed text-[#f2f0ea]/55">{body}</p>
       <Link
         href={action.href}

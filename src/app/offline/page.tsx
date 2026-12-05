@@ -14,7 +14,7 @@ export default function OfflinePage() {
                     <span className="block h-2 w-2 bg-[#ff5c2b]" />
                     NO CONNECTION
                 </div>
-                <h1 className="m-0 mt-4 text-[clamp(30px,8.25vw,64px)] font-black uppercase leading-[0.9] tracking-[-0.045em]">
+                <h1 className="m-0 mt-4 text-[28px] sm:text-[clamp(30px,8.25vw,64px)] font-black uppercase leading-[0.9] tracking-[-0.045em]">
                     You&apos;re offline
                 </h1>
                 <p className="m-0 mt-4 text-[16px] leading-relaxed text-[#f2f0ea]/60">
@@ -29,7 +29,7 @@ export default function OfflinePage() {
                     TRY AGAIN
                 </button>
 
-                <div className="mt-6 sm:mt-8 border border-[#f2f0ea]/[0.16] p-5">
+                <div className="mt-6 sm:mt-8 border border-[#f2f0ea]/[0.16] p-4 sm:p-5">
                     <div className="font-mono text-[11px] tracking-[0.2em] text-[#f2f0ea]/50">STILL WORKS OFFLINE</div>
                     <ul className="m-0 mt-3 list-none space-y-2 p-0 text-[15px] text-[#f2f0ea]/70">
                         <li>— Café pages you&apos;ve already opened</li>

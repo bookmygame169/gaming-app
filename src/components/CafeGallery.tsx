@@ -73,7 +73,7 @@ export default function CafeGallery({ images: allImages }: CafeGalleryProps) {
           <button
             type="button"
             onClick={() => setOpenIndex(null)}
-            className="absolute top-4 right-4 rounded-full bg-white/10 hover:bg-white/20 p-2 text-white text-xl"
+            className="absolute top-4 right-4 rounded-full bg-white/10 hover:bg-white/20 p-2 text-white text-[17px] sm:text-xl"
           >
             ×
           </button>
@@ -84,14 +84,14 @@ export default function CafeGallery({ images: allImages }: CafeGalleryProps) {
               <button
                 type="button"
                 onClick={handlePrev}
-                className="hidden sm:flex absolute left-4 top-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 hover:bg-white/20 p-3 text-white text-lg"
+                className="hidden sm:flex absolute left-4 top-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 hover:bg-white/20 p-3 text-white text-[15px] sm:text-lg"
               >
                 ‹
               </button>
               <button
                 type="button"
                 onClick={handleNext}
-                className="hidden sm:flex absolute right-4 top-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 hover:bg-white/20 p-3 text-white text-lg"
+                className="hidden sm:flex absolute right-4 top-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 hover:bg-white/20 p-3 text-white text-[15px] sm:text-lg"
               >
                 ›
               </button>

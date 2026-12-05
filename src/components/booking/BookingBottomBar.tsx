@@ -52,7 +52,7 @@ export function BookingBottomBar({
             </div>
           ) : (
             <div className="mt-1 flex items-baseline gap-2.5">
-              <span className="text-[22px] sm:text-[28px] font-black leading-none tracking-[-0.03em] text-[#f2f0ea]">
+              <span className="text-[19px] sm:text-[28px] font-black leading-none tracking-[-0.03em] text-[#f2f0ea]">
                 ₹{totalAmount.toLocaleString("en-IN")}
               </span>
               <span className="font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/40">

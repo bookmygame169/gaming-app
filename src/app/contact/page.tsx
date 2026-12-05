@@ -53,7 +53,7 @@ export default function ContactPage() {
       <div className="mx-auto max-w-[1100px] px-4 sm:px-8 lg:px-12">
         <div className="flex flex-col gap-3 pb-2 pt-5 sm:pt-12">
           <div className="font-mono text-[11px] tracking-[0.2em] text-[#d8ff3c] sm:text-xs">TALK TO A PERSON</div>
-          <h1 className="m-0 text-[clamp(30px,6vw,80px)] font-black uppercase leading-[0.9] tracking-[-0.045em]">
+          <h1 className="m-0 text-[28px] sm:text-[clamp(30px,6vw,80px)] font-black uppercase leading-[0.9] tracking-[-0.045em]">
             Contact us
           </h1>
           <p className="m-0 mt-2 max-w-[56ch] text-[16px] leading-relaxed text-[#f2f0ea]/60">
@@ -172,7 +172,7 @@ export default function ContactPage() {
 
 function Tile({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="min-w-0 border-b border-r border-[#f2f0ea]/10 px-5 py-4 sm:py-5">
+    <div className="min-w-0 border-b border-r border-[#f2f0ea]/10 px-5 py-3 sm:py-5">
       <div className="font-mono text-[10.5px] tracking-[0.18em] text-[#f2f0ea]/45">{label}</div>
       <div className="mt-2 text-[16px] font-bold leading-snug">{children}</div>
     </div>
@@ -181,10 +181,10 @@ function Tile({ label, children }: { label: string; children: React.ReactNode })
 
 function Section({ number, title, children }: { number: number; title: string; children: React.ReactNode }) {
   return (
-    <section className="mt-7 border-t border-[#f2f0ea]/10 pt-5 sm:mt-12 sm:pt-8">
-      <div className="mb-5 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+    <section className="mt-6 border-t border-[#f2f0ea]/10 pt-5 sm:mt-12 sm:pt-8">
+      <div className="mb-3 sm:mb-5 flex flex-wrap items-baseline gap-x-4 gap-y-1">
         <span className="font-mono text-sm font-semibold text-[#d8ff3c]">{String(number).padStart(2, "0")}</span>
-        <h2 className="m-0 text-[clamp(19px,3vw,34px)] font-black uppercase leading-none tracking-[-0.02em]">{title}</h2>
+        <h2 className="m-0 text-[15px] sm:text-[clamp(19px,3vw,34px)] font-black uppercase leading-none tracking-[-0.02em]">{title}</h2>
       </div>
       {children}
     </section>

@@ -57,7 +57,7 @@ export function ConsoleCard({
         {console.label.toUpperCase()}
       </div>
 
-      <div className="mt-1.5 text-[19px] font-black tracking-[-0.01em]">₹{price}</div>
+      <div className="mt-1.5 text-[15px] sm:text-[19px] font-black tracking-[-0.01em]">₹{price}</div>
 
       <div
         className="mt-1.5 font-mono text-[9px] tracking-[0.14em]"

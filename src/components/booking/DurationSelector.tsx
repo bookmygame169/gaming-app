@@ -39,7 +39,7 @@ export function DurationSelector({ selectedDuration, onSelect }: DurationSelecto
                 color: on ? "#0b0b0c" : "#f2f0ea",
               }}
             >
-              <div className="text-[21px] sm:text-[26px] font-black leading-none tracking-[-0.02em]">
+              <div className="text-[18px] sm:text-[26px] font-black leading-none tracking-[-0.02em]">
                 {option.big}
               </div>
               <div

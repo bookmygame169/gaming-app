@@ -70,7 +70,7 @@ export default function CafeSiteHeader({ name, coverUrl, phone, whatsapp, homeHr
         {action && (
           <Link
             href={action.href}
-            className={`hidden shrink-0 px-5 py-3.5 text-sm font-black tracking-[0.1em] transition-[filter,border-color] sm:block ${
+            className={`hidden shrink-0 px-5 py-3.5 text-[13px] sm:text-sm font-black tracking-[0.1em] transition-[filter,border-color] sm:block ${
               action.tone === "outline"
                 ? "border-[1.5px] border-[#f2f0ea]/25 text-[#f2f0ea] hover:border-[#f2f0ea]"
                 : "bg-[#d8ff3c] text-[#0b0b0c] hover:brightness-110"

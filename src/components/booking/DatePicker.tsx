@@ -43,7 +43,7 @@ export function DatePicker({ dates, selectedDate, onSelect }: DatePickerProps) {
               >
                 {day.isToday ? "TODAY" : day.dayName.toUpperCase()}
               </div>
-              <div className="mt-1.5 text-xl font-black tracking-[-0.01em]">{day.dayNum}</div>
+              <div className="mt-1.5 text-[17px] sm:text-xl font-black tracking-[-0.01em]">{day.dayNum}</div>
               <div
                 className="mt-1 font-mono text-[10px] tracking-[0.14em]"
                 style={{ color: on ? "rgba(11,11,12,.65)" : "rgba(242,240,234,.35)" }}

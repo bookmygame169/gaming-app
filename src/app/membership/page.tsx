@@ -136,7 +136,7 @@ export default function MembershipPage() {
       <div className="px-4 sm:px-8 lg:px-12">
         <div className="flex flex-col gap-3 pb-2 pt-5 sm:pt-12">
           <div className="font-mono text-[11px] tracking-[0.2em] text-[#d8ff3c] sm:text-xs">SOLD BY EACH CAFÉ · PAID AT THE COUNTER</div>
-          <h1 className="m-0 text-[clamp(30px,6vw,80px)] font-black uppercase leading-[0.9] tracking-[-0.045em]">Membership</h1>
+          <h1 className="m-0 text-[28px] sm:text-[clamp(30px,6vw,80px)] font-black uppercase leading-[0.9] tracking-[-0.045em]">Membership</h1>
           <p className="mb-0 mt-2 max-w-[62ch] text-[15px] leading-relaxed text-[#f2f0ea]/55">
             There is no single BookMyGame plan. Every café runs its own passes — you buy the pass at the café you
             play at, and use it only there. Hold passes at as many cafés as you like.
@@ -150,7 +150,7 @@ export default function MembershipPage() {
         )}
 
         {error && !loading && (
-          <div className="mt-7 sm:mt-10 border border-[#ff5c2b]/40 bg-[#ff5c2b]/[0.08] px-4 sm:px-6 py-4 sm:py-5 text-sm font-semibold text-[#ff5c2b]">
+          <div className="mt-7 sm:mt-10 border border-[#ff5c2b]/40 bg-[#ff5c2b]/[0.08] px-4 sm:px-6 py-3 sm:py-5 text-sm font-semibold text-[#ff5c2b]">
             {error}
           </div>
         )}
@@ -172,9 +172,9 @@ export default function MembershipPage() {
                         <div className="truncate text-[15px] font-black uppercase tracking-[-0.01em]">{pass.cafeName}</div>
                         <div className="mt-1 font-mono text-[11px] tracking-[0.16em] text-[#d8ff3c]">{pass.planName.toUpperCase()}</div>
                       </div>
-                      <div className="flex flex-1 flex-col gap-4 p-5">
+                      <div className="flex flex-1 flex-col gap-4 p-4 sm:p-5">
                         <div className="flex items-baseline gap-2">
-                          <span className="text-[42px] sm:text-[52px] font-black leading-none tracking-[-0.03em] text-[#d8ff3c]">
+                          <span className="text-[29px] sm:text-[52px] font-black leading-none tracking-[-0.03em] text-[#d8ff3c]">
                             {pass.isUnlimited ? "∞" : pass.hoursRemaining}
                           </span>
                           <span className="font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/50">
@@ -231,7 +231,7 @@ export default function MembershipPage() {
             <Section number={2} title="Passes on sale" hint={cafes.length > 1 ? `${cafes.length} CAFÉS` : undefined}>
               {cafes.length === 0 ? (
                 <div className="border border-[#f2f0ea]/[0.16] p-4 sm:p-8">
-                  <p className="m-0 text-[clamp(18px,2.5vw,30px)] font-black uppercase leading-tight tracking-[-0.02em]">
+                  <p className="m-0 text-[15px] sm:text-[clamp(18px,2.5vw,30px)] font-black uppercase leading-tight tracking-[-0.02em]">
                     No passes on sale yet
                   </p>
                   <p className="mb-0 mt-2 max-w-[46ch] text-[15px] leading-relaxed text-[#f2f0ea]/55">
@@ -278,7 +278,7 @@ export default function MembershipPage() {
                     <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
                       <div>
                         <div className="font-mono text-[11px] tracking-[0.2em] text-[#f2f0ea]/50">PASSES AT</div>
-                        <div className="mt-1.5 text-[clamp(21px,3vw,38px)] font-black uppercase leading-[1.05] tracking-[-0.02em]">
+                        <div className="mt-1.5 text-[18px] sm:text-[clamp(21px,3vw,38px)] font-black uppercase leading-[1.05] tracking-[-0.02em]">
                           {current.cafeName}
                         </div>
                       </div>
@@ -303,7 +303,7 @@ export default function MembershipPage() {
                         </span>
                         <div>
                           <div className="text-[16px] sm:text-[20px] font-black uppercase leading-tight tracking-[-0.01em]">{plan.name}</div>
-                          <div className="mt-3 whitespace-nowrap text-[clamp(27px,3.6vw,48px)] font-black leading-none tracking-[-0.03em]">
+                          <div className="mt-3 whitespace-nowrap text-[22px] sm:text-[clamp(27px,3.6vw,48px)] font-black leading-none tracking-[-0.03em]">
                             ₹{plan.price.toLocaleString("en-IN")}
                           </div>
                           <div className="mt-2 font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/50">
@@ -347,9 +347,9 @@ export default function MembershipPage() {
                   { t: "Use it there", d: "Spends only at the café that sold it. A pass at one café is not hours at another." },
                   { t: "See it here", d: "Once bought it shows up on this page by itself, with what is left on it." },
                 ].map((step, i) => (
-                  <div key={step.t} className="border-b border-r border-[#f2f0ea]/10 p-5">
+                  <div key={step.t} className="border-b border-r border-[#f2f0ea]/10 p-4 sm:p-5">
                     <span className="font-mono text-sm font-semibold text-[#d8ff3c]">{String(i + 1).padStart(2, "0")}</span>
-                    <div className="mt-2 text-[18px] font-black uppercase tracking-[-0.01em]">{step.t}</div>
+                    <div className="mt-2 text-[15px] sm:text-[18px] font-black uppercase tracking-[-0.01em]">{step.t}</div>
                     <div className="mt-1.5 text-[13.5px] leading-relaxed text-[#f2f0ea]/55">{step.d}</div>
                   </div>
                 ))}
@@ -374,10 +374,10 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="mt-7 border-t border-[#f2f0ea]/10 pt-5 sm:mt-12 sm:pt-8">
-      <div className="mb-5 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+    <section className="mt-6 border-t border-[#f2f0ea]/10 pt-5 sm:mt-12 sm:pt-8">
+      <div className="mb-3 sm:mb-5 flex flex-wrap items-baseline gap-x-4 gap-y-1">
         <span className="font-mono text-sm font-semibold text-[#d8ff3c]">{String(number).padStart(2, "0")}</span>
-        <h2 className="m-0 text-[clamp(19px,3vw,34px)] font-black uppercase leading-none tracking-[-0.02em]">{title}</h2>
+        <h2 className="m-0 text-[15px] sm:text-[clamp(19px,3vw,34px)] font-black uppercase leading-none tracking-[-0.02em]">{title}</h2>
         {hint && <span className="ml-auto font-mono text-[10.5px] tracking-[0.12em] text-[#f2f0ea]/40">{hint}</span>}
       </div>
       {children}

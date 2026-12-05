@@ -121,13 +121,13 @@ export default function LeaveReviewPrompt() {
   }
 
   return (
-    <div className="mb-5 border border-[#f2f0ea]/[0.14] bg-[#f2f0ea]/[0.02] px-5 py-4 sm:py-5 sm:px-6">
+    <div className="mb-5 border border-[#f2f0ea]/[0.14] bg-[#f2f0ea]/[0.02] px-5 py-3 sm:py-5 sm:px-6">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="font-mono text-[10.5px] font-semibold tracking-[0.18em] text-[#facc15]">
             RATE YOUR VISIT · {playedOn.toUpperCase()}
           </div>
-          <h3 className="mt-2 text-[19px] font-black leading-tight tracking-[-0.01em] text-[#f2f0ea] sm:text-[21px]">
+          <h3 className="mt-2 text-[15px] font-black leading-tight tracking-[-0.01em] text-[#f2f0ea] sm:text-[21px]">
             How was {current.cafeName}?
           </h3>
         </div>

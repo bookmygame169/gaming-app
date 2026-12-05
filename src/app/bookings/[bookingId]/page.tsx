@@ -350,7 +350,7 @@ export default function BookingDetailsPage() {
       <div className="min-h-screen bg-[#0b0b0c] px-4 py-16 font-display text-[#f2f0ea] sm:px-8">
         <div className="mx-auto max-w-[560px]">
           <div className="font-mono text-[11px] tracking-[0.2em] text-[#ff5c2b]">BOOKING NOT FOUND</div>
-          <p className="mt-3 text-lg font-extrabold">
+          <p className="mt-3 text-[15px] sm:text-lg font-extrabold">
             {errorMsg || "This booking doesn't exist."} If you booked with another account, sign in with that one.
           </p>
           <button
@@ -467,7 +467,7 @@ export default function BookingDetailsPage() {
               ← MY BOOKINGS
             </Link>
           </div>
-          <h1 className="m-0 text-[clamp(30px,6vw,80px)] font-black uppercase leading-[0.9] tracking-[-0.045em]">
+          <h1 className="m-0 text-[28px] sm:text-[clamp(30px,6vw,80px)] font-black uppercase leading-[0.9] tracking-[-0.045em]">
             {state.headline}
           </h1>
         </div>
@@ -478,7 +478,7 @@ export default function BookingDetailsPage() {
           <aside className="mt-6 sm:mt-8 flex flex-col gap-5 border border-[#f2f0ea]/[0.16] p-5 sm:p-6 lg:sticky lg:top-[170px] lg:col-start-2 lg:row-start-1 lg:mt-10 2xl:top-[186px]">
             <div>
               <div className="font-mono text-[11px] tracking-[0.2em] text-[#f2f0ea]/55">BOOKING REF</div>
-              <div className="mt-1 font-mono text-[34px] font-semibold leading-none tracking-[0.1em] text-[#d8ff3c] sm:text-[40px]">
+              <div className="mt-1 font-mono text-[24px] font-semibold leading-none tracking-[0.1em] text-[#d8ff3c] sm:text-[40px]">
                 {ref}
               </div>
               {!isPaymentPending && status !== "cancelled" && isUpcoming && (
@@ -489,7 +489,7 @@ export default function BookingDetailsPage() {
             </div>
             <div className="flex items-baseline justify-between gap-3 border-t border-[#f2f0ea]/10 pt-4">
               <span className="font-mono text-[11px] tracking-[0.18em] text-[#f2f0ea]/55">{amountLabel}</span>
-              <span className="text-[32px] sm:text-[40px] font-black leading-none tracking-[-0.03em]">
+              <span className="text-[23px] sm:text-[40px] font-black leading-none tracking-[-0.03em]">
                 ₹{Number(data.total_amount || 0).toLocaleString("en-IN")}
               </span>
             </div>
@@ -639,13 +639,13 @@ export default function BookingDetailsPage() {
                       className="flex items-center justify-between gap-3 border-b border-r border-[#f2f0ea]/10 px-4 py-4 sm:px-5"
                     >
                       <div className="min-w-0">
-                        <div className="truncate text-lg font-black uppercase tracking-[-0.01em] sm:text-xl">{ticketLabel(item)}</div>
+                        <div className="truncate text-[15px] font-black uppercase tracking-[-0.01em] sm:text-xl">{ticketLabel(item)}</div>
                         <div className="mt-1 font-mono text-[11px] tracking-[0.1em] text-[#f2f0ea]/45">
                           {/* price is the whole line, not one seat */}
                           {item.quantity ?? 1} {(item.quantity ?? 1) === 1 ? "PLAYER" : "PLAYERS"}
                         </div>
                       </div>
-                      <span className="shrink-0 text-xl font-black tracking-[-0.02em]">₹{item.price ?? 0}</span>
+                      <span className="shrink-0 text-[17px] sm:text-xl font-black tracking-[-0.02em]">₹{item.price ?? 0}</span>
                     </div>
                   ))}
                 </div>
@@ -723,12 +723,12 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="mt-7 border-t border-[#f2f0ea]/10 pt-5 sm:mt-12 sm:pt-8">
-      <div className="mb-5 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+    <section className="mt-6 border-t border-[#f2f0ea]/10 pt-5 sm:mt-12 sm:pt-8">
+      <div className="mb-3 sm:mb-5 flex flex-wrap items-baseline gap-x-4 gap-y-1">
         {number > 0 && (
           <span className="font-mono text-sm font-semibold text-[#d8ff3c]">{String(number).padStart(2, "0")}</span>
         )}
-        <h2 className="m-0 text-[clamp(19px,3vw,34px)] font-black uppercase leading-none tracking-[-0.02em]">{title}</h2>
+        <h2 className="m-0 text-[15px] sm:text-[clamp(19px,3vw,34px)] font-black uppercase leading-none tracking-[-0.02em]">{title}</h2>
         {hint && <span className="ml-auto font-mono text-[10.5px] tracking-[0.12em] text-[#f2f0ea]/40">{hint}</span>}
       </div>
       {children}

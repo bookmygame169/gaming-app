@@ -33,7 +33,7 @@ export default function TermsPage() {
 
         {/* Header */}
         <header className="mb-6 mt-6 flex flex-col gap-3 sm:mt-10">
-          <h1 className="m-0 text-[clamp(30px,6vw,80px)] font-black uppercase leading-[0.9] tracking-[-0.045em]">
+          <h1 className="m-0 text-[28px] sm:text-[clamp(30px,6vw,80px)] font-black uppercase leading-[0.9] tracking-[-0.045em]">
             Terms of Service
           </h1>
           <p className="m-0 font-mono text-[11px] tracking-[0.2em] text-[#f2f0ea]/45 sm:text-xs">
@@ -274,7 +274,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
         {match && (
           <span className="font-mono text-sm font-semibold text-[#d8ff3c]">{match[1].padStart(2, "0")}</span>
         )}
-        <h2 className="m-0 text-[clamp(18px,2.6vw,30px)] font-black uppercase leading-none tracking-[-0.02em] text-[#f2f0ea]">
+        <h2 className="m-0 text-[15px] sm:text-[clamp(18px,2.6vw,30px)] font-black uppercase leading-none tracking-[-0.02em] text-[#f2f0ea]">
           {match ? match[2] : title}
         </h2>
       </div>
