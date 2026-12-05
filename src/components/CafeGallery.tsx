@@ -12,8 +12,14 @@ type CafeGalleryProps = {
   images: GalleryImage[];
 };
 
-export default function CafeGallery({ images }: CafeGalleryProps) {
+export default function CafeGallery({ images: allImages }: CafeGalleryProps) {
   const [openIndex, setOpenIndex] = useState<number | null>(null);
+  // Photos whose address no longer works (e.g. an expired Google Photos
+  // link) are dropped rather than shown as broken alt text.
+  const [broken, setBroken] = useState<Set<string>>(() => new Set());
+  const images = (allImages ?? []).filter((img) => !broken.has(img.id));
+  const markBroken = (id: string) =>
+    setBroken((prev) => (prev.has(id) ? prev : new Set(prev).add(id)));
 
   // If no images, show simple placeholders
   if (!images || images.length === 0) {
@@ -48,11 +54,13 @@ export default function CafeGallery({ images }: CafeGalleryProps) {
             key={img.id}
             type="button"
             onClick={() => setOpenIndex(index)}
-            className="mb-3 w-full text-left break-inside-avoid overflow-hidden rounded-2xl bg-neutral-900 border border-neutral-800 focus:outline-none focus:ring-2 focus:ring-sky-500"
+            className="mb-3 w-full text-left break-inside-avoid overflow-hidden bg-[#111113] border border-[#f2f0ea]/10 focus:outline-none focus:ring-2 focus:ring-[#d8ff3c]"
           >
             <img
               src={img.url}
               alt={img.alt}
+              loading="lazy"
+              onError={() => markBroken(img.id)}
               className="w-full h-auto object-cover block"
             />
           </button>
