@@ -52,7 +52,6 @@ const HIDDEN_ON = [
   "/offline",
   "/auth",
   "/book",
-  "/bookings/success",
 ];
 
 export default function MobileTabBar() {

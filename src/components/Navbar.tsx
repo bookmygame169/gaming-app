@@ -27,6 +27,9 @@ export default function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [userRole, setUserRole] = useState<string | null>(null);
   const [walletBalance, setWalletBalance] = useState<number | null>(null);
+  // The name from Settings. Google's account name is only the fallback - it
+  // can be a channel name, which is not what anyone typed into their profile.
+  const [profileName, setProfileName] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
   const isLoginPage = pathname === "/login";
@@ -43,17 +46,25 @@ export default function Navbar() {
       if (!user) {
         setUserRole(null);
         setWalletBalance(null);
+        setProfileName(null);
         return;
       }
 
       try {
         const { data: profile } = await supabase
           .from("profiles")
-          .select("role")
+          .select("role, first_name, last_name")
           .eq("id", user.id)
           .single();
 
-        if (!cancelled) setUserRole(profile?.role?.toLowerCase() || null);
+        if (!cancelled) {
+          setUserRole(profile?.role?.toLowerCase() || null);
+          const fullName = [profile?.first_name, profile?.last_name]
+            .map((part) => (typeof part === "string" ? part.trim() : ""))
+            .filter(Boolean)
+            .join(" ");
+          setProfileName(fullName || null);
+        }
       } catch (err) {
         console.error("Error fetching user role:", err);
       }
@@ -201,11 +212,11 @@ export default function Navbar() {
               className="flex items-center gap-3 border border-[#f2f0ea]/[0.16] p-1.5 sm:p-2 sm:pr-3.5 transition-colors hover:border-[#f2f0ea]/40"
             >
               <span className="flex h-8 w-8 shrink-0 items-center justify-center bg-[#d8ff3c] font-display text-[13px] font-black text-[#0b0b0c]">
-                {initialsFromUser(user)}
+                {initialsFromUser(user, profileName)}
               </span>
               <span className="hidden min-w-0 flex-col gap-0.5 overflow-hidden text-left lg:flex">
                 <span className="whitespace-nowrap text-[13px] font-bold leading-none text-[#f2f0ea]">
-                  {displayName(user)}
+                  {displayName(user, profileName)}
                 </span>
                 <span className="font-mono text-[10px] tracking-[0.12em] sm:tracking-[0.16em] text-[#d8ff3c]">
                   {(userRole ? userRole : "player").toUpperCase()}
@@ -216,7 +227,7 @@ export default function Navbar() {
             {menuOpen && (
               <div className="absolute right-0 top-[calc(100%+14px)] z-[60] max-h-[calc(100dvh-100px)] w-[min(340px,calc(100vw-32px))] overflow-y-auto border border-[#f2f0ea]/[0.14] bg-[#111113] shadow-[0_40px_80px_rgba(0,0,0,0.7)]">
                 <div className="border-b border-[#f2f0ea]/10 px-4 sm:px-6 py-3 sm:py-5">
-                  <div className="text-base font-extrabold text-[#f2f0ea]">{displayName(user)}</div>
+                  <div className="text-base font-extrabold text-[#f2f0ea]">{displayName(user, profileName)}</div>
                   <div className="mt-1 truncate font-mono text-xs text-[#f2f0ea]/45">{user.email}</div>
                 </div>
 
@@ -270,12 +281,12 @@ type NamedUser = {
   user_metadata?: { full_name?: string | null } | null;
 };
 
-function displayName(user: NamedUser) {
-  return user.user_metadata?.full_name ?? user.email?.split("@")[0] ?? "Player";
+function displayName(user: NamedUser, profileName?: string | null) {
+  return profileName || user.user_metadata?.full_name || user.email?.split("@")[0] || "Player";
 }
 
-function initialsFromUser(user: NamedUser) {
-  const name: string = displayName(user);
+function initialsFromUser(user: NamedUser, profileName?: string | null) {
+  const name: string = displayName(user, profileName);
   const parts = name.trim().split(/\s+/);
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return (parts[0][0] + parts[1][0]).toUpperCase();

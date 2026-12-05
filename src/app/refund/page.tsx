@@ -113,8 +113,8 @@ export default function RefundPage() {
               <li>Log in to your BookMyGame account</li>
               <li>Go to "My Bookings" in your dashboard</li>
               <li>Find the booking you want to cancel</li>
-              <li>Click "Cancel Booking" and confirm</li>
-              <li>You'll receive an email confirmation with refund details</li>
+              <li>Tap "Cancel" and confirm</li>
+              <li>You'll receive an email confirming the cancellation</li>
             </ol>
 
             <h3 className="text-base sm:text-lg font-semibold mt-4 sm:mt-5 mb-2 sm:mb-3" style={{ color: colors.textPrimary }}>
@@ -145,25 +145,23 @@ export default function RefundPage() {
               4.1 Refund Method
             </h3>
             <p>
-              Refunds are processed to your original payment method:
+              Payments on BookMyGame go straight to the gaming café — by UPI or at the counter — so
+              refunds are made by that café:
             </p>
             <ul className="list-disc pl-5 sm:pl-6 mt-3 space-y-1.5 sm:space-y-2">
-              <li><strong>UPI/Digital Wallets:</strong> 3-5 business days</li>
-              <li><strong>Credit/Debit Cards:</strong> 5-7 business days</li>
-              <li><strong>Net Banking:</strong> 5-7 business days</li>
+              <li><strong>Paid by UPI:</strong> refunded to the UPI account you paid from</li>
+              <li><strong>Paid at the café:</strong> refunded at the counter, or as wallet credit at that café if you prefer</li>
+              <li><strong>Paid from your BookMyGame wallet:</strong> returned to your wallet at that café</li>
             </ul>
 
             <h3 className="text-base sm:text-lg font-semibold mt-4 sm:mt-5 mb-2 sm:mb-3" style={{ color: colors.textPrimary }}>
               4.2 Refund Confirmation
             </h3>
             <p>
-              You'll receive an email confirmation when:
+              You&apos;ll get an email when your booking is cancelled. If you&apos;re owed a refund and
+              haven&apos;t received it within 3-5 business days, contact us with your booking ID and we&apos;ll
+              follow it up with the café.
             </p>
-            <ul className="list-disc pl-5 sm:pl-6 mt-3 space-y-1.5 sm:space-y-2">
-              <li>Your cancellation is processed</li>
-              <li>Refund amount is calculated</li>
-              <li>Refund is initiated to your payment method</li>
-            </ul>
             <p className="mt-3 p-3 sm:p-4" style={{ background: colors.darkerCard }}>
               <strong>Note:</strong> The actual time for the refund to appear in your account depends
               on your bank or payment provider's processing time.
@@ -232,9 +230,8 @@ export default function RefundPage() {
               6.2 How to Reschedule
             </h3>
             <ol className="list-decimal pl-5 sm:pl-6 mt-3 space-y-1.5 sm:space-y-2">
-              <li>Go to "My Bookings" in your dashboard</li>
-              <li>Select the booking you want to reschedule</li>
-              <li>Click "Reschedule" and choose a new date/time</li>
+              <li>Contact us or the café with your booking ID and the new date/time you want</li>
+              <li>Or cancel the booking in "My Bookings" and book the new slot yourself</li>
               <li>Subject to availability at the gaming café</li>
             </ol>
             <p className="mt-3 text-xs sm:text-sm" style={{ color: colors.textMuted }}>
