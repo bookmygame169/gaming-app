@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import ActiveSessionTimer from "@/components/ActiveSessionTimer";
 import PWAInstaller from "@/components/PWAInstaller";
+import CafeHeroImage from "@/components/CafeHeroImage";
 import type { Cafe } from "../types/cafe";
 
 /**
@@ -65,7 +66,14 @@ function seatsIn(cafe: Cafe): number {
   return RIGS.reduce((sum, rig) => sum + countOf(cafe, rig.key), 0);
 }
 
-export default function HomeClient({ cafes }: { cafes: Cafe[] }) {
+export default function HomeClient({
+  cafes,
+  openNow = {},
+}: {
+  cafes: Cafe[];
+  /** Open right now, by café id; null where the hours could not be read. */
+  openNow?: Record<string, boolean | null>;
+}) {
   const safeCafes = useMemo<Cafe[]>(() => (Array.isArray(cafes) ? cafes : []), [cafes]);
 
   const [query, setQuery] = useState("");
@@ -178,95 +186,84 @@ export default function HomeClient({ cafes }: { cafes: Cafe[] }) {
   }, [safeCafes, nextTournament, cheapestHour]);
 
   const stats = [
-    { label: "PARTNER CAFES", value: String(safeCafes.length) },
-    { label: "SEATS BOOKABLE", value: String(totalSeats) },
-    {
-      label: "FROM, PER HOUR",
-      value: cheapestHour !== null ? `₹${cheapestHour}` : "—",
-    },
-    {
-      label: "TOURNAMENTS OPEN",
-      value: String(tournaments.length),
-      accent: tournaments.length > 0,
-    },
+    { label: "CAFÉS", value: String(safeCafes.length) },
+    { label: "SEATS", value: String(totalSeats) },
+    { label: "FROM / HOUR", value: cheapestHour !== null ? `₹${cheapestHour}` : "—" },
+    { label: "TOURNAMENTS", value: String(tournaments.length), accent: tournaments.length > 0 },
   ];
 
   return (
-    <main className="min-h-screen bg-[#0b0b0c] text-[#f2f0ea]">
+    <main className="min-h-screen bg-[#0b0b0c] font-display text-[#f2f0ea]">
       <ActiveSessionTimer />
 
       {/* ── hero ─────────────────────────────────────────────────────── */}
-      <section className="grid border-b border-[#f2f0ea]/[0.12] lg:grid-cols-[1.35fr_0.65fr]">
-        <div className="border-b border-[#f2f0ea]/[0.12] px-5 pb-14 pt-14 sm:px-8 lg:border-b-0 lg:border-r lg:px-12 lg:pb-16 lg:pt-20 2xl:px-16 2xl:pb-24 2xl:pt-28">
-          <div className="flex items-center gap-3 font-mono text-[11px] tracking-[0.28em] text-[#f2f0ea]/45 sm:text-xs 2xl:text-[14px]">
-            <span className="block h-2 w-2 animate-pulse bg-[#d8ff3c]" />
-            {cities.length > 0 ? cities.join(" · ").toUpperCase() : "GAMING CAFES"}
-            {totalSeats > 0 && ` · ${totalSeats} SEATS BOOKABLE`}
+      <section className="mx-auto grid max-w-[1400px] grid-cols-[minmax(0,1fr)] items-end gap-10 px-4 pb-12 pt-10 sm:px-8 sm:pt-16 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,0.7fr)] lg:gap-14 lg:px-12 lg:pb-16 lg:pt-20">
+        <div>
+          <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] tracking-[0.22em] sm:text-xs">
+            <span className="flex items-center gap-2 bg-[#d8ff3c] px-2.5 py-[5px] font-semibold text-[#0b0b0c]">
+              <span className="block h-1.5 w-1.5 animate-pulse bg-[#0b0b0c]" />
+              BOOK ONLINE
+            </span>
+            <span className="text-[#f2f0ea]/55">
+              {cities.length > 0 ? cities.join(" · ").toUpperCase() : "GAMING CAFÉS"}
+            </span>
           </div>
 
-          <h1 className="mt-6 font-display text-[clamp(44px,7.4vw,152px)] font-black uppercase leading-[0.88] tracking-[-0.04em] text-balance">
-            Book the
+          <h1 className="mb-0 mt-6 text-[clamp(48px,8vw,140px)] font-black uppercase leading-[0.86] tracking-[-0.05em]">
+            Book the seat.
             <br />
-            seat. Skip
-            <br />
-            the <span className="text-[#d8ff3c]">queue.</span>
+            Skip the <span className="text-[#d8ff3c]">queue.</span>
           </h1>
 
-          <p className="mt-7 max-w-[520px] font-mono text-sm leading-[1.8] text-[#f2f0ea]/50 sm:text-base 2xl:max-w-[620px] 2xl:text-[18px]">
-            Live availability at gaming cafés near you. Pick a rig, pick an hour, pay from your
-            wallet — your station unlocks the moment you sit down.
+          <p className="mb-0 mt-6 max-w-[540px] text-[16px] leading-relaxed text-[#f2f0ea]/60 sm:text-[18px]">
+            See what&apos;s free at gaming cafés near you. Pick a machine and an hour, book in a minute, and just
+            show your booking code at the counter.
           </p>
 
-          <div className="mt-10 flex flex-wrap gap-3.5">
+          <div className="mt-8 flex flex-wrap gap-3">
             <a
               href="#venues"
-              className="bg-[#d8ff3c] px-8 py-5 font-display text-base font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter,transform] hover:-translate-y-0.5 hover:brightness-110 sm:px-11 sm:text-lg 2xl:px-14 2xl:py-7 2xl:text-[22px]"
+              className="bg-[#d8ff3c] px-8 py-5 text-[15px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110 sm:px-10 sm:text-[16px]"
             >
-              BOOK NOW →
+              FIND A CAFÉ →
             </a>
             <Link
               href="/tournaments"
-              className="border border-[#f2f0ea]/20 px-7 py-5 font-mono text-xs font-semibold tracking-[0.2em] text-[#f2f0ea]/70 transition-colors hover:border-[#f2f0ea] hover:text-[#f2f0ea] sm:text-[13px] 2xl:px-10 2xl:py-7 2xl:text-[15px]"
+              className="border-[1.5px] border-[#f2f0ea]/25 px-7 py-5 text-[15px] font-black tracking-[0.1em] text-[#f2f0ea] transition-colors hover:border-[#f2f0ea] sm:text-[16px]"
             >
-              HOST A TOURNAMENT
+              TOURNAMENTS
             </Link>
           </div>
         </div>
 
-        <div className="flex flex-col">
-          {stats.map((stat) => (
-            <div
-              key={stat.label}
-              className="flex flex-1 items-baseline justify-between gap-4 border-b border-[#f2f0ea]/10 px-6 py-6 sm:px-10 2xl:px-14 2xl:py-9"
-            >
-              <span className="font-mono text-[11px] tracking-[0.22em] text-[#f2f0ea]/40 sm:text-xs 2xl:text-[14px]">
-                {stat.label}
-              </span>
-              <span
-                className={`font-display text-3xl font-black tracking-[-0.03em] sm:text-[38px] 2xl:text-[46px] ${
-                  stat.accent ? "text-[#d8ff3c]" : "text-[#f2f0ea]"
-                }`}
-              >
-                {stat.value}
-              </span>
-            </div>
-          ))}
+        <div className="flex flex-col gap-4">
+          <div className="grid grid-cols-2 border-l border-t border-[#f2f0ea]/10">
+            {stats.map((stat) => (
+              <div key={stat.label} className="border-b border-r border-[#f2f0ea]/10 px-5 py-5">
+                <div className="font-mono text-[10.5px] tracking-[0.18em] text-[#f2f0ea]/45">{stat.label}</div>
+                <div
+                  className="mt-2 text-[clamp(30px,3vw,44px)] font-black leading-none tracking-[-0.03em]"
+                  style={{ color: stat.accent ? "#d8ff3c" : "#f2f0ea" }}
+                >
+                  {stat.value}
+                </div>
+              </div>
+            ))}
+          </div>
 
           {nextTournament ? (
             <Link
               href="/tournaments"
-              className="bg-[#d8ff3c]/[0.06] px-6 py-6 transition-colors hover:bg-[#d8ff3c]/[0.12] sm:px-10 2xl:px-14 2xl:py-9"
+              className="block border border-[#d8ff3c]/30 bg-[#d8ff3c]/[0.06] p-5 transition-colors hover:bg-[#d8ff3c]/[0.12]"
             >
-              <div className="font-mono text-[11px] tracking-[0.22em] text-[#d8ff3c] sm:text-xs 2xl:text-[14px]">
-                NEXT TOURNAMENT
-              </div>
-              <div className="mt-2.5 text-xl font-extrabold leading-tight sm:text-[22px] 2xl:text-[28px]">
+              <div className="font-mono text-[11px] tracking-[0.2em] text-[#d8ff3c]">NEXT TOURNAMENT</div>
+              <div className="mt-2 text-[22px] font-black uppercase leading-tight tracking-[-0.01em]">
                 {nextTournament.game} · {formatWhen(nextTournament)}
               </div>
-              <div className="mt-2 font-mono text-[11px] text-[#f2f0ea]/45 sm:text-xs 2xl:text-[14px]">
+              <div className="mt-1.5 font-mono text-[11px] tracking-[0.1em] text-[#f2f0ea]/55">
                 {[
                   nextTournament.prize_amount
-                    ? `₹${Number(nextTournament.prize_amount).toLocaleString("en-IN")} POOL`
+                    ? `₹${Number(nextTournament.prize_amount).toLocaleString("en-IN")} PRIZE`
                     : null,
                   nextTournament.max_participants
                     ? `${nextTournament.current_participants ?? 0}/${nextTournament.max_participants} IN`
@@ -277,16 +274,10 @@ export default function HomeClient({ cafes }: { cafes: Cafe[] }) {
               </div>
             </Link>
           ) : (
-            <div className="px-6 py-6 sm:px-10 2xl:px-14 2xl:py-9">
-              <div className="font-mono text-[11px] tracking-[0.22em] text-[#f2f0ea]/40 sm:text-xs 2xl:text-[14px]">
-                TOURNAMENTS
-              </div>
-              <div className="mt-2.5 text-xl font-extrabold leading-tight sm:text-[22px] 2xl:text-[28px]">
-                Nothing scheduled yet
-              </div>
-              <div className="mt-2 font-mono text-[11px] text-[#f2f0ea]/45 sm:text-xs 2xl:text-[14px]">
-                ASK YOUR CAFÉ ABOUT HOSTING ONE
-              </div>
+            <div className="border border-[#f2f0ea]/[0.16] p-5">
+              <div className="font-mono text-[11px] tracking-[0.2em] text-[#f2f0ea]/50">TOURNAMENTS</div>
+              <div className="mt-2 text-[20px] font-black uppercase leading-tight">Nothing scheduled yet</div>
+              <div className="mt-1.5 font-mono text-[11px] tracking-[0.1em] text-[#f2f0ea]/45">ASK YOUR CAFÉ ABOUT HOSTING ONE</div>
             </div>
           )}
         </div>
@@ -294,148 +285,199 @@ export default function HomeClient({ cafes }: { cafes: Cafe[] }) {
 
       {/* ── ticker ───────────────────────────────────────────────────── */}
       {ticker && (
-        <div className="flex h-[46px] items-center overflow-hidden border-b border-[#f2f0ea]/[0.12] bg-[#f2f0ea]/[0.02] 2xl:h-[58px]">
-          <div className="animate-[bmg-marquee_40s_linear_infinite] whitespace-nowrap font-mono text-[11px] tracking-[0.26em] text-[#f2f0ea]/[0.32] sm:text-xs 2xl:text-[14px]">
+        <div className="flex h-[46px] items-center overflow-hidden border-y border-[#f2f0ea]/[0.12] bg-[#f2f0ea]/[0.02]">
+          <div className="animate-[bmg-marquee_40s_linear_infinite] whitespace-nowrap font-mono text-[11px] tracking-[0.26em] text-[#f2f0ea]/40 sm:text-xs">
             {ticker}
             {ticker}
           </div>
         </div>
       )}
 
-      {/* ── venues ───────────────────────────────────────────────────── */}
-      <section id="venues" className="px-5 pb-20 pt-12 sm:px-8 lg:px-12 lg:pb-24 lg:pt-14 2xl:px-16 2xl:pt-20">
-        <div className="flex flex-col items-stretch border border-[#f2f0ea]/[0.14] md:flex-row">
-          <div className="flex flex-1 items-center gap-3.5 px-5">
-            <span className="font-mono text-[13px] text-[#f2f0ea]/35">⌕</span>
-            <input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search cafés, areas, games…"
-              className="w-full border-none bg-transparent py-5 font-mono text-[15px] text-[#f2f0ea] outline-none placeholder:text-[#f2f0ea]/30 2xl:py-7 2xl:text-[17px]"
-            />
+      <div className="mx-auto max-w-[1400px] px-4 pb-20 sm:px-8 lg:px-12">
+        {/* ── 1. venues ──────────────────────────────────────────────── */}
+        <Section id="venues" number={1} title="Find a café" hint={`${filtered.length} ${filtered.length === 1 ? "CAFÉ" : "CAFÉS"}`}>
+          <div className="flex flex-col items-stretch border-[1.5px] border-[#f2f0ea]/[0.18] md:flex-row">
+            <div className="flex flex-1 items-center gap-3.5 px-5">
+              <span aria-hidden="true" className="font-mono text-[15px] text-[#f2f0ea]/40">⌕</span>
+              <input
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Search cafés, areas, games…"
+                aria-label="Search cafés"
+                className="w-full border-none bg-transparent py-5 text-[16px] font-bold text-[#f2f0ea] outline-none placeholder:font-normal placeholder:text-[#f2f0ea]/35"
+              />
+            </div>
+
+            <label className="flex items-center gap-3 border-t-[1.5px] border-[#f2f0ea]/[0.18] px-5 md:border-l-[1.5px] md:border-t-0">
+              <span className="sr-only">Sort by</span>
+              <select
+                value={sortBy}
+                onChange={(event) => setSortBy(event.target.value as SortKey)}
+                className="cursor-pointer border-none bg-transparent py-4 font-mono text-[12px] uppercase tracking-[0.14em] text-[#f2f0ea]/70 outline-none md:py-0"
+              >
+                <option value="relevance" className="bg-[#111113]">SORT: FEATURED</option>
+                <option value="price_asc" className="bg-[#111113]">SORT: CHEAPEST</option>
+                <option value="price_desc" className="bg-[#111113]">SORT: DEAREST</option>
+              </select>
+            </label>
           </div>
 
-          <label className="flex items-center gap-3 border-t border-[#f2f0ea]/[0.14] px-5 font-mono text-[13px] text-[#f2f0ea]/55 md:border-l md:border-t-0">
-            <span className="sr-only">Sort by</span>
-            <select
-              value={sortBy}
-              onChange={(event) => setSortBy(event.target.value as SortKey)}
-              className="cursor-pointer border-none bg-transparent py-4 font-mono text-[13px] uppercase tracking-[0.14em] text-[#f2f0ea]/55 outline-none md:py-0"
-            >
-              <option value="relevance" className="bg-[#111113]">
-                SORT: FEATURED
-              </option>
-              <option value="price_asc" className="bg-[#111113]">
-                SORT: CHEAPEST
-              </option>
-              <option value="price_desc" className="bg-[#111113]">
-                SORT: DEAREST
-              </option>
-            </select>
-          </label>
-        </div>
+          {availableRigs.length > 0 && (
+            <div className="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
+              {[{ key: "all" as const, label: "ALL" }, ...availableRigs].map((entry) => {
+                const on = rig === entry.key;
+                return (
+                  <button
+                    key={entry.key}
+                    type="button"
+                    onClick={() => setRig(entry.key as RigKey | "all")}
+                    className={`h-11 shrink-0 border-[1.5px] px-5 text-[13px] font-black tracking-[0.1em] transition-colors ${
+                      on
+                        ? "border-[#d8ff3c] bg-[#d8ff3c] text-[#0b0b0c]"
+                        : "border-[#f2f0ea]/20 text-[#f2f0ea]/75 hover:border-[#f2f0ea]"
+                    }`}
+                  >
+                    {entry.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
-        {availableRigs.length > 0 && (
-          <div className="mt-5 flex flex-wrap items-center gap-2.5">
-            {[{ key: "all" as const, label: "ALL" }, ...availableRigs].map((entry) => {
-              const on = rig === entry.key;
-              return (
-                <button
-                  key={entry.key}
-                  type="button"
-                  onClick={() => setRig(entry.key as RigKey | "all")}
-                  className={`border px-4 py-2.5 font-mono text-[11px] font-semibold tracking-[0.16em] transition-colors sm:text-xs ${
-                    on
-                      ? "border-[#d8ff3c] bg-[#d8ff3c] text-[#0b0b0c]"
-                      : "border-[#f2f0ea]/[0.16] text-[#f2f0ea]/60 hover:border-[#d8ff3c]"
-                  }`}
-                >
-                  {entry.label}
-                </button>
-              );
-            })}
+          <div className="mt-8">
+            {filtered.length === 0 ? (
+              <div className="border border-[#f2f0ea]/[0.16] p-6 sm:p-8">
+                <p className="m-0 text-[clamp(22px,2.5vw,30px)] font-black uppercase leading-tight tracking-[-0.02em]">
+                  Nothing matches that
+                </p>
+                <p className="mb-0 mt-2 text-[15px] text-[#f2f0ea]/55">Try a different search, or pick ALL.</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-[minmax(0,1fr)] gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                {filtered.map((cafe) => (
+                  <VenueCard key={cafe.id} cafe={cafe} open={openNow[cafe.id] ?? null} />
+                ))}
+              </div>
+            )}
           </div>
-        )}
+        </Section>
 
-        <div className="mb-6 mt-12 flex items-baseline gap-4 sm:gap-[18px] lg:mt-14">
-          <h2 className="font-display text-[clamp(26px,3.2vw,52px)] font-black uppercase tracking-[-0.03em]">
-            Cafés near you
-          </h2>
-          <span className="h-px flex-1 bg-[#f2f0ea]/[0.14]" />
-          <span className="whitespace-nowrap font-mono text-[11px] tracking-[0.2em] text-[#f2f0ea]/40 sm:text-[13px] 2xl:text-[15px]">
-            {filtered.length} {filtered.length === 1 ? "VENUE" : "VENUES"}
-          </span>
-        </div>
-
-        {filtered.length === 0 ? (
-          <div className="border border-[#f2f0ea]/[0.12] px-6 py-16 text-center">
-            <div className="font-display text-2xl font-black uppercase">Nothing matches that</div>
-            <p className="mt-3 font-mono text-[13px] text-[#f2f0ea]/45">
-              Try a different search, or clear the filter.
-            </p>
-          </div>
-        ) : (
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {filtered.map((cafe) => (
-              <VenueCard key={cafe.id} cafe={cafe} />
+        {/* ── 2. how it works ────────────────────────────────────────── */}
+        <Section number={2} title="How it works" hint="ABOUT A MINUTE">
+          <div className="grid grid-cols-[minmax(0,1fr)] border-l border-t border-[#f2f0ea]/10 sm:grid-cols-3">
+            {[
+              { t: "Pick a café", d: "See its machines, prices and what is free right now." },
+              { t: "Pick a seat and an hour", d: "Choose the machine, the day, the time and how long. Pay by UPI or at the café." },
+              { t: "Show your code", d: "Walk in, show your booking code at the counter, and play." },
+            ].map((step, i) => (
+              <div key={step.t} className="border-b border-r border-[#f2f0ea]/10 p-5 sm:p-6">
+                <span className="font-mono text-sm font-semibold text-[#d8ff3c]">{String(i + 1).padStart(2, "0")}</span>
+                <div className="mt-2 text-[20px] font-black uppercase leading-tight tracking-[-0.01em]">{step.t}</div>
+                <div className="mt-1.5 text-[14px] leading-relaxed text-[#f2f0ea]/55">{step.d}</div>
+              </div>
             ))}
           </div>
-        )}
-      </section>
+        </Section>
+
+        {/* ── 3. for café owners ─────────────────────────────────────── */}
+        <Section number={3} title="Run a gaming café?">
+          <div className="flex flex-col gap-6 border border-[#d8ff3c]/30 bg-[#d8ff3c]/[0.06] p-6 sm:p-8 lg:flex-row lg:items-center lg:justify-between">
+            <div className="max-w-[640px]">
+              <p className="m-0 text-[clamp(24px,2.8vw,36px)] font-black uppercase leading-[1.05] tracking-[-0.02em]">
+                Your own website, online bookings and a counter dashboard
+              </p>
+              <p className="mb-0 mt-3 text-[15px] leading-relaxed text-[#f2f0ea]/60">
+                Every café on BookMyGame gets its own page with prices, photos, hours and a Book button, plus a QR
+                poster for the counter, wallet and points for regulars, and one screen to run the floor.
+              </p>
+            </div>
+            <Link
+              href="/contact"
+              className="shrink-0 self-start bg-[#d8ff3c] px-8 py-5 text-[15px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110 lg:self-auto"
+            >
+              TALK TO US →
+            </Link>
+          </div>
+        </Section>
+      </div>
 
       <PWAInstaller />
     </main>
   );
 }
 
+function Section({
+  id,
+  number,
+  title,
+  hint,
+  children,
+}: {
+  id?: string;
+  number: number;
+  title: string;
+  hint?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section id={id} className="mt-12 scroll-mt-[96px] border-t border-[#f2f0ea]/10 pt-6 sm:mt-16 sm:pt-8">
+      <div className="mb-6 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+        <span className="font-mono text-sm font-semibold text-[#d8ff3c]">{String(number).padStart(2, "0")}</span>
+        <h2 className="m-0 text-[clamp(28px,3.4vw,44px)] font-black uppercase leading-none tracking-[-0.02em]">{title}</h2>
+        {hint && <span className="ml-auto font-mono text-[10.5px] tracking-[0.12em] text-[#f2f0ea]/40">{hint}</span>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
 /**
- * One café, as the design's card.
- *
- * The photo area carries the café's own cover where it has one and the design's
- * hatch where it does not — a hatch reads as a picture yet to arrive, which is
- * true, while a stretched placeholder reads as a broken page.
+ * One café as a card: its picture (a logo is shown whole, not cropped),
+ * whether it is open, its offer, its machines and its price.
  */
-function VenueCard({ cafe }: { cafe: Cafe }) {
+function VenueCard({ cafe, open }: { cafe: Cafe; open: boolean | null }) {
   const seats = seatsIn(cafe);
-  const rigs = RIGS.filter((entry) => countOf(cafe, entry.key) > 0).slice(0, 3);
+  const rigs = RIGS.filter((entry) => countOf(cafe, entry.key) > 0).slice(0, 4);
   const price = Number(cafe.hourly_price) || 0;
 
   return (
     <Link
       href={`/cafes/${cafe.slug || cafe.id}`}
-      className="flex flex-col border border-[#f2f0ea]/[0.12] bg-[#f2f0ea]/[0.02] transition-[border-color,transform] hover:-translate-y-1 hover:border-[#d8ff3c]"
+      className="group flex flex-col border border-[#f2f0ea]/[0.16] transition-colors hover:border-[#d8ff3c]"
     >
-      <div
-        className="relative h-[210px] border-b border-[#f2f0ea]/[0.12] bg-cover bg-center"
-        style={
-          cafe.cover_url
-            ? { backgroundImage: `url(${cafe.cover_url})` }
-            : {
-                backgroundImage:
-                  "repeating-linear-gradient(135deg, rgba(242,240,234,.07) 0 8px, transparent 8px 16px)",
-              }
-        }
-      >
-        <span className="absolute left-3.5 top-3.5 bg-[#d8ff3c] px-3 py-1.5 font-mono text-[11px] font-semibold tracking-[0.16em] text-[#0b0b0c]">
-          {seats > 0 ? `${seats} SEATS` : "BOOKABLE"}
+      <div className="relative aspect-[16/10] overflow-hidden border-b border-[#f2f0ea]/10 bg-[#151517]">
+        <CafeHeroImage sources={cafe.cover_url ? [cafe.cover_url] : []} name={cafe.name} containLast />
+        <span
+          className="absolute left-3 top-3 px-2.5 py-[5px] font-mono text-[10.5px] font-semibold tracking-[0.14em]"
+          style={
+            open === true
+              ? { background: "#d8ff3c", color: "#0b0b0c" }
+              : open === false
+                ? { background: "rgba(11,11,12,.8)", color: "rgba(242,240,234,.7)" }
+                : { background: "rgba(11,11,12,.8)", color: "#f2f0ea" }
+          }
+        >
+          {open === true ? "OPEN NOW" : open === false ? "CLOSED NOW" : seats > 0 ? `${seats} SEATS` : "BOOKABLE"}
         </span>
-
         {cafe.city && (
-          <span className="absolute right-3.5 top-3.5 bg-[#0b0b0c]/70 px-3 py-1.5 font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/70">
+          <span className="absolute right-3 top-3 bg-[#0b0b0c]/80 px-2.5 py-[5px] font-mono text-[10.5px] tracking-[0.14em] text-[#f2f0ea]/75">
             {cafe.city.toUpperCase()}
           </span>
         )}
       </div>
 
-      <div className="flex flex-1 flex-col gap-4 px-5 py-5">
+      {cafe.offers && (
+        <div className="flex items-center gap-2.5 bg-[#ff5c2b] px-4 py-2.5 text-[13px] font-bold leading-snug text-[#0b0b0c]">
+          <span className="shrink-0 border-[1.5px] border-[#0b0b0c] px-1.5 py-px font-mono text-[10px] tracking-[0.16em]">OFFER</span>
+          <span className="line-clamp-1">{cafe.offers}</span>
+        </div>
+      )}
+
+      <div className="flex flex-1 flex-col gap-4 p-5">
         <div>
-          <div className="text-[22px] font-extrabold leading-tight tracking-[-0.01em]">
-            {cafe.name}
-          </div>
+          <div className="text-[24px] font-black uppercase leading-[1.05] tracking-[-0.02em]">{cafe.name}</div>
           {cafe.address && (
-            <div className="mt-2 font-mono text-xs tracking-[0.12em] text-[#f2f0ea]/42 line-clamp-1">
-              {cafe.address}
-            </div>
+            <div className="mt-2 line-clamp-1 text-[14px] text-[#f2f0ea]/55">{cafe.address}</div>
           )}
         </div>
 
@@ -444,7 +486,7 @@ function VenueCard({ cafe }: { cafe: Cafe }) {
             {rigs.map((entry) => (
               <span
                 key={entry.key}
-                className="border border-[#f2f0ea]/[0.14] px-2.5 py-1.5 font-mono text-[11px] tracking-[0.1em] text-[#f2f0ea]/65"
+                className="border border-[#f2f0ea]/[0.16] px-2.5 py-1.5 font-mono text-[11px] tracking-[0.1em] text-[#f2f0ea]/75"
               >
                 {countOf(cafe, entry.key)} {entry.label}
               </span>
@@ -453,22 +495,16 @@ function VenueCard({ cafe }: { cafe: Cafe }) {
         )}
 
         {cafe.opening_hours && (
-          <div className="font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/35">
-            {cafe.opening_hours.toUpperCase()}
-          </div>
+          <div className="font-mono text-[11px] tracking-[0.12em] text-[#f2f0ea]/45">{cafe.opening_hours.toUpperCase()}</div>
         )}
 
-        <div className="mt-auto flex items-end justify-between border-t border-[#f2f0ea]/10 pt-4">
+        <div className="mt-auto flex items-end justify-between gap-3 border-t border-[#f2f0ea]/10 pt-4">
           <div>
-            <div className="font-display text-[28px] font-black tracking-[-0.02em]">
-              {price > 0 ? `₹${price}` : "—"}
-            </div>
-            <div className="font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/35">
-              PER HOUR · FROM
-            </div>
+            <div className="font-mono text-[10.5px] tracking-[0.14em] text-[#f2f0ea]/45">FROM / HOUR</div>
+            <div className="mt-1 text-[32px] font-black leading-none tracking-[-0.02em]">{price > 0 ? `₹${price}` : "—"}</div>
           </div>
-          <span className="bg-[#d8ff3c] px-5 py-3 font-display text-[13px] font-black tracking-[0.14em] text-[#0b0b0c]">
-            BOOK →
+          <span className="bg-[#d8ff3c] px-5 py-3.5 text-[13px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] group-hover:brightness-110">
+            BOOK A SEAT →
           </span>
         </div>
       </div>

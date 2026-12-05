@@ -5,6 +5,7 @@ import { getSupabaseServer } from "@/lib/supabaseServer";
 import HomeClient from "@/components/HomeClient";
 import type { Cafe } from "@/types/cafe";
 import type { Metadata } from "next";
+import { isOpenNow, parseOpeningHours } from "@/lib/cafeWebsite";
 
 export const dynamic = "force-dynamic"; // avoid stale cache while building
 export const revalidate = 0; // disable cache completely
@@ -33,5 +34,10 @@ export default async function HomePage() {
 
   const cafes = (data ?? []) as unknown as Cafe[];
 
-  return <HomeClient cafes={cafes} />;
+  // Worked out here, once, so the page drawn on the server and the one in the
+  // browser agree on it.
+  const openNow: Record<string, boolean | null> = {};
+  for (const cafe of cafes) openNow[cafe.id] = isOpenNow(parseOpeningHours(cafe.opening_hours));
+
+  return <HomeClient cafes={cafes} openNow={openNow} />;
 }
