@@ -488,7 +488,8 @@ export default function CheckoutPage() {
   });
 
   const durationMinutes = draft.durationMinutes || 60;
-  const endTime = getEndTime(draft.timeSlot, durationMinutes);
+  // "3:00 pm" beside a start of "2:00 PM": shown the same way.
+  const endTime = getEndTime(draft.timeSlot, durationMinutes).toUpperCase();
 
   const durationText =
     durationMinutes === 30 ? "30 min" :
