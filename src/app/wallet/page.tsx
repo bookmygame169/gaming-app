@@ -5,7 +5,6 @@ import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabaseClient";
 import AccountTabs from "@/components/AccountTabs";
-import ScreenTitle from "@/components/ScreenTitle";
 import PullToRefresh from "@/components/ui/PullToRefresh";
 
 type Entry = {
@@ -20,6 +19,8 @@ type Entry = {
 type CafeWallet = {
   cafeId: string;
   cafeName: string;
+  cafeSlug?: string | null;
+  cafeLogo?: string | null;
   balance: number;
   history: Entry[];
 };
@@ -101,181 +102,219 @@ export default function WalletPage() {
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .slice(0, 20);
 
+  const ready = !loading && !error;
+  // With money at one café only, "play it down" means that café.
+  const only = cafes.length === 1 ? cafes[0] : null;
+  const playHref = only ? `/cafes/${only.cafeSlug || only.cafeId}/book` : "/";
+
   return (
     <PullToRefresh onRefresh={load}>
-      <div className="min-h-screen bg-[#0b0b0c] font-display text-[#f2f0ea]">
+      <div className="min-h-screen bg-[#0b0b0c] pb-16 font-display text-[#f2f0ea]">
         <AccountTabs />
-        <ScreenTitle title="Wallet" meta="MONEY PAID UP FRONT · SPENT BY THE HOUR" />
 
-        {loading && (
-          <div className="border-t border-[#f2f0ea]/[0.12] px-5 py-16 font-mono text-xs tracking-[0.2em] text-[#f2f0ea]/40 sm:px-8 lg:px-12">
-            LOADING YOUR BALANCE…
+        <div className="px-4 sm:px-8 lg:px-12">
+          <div className="flex flex-col gap-3 pb-2 pt-8 sm:pt-12">
+            <div className="font-mono text-[11px] tracking-[0.2em] text-[#d8ff3c] sm:text-xs">
+              MONEY PAID UP FRONT · SPENT BY THE HOUR
+            </div>
+            <h1 className="m-0 text-[clamp(40px,6vw,80px)] font-black uppercase leading-[0.9] tracking-[-0.045em]">Wallet</h1>
           </div>
-        )}
 
-        {error && !loading && (
-          <div className="mx-5 mt-4 border border-[#ff5c2b]/40 bg-[#ff5c2b]/[0.08] px-6 py-5 text-sm font-semibold text-[#ff5c2b] sm:mx-8 lg:mx-12">
-            {error}
-          </div>
-        )}
+          {loading && (
+            <div className="mt-10 border-t border-[#f2f0ea]/10 py-16 font-mono text-xs tracking-[0.2em] text-[#f2f0ea]/40">
+              LOADING YOUR BALANCE…
+            </div>
+          )}
 
-        {!loading && !error && !signedIn && (
-          <Prompt
-            title="Sign in to see your wallet"
-            body="Your balance follows the phone number you give at the café."
-            action={{ href: "/login", label: "SIGN IN →" }}
-          />
-        )}
+          {error && !loading && (
+            <div className="mt-10 border border-[#ff5c2b]/40 bg-[#ff5c2b]/[0.08] px-6 py-5 text-sm font-semibold text-[#ff5c2b]">
+              {error}
+            </div>
+          )}
 
-        {!loading && !error && signedIn && needsPhone && (
-          <Prompt
-            title="Add your phone number"
-            body="Wallets are held against the number you give at the counter. Add it to your profile and your balance shows up here."
-            action={{ href: "/profile", label: "ADD YOUR NUMBER →" }}
-          />
-        )}
+          {ready && !signedIn && (
+            <Prompt
+              title="Sign in to see your wallet"
+              body="Your balance follows the phone number you give at the café."
+              action={{ href: "/login", label: "SIGN IN →" }}
+            />
+          )}
 
-        {!loading && !error && signedIn && !needsPhone && (
-          <div className="grid border-t border-[#f2f0ea]/[0.12] lg:grid-cols-[1.4fr_.6fr]">
-            <div className="border-[#f2f0ea]/[0.12] lg:border-r">
-              <div className="flex flex-wrap items-end justify-between gap-6 bg-[#d8ff3c]/[0.06] px-5 py-10 sm:px-8 lg:px-12">
-                <div>
-                  <div className="font-mono text-xs tracking-[0.24em] text-[#d8ff3c]">
-                    SPENDABLE BALANCE
-                  </div>
-                  <div className="mt-3.5 whitespace-nowrap text-[clamp(52px,4.6vw,104px)] font-black leading-[0.9] tracking-[-0.04em]">
+          {ready && signedIn && needsPhone && (
+            <Prompt
+              title="Add your phone number"
+              body="Wallets are held against the number you give at the counter. Add it to your profile and your balance shows up here."
+              action={{ href: "/profile", label: "ADD YOUR NUMBER →" }}
+            />
+          )}
+
+          {ready && signedIn && !needsPhone && (
+            <>
+              {/* The balance, big, on its lime wash. */}
+              <div className="mt-8 flex flex-wrap items-end justify-between gap-6 border border-[#d8ff3c]/30 bg-[#d8ff3c]/[0.06] p-6 sm:mt-10 sm:p-8">
+                <div className="min-w-0">
+                  <div className="font-mono text-[11px] tracking-[0.2em] text-[#d8ff3c] sm:text-xs">SPENDABLE BALANCE</div>
+                  <div className="mt-3 whitespace-nowrap text-[clamp(56px,7vw,112px)] font-black leading-[0.9] tracking-[-0.04em]">
                     ₹{total.toLocaleString("en-IN")}
                   </div>
-                  <div className="mt-3 font-mono text-xs tracking-[0.14em] text-[#f2f0ea]/45">
+                  <div className="mt-3 font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/50 sm:text-xs">
                     {cafes.length === 0
                       ? "NOTHING IN YOUR WALLET YET"
-                      : `ACROSS ${cafes.length} CAFÉ${cafes.length === 1 ? "" : "S"}`}
+                      : `ACROSS ${cafes.length} CAFÉ${cafes.length === 1 ? "" : "S"} · SPENDS ONLY WHERE IT WAS PAID`}
                   </div>
                 </div>
                 <Link
-                  href="/"
-                  className="bg-[#d8ff3c] px-[34px] py-5 font-display text-[15px] font-black tracking-[0.14em] text-[#0b0b0c] transition-[filter] hover:brightness-110"
+                  href={playHref}
+                  className="w-full bg-[#d8ff3c] px-8 py-5 text-center font-display text-[15px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110 sm:w-auto"
                 >
-                  PLAY IT DOWN →
+                  {total > 0 ? "PLAY IT DOWN →" : "FIND A CAFÉ →"}
                 </Link>
               </div>
 
+              {/* 1. Each café's own balance. */}
               {cafes.length > 0 && (
-                <>
-                  <div className="px-5 pb-2.5 pt-8 font-mono text-[11px] tracking-[0.2em] text-[#f2f0ea]/40 sm:px-8 lg:px-12">
-                    CAFÉ CREDIT — SPENDS ONLY AT THAT CAFÉ
+                <Section number={1} title="Your cafés" hint="CREDIT SPENDS ONLY AT THAT CAFÉ">
+                  <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    {cafes.map((cafe) => {
+                      const cafeHref = `/cafes/${cafe.cafeSlug || cafe.cafeId}`;
+                      return (
+                        <article key={cafe.cafeId} className="flex flex-col border border-[#f2f0ea]/[0.16]">
+                          <div className="flex items-center gap-3 border-b border-[#f2f0ea]/10 px-5 py-4">
+                            {cafe.cafeLogo ? (
+                              <img src={cafe.cafeLogo} alt="" className="h-10 w-10 shrink-0 object-cover" />
+                            ) : (
+                              <span className="h-10 w-10 shrink-0 bg-[#d8ff3c]" />
+                            )}
+                            <Link href={cafeHref} className="min-w-0 flex-1 truncate text-[15px] font-black uppercase tracking-[-0.01em] hover:text-[#d8ff3c]">
+                              {cafe.cafeName}
+                            </Link>
+                          </div>
+                          <div className="flex flex-1 flex-col gap-4 p-5">
+                            <div>
+                              <div
+                                className="whitespace-nowrap text-[44px] font-black leading-none tracking-[-0.03em]"
+                                style={{ color: cafe.balance > 0 ? "#d8ff3c" : "rgba(242,240,234,.35)" }}
+                              >
+                                ₹{cafe.balance.toLocaleString("en-IN")}
+                              </div>
+                              <div className="mt-2 font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/40">
+                                {cafe.history.length} ENTR{cafe.history.length === 1 ? "Y" : "IES"}
+                              </div>
+                            </div>
+                            <div className="mt-auto grid grid-cols-2 gap-2">
+                              <Link
+                                href={`${cafeHref}/book`}
+                                className="bg-[#d8ff3c] py-4 text-center font-display text-[13px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110"
+                              >
+                                BOOK HERE
+                              </Link>
+                              <Link
+                                href={cafeHref}
+                                className="border-[1.5px] border-[#f2f0ea]/25 py-4 text-center font-display text-[13px] font-black tracking-[0.1em] text-[#f2f0ea] transition-colors hover:border-[#f2f0ea]"
+                              >
+                                CAFÉ PAGE
+                              </Link>
+                            </div>
+                          </div>
+                        </article>
+                      );
+                    })}
                   </div>
-                  <div className="grid gap-x-7 px-5 pb-7 sm:grid-cols-2 sm:px-8 lg:grid-cols-3 lg:px-12">
-                    {cafes.map((cafe) => (
-                      <div key={cafe.cafeId} className="border-t border-[#f2f0ea]/10 py-[22px]">
-                        <div className="truncate text-base font-extrabold">{cafe.cafeName}</div>
-                        <div
-                          className="mt-3 whitespace-nowrap text-[30px] font-black tracking-[-0.03em]"
-                          style={{ color: cafe.balance > 0 ? "#d8ff3c" : "rgba(242,240,234,.35)" }}
+                </Section>
+              )}
+
+              {/* 2. Where the money went, across cafés, newest first. */}
+              {activity.length > 0 && (
+                <Section number={2} title="Recent activity" hint={`LAST ${activity.length}`}>
+                  <div className="border-t border-[#f2f0ea]/10">
+                    {activity.map((entry) => (
+                      <div
+                        key={entry.id}
+                        className="grid grid-cols-[62px_minmax(0,1fr)_auto] items-center gap-4 border-b border-[#f2f0ea]/[0.08] px-1 py-5 sm:grid-cols-[110px_minmax(0,1fr)_auto] sm:gap-6 sm:px-3"
+                      >
+                        <span className="whitespace-nowrap font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/45">
+                          {formatDate(entry.createdAt)}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="truncate text-[16px] font-black uppercase tracking-[-0.01em]">
+                            {REASON_LABELS[entry.reason] || entry.reason}
+                          </div>
+                          <div className="mt-1 truncate font-mono text-[11px] tracking-[0.12em] text-[#f2f0ea]/40">
+                            {entry.cafeName.toUpperCase()}
+                            {entry.paymentMode ? ` · ${entry.paymentMode.toUpperCase()}` : ""}
+                          </div>
+                        </div>
+                        <span
+                          className="whitespace-nowrap text-[18px] font-black"
+                          style={{ color: entry.amount >= 0 ? "#d8ff3c" : "#ff5c2b" }}
                         >
-                          ₹{cafe.balance.toLocaleString("en-IN")}
-                        </div>
-                        <div className="mt-2 font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/35">
-                          {cafe.history.length} ENTR{cafe.history.length === 1 ? "Y" : "IES"}
-                        </div>
+                          {entry.amount >= 0 ? "+" : "−"}₹{Math.abs(entry.amount).toLocaleString("en-IN")}
+                        </span>
                       </div>
                     ))}
                   </div>
-                </>
-              )}
-
-              {activity.length > 0 && (
-                <div className="px-5 pb-10 sm:px-8 lg:px-12">
-                  <div className="flex items-center gap-[18px] border-t border-[#f2f0ea]/[0.12] pb-4 pt-6">
-                    <span className="font-mono text-[11px] tracking-[0.2em] text-[#f2f0ea]/40">
-                      RECENT ACTIVITY
-                    </span>
-                    <span className="h-px flex-1 bg-[#f2f0ea]/10" />
-                  </div>
-                  {activity.map((entry) => (
-                    <div
-                      key={entry.id}
-                      className="grid grid-cols-[62px_1fr_auto] items-center gap-5 border-b border-[#f2f0ea]/[0.07] py-[17px] sm:grid-cols-[96px_1fr_auto]"
-                    >
-                      <span className="whitespace-nowrap font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/35">
-                        {formatDate(entry.createdAt)}
-                      </span>
-                      <div className="min-w-0">
-                        <div className="text-[15px] font-bold">
-                          {REASON_LABELS[entry.reason] || entry.reason}
-                        </div>
-                        <div className="mt-1 truncate font-mono text-[11px] tracking-[0.12em] text-[#f2f0ea]/35">
-                          {entry.cafeName}
-                          {entry.paymentMode ? ` · ${entry.paymentMode.toUpperCase()}` : ""}
-                        </div>
-                      </div>
-                      <span
-                        className="whitespace-nowrap text-[17px] font-extrabold"
-                        style={{ color: entry.amount >= 0 ? "#d8ff3c" : "#ff5c2b" }}
-                      >
-                        {entry.amount >= 0 ? "+" : "−"}₹{Math.abs(entry.amount).toLocaleString("en-IN")}
-                      </span>
-                    </div>
-                  ))}
-                </div>
+                </Section>
               )}
 
               {cafes.length === 0 && (
-                <div className="px-5 py-12 sm:px-8 lg:px-12">
-                  <p className="max-w-[46ch] text-[15px] leading-relaxed text-[#f2f0ea]/60">
-                    Nothing here yet. Pay a café up front — cash or UPI at the counter — and
-                    they put it on your number for you to play down later.
-                  </p>
-                </div>
-              )}
-            </div>
-
-            <div className="flex flex-col border-t border-[#f2f0ea]/[0.12] lg:border-t-0">
-              <div className="border-b border-[#f2f0ea]/[0.12] px-8 py-[26px]">
-                <div className="font-mono text-xs tracking-[0.24em] text-[#d8ff3c]">
-                  HOW MONEY GETS IN
-                </div>
-                <div className="mt-1.5 font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/35">
-                  AT THE COUNTER, NOT ONLINE
-                </div>
-              </div>
-
-              {[
-                { n: "01", t: "Pay the café", d: "Cash or UPI at the counter, any amount you like." },
-                { n: "02", t: "Give your number", d: "The same number on your profile. That is what the balance is held against." },
-                { n: "03", t: "Play it down", d: "Every session comes off the balance at that café until it runs out." },
-              ].map((step) => (
-                <div
-                  key={step.n}
-                  className="flex gap-4 border-b border-[#f2f0ea]/[0.07] px-8 py-[22px]"
-                >
-                  <span className="font-mono text-[11px] tracking-[0.14em] text-[#d8ff3c]">
-                    {step.n}
-                  </span>
-                  <div>
-                    <div className="text-[15px] font-bold">{step.t}</div>
-                    <div className="mt-1.5 text-[13px] leading-relaxed text-[#f2f0ea]/45">
-                      {step.d}
-                    </div>
-                  </div>
-                </div>
-              ))}
-
-              <div className="bg-[#f2f0ea]/[0.03] px-8 py-[26px]">
-                <div className="font-mono text-[11px] tracking-[0.2em] text-[#f2f0ea]/40">
-                  KEPT PER CAFÉ
-                </div>
-                <p className="mt-3 text-[13px] leading-relaxed text-[#f2f0ea]/55">
-                  Each café holds its own balance. Money paid at one is not spendable at
-                  another — which is why they are listed separately rather than added up into
-                  a single number you could try to spend anywhere.
+                <p className="mt-6 max-w-[52ch] text-[15px] leading-relaxed text-[#f2f0ea]/60">
+                  Nothing here yet. Pay a café up front — cash or UPI at the counter — and they put it on your number for
+                  you to play down later.
                 </p>
-              </div>
-            </div>
-          </div>
-        )}
+              )}
+
+              {/* 3. How it works. There is no online top-up: money goes in at the counter. */}
+              <Section
+                number={cafes.length > 0 ? (activity.length > 0 ? 3 : 2) : 1}
+                title="How money gets in"
+                hint="AT THE COUNTER, NOT ONLINE"
+              >
+                <div className="grid grid-cols-[minmax(0,1fr)] border-l border-t border-[#f2f0ea]/10 sm:grid-cols-3">
+                  {[
+                    { n: "01", t: "Pay the café", d: "Cash or UPI at the counter, any amount you like." },
+                    { n: "02", t: "Give your number", d: "The same number on your profile. That is what the balance is held against." },
+                    { n: "03", t: "Play it down", d: "Every session comes off the balance at that café until it runs out." },
+                  ].map((step) => (
+                    <div key={step.n} className="border-b border-r border-[#f2f0ea]/10 p-5">
+                      <span className="font-mono text-sm font-semibold text-[#d8ff3c]">{step.n}</span>
+                      <div className="mt-2 text-[18px] font-black uppercase tracking-[-0.01em]">{step.t}</div>
+                      <div className="mt-1.5 text-[13.5px] leading-relaxed text-[#f2f0ea]/55">{step.d}</div>
+                    </div>
+                  ))}
+                </div>
+                <p className="mb-0 mt-4 max-w-[70ch] text-[13.5px] leading-relaxed text-[#f2f0ea]/50">
+                  Each café holds its own balance. Money paid at one is not spendable at another — which is why they are
+                  listed separately.
+                </p>
+              </Section>
+            </>
+          )}
+        </div>
       </div>
     </PullToRefresh>
+  );
+}
+
+function Section({
+  number,
+  title,
+  hint,
+  children,
+}: {
+  number: number;
+  title: string;
+  hint?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="mt-10 border-t border-[#f2f0ea]/10 pt-6 sm:mt-12 sm:pt-8">
+      <div className="mb-5 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+        <span className="font-mono text-sm font-semibold text-[#d8ff3c]">{String(number).padStart(2, "0")}</span>
+        <h2 className="m-0 text-[clamp(24px,3vw,34px)] font-black uppercase leading-none tracking-[-0.02em]">{title}</h2>
+        {hint && <span className="ml-auto font-mono text-[10.5px] tracking-[0.12em] text-[#f2f0ea]/40">{hint}</span>}
+      </div>
+      {children}
+    </section>
   );
 }
 
@@ -289,12 +328,12 @@ function Prompt({
   action: { href: string; label: string };
 }) {
   return (
-    <div className="border-t border-[#f2f0ea]/[0.12] px-5 py-16 sm:px-8 lg:px-12">
-      <h2 className="text-2xl font-black tracking-[-0.02em]">{title}</h2>
-      <p className="mt-3 max-w-[46ch] text-[15px] leading-relaxed text-[#f2f0ea]/55">{body}</p>
+    <div className="mt-8 border border-[#f2f0ea]/[0.16] p-6 sm:mt-10 sm:p-8">
+      <h2 className="m-0 text-[clamp(22px,2.5vw,30px)] font-black uppercase leading-tight tracking-[-0.02em]">{title}</h2>
+      <p className="mb-0 mt-2 max-w-[46ch] text-[15px] leading-relaxed text-[#f2f0ea]/55">{body}</p>
       <Link
         href={action.href}
-        className="mt-7 inline-block bg-[#d8ff3c] px-8 py-4 font-display text-[13px] font-black tracking-[0.14em] text-[#0b0b0c] transition-[filter] hover:brightness-110"
+        className="mt-6 inline-block bg-[#d8ff3c] px-8 py-4 font-display text-[14px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110"
       >
         {action.label}
       </Link>

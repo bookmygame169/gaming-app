@@ -23,7 +23,7 @@ type LedgerRow = {
   payment_mode: string | null;
   note: string | null;
   created_at: string;
-  cafes: { name: string } | null;
+  cafes: { name: string; slug: string | null; cover_url: string | null } | null;
 };
 
 export async function GET(request: NextRequest) {
@@ -50,7 +50,7 @@ export async function GET(request: NextRequest) {
 
     const { data, error } = await supabase
       .from("wallet_ledger")
-      .select("id, cafe_id, amount, reason, payment_mode, note, created_at, cafes(name)")
+      .select("id, cafe_id, amount, reason, payment_mode, note, created_at, cafes(name, slug, cover_url)")
       .eq("customer_phone", myKey)
       .order("created_at", { ascending: false })
       .limit(200);
@@ -70,13 +70,22 @@ export async function GET(request: NextRequest) {
 
     const byCafe = new Map<
       string,
-      { cafeId: string; cafeName: string; balance: number; history: LedgerRow[] }
+      {
+      cafeId: string;
+      cafeName: string;
+      cafeSlug: string | null;
+      cafeLogo: string | null;
+      balance: number;
+      history: LedgerRow[];
+    }
     >();
 
     for (const row of rows) {
       const entry = byCafe.get(row.cafe_id) ?? {
         cafeId: row.cafe_id,
         cafeName: row.cafes?.name ?? "Café",
+        cafeSlug: row.cafes?.slug ?? null,
+        cafeLogo: row.cafes?.cover_url ?? null,
         balance: 0,
         history: [],
       };
@@ -93,6 +102,9 @@ export async function GET(request: NextRequest) {
         .map((entry) => ({
           cafeId: entry.cafeId,
           cafeName: entry.cafeName,
+          // For the café's logo and a link to its page.
+          cafeSlug: entry.cafeSlug,
+          cafeLogo: entry.cafeLogo,
           balance: entry.balance,
           history: entry.history.slice(0, 25).map((row) => ({
             id: row.id,
