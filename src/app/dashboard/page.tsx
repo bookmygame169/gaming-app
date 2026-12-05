@@ -10,7 +10,6 @@ import { getIndiaDateString } from "@/lib/bookingFilters";
 import ActiveSessionTimer from "@/components/ActiveSessionTimer";
 import LeaveReviewPrompt from "@/components/LeaveReviewPrompt";
 import AccountTabs from "@/components/AccountTabs";
-import ScreenTitle from "@/components/ScreenTitle";
 import PullToRefresh from "@/components/ui/PullToRefresh";
 
 type BookingRow = {
@@ -32,6 +31,7 @@ type BookingRow = {
 type CafeRow = {
   id: string;
   name: string;
+  slug?: string | null;
   address?: string | null;
   city?: string | null;
   cover_url?: string | null;
@@ -91,7 +91,6 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [cancelingId, setCancelingId] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"upcoming" | "history">("upcoming");
 
   // Bumped by pull-to-refresh. Re-running the existing effect keeps one
   // loading path rather than a second copy that can drift from it.
@@ -324,226 +323,240 @@ export default function DashboardPage() {
     }
   }
 
-  const showing = activeTab === "upcoming" ? upcoming : past;
+  const ready = !loading && !errorMsg;
 
   return (
     <PullToRefresh onRefresh={refresh}>
-      <div className="min-h-screen bg-[#0b0b0c] font-display text-[#f2f0ea]">
+      <div className="min-h-screen bg-[#0b0b0c] pb-16 font-display text-[#f2f0ea]">
         <AccountTabs />
-        <ScreenTitle
-          title="My bookings"
-          meta={`${upcoming.length} UPCOMING · ${past.length} PAST`}
-        />
 
-        <div className="px-5 sm:px-8 lg:px-12">
+        <div className="px-4 sm:px-8 lg:px-12">
+          <div className="flex flex-col gap-3 pb-2 pt-8 sm:pt-12">
+            <div className="font-mono text-[11px] tracking-[0.2em] text-[#d8ff3c] sm:text-xs">
+              {loading ? "YOUR ACCOUNT" : `${upcoming.length} COMING UP · ${past.length} PAST`}
+            </div>
+            <h1 className="m-0 text-[clamp(40px,6vw,80px)] font-black uppercase leading-[0.9] tracking-[-0.045em]">
+              My bookings
+            </h1>
+          </div>
+
           <ActiveSessionTimer />
           <LeaveReviewPrompt />
-        </div>
 
-        <div className="flex gap-2.5 px-5 pb-7 pt-4 sm:px-8 lg:px-12">
-          {(["upcoming", "history"] as const).map((tab) => {
-            const on = activeTab === tab;
-            return (
-              <button
-                key={tab}
-                type="button"
-                onClick={() => setActiveTab(tab)}
-                className="border px-6 py-3 font-mono text-xs font-semibold tracking-[0.18em] transition-colors"
-                style={
-                  on
-                    ? { background: "#d8ff3c", borderColor: "#d8ff3c", color: "#0b0b0c" }
-                    : {
-                        background: "transparent",
-                        borderColor: "rgba(242,240,234,.16)",
-                        color: "rgba(242,240,234,.55)",
-                      }
-                }
-              >
-                {tab === "upcoming" ? `UPCOMING (${upcoming.length})` : `PAST & CANCELLED (${past.length})`}
-              </button>
-            );
-          })}
-        </div>
+          {loading && (
+            <div className="mt-10 border-t border-[#f2f0ea]/10 py-16 font-mono text-xs tracking-[0.2em] text-[#f2f0ea]/40">
+              LOADING YOUR BOOKINGS…
+            </div>
+          )}
 
-        {loading && (
-          <div className="border-t border-[#f2f0ea]/[0.12] px-5 py-16 font-mono text-xs tracking-[0.2em] text-[#f2f0ea]/40 sm:px-8 lg:px-12">
-            LOADING YOUR BOOKINGS…
-          </div>
-        )}
+          {errorMsg && !loading && (
+            <div className="mt-10 border border-[#ff5c2b]/40 bg-[#ff5c2b]/[0.08] px-6 py-5 text-sm font-semibold text-[#ff5c2b]">
+              {errorMsg}
+            </div>
+          )}
 
-        {errorMsg && !loading && (
-          <div className="mx-5 mb-8 border border-[#ff5c2b]/40 bg-[#ff5c2b]/[0.08] px-6 py-5 text-sm font-semibold text-[#ff5c2b] sm:mx-8 lg:mx-12">
-            {errorMsg}
-          </div>
-        )}
+          {/* 1. Coming up */}
+          {ready && (
+            <Section number={1} title="Coming up" hint={upcoming.length ? `${upcoming.length} BOOKED` : undefined}>
+              {upcoming.length === 0 ? (
+                <div className="border border-[#f2f0ea]/[0.16] p-6 sm:p-8">
+                  <p className="m-0 text-[clamp(22px,2.5vw,30px)] font-black uppercase leading-tight tracking-[-0.02em]">
+                    Nothing booked yet
+                  </p>
+                  <p className="mb-0 mt-2 max-w-[46ch] text-[15px] leading-relaxed text-[#f2f0ea]/55">
+                    Pick a café, pick an hour, and your seat is held.
+                  </p>
+                  <Link
+                    href="/"
+                    className="mt-6 inline-block bg-[#d8ff3c] px-8 py-4 font-display text-[14px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110"
+                  >
+                    FIND A CAFÉ →
+                  </Link>
+                </div>
+              ) : (
+                <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
+                  {upcoming.map((booking) => {
+                    const state = stateOf(booking);
+                    const cafe = booking.cafe;
+                    const minutes = booking.duration ?? (booking.hours ? booking.hours * 60 : null);
+                    const mapQuery = [cafe?.name, cafe?.address, cafe?.city].filter(Boolean).join(", ");
+                    const cafeHref = cafe ? `/cafes/${cafe.slug || cafe.id}` : null;
 
-        {!loading && !errorMsg && showing.length === 0 && (
-          <div className="border-t border-[#f2f0ea]/[0.12] px-5 py-16 sm:px-8 lg:px-12">
-            <h2 className="text-2xl font-black tracking-[-0.02em]">
-              {activeTab === "upcoming" ? "Nothing booked yet" : "Nothing played yet"}
-            </h2>
-            <p className="mt-3 max-w-[46ch] text-[15px] leading-relaxed text-[#f2f0ea]/55">
-              {activeTab === "upcoming"
-                ? "Pick a café, pick an hour, and your seat is held."
-                : "Sessions you have finished show up here."}
-            </p>
-            <Link
-              href="/"
-              className="mt-7 inline-block bg-[#d8ff3c] px-8 py-4 font-display text-[13px] font-black tracking-[0.14em] text-[#0b0b0c] transition-[filter] hover:brightness-110"
-            >
-              BROWSE CAFÉS →
-            </Link>
-          </div>
-        )}
+                    return (
+                      <article key={booking.id} className="flex flex-col border border-[#f2f0ea]/[0.16]">
+                        {/* Whose booking: the café, as on its own pages. */}
+                        <div className="flex items-center gap-3 border-b border-[#f2f0ea]/10 px-5 py-4">
+                          {cafe?.cover_url ? (
+                            <img src={cafe.cover_url} alt="" className="h-10 w-10 shrink-0 object-cover" />
+                          ) : (
+                            <span className="h-10 w-10 shrink-0 bg-[#d8ff3c]" />
+                          )}
+                          {cafeHref ? (
+                            <Link href={cafeHref} className="min-w-0 flex-1 truncate text-[15px] font-black uppercase tracking-[-0.01em] hover:text-[#d8ff3c]">
+                              {cafe?.name}
+                            </Link>
+                          ) : (
+                            <span className="min-w-0 flex-1 truncate text-[15px] font-black uppercase">Your booking</span>
+                          )}
+                          <span
+                            className="shrink-0 whitespace-nowrap px-2.5 py-[5px] font-mono text-[10.5px] font-semibold tracking-[0.14em]"
+                            style={{ background: state.bg, color: state.fg }}
+                          >
+                            {state.label}
+                          </span>
+                        </div>
 
-        {!loading && !errorMsg && activeTab === "upcoming" && upcoming.length > 0 && (
-          <div className="flex flex-col border-t border-[#f2f0ea]/[0.12]">
-            {upcoming.map((booking) => {
-              const state = stateOf(booking);
-              const cafe = booking.cafe;
-              const minutes = booking.duration ?? (booking.hours ? booking.hours * 60 : null);
-              const mapQuery = [cafe?.name, cafe?.address, cafe?.city].filter(Boolean).join(", ");
+                        <div className="flex flex-1 flex-col gap-4 p-5">
+                          <div>
+                            <div className="text-[clamp(24px,2.6vw,32px)] font-black uppercase leading-[1.05] tracking-[-0.02em]">
+                              {shortDate(booking.booking_date)}
+                            </div>
+                            <div className="mt-1 text-[16px] font-bold text-[#f2f0ea]/80">
+                              {timeRange(booking.start_time, minutes)}
+                              {minutes ? <span className="font-normal text-[#f2f0ea]/45"> · {lengthLabel(minutes)}</span> : null}
+                            </div>
+                          </div>
 
-              return (
-                <div
-                  key={booking.id}
-                  className="border-b border-[#f2f0ea]/10 px-5 py-6 sm:px-8 lg:px-12"
-                >
-                  <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
-                    <div className="min-w-0 flex-1">
+                          <p
+                            className="m-0 text-[13.5px] leading-relaxed"
+                            style={{ color: state.label === "WAITING FOR CAFÉ" ? "#fde68a" : "rgba(242,240,234,.6)" }}
+                          >
+                            {state.message}
+                          </p>
+
+                          <div className="mt-auto flex items-end justify-between gap-4 border-t border-[#f2f0ea]/10 pt-4">
+                            <div>
+                              <div className="font-mono text-[10px] tracking-[0.18em] text-[#f2f0ea]/45">BOOKING REF</div>
+                              <div className="mt-1 font-mono text-[26px] font-semibold leading-none tracking-[0.1em] text-[#d8ff3c]">
+                                {booking.id.slice(0, 8).toUpperCase()}
+                              </div>
+                            </div>
+                            <div className="text-right">
+                              <div className="font-mono text-[10px] tracking-[0.16em] text-[#f2f0ea]/45">{state.amountLabel}</div>
+                              <div className="mt-1 text-[28px] font-black leading-none tracking-[-0.02em]">
+                                ₹{(booking.total_amount ?? 0).toLocaleString("en-IN")}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-2">
+                            <Link
+                              href={`/bookings/${booking.id}`}
+                              className="bg-[#d8ff3c] py-4 text-center font-display text-[13px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110"
+                            >
+                              VIEW BOOKING
+                            </Link>
+                            {mapQuery ? (
+                              <a
+                                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="border-[1.5px] border-[#f2f0ea]/25 py-4 text-center font-display text-[13px] font-black tracking-[0.1em] text-[#f2f0ea] transition-colors hover:border-[#f2f0ea]"
+                              >
+                                DIRECTIONS ↗
+                              </a>
+                            ) : (
+                              <span />
+                            )}
+                          </div>
+                          {canCancelBooking(booking) && (
+                            <button
+                              type="button"
+                              onClick={(e) => handleCancelBooking(booking.id, e)}
+                              disabled={cancelingId === booking.id}
+                              className="py-1 text-center font-mono text-[11px] tracking-[0.16em] text-[#ff5c2b]/80 transition-colors hover:text-[#ff5c2b] disabled:opacity-50"
+                            >
+                              {cancelingId === booking.id ? "CANCELLING…" : "CANCEL BOOKING"}
+                            </button>
+                          )}
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </Section>
+          )}
+
+          {/* 2. Past and cancelled */}
+          {ready && past.length > 0 && (
+            <Section number={2} title="Past & cancelled" hint={`${past.length}`}>
+              <div className="border-t border-[#f2f0ea]/10">
+                {past.map((booking) => {
+                  const raw = stateOf(booking);
+                  // A confirmed booking whose day has gone was played, even if
+                  // nobody at the café marked it finished.
+                  const state =
+                    raw.label === "CONFIRMED" ? { ...raw, label: "PLAYED", fg: "rgba(242,240,234,.5)" } : raw;
+
+                  return (
+                    <Link
+                      key={booking.id}
+                      href={`/bookings/${booking.id}`}
+                      className="grid grid-cols-[1fr_auto] items-center gap-x-6 gap-y-1 border-b border-[#f2f0ea]/[0.08] px-1 py-5 transition-colors hover:bg-[#f2f0ea]/[0.03] sm:grid-cols-[110px_minmax(0,1fr)_minmax(0,0.8fr)_130px_90px] sm:px-3"
+                    >
+                      <span className="whitespace-nowrap font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/45">
+                        {shortDate(booking.booking_date)}
+                      </span>
+                      <span className="row-start-2 truncate text-[17px] font-black uppercase tracking-[-0.01em] sm:row-start-auto">
+                        {booking.cafe?.name || "Booking"}
+                      </span>
+                      <span className="hidden truncate font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/40 sm:block">
+                        {booking.start_time || ""}
+                        {booking.duration ? ` · ${lengthLabel(booking.duration).toUpperCase()}` : ""}
+                      </span>
                       <span
-                        className="inline-block whitespace-nowrap px-2.5 py-[5px] font-mono text-[10.5px] font-semibold tracking-[0.14em]"
-                        style={{ background: state.bg, color: state.fg }}
+                        className="whitespace-nowrap text-right font-mono text-[11px] tracking-[0.14em] sm:text-left"
+                        style={{ color: state.fg === "#0b0b0c" ? "#d8ff3c" : state.fg }}
                       >
                         {state.label}
                       </span>
+                      <span className="row-start-2 justify-self-end whitespace-nowrap text-[17px] font-black sm:row-start-auto">
+                        ₹{(booking.total_amount ?? 0).toLocaleString("en-IN")}
+                      </span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </Section>
+          )}
 
-                      <div className="mt-3 text-[22px] font-black leading-tight tracking-[-0.02em] sm:text-[26px]">
-                        {shortDate(booking.booking_date)} · {timeRange(booking.start_time, minutes)}
-                      </div>
-                      <div className="mt-1.5 text-[15px] font-bold text-[#f2f0ea]/80">
-                        {cafe?.name || "Your booking"}
-                        {minutes ? (
-                          <span className="font-normal text-[#f2f0ea]/45"> · {lengthLabel(minutes)}</span>
-                        ) : null}
-                      </div>
-
-                      <p
-                        className="mt-3 max-w-[60ch] text-[13.5px] leading-relaxed"
-                        style={{ color: state.label === "WAITING FOR CAFÉ" ? "#fde68a" : "rgba(242,240,234,.6)" }}
-                      >
-                        {state.message}
-                      </p>
-                    </div>
-
-                    <div className="flex shrink-0 flex-col gap-3 lg:w-[260px]">
-                      <div className="flex items-end justify-between gap-4 border border-[#f2f0ea]/[0.12] px-4 py-3">
-                        <div>
-                          <div className="font-mono text-[10px] tracking-[0.18em] text-[#f2f0ea]/40">BOOKING REF</div>
-                          <div className="mt-1 font-mono text-lg font-semibold tracking-[0.1em]">
-                            {booking.id.slice(0, 8).toUpperCase()}
-                          </div>
-                        </div>
-                        <div className="text-right">
-                          <div className="font-mono text-[10px] tracking-[0.16em] text-[#f2f0ea]/40">
-                            {state.amountLabel}
-                          </div>
-                          <div className="mt-1 text-lg font-extrabold">
-                            ₹{(booking.total_amount ?? 0).toLocaleString("en-IN")}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-2">
-                        <Link
-                          href={`/bookings/${booking.id}`}
-                          className="bg-[#d8ff3c] px-3 py-3 text-center font-display text-[12px] font-black tracking-[0.12em] text-[#0b0b0c] transition-[filter] hover:brightness-110"
-                        >
-                          VIEW
-                        </Link>
-                        {mapQuery ? (
-                          <a
-                            href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="border border-[#f2f0ea]/20 px-3 py-3 text-center font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/60 transition-colors hover:border-[#f2f0ea] hover:text-[#f2f0ea]"
-                          >
-                            DIRECTIONS
-                          </a>
-                        ) : (
-                          <span />
-                        )}
-                      </div>
-                      {canCancelBooking(booking) && (
-                        <button
-                          type="button"
-                          onClick={(e) => handleCancelBooking(booking.id, e)}
-                          disabled={cancelingId === booking.id}
-                          className="text-center font-mono text-[11px] tracking-[0.16em] text-[#ff5c2b]/80 transition-colors hover:text-[#ff5c2b] disabled:opacity-50"
-                        >
-                          {cancelingId === booking.id ? "CANCELLING…" : "CANCEL BOOKING"}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-
-            <div className="flex flex-wrap items-center justify-between gap-6 px-5 pb-14 pt-8 sm:px-8 lg:px-12">
-              <span className="font-mono text-xs tracking-[0.16em] text-[#f2f0ea]/40">
-                WANT ANOTHER SEAT THIS WEEK?
-              </span>
+          {ready && upcoming.length > 0 && (
+            <div className="mt-12 flex flex-wrap items-center justify-between gap-6 border-t border-[#f2f0ea]/10 pt-8">
+              <span className="font-mono text-xs tracking-[0.16em] text-[#f2f0ea]/45">WANT ANOTHER SEAT THIS WEEK?</span>
               <Link
                 href="/"
-                className="border border-[#d8ff3c] px-7 py-4 font-mono text-xs font-semibold tracking-[0.2em] text-[#d8ff3c] transition-colors hover:bg-[#d8ff3c] hover:text-[#0b0b0c]"
+                className="border-[1.5px] border-[#d8ff3c] px-7 py-4 font-display text-[13px] font-black tracking-[0.1em] text-[#d8ff3c] transition-colors hover:bg-[#d8ff3c] hover:text-[#0b0b0c]"
               >
-                BROWSE CAFÉS
+                FIND A CAFÉ →
               </Link>
             </div>
-          </div>
-        )}
-
-        {!loading && !errorMsg && activeTab === "history" && past.length > 0 && (
-          <div className="border-t border-[#f2f0ea]/[0.12] pb-14">
-            {past.map((booking) => {
-              const raw = stateOf(booking);
-              // A confirmed booking whose day has gone was played, even if
-              // nobody at the café marked it finished.
-              const state =
-                raw.label === "CONFIRMED" ? { ...raw, label: "PLAYED", fg: "rgba(242,240,234,.5)" } : raw;
-
-              return (
-                <Link
-                  key={booking.id}
-                  href={`/bookings/${booking.id}`}
-                  className="grid grid-cols-[1fr_auto] items-center gap-x-6 gap-y-2 border-b border-[#f2f0ea]/[0.08] px-5 py-[22px] transition-colors hover:bg-[#f2f0ea]/[0.03] sm:grid-cols-[96px_minmax(0,1fr)_minmax(0,0.8fr)_110px_90px] sm:px-8 lg:px-12"
-                >
-                  <span className="whitespace-nowrap font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/35">
-                    {shortDate(booking.booking_date)}
-                  </span>
-                  <span className="truncate text-base font-bold">
-                    {booking.cafe?.name || "Booking"}
-                  </span>
-                  <span className="hidden truncate font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/40 sm:block">
-                    {booking.start_time || ""}
-                    {booking.hours ? ` · ${booking.hours}H` : ""}
-                  </span>
-                  <span
-                    className="whitespace-nowrap font-mono text-[11px] tracking-[0.14em]"
-                    style={{ color: state.fg === "#0b0b0c" ? "#d8ff3c" : state.fg }}
-                  >
-                    {state.label}
-                  </span>
-                  <span className="justify-self-end whitespace-nowrap text-base font-extrabold">
-                    ₹{(booking.total_amount ?? 0).toLocaleString("en-IN")}
-                  </span>
-                </Link>
-              );
-            })}
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </PullToRefresh>
+  );
+}
+
+function Section({
+  number,
+  title,
+  hint,
+  children,
+}: {
+  number: number;
+  title: string;
+  hint?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="mt-10 border-t border-[#f2f0ea]/10 pt-6 sm:mt-12 sm:pt-8">
+      <div className="mb-5 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+        <span className="font-mono text-sm font-semibold text-[#d8ff3c]">{String(number).padStart(2, "0")}</span>
+        <h2 className="m-0 text-[clamp(24px,3vw,34px)] font-black uppercase leading-none tracking-[-0.02em]">{title}</h2>
+        {hint && <span className="ml-auto font-mono text-[10.5px] tracking-[0.12em] text-[#f2f0ea]/40">{hint}</span>}
+      </div>
+      {children}
+    </section>
   );
 }

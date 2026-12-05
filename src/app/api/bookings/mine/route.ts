@@ -26,7 +26,7 @@ export async function GET(request: NextRequest) {
 
   const { data, error } = await supabase
     .from("bookings")
-    .select("*, cafe:cafes(id, name, address, city, cover_url)")
+    .select("*, cafe:cafes(id, name, slug, address, city, cover_url)")
     .eq("user_id", userId)
     .order("booking_date", { ascending: false })
     .limit(50);
