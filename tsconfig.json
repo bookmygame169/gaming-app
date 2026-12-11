@@ -40,7 +40,6 @@
     "**/*.mts"
   ],
   "exclude": [
-    "node_modules",
-    "inspect-db.ts"
+    "node_modules"
   ]
 }

@@ -1,11 +1,7 @@
 import { NextRequest, NextResponse, after } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { requireUser } from "@/lib/userAuth";
-import {
-  getIndiaCurrentMinutes,
-  getIndiaDateString,
-  parseBookingStartMinutes,
-} from "@/lib/bookingFilters";
+import { bookingHasStarted, getIndiaDateString } from "@/lib/bookingFilters";
 import { syncStationsForBooking } from "@/lib/stationSync";
 import { sendBookingCancellation } from "@/lib/email";
 import { sendOwnerAlert } from "@/lib/ownerPush";
@@ -65,14 +61,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
 
     // Only before the session starts, as the refund policy says. Without this a
     // wallet-paid session could be played and then cancelled for a refund.
-    const status = (booking.status || "").toLowerCase();
-    const startMinutes = parseBookingStartMinutes(booking.start_time);
-    const started =
-      status === "in-progress" ||
-      status === "completed" ||
-      (booking.booking_date === todayStr &&
-        startMinutes !== null &&
-        startMinutes <= getIndiaCurrentMinutes());
+    const started = bookingHasStarted(booking);
     if (started) {
       return NextResponse.json(
         { error: "This session has already started, so it can't be cancelled. Please talk to the café." },

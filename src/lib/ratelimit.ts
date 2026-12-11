@@ -66,16 +66,6 @@ export const authRateLimiter = redis
     })
   : null;
 
-// Rate limiter for email sends (10 requests per 10 minutes per IP)
-export const emailRateLimiter = redis
-  ? new Ratelimit({
-      redis,
-      limiter: Ratelimit.slidingWindow(10, "10 m"),
-      analytics: true,
-      prefix: "ratelimit:email",
-    })
-  : null;
-
 // Helper function to get client IP from request
 export function getClientIp(request: Request): string {
   // Try to get IP from headers (for proxied requests)

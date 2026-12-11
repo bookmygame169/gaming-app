@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { computeConsoleAvailability, consoleLimitsFromCafe } from "@/lib/computeAvailability";
 import { excludeCancelled, excludeDeleted } from "@/lib/db/bookings";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
-import { releaseUnpaidUpiBookings } from "@/lib/unpaidBookings";
 
 export const dynamic = "force-dynamic";
 
@@ -30,8 +29,6 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
     }
 
     const supabase = getSupabaseAdmin();
-    // A seat held by an unpaid "pay now by UPI" booking is freed before counting.
-    await releaseUnpaidUpiBookings(supabase, cafeId);
 
     const { data: cafe, error: cafeError } = await supabase
       .from("cafes")

@@ -12,7 +12,6 @@ import {
 import { determinePriceForTier, calculateConsoleMaxQuantity } from "@/lib/ticketService";
 import { findGame, gameSessionPrice, loadCafeGames } from "@/lib/gamePricing";
 import { buildAndroidUpiChooserUrl, buildUpiPaymentUrl, getCafePayee } from "@/lib/upi";
-import { releaseUnpaidUpiBookings } from "@/lib/unpaidBookings";
 import {
   encodeAssignedStationsTitle,
   findConflictingStations,
@@ -246,47 +245,6 @@ export async function POST(request: NextRequest) {
       serverTotal += price;
     }
 
-    // ------------------------------------------------------------- reserve kit
-
-    // A "pay now by UPI" booking that was never paid holds its machine for 15
-    // minutes and no longer. Released before the machines are counted, so a
-    // seat abandoned at the payment step can be booked again.
-    await releaseUnpaidUpiBookings(supabase, cafe.id);
-
-    let reservationState;
-    try {
-      reservationState = await loadStationReservationState(
-        supabase,
-        cafe.id,
-        bookingDate,
-        startTime,
-        durationMinutes,
-        null
-      );
-    } catch (err) {
-      console.error("Booking: could not read station state:", err);
-      return NextResponse.json({ error: "Could not check what is free." }, { status: 500 });
-    }
-
-    const itemsWithStations: Array<{
-      console: string;
-      quantity: number;
-      price: number;
-      game: string | null;
-      stations: string[];
-    }> = [];
-
-    for (const item of pricedItems) {
-      try {
-        const stations = reserveStations(reservationState, item.console, item.quantity);
-        itemsWithStations.push({ ...item, stations });
-      } catch (err) {
-        // reserveStations throws a message already written for a person.
-        const message = err instanceof Error ? err.message : "That slot is no longer free.";
-        return NextResponse.json({ error: message }, { status: 409 });
-      }
-    }
-
     // ----------------------------------------------------------------- coupon
 
     let coupon: { id: string; code: string; discount: number; bonusMinutes: number } | null = null;
@@ -337,6 +295,46 @@ export async function POST(request: NextRequest) {
       };
     }
 
+    // ------------------------------------------------------------- reserve kit
+
+    // Coupon bonus minutes are play time too. Checking only the base length let
+    // a 60+30 booking run into the next customer's session on the same PC.
+    const sessionMinutes = durationMinutes + (coupon?.bonusMinutes ?? 0);
+
+    let reservationState;
+    try {
+      reservationState = await loadStationReservationState(
+        supabase,
+        cafe.id,
+        bookingDate,
+        startTime,
+        sessionMinutes,
+        null
+      );
+    } catch (err) {
+      console.error("Booking: could not read station state:", err);
+      return NextResponse.json({ error: "Could not check what is free." }, { status: 500 });
+    }
+
+    const itemsWithStations: Array<{
+      console: string;
+      quantity: number;
+      price: number;
+      game: string | null;
+      stations: string[];
+    }> = [];
+
+    for (const item of pricedItems) {
+      try {
+        const stations = reserveStations(reservationState, item.console, item.quantity);
+        itemsWithStations.push({ ...item, stations });
+      } catch (err) {
+        // reserveStations throws a message already written for a person.
+        const message = err instanceof Error ? err.message : "That slot is no longer free.";
+        return NextResponse.json({ error: message }, { status: 409 });
+      }
+    }
+
     const finalAmount = Math.max(0, serverTotal - (coupon?.discount ?? 0));
 
     // ------------------------------------------------------------------ wallet
@@ -380,7 +378,7 @@ export async function POST(request: NextRequest) {
         start_time: startTime,
         // Previously left unset, so every online booking looked like 60
         // minutes to availability, auto-complete and the lock agent.
-        duration: durationMinutes + (coupon?.bonusMinutes ?? 0),
+        duration: sessionMinutes,
         // The session price, whatever paid for it. The wallet moving money is
         // recorded in its own ledger; overwriting this would make the café's
         // revenue reports disagree with what was actually charged.
@@ -457,7 +455,7 @@ export async function POST(request: NextRequest) {
         cafe.id,
         bookingDate,
         startTime,
-        durationMinutes,
+        sessionMinutes,
         bookingId,
         claimedStations
       );
@@ -540,6 +538,8 @@ export async function POST(request: NextRequest) {
     // so the café checks its own account for this amount and booking code and
     // confirms or rejects it in Payments. The claim is what puts it there; its
     // reference is the code that also rides in the UPI payment note.
+    // The seat stays held until the café confirms or rejects it - rejecting
+    // is what frees a seat somebody abandoned at the payment step.
     let upiLinks: { android: string; generic: string } | null = null;
     if (payByUpi) {
       const payee = getCafePayee(cafe);

@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
-import { releaseUnpaidUpiBookings } from "@/lib/unpaidBookings";
 import {
   getOccupiedUnitCountForConsole,
   loadStationReservationState,
@@ -54,8 +53,6 @@ export async function GET(
     }
 
     const supabase = getSupabaseAdmin();
-    // A seat held by an unpaid "pay now by UPI" booking is freed before counting.
-    await releaseUnpaidUpiBookings(supabase, cafeId);
 
     const today = getIndiaDateString();
     const nowMinutes = getIndiaCurrentMinutes();

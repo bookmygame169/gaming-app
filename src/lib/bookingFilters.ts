@@ -64,6 +64,27 @@ export function getBookingDurationMinutes(booking: RealtimeBookingLike): number 
   return itemDurations.length > 0 ? Math.max(...itemDurations) : fallbackDuration;
 }
 
+/**
+ * Whether a booking's session has begun (or is over). A customer may only
+ * cancel before this - the refund policy says so, and a wallet-paid session
+ * cancelled after being played was money handed back for play already had.
+ */
+export function bookingHasStarted(
+  booking: { status?: string | null; booking_date?: string | null; start_time?: string | null },
+  now: Date = new Date()
+): boolean {
+  const status = (booking.status || "").toLowerCase();
+  if (status === "in-progress" || status === "completed") return true;
+  if (!booking.booking_date) return false;
+
+  const today = getIndiaDateString(now);
+  if (booking.booking_date < today) return true;
+  if (booking.booking_date > today) return false;
+
+  const startMinutes = parseBookingStartMinutes(booking.start_time);
+  return startMinutes !== null && startMinutes <= getIndiaCurrentMinutes(now);
+}
+
 export function getRealtimeBookingStatus(booking: RealtimeBookingLike, now: Date = new Date()): string | null | undefined {
   const status = booking.status?.toLowerCase();
   if (status !== "in-progress" && status !== "confirmed") {

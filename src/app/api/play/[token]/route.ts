@@ -789,15 +789,54 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
       }
     }
 
+    // Each subtraction happens inside the database in one step. Reading the
+    // hours and writing back a new figure let two sessions started at once
+    // both spend the same hour. NULL back means the hours were no longer
+    // there - spent a moment ago elsewhere.
+    const hoursTaken: Array<{ id: string; hours: number }> = [];
     let hoursLeftToTake = hoursFromPlan;
+    let hoursGone = false;
     for (const row of plan.rows) {
       if (hoursLeftToTake <= 0) break;
       const take = Math.min(row.hours_remaining, hoursLeftToTake);
-      await supabase
-        .from("subscriptions")
-        .update({ hours_remaining: Math.round((row.hours_remaining - take) * 100) / 100 })
-        .eq("id", row.id);
+      const { data: left, error: takeError } = await supabase.rpc("subscription_adjust_hours", {
+        p_id: row.id,
+        p_delta: -take,
+      });
+      if (takeError || left === null) {
+        if (takeError) console.error("Could not take plan hours:", takeError.message);
+        hoursGone = true;
+        break;
+      }
+      hoursTaken.push({ id: row.id, hours: take });
       hoursLeftToTake -= take;
+    }
+
+    // Puts back everything this request took, and cancels its booking.
+    const undoCharges = async (note: string) => {
+      if (cashNeeded > 0) {
+        await supabase.from("wallet_ledger").insert({
+          cafe_id: station.cafe_id,
+          customer_phone: phoneKey(phone),
+          user_id: userId,
+          amount: cashNeeded,
+          reason: "refund",
+          booking_id: booking.id,
+          note,
+        });
+      }
+      for (const taken of hoursTaken) {
+        await supabase.rpc("subscription_adjust_hours", { p_id: taken.id, p_delta: taken.hours });
+      }
+      await supabase.from("bookings").update({ status: "cancelled" }).eq("id", booking.id);
+    };
+
+    if (hoursGone) {
+      await undoCharges("Membership hours changed before the session started");
+      return NextResponse.json(
+        { error: "Your membership hours just changed. Nothing was charged - please scan the screen again." },
+        { status: 409 }
+      );
     }
 
     // 7. Unlock. If this is the step that fails, the money goes back — the
@@ -812,35 +851,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
     } catch (err) {
       console.error("QR unlock publish failed, refunding:", err);
 
-      if (cashNeeded > 0) {
-        await supabase.from("wallet_ledger").insert({
-          cafe_id: station.cafe_id,
-          customer_phone: phoneKey(phone),
-          user_id: userId,
-          amount: cashNeeded,
-          reason: "refund",
-          booking_id: booking.id,
-          note: `${station.station_name.toUpperCase()} did not unlock`,
-        });
-      }
-
-      // plan.rows holds what each subscription had BEFORE the deduction, so
-      // writing those values back restores them exactly. Same rows, same order,
-      // so only the ones actually touched are rewritten.
-      let hoursToReturn = hoursFromPlan;
-      for (const row of plan.rows) {
-        if (hoursToReturn <= 0) break;
-        await supabase
-          .from("subscriptions")
-          .update({ hours_remaining: row.hours_remaining })
-          .eq("id", row.id);
-        hoursToReturn -= Math.min(row.hours_remaining, hoursToReturn);
-      }
-
-      await supabase
-        .from("bookings")
-        .update({ status: "cancelled" })
-        .eq("id", booking.id);
+      await undoCharges(`${station.station_name.toUpperCase()} did not unlock`);
 
       return NextResponse.json(
         { error: "Could not reach that PC. Nothing has been charged — please ask at the counter." },
