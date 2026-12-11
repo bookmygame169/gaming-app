@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin, createOwnerSession, applyOwnerSessionCookie } from "@/lib/ownerAuth";
-import { exchangeGoogleOAuthCode, fetchGoogleUserInfo } from "@/lib/googleOAuth";
+import {
+  clearOAuthState,
+  exchangeGoogleOAuthCode,
+  fetchGoogleUserInfo,
+  isValidOAuthState,
+} from "@/lib/googleOAuth";
 
 export const dynamic = "force-dynamic";
 
@@ -16,10 +21,16 @@ export async function GET(request: NextRequest) {
   const code = searchParams.get("code");
 
   const loginRedirect = (error: string) =>
-    NextResponse.redirect(`${siteUrl}/owner/login?error=${error}`);
+    clearOAuthState(NextResponse.redirect(`${siteUrl}/owner/login?error=${error}`), "owner");
 
   if (!code || searchParams.get("error")) {
     return loginRedirect("oauth_cancelled");
+  }
+
+  // The code must come back with the state this browser was given at the
+  // start route, or it could be someone else's sign-in replayed here.
+  if (!isValidOAuthState(request, "owner")) {
+    return loginRedirect("invalid_state");
   }
 
   try {
@@ -66,7 +77,7 @@ export async function GET(request: NextRequest) {
       return loginRedirect("cafe_not_found");
     }
 
-    const response = NextResponse.redirect(`${siteUrl}/owner`);
+    const response = clearOAuthState(NextResponse.redirect(`${siteUrl}/owner`), "owner");
     applyOwnerSessionCookie(response, createOwnerSession(cafe.owner_id, email));
     return response;
   } catch (err) {

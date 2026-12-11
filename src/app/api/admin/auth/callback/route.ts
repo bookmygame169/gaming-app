@@ -4,7 +4,12 @@ import {
   createAdminSession,
   getSupabaseAdmin,
 } from "@/lib/adminAuth";
-import { exchangeGoogleOAuthCode, fetchGoogleUserInfo } from "@/lib/googleOAuth";
+import {
+  clearOAuthState,
+  exchangeGoogleOAuthCode,
+  fetchGoogleUserInfo,
+  isValidOAuthState,
+} from "@/lib/googleOAuth";
 
 export const dynamic = "force-dynamic";
 
@@ -34,10 +39,16 @@ export async function GET(request: NextRequest) {
   const code = searchParams.get("code");
 
   const loginRedirect = (error: string) =>
-    NextResponse.redirect(`${siteUrl}/admin/login?error=${error}`);
+    clearOAuthState(NextResponse.redirect(`${siteUrl}/admin/login?error=${error}`), "admin");
 
   if (!code || searchParams.get("error")) {
     return loginRedirect("oauth_cancelled");
+  }
+
+  // The code must come back with the state this browser was given at the
+  // start route, or it could be someone else's sign-in replayed here.
+  if (!isValidOAuthState(request, "admin")) {
+    return loginRedirect("invalid_state");
   }
 
   try {
@@ -105,7 +116,7 @@ export async function GET(request: NextRequest) {
       return loginRedirect("server_error");
     }
 
-    const response = NextResponse.redirect(`${siteUrl}/admin`);
+    const response = clearOAuthState(NextResponse.redirect(`${siteUrl}/admin`), "admin");
     applyAdminSessionCookie(response, createAdminSession(userId, email));
     return response;
   } catch (err) {

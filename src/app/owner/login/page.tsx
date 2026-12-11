@@ -12,9 +12,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   no_email: "Could not retrieve email from Google. Please try again.",
   cafe_not_found: "No café is linked to this account. Contact your admin.",
   server_error: "Server error during sign-in. Please try again.",
+  invalid_state: "Sign-in expired or was started elsewhere. Please try again.",
 };
-
-const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID!;
 
 function LoginContent() {
   const router = useRouter();
@@ -33,20 +32,6 @@ function LoginContent() {
       .finally(() => setChecking(false));
   }, [router]);
 
-  function handleGoogleSignIn() {
-    setLoading(true);
-    const origin = process.env.NEXT_PUBLIC_SITE_URL || window.location.origin;
-    const redirectUri = `${origin}/api/owner/auth/callback`;
-    const params = new URLSearchParams({
-      client_id: GOOGLE_CLIENT_ID,
-      redirect_uri: redirectUri,
-      response_type: "code",
-      scope: "email profile",
-      access_type: "offline",
-      prompt: "select_account",
-    });
-    window.location.href = `https://accounts.google.com/o/oauth2/v2/auth?${params}`;
-  }
 
   if (checking) return null;
 
@@ -101,9 +86,11 @@ function LoginContent() {
           </div>
         )}
 
-        {/* Google Sign-In */}
+        {/* Google Sign-In: a plain form GET to the start route, which adds the
+            one-time state value and sends the browser on to Google. */}
+        <form action="/api/owner/auth/start" method="get" onSubmit={() => setLoading(true)}>
         <button
-          onClick={handleGoogleSignIn}
+          type="submit"
           disabled={loading}
           style={{
             width: "100%",
@@ -133,6 +120,7 @@ function LoginContent() {
           </svg>
           {loading ? "Redirecting…" : "Sign in with Google"}
         </button>
+        </form>
 
         <p style={{ marginTop: 24, fontSize: 12, color: "#475569" }}>
           Only authorized Google accounts can access this portal.

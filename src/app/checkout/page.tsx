@@ -240,22 +240,36 @@ export default function CheckoutPage() {
     setCouponError(null);
 
     try {
-      const { data, error } = await supabase.rpc('validate_coupon', {
-        p_code: couponCode.trim(),
-        p_cafe_id: draft.cafeId,
-        p_order_amount: draft.totalAmount,
-        p_user_phone: user.phone || undefined
+      // Checked on our server, not straight against the database: the
+      // database function is no longer open to the browser.
+      const { data: sessionData } = await supabase.auth.getSession();
+      const accessToken = sessionData?.session?.access_token;
+      if (!accessToken) throw new Error("Please sign in again to use a coupon.");
+
+      const res = await fetch("/api/coupons/validate", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({
+          code: couponCode.trim(),
+          cafeId: draft.cafeId,
+          orderAmount: draft.totalAmount,
+        }),
       });
+      const payload = await res.json().catch(() => null);
+      if (!res.ok || !payload?.result) {
+        throw new Error(payload?.error || "Failed to apply coupon");
+      }
 
-      if (error) throw error;
-
-      if (!data[0].is_valid) { // RPC returns array
-        setCouponError(data[0].error_message);
+      if (!payload.result.is_valid) {
+        setCouponError(payload.result.error_message);
         setApplyingCoupon(false);
         return;
       }
 
-      const couponData = data[0];
+      const couponData = payload.result;
       let discountAmount = 0;
 
       if (couponData.discount_type === 'percentage') {

@@ -5,8 +5,19 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
+function siteOriginOrNull(): string | null {
+  const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  if (!configured) return null;
+  try {
+    return new URL(configured).origin;
+  } catch {
+    return null;
+  }
+}
+
 export function proxy(request: NextRequest) {
   const response = NextResponse.next();
+  const isDev = process.env.NODE_ENV !== "production";
 
   // Security Headers
   response.headers.set("X-Frame-Options", "DENY");
@@ -18,7 +29,8 @@ export function proxy(request: NextRequest) {
   response.headers.set(
     "Content-Security-Policy",
     "default-src 'self'; " +
-    "script-src 'self' 'unsafe-eval' 'unsafe-inline' https://accounts.google.com; " +
+    // eval is only needed by the dev server's hot reload, never in production.
+    `script-src 'self'${isDev ? " 'unsafe-eval'" : ""} 'unsafe-inline' https://accounts.google.com; ` +
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
     "font-src 'self' https://fonts.gstatic.com; " +
     "img-src 'self' data: https: blob:; " +
@@ -28,8 +40,15 @@ export function proxy(request: NextRequest) {
 
   // CORS headers for API routes
   if (request.nextUrl.pathname.startsWith("/api/")) {
-    response.headers.set("Access-Control-Allow-Credentials", "true");
-    response.headers.set("Access-Control-Allow-Origin", process.env.NEXT_PUBLIC_SITE_URL || "*");
+    // Only our own site may make credentialed calls. With no site URL set,
+    // send no CORS headers at all: browsers then allow same-origin only,
+    // where a "*" fallback would have opened the API to every website.
+    const siteOrigin = siteOriginOrNull();
+    if (siteOrigin) {
+      response.headers.set("Access-Control-Allow-Credentials", "true");
+      response.headers.set("Access-Control-Allow-Origin", siteOrigin);
+      response.headers.set("Vary", "Origin");
+    }
     response.headers.set("Access-Control-Allow-Methods", "GET,DELETE,PATCH,POST,PUT");
     response.headers.set(
       "Access-Control-Allow-Headers",
