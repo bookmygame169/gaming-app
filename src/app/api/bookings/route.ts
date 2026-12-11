@@ -24,6 +24,7 @@ import { sendOwnerAlert } from "@/lib/ownerPush";
 import { getOpeningWindow, sessionFitsOpeningHours } from "@/lib/openingHours";
 import { getWalletBalance, isMissingWalletTable, toRupees } from "@/lib/wallet";
 import { insertBooking } from "@/lib/bookingInstants";
+import { phoneKey } from "@/lib/phone";
 import type { ConsoleId } from "@/lib/constants";
 import type { ConsolePricingTier } from "@/types/booking";
 
@@ -495,7 +496,9 @@ export async function POST(request: NextRequest) {
     if (walletUsed > 0) {
       const { error: walletError } = await supabase.from("wallet_ledger").insert({
         cafe_id: cafe.id,
-        customer_phone: customerPhone,
+        // The last ten digits, as every other wallet row is keyed. The raw
+        // profile number ("+91 98…") made the overdraw check see a ₹0 balance.
+        customer_phone: phoneKey(customerPhone),
         user_id: userId,
         amount: -walletUsed,
         reason: "spend",
