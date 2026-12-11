@@ -4,7 +4,7 @@ import { loadSigningKey, signCommand, type SignableCommand } from "@/lib/station
 
 /**
  * Sends lock/unlock commands to the station agents (the app running on each
- * gaming PC, and later the Raspberry Pi on each PS5).
+ * gaming PC and PS5 station).
  *
  * All broker-specific code lives here so swapping provider or library later
  * touches nothing else.

@@ -80,8 +80,8 @@ Last updated: 2026-08-14
   customers can physically reach.
 - **Anyone with the admin password** can remove the lock. This defends against
   customers, not administrators.
-- **No PS5 support yet.** The Raspberry Pi agent is not started, so 3 of the 7
-  stations cannot be locked at all.
+- **No PS5 support in this agent.** It locks PCs only, so the 3 PS5 stations
+  out of the 7 are not locked by it.
 
 ---
 
