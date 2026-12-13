@@ -1,0 +1,27 @@
+{
+  "name": "bookmygame-ps5-helper",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Keeps café PS5s in rest mode until a paid session wakes them, over the local network (PlayStation Remote Play).",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "bin": {
+    "ps5-helper": "./src/cli.ts"
+  },
+  "scripts": {
+    "start": "node src/cli.ts run",
+    "test": "node --test \"test/*.test.ts\"",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "mqtt": "^5.15.2",
+    "playactor": "0.5.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "aedes": "^2.1.0",
+    "typescript": "^5.9.3"
+  }
+}
