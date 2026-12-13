@@ -31,6 +31,7 @@ type LiveStationRow = {
 type SetupStation = {
   name: string;
   displayName: string;
+  type: string;
 };
 
 type StationsView = "floor" | "lock" | "games" | "earnings";
@@ -149,7 +150,7 @@ export function StationsTabRoute() {
       onEditPricing={(station) => setEditingStation(station)}
       onDeleteStation={(station) => setStationToDelete(station)}
       onSetupLock={(station) =>
-        setSetupStation({ name: station.name, displayName: station.displayName })
+        setSetupStation({ name: station.name, displayName: station.displayName, type: station.type })
       }
       onAddStation={() => {
         setNewStationType("ps5");
@@ -218,6 +219,7 @@ export function StationsTabRoute() {
           cafeId={selectedCafeId}
           stationName={setupStation.name}
           displayName={setupStation.displayName}
+          stationType={setupStation.type}
           liveInfo={liveInfoForSetup}
           onLiveRefresh={loadLiveStatus}
           onClose={() => setSetupStation(null)}

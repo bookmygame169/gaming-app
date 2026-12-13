@@ -13,6 +13,8 @@ interface StationLockSetupModalProps {
   cafeId: string;
   stationName: string;
   displayName: string;
+  /** The station's console type, e.g. "PS5" or "PC". */
+  stationType?: string;
   liveInfo?: StationLiveInfo | null;
   onLiveRefresh?: () => void;
   onClose: () => void;
@@ -22,6 +24,7 @@ export function StationLockSetupModal({
   cafeId,
   stationName,
   displayName,
+  stationType,
   liveInfo,
   onLiveRefresh,
   onClose,
@@ -49,6 +52,7 @@ export function StationLockSetupModal({
             cafeId={cafeId}
             stationName={stationName}
             displayName={displayName}
+            stationType={stationType}
             liveInfo={liveInfo}
             onLiveRefresh={onLiveRefresh}
           />
