@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { ConsoleDriver, ConsolePower, ProbeResult } from "../src/console.ts";
-import { STANDBY_RETRY_MS, StationController, type SessionState, type StationReport } from "../src/controller.ts";
+import { REST_ENDS_SESSION_MS, STANDBY_RETRY_MS, StationController, type SessionState, type StationReport } from "../src/controller.ts";
 
 /** A pretend PS5: wake/standby change its power, and it can be "unplugged". */
 class FakePs5 implements ConsoleDriver {
@@ -28,6 +28,7 @@ function setup(initialSession: SessionState | null = null) {
   const ps5 = new FakePs5();
   const reports: StationReport[] = [];
   const persisted: (SessionState | null)[] = [];
+  const ended = { count: 0 };
   const controller = new StationController({
     stationName: "ps5-1",
     driver: ps5,
@@ -35,12 +36,16 @@ function setup(initialSession: SessionState | null = null) {
     report: (r) => reports.push(r),
     persist: (s) => persisted.push(s),
     initialSession,
+    endSessionOnServer: async () => {
+      ended.count++;
+    },
   });
   return {
     ps5,
     controller,
     reports,
     persisted,
+    ended,
     advance: (ms: number) => {
       now += ms;
     },
@@ -149,4 +154,52 @@ test("warn, restart and zero-length unlocks change nothing", async () => {
   await t.controller.handle({ action: "unlock", duration_seconds: 0 });
   assert.equal(t.ps5.wakes, 0);
   assert.equal(t.controller.status.status, "locked");
+});
+
+test("a PS5 left in rest mode mid-session ends the session (a PS5 has no End session button)", async () => {
+  const t = setup();
+  await t.controller.handle({ action: "unlock", duration_seconds: 5 * 3600, session_id: "plan" });
+  t.advance(5_000);
+  await t.controller.tick(); // playing
+  t.ps5.power = "standby"; // customer puts it to rest
+  t.advance(5 * 60_000);
+  await t.controller.tick(); // rest mode noticed
+  assert.equal(t.controller.status.status, "unlocked");
+  t.advance(REST_ENDS_SESSION_MS);
+  await t.controller.tick();
+  assert.equal(t.ended.count, 1, "the website is told so a member only pays for time played");
+  assert.equal(t.controller.status.status, "locked");
+});
+
+test("a short rest (console restart) does not end the session", async () => {
+  const t = setup();
+  await t.controller.handle({ action: "unlock", duration_seconds: 3600, session_id: "s1" });
+  await t.controller.tick();
+  t.ps5.power = "standby";
+  t.advance(10_000);
+  await t.controller.tick();
+  t.advance(60_000);
+  t.ps5.power = "awake";
+  await t.controller.tick();
+  t.ps5.power = "standby";
+  t.advance(10_000);
+  await t.controller.tick();
+  t.advance(REST_ENDS_SESSION_MS - 20_000);
+  await t.controller.tick();
+  assert.equal(t.ended.count, 0);
+  assert.equal(t.controller.status.status, "unlocked");
+});
+
+test("a PS5 that never woke up is not treated as finished", async () => {
+  const t = setup();
+  t.ps5.wake = async () => {
+    t.ps5.wakes++; // ignored
+  };
+  await t.controller.handle({ action: "unlock", duration_seconds: 3600, session_id: "s1" });
+  for (let i = 0; i < 20; i++) {
+    t.advance(30_000);
+    await t.controller.tick();
+  }
+  assert.equal(t.ended.count, 0, "paid time must not be ended because the wake failed");
+  assert.equal(t.controller.status.status, "unlocked");
 });

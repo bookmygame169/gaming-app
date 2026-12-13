@@ -38,6 +38,12 @@ export type ControllerDeps = {
   /** Remember the session on disk, or forget it (null). */
   persist: (session: SessionState | null) => void;
   initialSession?: SessionState | null;
+  /**
+   * Tell the website the customer has finished (POST /api/stations/end-session),
+   * so a member is only charged the hours they played. Called when the PS5 is
+   * left in rest mode mid-session - a PS5 has no End session button.
+   */
+  endSessionOnServer?: () => Promise<void>;
 };
 
 /** Do not send rest mode again sooner than this: a PS5 takes a while to go to sleep. */
@@ -46,6 +52,13 @@ export const STANDBY_RETRY_MS = 20_000;
 export const WAKE_RETRY_MS = 30_000;
 /** A paid session gets this long to wake the PS5 before the helper gives up retrying. */
 export const WAKE_WINDOW_MS = 2 * 60_000;
+/**
+ * A PS5 left in rest mode this long during a session means the customer has
+ * finished: the session ends and the station locks. Long enough to survive a
+ * quick restart of the console, short enough that a member is not charged for
+ * much time they did not play.
+ */
+export const REST_ENDS_SESSION_MS = 3 * 60_000;
 
 export class StationController {
   readonly stationName: string;
@@ -53,6 +66,7 @@ export class StationController {
   private readonly now: () => number;
   private readonly report: (report: StationReport) => void;
   private readonly persist: (session: SessionState | null) => void;
+  private readonly endSessionOnServer: (() => Promise<void>) | null;
 
   private session: SessionState | null;
   private sessionStartedAt = 0;
@@ -61,6 +75,10 @@ export class StationController {
   private lastWakeAt = 0;
   private busy = false;
   private announcedUnreachable = false;
+  /** The PS5 has been seen on during this session (so rest mode means "finished", not "never woke"). */
+  private seenAwake = false;
+  /** When the PS5 was first seen in rest mode, mid-session; 0 while it is on. */
+  private restingSince = 0;
 
   constructor(deps: ControllerDeps) {
     this.stationName = deps.stationName;
@@ -68,11 +86,14 @@ export class StationController {
     this.now = deps.now ?? Date.now;
     this.report = deps.report;
     this.persist = deps.persist;
+    this.endSessionOnServer = deps.endSessionOnServer ?? null;
 
     const restored = deps.initialSession ?? null;
     this.session = restored && restored.endsAt > this.now() ? restored : null;
     if (restored && !this.session) this.persist(null);
     if (this.session) {
+      // It was running before the helper restarted.
+      this.seenAwake = true;
       log.info(
         `[${this.stationName}] Resuming session ${this.session.sessionId ?? "(none)"} ` +
           `with ${Math.round((this.session.endsAt - this.now()) / 1000)}s left.`
@@ -113,6 +134,8 @@ export class StationController {
       };
       this.sessionStartedAt = this.now();
       this.lastWakeAt = 0;
+      this.seenAwake = false;
+      this.restingSince = 0;
       this.persist(this.session);
       log.info(
         `[${this.stationName}] UNLOCK session=${this.session.sessionId ?? "(none)"} for ${seconds}s` +
@@ -174,21 +197,52 @@ export class StationController {
         this.announcedUnreachable = false;
       }
 
-      if (!this.session && result.power === "awake") {
-        await this.tryStandby("woken without a paid session");
-      } else if (
-        this.session &&
-        result.power === "standby" &&
-        this.now() - this.sessionStartedAt < WAKE_WINDOW_MS
-      ) {
+      if (!this.session) {
+        if (result.power === "awake") await this.tryStandby("woken without a paid session");
+        return;
+      }
+
+      if (result.power === "awake") {
+        this.seenAwake = true;
+        this.restingSince = 0;
+        return;
+      }
+
+      // In rest mode, mid-session.
+      if (!this.seenAwake) {
         // The first wake can be lost (the PS5 was still going to sleep from the
-        // last session). Keep trying for a short while after a session starts;
-        // after that, a PS5 in rest mode mid-session is the customer's choice.
-        await this.tryWake();
+        // last session). Keep trying for a short while after a session starts.
+        // A PS5 that never came on is not "finished": the session is left to
+        // run so staff can sort it out, rather than ending paid time unused.
+        if (this.now() - this.sessionStartedAt < WAKE_WINDOW_MS) await this.tryWake();
+        return;
+      }
+
+      if (this.restingSince === 0) {
+        this.restingSince = this.now();
+        log.info(`[${this.stationName}] The PS5 went into rest mode mid-session.`);
+        return;
+      }
+      if (this.now() - this.restingSince >= REST_ENDS_SESSION_MS) {
+        await this.finishFromRestMode();
       }
     } finally {
       this.busy = false;
     }
+  }
+
+  /** The customer put the PS5 to rest and left it: they have finished. */
+  private async finishFromRestMode(): Promise<void> {
+    if (this.endSessionOnServer) {
+      try {
+        await this.endSessionOnServer();
+      } catch (err) {
+        // Lock anyway: the website's own timer and the staff can settle it,
+        // but an unlocked station with nobody at it must not stay that way.
+        log.warn(`[${this.stationName}] Could not tell the website the session ended: ${(err as Error).message}`);
+      }
+    }
+    await this.endSession(`left in rest mode for ${REST_ENDS_SESSION_MS / 60_000} minutes`);
   }
 
   private async endSession(reason: string): Promise<void> {

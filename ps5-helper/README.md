@@ -24,6 +24,7 @@ so pricing, bookings, QR payments and the dashboard need no changes.
 | No paid session | Keeps the PS5 in rest mode. If someone wakes it (PS button, power button), it is put back to rest mode within seconds. |
 | Paid session starts (`unlock`) | Wakes the PS5 and starts its own countdown. Retries the wake for 2 minutes if the PS5 was still going to sleep. |
 | Time runs out, or `lock` from the dashboard | Puts the PS5 in rest mode; the station shows locked. |
+| Customer puts the PS5 in rest mode and leaves it for 3 minutes | Treated as "finished" (a PS5 has no End session button): the website is told, so a member only pays for the hours they played, and the station locks. A PS5 that never switched on is never treated as finished. |
 | PS5 unplugged / off the network | Stops heartbeating, so the dashboard shows the station **offline** and the QR flow will not take money for it. Logged in `helper.log`. |
 | Helper PC restarts mid-session | The session is saved on disk and carries on; the customer's PS5 is not put to sleep. |
 | `warn` (time almost up) | Nothing: there is no screen of ours on a PS5. |
@@ -31,6 +32,15 @@ so pricing, bookings, QR payments and the dashboard need no changes.
 Commands are only obeyed if signed by the website for that exact station and
 café, less than five minutes old, and not seen before - the same rules as the
 PC lock agent.
+
+## How customers start a PS5
+
+Each PS5 station gets a printed **QR sticker** (owner dashboard → Stations → ⌘ on
+the PS5 → step 6 → Print sticker). A customer scans it, signs in and pays (UPI,
+wallet, or their membership hours) exactly as on a PC's lock screen, and the
+helper wakes that PS5. The sticker never unlocks anything by itself: every use
+goes through payment. **Replace** retires a sticker that was peeled off or
+moved.
 
 ## How it talks to the PS5
 

@@ -22,6 +22,11 @@ export const dynamic = "force-dynamic";
 
 type RouteContext = { params: Promise<{ token: string }> };
 
+/** What to call the machine in messages: "PS5" for ps5-*, otherwise "PC". */
+function machineWord(stationName: string): string {
+  return consoleTypeOf(stationName) === "ps5" ? "PS5" : "PC";
+}
+
 /** A station is considered reachable if it reported in this recently. */
 const ONLINE_WITHIN_SECONDS = 90;
 
@@ -39,10 +44,10 @@ async function peekToken(supabase: ReturnType<typeof getSupabaseAdmin>, token: s
     .eq("token", token)
     .maybeSingle();
 
-  if (!data) return { error: "This code is not valid. Scan the screen again." };
-  if (data.redeemed_at) return { error: "This code has already been used. Scan the screen again." };
+  if (!data) return { error: "This code is not valid. Scan the QR code again." };
+  if (data.redeemed_at) return { error: "This code has already been used. Scan the QR code again." };
   if (new Date(data.expires_at).getTime() < Date.now()) {
-    return { error: "This code has expired. Scan the screen again." };
+    return { error: "This code has expired. Scan the QR code again." };
   }
 
   return { station: data };
@@ -343,7 +348,7 @@ async function startOnPlan(
 
   if (claimError || !claimed || (Array.isArray(claimed) && claimed.length === 0)) {
     return NextResponse.json(
-      { error: "This code has just been used. Scan the screen again." },
+      { error: "This code has just been used. Scan the QR code again." },
       { status: 410 }
     );
   }
@@ -428,7 +433,7 @@ async function startOnPlan(
     await supabase.from("bookings").update({ status: "cancelled" }).eq("id", booking.id);
 
     return NextResponse.json(
-      { error: "Could not reach that PC. Nothing has been used — please ask at the counter." },
+      { error: `Could not reach that ${machineWord(station.station_name)}. Nothing has been used — please ask at the counter.` },
       { status: 502 }
     );
   }
@@ -453,7 +458,10 @@ async function startOnPlan(
     unlimited,
     // What the screen should say: they are not buying a block, they are
     // playing until they stop.
-    message: "You are playing on your plan. Press End session on the PC when you finish.",
+    message:
+      consoleTypeOf(station.station_name) === "ps5"
+        ? "You are playing on your plan. Put the PS5 in rest mode when you finish."
+        : "You are playing on your plan. Press End session on the PC when you finish.",
   });
 }
 
@@ -506,7 +514,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
 
     if (secondsSinceSeen > ONLINE_WITHIN_SECONDS) {
       return NextResponse.json(
-        { error: "That PC is not responding right now. Please ask at the counter." },
+        { error: `That ${machineWord(station.station_name)} is not responding right now. Please ask at the counter.` },
         { status: 409 }
       );
     }
@@ -633,7 +641,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
       // Someone else's. Two people paying for one seat is worse than one of
       // them waiting a few minutes for the other to be confirmed or rejected.
       return NextResponse.json(
-        { error: "Someone is already paying for this PC. Please ask at the counter." },
+        { error: `Someone is already paying for this ${machineWord(station.station_name)}. Please ask at the counter.` },
         { status: 409 }
       );
     }
@@ -703,7 +711,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
       await supabase.from("booking_items").delete().eq("booking_id", booking.id);
       await supabase.from("bookings").update({ status: "cancelled" }).eq("id", booking.id);
       return NextResponse.json(
-        { error: "This code has just been used. Scan the screen again." },
+        { error: "This code has just been used. Scan the QR code again." },
         { status: 410 }
       );
     }
@@ -834,7 +842,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
     if (hoursGone) {
       await undoCharges("Membership hours changed before the session started");
       return NextResponse.json(
-        { error: "Your membership hours just changed. Nothing was charged - please scan the screen again." },
+        { error: "Your membership hours just changed. Nothing was charged - please scan the QR code again." },
         { status: 409 }
       );
     }
@@ -854,7 +862,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
       await undoCharges(`${station.station_name.toUpperCase()} did not unlock`);
 
       return NextResponse.json(
-        { error: "Could not reach that PC. Nothing has been charged — please ask at the counter." },
+        { error: `Could not reach that ${machineWord(station.station_name)}. Nothing has been charged — please ask at the counter.` },
         { status: 502 }
       );
     }

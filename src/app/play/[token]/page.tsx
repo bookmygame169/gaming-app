@@ -33,8 +33,14 @@ type PlayInfo = {
     options: PlayOption[];
 };
 
+/** "PS5" for a ps5-* station, otherwise "PC". */
+function machineWord(station: string | undefined): string {
+    return /^ps5[-_]/i.test(station || '') ? 'PS5' : 'PC';
+}
+
 /**
- * What a customer sees after scanning the code on a locked PC.
+ * What a customer sees after scanning the code on a locked PC, or the printed
+ * sticker on a PS5 (via /play/s/<code>).
  *
  * Written for someone standing up, holding a phone, wanting to sit down. The
  * whole screen is which machine, what it costs, and one tap — anything else
@@ -399,7 +405,16 @@ export default function PlayPage() {
                 <div className="mt-4 border border-[#f2f0ea]/[0.16] p-3 sm:p-5">
                     <div className="font-mono text-[11px] tracking-[0.14em] sm:tracking-[0.2em] text-[#f2f0ea]/50">WHEN YOU FINISH</div>
                     <p className="m-0 mt-2 text-[14px] sm:text-[15px] leading-relaxed text-[#f2f0ea]/70">
-                        Press <span className="font-bold text-[#f2f0ea]">End session</span> on the PC
+                        {machineWord(onPlan.station) === 'PS5' ? (
+                            <>
+                                Put the PS5 in <span className="font-bold text-[#f2f0ea]">rest mode</span> (hold the PS
+                                button → Power → Enter Rest Mode)
+                            </>
+                        ) : (
+                            <>
+                                Press <span className="font-bold text-[#f2f0ea]">End session</span> on the PC
+                            </>
+                        )}
                         {onPlan.unlimited ? (
                             <>
                                 {' '}so the next person can use it. Your membership is{' '}
@@ -420,7 +435,14 @@ export default function PlayPage() {
     if (done) {
         return (
             <Shell label="YOU'RE IN">
-                <Unlocked station={done.station} line={`${done.minutes} minutes, starting now. Sit down and pick a game.`} />
+                <Unlocked
+                    station={done.station}
+                    line={
+                        machineWord(done.station) === 'PS5'
+                            ? `${done.minutes} minutes, starting now. The PS5 is switching on — pick up the controller. Leaving it in rest mode for 3 minutes ends your session.`
+                            : `${done.minutes} minutes, starting now. Sit down and pick a game.`
+                    }
+                />
             </Shell>
         );
     }
@@ -484,7 +506,7 @@ export default function PlayPage() {
                             {submitting ? 'TELLING THE CAFÉ…' : 'I HAVE PAID →'}
                         </button>
                         <p className="m-0 mt-2.5 text-center font-mono text-[11px] tracking-[0.08em] text-[#f2f0ea]/45">
-                            Pay first, then tap this. The PC unlocks when the café confirms.
+                            Pay first, then tap this. The {machineWord(pending.station)} unlocks when the café confirms.
                         </p>
                     </div>
                 ) : (
@@ -505,7 +527,7 @@ export default function PlayPage() {
 
                         {resumed && (
                             <p className="m-0 mt-5 text-[13px] text-[#f2f0ea]/55">
-                                You already had a payment waiting for this PC — you have not been charged twice.
+                                You already had a payment waiting for this {machineWord(pending.station)} — you have not been charged twice.
                             </p>
                         )}
 
@@ -581,13 +603,13 @@ export default function PlayPage() {
 
             {!info.online && (
                 <div className="mt-4">
-                    <Problem message="That PC is not responding. Please ask at the counter." />
+                    <Problem message={`That ${machineWord(info.station)} is not responding. Please ask at the counter.`} />
                 </div>
             )}
 
             {info.online && info.alreadyUnlocked && (
                 <div className="mt-4">
-                    <Problem message="That PC is already unlocked and in use." />
+                    <Problem message={`That ${machineWord(info.station)} is already unlocked and in use.`} />
                 </div>
             )}
 

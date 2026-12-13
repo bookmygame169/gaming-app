@@ -4,7 +4,7 @@ import { paths, readJsonOr, writePrivateJson, type HelperConfig } from "./config
 import { PlayactorConsole, type ConsoleDriver } from "./console.ts";
 import { ReplayGuard, parseCommand, signatureProblem } from "./commands.ts";
 import { StationController, type SessionState, type StationReport } from "./controller.ts";
-import { sendHeartbeat } from "./heartbeat.ts";
+import { sendEndSession, sendHeartbeat } from "./heartbeat.ts";
 import { log } from "./log.ts";
 
 const TICK_MS = 5_000;
@@ -85,6 +85,7 @@ export async function runService(config: HelperConfig, options: ServiceOptions =
         publishStatus(report);
         void sendHeartbeat(config, report);
       },
+      endSessionOnServer: () => sendEndSession(config, entry.stationName),
     });
     controllers.set(entry.stationName, controller);
     guards.set(entry.stationName, new ReplayGuard());

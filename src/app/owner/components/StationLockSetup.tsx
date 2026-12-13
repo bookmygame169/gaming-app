@@ -12,6 +12,7 @@ import {
   Wifi,
   WifiOff,
 } from 'lucide-react';
+import { Ps5QrSticker } from './Ps5QrSticker';
 
 type StationLiveInfo = {
   online: boolean;
@@ -203,6 +204,7 @@ export function StationLockSetup({
 
       {isPs5 ? (
         <Ps5Steps
+          cafeId={cafeId}
           displayName={displayName}
           stationName={stationName}
           enrollCommand={enrollCommand}
@@ -372,6 +374,7 @@ function CommandLine({
  * over PlayStation Remote Play. See ps5-helper/README.md.
  */
 function Ps5Steps({
+  cafeId,
   displayName,
   stationName,
   enrollCommand,
@@ -379,6 +382,7 @@ function Ps5Steps({
   copied,
   onCopy,
 }: {
+  cafeId: string;
   displayName: string;
   stationName: string;
   enrollCommand: string;
@@ -495,6 +499,17 @@ function Ps5Steps({
               </a>
               .
             </p>
+          </div>
+        </li>
+
+        <li className="flex gap-2.5">
+          <StepNumber n={6} />
+          <div className="min-w-0 flex-1">
+            <span className={strong}>Print the QR sticker and stick it on {displayName}.</span>{' '}
+            Customers scan it to pay and start this PS5 themselves; no staff needed.
+            <div className="mt-2">
+              <Ps5QrSticker cafeId={cafeId} stationName={stationName} displayName={displayName} />
+            </div>
           </div>
         </li>
       </ol>
