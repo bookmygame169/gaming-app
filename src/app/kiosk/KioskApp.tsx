@@ -674,6 +674,8 @@ function Shell({ children }: { children?: React.ReactNode }) {
 .k-marquee{animation:k-marquee 90s linear infinite}
 @keyframes k-hero-pan{from{transform:scale(1.08)}to{transform:scale(1)}}
 .k-hero-pan{animation:k-hero-pan 9s ease-out both}
+@keyframes k-drift{from{transform:translate(0,-50%)}to{transform:translate(-12%,-50%)}}
+.k-drift{animation:k-drift 24s ease-in-out infinite alternate}
 .k-range{-webkit-appearance:none;appearance:none;height:6px;outline:none;cursor:pointer}
 .k-range::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;background:#f2f0ea;border:3px solid #0b0b0c;box-shadow:0 0 0 2px #d8ff3c}
 .k-range::-moz-range-thumb{width:14px;height:14px;background:#f2f0ea;border:3px solid #0b0b0c;box-shadow:0 0 0 2px #d8ff3c}
@@ -681,7 +683,7 @@ function Shell({ children }: { children?: React.ReactNode }) {
 .k-fade{animation:k-fade .7s ease both}
 .k-zoom{animation:k-zoom .6s cubic-bezier(.2,.7,.2,1) both}
 .k-progress{animation:k-progress 8s linear both}
-@media (prefers-reduced-motion:reduce){.k-up,.k-fade,.k-zoom,.k-marquee,.k-hero-pan{animation:none}}`}</style>
+@media (prefers-reduced-motion:reduce){.k-up,.k-fade,.k-zoom,.k-marquee,.k-hero-pan,.k-drift{animation:none}}`}</style>
       {children}
     </div>
   );
@@ -1006,34 +1008,40 @@ function SessionView({
             type="button"
             onClick={() => setTab("settings")}
             aria-label="Settings"
-            title="Sound and mouse"
-            className="flex h-9 w-9 items-center justify-center border"
+            title="Screen, sound and mouse"
+            className="flex h-9 items-center justify-center gap-2 border px-2.5 font-semibold"
             style={{
               borderColor: tab === "settings" ? LIME : "rgba(242,240,234,0.12)",
               color: tab === "settings" ? LIME : "rgba(242,240,234,0.7)",
             }}
           >
             <SlidersHorizontal size={15} />
+            <span className="hidden 2xl:inline">Settings</span>
           </button>
           <ChatButton unread={chat.unread} onClick={() => setChatOpen(true)} />
-          {secondsPlayed !== null && (
-            <span className="hidden items-center gap-2 text-[#f2f0ea]/50 xl:flex">
-              <span className="h-2 w-2 rounded-full" style={{ background: ORANGE }} />
-              SESSION
-              <span className="font-mono font-semibold text-[#f2f0ea]">{formatClock(secondsPlayed)}</span>
-            </span>
-          )}
-
-          <span
-            className="flex items-center gap-1.5 border px-3 py-1.5 font-mono font-semibold"
+          {/* One clock: time left, with how long you have played beside it.
+              Tapping it is the quickest way to more time. */}
+          <button
+            type="button"
+            onClick={openAddTime}
+            title="Add time"
+            className="group flex items-center gap-2 border px-3 py-1.5 transition-colors hover:border-[#d8ff3c]/50"
             style={{
               borderColor: lowTime ? ORANGE : "rgba(242,240,234,0.12)",
               color: lowTime ? ORANGE : "#f2f0ea",
             }}
           >
             <Clock size={14} />
-            {host.openEnded ? "Plan" : secondsLeft !== null ? formatTimeLeft(secondsLeft) + " left" : "—"}
-          </span>
+            <span className="font-mono font-semibold">
+              {host.openEnded ? "Plan" : secondsLeft !== null ? formatTimeLeft(secondsLeft) + " left" : "—"}
+            </span>
+            {secondsPlayed !== null && (
+              <span className="hidden border-l border-[#f2f0ea]/15 pl-2 font-mono text-xs text-[#f2f0ea]/45 xl:inline">
+                played {formatClock(secondsPlayed)}
+              </span>
+            )}
+            <Plus size={13} className="opacity-50 transition-opacity group-hover:opacity-100" />
+          </button>
 
           {customer && (
             <span className="flex items-center gap-1.5 border border-[#f2f0ea]/12 px-3 py-1.5">
@@ -1390,12 +1398,14 @@ function HeroBanner({
       >
         {tile?.hero ? (
           <img src={tile.hero} alt="" className="k-hero-pan absolute inset-0 h-full w-full object-cover opacity-80" />
+        ) : tile?.cover ? (
+          <img src={tile.cover} alt="" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-35 blur-2xl" />
         ) : (
-          tile?.cover && <img src={tile.cover} alt="" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-35 blur-2xl" />
+          tile && <TitleArt name={tile.name} hue={hue} />
         )}
       </div>
 
-      {tile && (
+      {tile?.cover && (
         <div key={`art-${tile.id}`} className="k-zoom absolute bottom-8 right-8 top-8 hidden aspect-[2/3] md:block">
           <div className="absolute -inset-3 opacity-60 blur-2xl" style={{ background: `hsl(${hue} 80% 50% / 0.35)` }} />
           <div className="relative h-full w-full overflow-hidden border border-white/15 shadow-[0_30px_80px_rgba(0,0,0,0.7)]">
@@ -1477,6 +1487,40 @@ function HeroBanner({
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * The banner for a game the café has no art for: its name set huge in
+ * outline, drifting slowly over a faint grid and a glow in its own colour,
+ * so it reads as a title card rather than a missing picture.
+ */
+function TitleArt({ name, hue }: { name: string; hue: number }) {
+  return (
+    <div className="absolute inset-0 overflow-hidden" aria-hidden>
+      <div
+        className="absolute inset-0 opacity-[0.07]"
+        style={{
+          backgroundImage: "linear-gradient(#fff 1px, transparent 1px), linear-gradient(90deg, #fff 1px, transparent 1px)",
+          backgroundSize: "56px 56px",
+          maskImage: "radial-gradient(70% 80% at 75% 40%, #000, transparent)",
+          WebkitMaskImage: "radial-gradient(70% 80% at 75% 40%, #000, transparent)",
+        }}
+      />
+      <div className="absolute right-[8%] top-[12%] h-[70%] w-[45%] rounded-full blur-3xl" style={{ background: `hsl(${hue} 85% 55% / 0.28)` }} />
+      <div
+        className="k-drift absolute left-[30%] top-1/2 whitespace-nowrap font-black uppercase leading-none tracking-tight"
+        style={{ fontSize: "clamp(10rem, 20vw, 22rem)", color: "transparent", WebkitTextStroke: `2px hsl(${hue} 90% 70% / 0.22)` }}
+      >
+        {name} · {name}
+      </div>
+      <div
+        className="absolute bottom-[14%] right-[6%] whitespace-nowrap font-black uppercase leading-none tracking-tight"
+        style={{ fontSize: "clamp(5rem, 9vw, 10rem)", color: `hsl(${hue} 90% 65% / 0.10)` }}
+      >
+        {initialOf(name)}
+      </div>
     </div>
   );
 }

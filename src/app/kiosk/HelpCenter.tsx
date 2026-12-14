@@ -32,6 +32,15 @@ const REQUESTS = [
   { icon: GlassWater, label: "Water, please", text: "Can I get some water?" },
 ] as const;
 
+/** One-tap answers once staff have replied. */
+const QUICK_REPLIES = ["Thanks!", "Still not working", "On my way to the counter"];
+
+/** Whole minutes since a message was sent; 0 for a bad date. */
+export function waitMinutes(iso: string, now: number): number {
+  const sent = Date.parse(iso);
+  return Number.isFinite(sent) ? Math.max(0, Math.floor((now - sent) / 60_000)) : 0;
+}
+
 function clock(iso: string): string {
   const date = new Date(iso);
   return Number.isNaN(date.getTime())
@@ -64,6 +73,7 @@ export function HelpCenter({
   const [sending, setSending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [justSent, setJustSent] = useState<string | null>(null);
+  const [now, setNow] = useState(() => Date.now());
   const bottom = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
 
@@ -76,6 +86,12 @@ export function HelpCenter({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
+
+  // Ticks the "sent 2 min ago" line while a request waits.
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 15_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     if (!justSent) return;
@@ -106,6 +122,8 @@ export function HelpCenter({
   const last = messages[messages.length - 1];
   const status =
     !last ? null : last.sender === "staff" ? null : last.seen ? "seen" : "waiting";
+  const waitedMinutes = last && status ? waitMinutes(last.createdAt, now) : 0;
+  const replies = last?.sender === "staff" ? QUICK_REPLIES : [];
 
   return (
     <div className="k-fade fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-[3vw] backdrop-blur-sm" onClick={onClose}>
@@ -219,7 +237,7 @@ export function HelpCenter({
               {status === "waiting" && (
                 <span className="flex items-center gap-2 text-xs text-[#f2f0ea]/55">
                   <span className="h-2 w-2 animate-pulse rounded-full" style={{ background: ORANGE }} />
-                  Sent · waiting for staff
+                  {waitedMinutes < 1 ? "Sent just now" : `Sent ${waitedMinutes} min ago`} · waiting for staff
                 </span>
               )}
               {status === "seen" && (
@@ -268,10 +286,33 @@ export function HelpCenter({
                   );
                 })
               )}
+              {status === "waiting" && waitedMinutes >= 3 && (
+                <div className="k-up flex items-start gap-3 border border-[#ff5c2b]/30 bg-[#ff5c2b]/[0.07] px-4 py-3 text-sm">
+                  <Clock size={16} className="mt-0.5 shrink-0" color={ORANGE} />
+                  <span className="text-[#f2f0ea]/75">
+                    Staff may be busy. If it is urgent, wave at the counter. Your message stays here, and they will see it.
+                  </span>
+                </div>
+              )}
               <div ref={bottom} />
             </div>
 
             <div className="border-t border-[#f2f0ea]/10 px-7 py-4">
+              {replies.length > 0 && (
+                <div className="mb-3 flex flex-wrap gap-2">
+                  {replies.map((reply) => (
+                    <button
+                      key={reply}
+                      type="button"
+                      disabled={sending !== null}
+                      onClick={() => send(reply)}
+                      className="k-up border border-[#f2f0ea]/15 px-3.5 py-1.5 text-sm font-semibold text-[#f2f0ea]/80 transition-colors hover:border-[#d8ff3c]/60 hover:text-[#d8ff3c] disabled:opacity-40"
+                    >
+                      {reply}
+                    </button>
+                  ))}
+                </div>
+              )}
               <form
                 className="flex gap-2"
                 onSubmit={(event) => {
@@ -296,6 +337,11 @@ export function HelpCenter({
                   <Send size={16} /> Send
                 </button>
               </form>
+              {draft.length > MAX_MESSAGE_LENGTH - 80 && (
+                <p className="mt-1.5 text-right font-mono text-[11px] text-[#f2f0ea]/40">
+                  {draft.length} / {MAX_MESSAGE_LENGTH}
+                </p>
+              )}
               {error && (
                 <p className="mt-2 text-sm" style={{ color: ORANGE }}>
                   {error}
