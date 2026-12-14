@@ -14,6 +14,7 @@ import {
     TableRow,
 } from './consoleUi';
 import { LoyaltyRewardsMenu, type Reward } from './LoyaltyRewardsMenu';
+import { CafeChallengesEditor } from './CafeChallengesEditor';
 
 type Settings = {
     enabled: boolean;
@@ -598,6 +599,9 @@ export function OwnerLoyalty({ cafeId }: OwnerLoyaltyProps) {
             {/* What the points actually buy. Its own component, and the only
                 place a reward is created. */}
             <LoyaltyRewardsMenu cafeId={cafeId} onChanged={load} />
+
+            {/* Goals with a deadline, shown on the PCs' Awards screen. */}
+            <CafeChallengesEditor cafeId={cafeId} />
         </div>
     );
 }

@@ -75,6 +75,15 @@ Last updated: 2026-08-14
         volume, mute and mouse go back to what the PC had when the agent
         started; agent.log says "PC settings put back";
       - on the lock screen the settings cannot be changed.
+      Awards (2026-12-14) - website only, no new agent build needed:
+      - the "Awards" tab shows level, hours, visits and week streak that
+        match the customer's completed bookings (dashboard > Customers);
+      - badges, and this month's leaderboard with first name + initial;
+      - dashboard > Loyalty > "Challenges on the PCs": add one, it shows on
+        the PC; once finished (after the session is marked complete) Claim
+        pays the points once, and a second claim is refused;
+      - with loyalty off: challenges show but say ask at the counter, and
+        there is no Prize vault section.
 
 - [ ] **`AllowDevExit = false` build** — now the default. With the escape chord
       gone, does the machine still behave, and is the admin account still

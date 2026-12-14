@@ -11,6 +11,7 @@ import {
   Gamepad2,
   Gift,
   SlidersHorizontal,
+  Trophy,
   LayoutGrid,
   Library,
   Play,
@@ -58,7 +59,9 @@ import {
 } from "./NewsAndChat";
 import type { KioskMessage, KioskNewsItem } from "@/lib/kioskNews";
 import { applyDemoSetting, DEMO_SETTINGS, SettingsTab, type SettingMessage } from "./SettingsTab";
-import { RewardsTab, useRewardsView, type RewardsApi } from "./RewardsTab";
+import { useRewardsView, type RewardsApi } from "./RewardsTab";
+import { AwardsTab, useAwardsView, type AwardsApi } from "./AwardsTab";
+import { badgesFor, challengeProgress, leaderboard, levelFor, playerStats, type PlayRow } from "@/lib/kioskAwards";
 import { buildRewardList, earnRuleText } from "@/lib/kioskRewards";
 
 const LIME = "#d8ff3c";
@@ -243,6 +246,46 @@ function makeDemoRewardsApi(): RewardsApi {
   };
 }
 
+/** Awards without a server: a regular with a finished challenge to claim. */
+function makeDemoAwardsApi(): AwardsApi {
+  const you = "9000000007";
+  const mine: PlayRow[] = (
+    [
+      ["2026-09-12", 180, "8:00 pm"], ["2026-10-03", 240, "10:30 pm"], ["2026-10-17", 120, "4:00 pm"],
+      ["2026-11-07", 300, "11:00 pm"], ["2026-11-21", 150, "6:00 pm"], ["2026-11-28", 90, "3:00 pm"],
+      ["2026-12-05", 210, "7:30 pm"], ["2026-12-12", 150, "2:00 pm"], ["2026-12-13", 120, "5:00 pm"],
+    ] as const
+  ).map(([date, minutes, startTime]) => ({ phone: you, name: "Aarav Mehta", date, minutes, startTime }));
+  const others: PlayRow[] = (
+    [["Kabir Singh", 1260], ["Meera Nair", 840], ["Ishaan Kapoor", 600], ["Rohan Das", 330], ["Sana", 240], ["Dev Patel", 120]] as const
+  ).map(([name, minutes], i) => ({ phone: `80000000${i}`, name, date: "2026-12-10", minutes, startTime: "6:00 pm" }));
+  const challenges = [
+    { id: "w1", title: "Weekend grind", description: "Play 2 hours this weekend", kind: "minutes" as const, target: 120, startsOn: "2026-12-12", endsOn: "2026-12-13", rewardPoints: 30 },
+    { id: "w2", title: "Three visits", description: "Come in on 3 different days this month", kind: "visits" as const, target: 3, startsOn: "2026-12-01", endsOn: "2026-12-31", rewardPoints: 40 },
+    { id: "w3", title: "Monthly marathon", description: "Play 10 hours in December", kind: "minutes" as const, target: 600, startsOn: "2026-12-01", endsOn: "2026-12-31", rewardPoints: 100 },
+  ];
+  const claimed = new Set<string>();
+  return async (action, body = {}) => {
+    if (action === "claim") {
+      const c = challenges.find((x) => x.id === body.challengeId);
+      if (!c || claimed.has(c.id)) throw new Error("You already claimed this one.");
+      claimed.add(c.id);
+      return { ok: true, points: c.rewardPoints };
+    }
+    const stats = playerStats(mine, "2026-12-14");
+    return {
+      identified: true,
+      name: "Aarav",
+      level: levelFor(stats.minutes),
+      stats,
+      badges: badgesFor(mine, stats),
+      challenges: challenges.map((c) => challengeProgress(c, mine, claimed.has(c.id))),
+      canClaim: true,
+      leaderboard: leaderboard([...others, ...mine.filter((r) => r.date.startsWith("2026-12"))], you),
+    };
+  };
+}
+
 /** News and a chat without a server: staff "reply" a few seconds after you write. */
 function makeDemoFeedApi(): FeedApi {
   const messages: KioskMessage[] = [];
@@ -383,6 +426,25 @@ export default function KioskApp() {
   const news = useKioskNews(feedApi, !!hello || !!demo);
 
   const demoRewards = useMemo(() => makeDemoRewardsApi(), []);
+  const demoAwards = useMemo(() => makeDemoAwardsApi(), []);
+  const awardsApi = useCallback<AwardsApi>(
+    async (action, body = {}) => {
+      if (!hello) {
+        if (demo) return demoAwards(action, body);
+        throw new Error("Not connected yet.");
+      }
+      const response = await fetch("/api/stations/kiosk-awards", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${hello.token}` },
+        body: JSON.stringify({ cafeId: hello.cafeId, stationName: hello.stationName, action, ...body }),
+        cache: "no-store",
+      });
+      const data = (await response.json().catch(() => ({}))) as { error?: string };
+      if (!response.ok) throw new Error(data.error || "Something went wrong. Please ask at the counter.");
+      return data;
+    },
+    [hello, demo, demoAwards]
+  );
   const rewardsApi = useCallback<RewardsApi>(
     async (action, body = {}) => {
       if (!hello) {
@@ -476,6 +538,7 @@ export default function KioskApp() {
           shopApi={shopApi}
           feedApi={feedApi}
           rewardsApi={rewardsApi}
+          awardsApi={awardsApi}
           settings={settings}
           changeSetting={changeSetting}
           news={news}
@@ -672,6 +735,7 @@ function SessionView({
   shopApi,
   feedApi,
   rewardsApi,
+  awardsApi,
   settings,
   changeSetting,
   news,
@@ -686,6 +750,7 @@ function SessionView({
   shopApi: ShopApi;
   feedApi: FeedApi;
   rewardsApi: RewardsApi;
+  awardsApi: AwardsApi;
   settings: KioskSettings | null;
   changeSetting: (message: SettingMessage) => void;
   news: KioskNewsItem[];
@@ -702,7 +767,7 @@ function SessionView({
   const chat = useKioskChat(feedApi, secondsPlayed, true, chatOpen);
   const rewards = useRewardsView(rewardsApi, tab === "rewards");
   const points = rewards.view?.enabled && rewards.view.identified ? rewards.view.available : null;
-  const loyaltyOn = rewards.view?.enabled === true;
+  const awards = useAwardsView(awardsApi, tab === "rewards");
 
   const tiles = useMemo(
     () => buildTiles(host.games, media, kiosk?.covers ?? {}),
@@ -755,11 +820,9 @@ function SessionView({
                 </span>
               )}
             </TabButton>
-            {loyaltyOn && (
-              <TabButton active={tab === "rewards"} onClick={() => setTab("rewards")} icon={<Gift size={14} />} compact label="Rewards">
-                {points !== null && <span className="ml-1 font-mono" style={{ color: LIME }}>{points}</span>}
-              </TabButton>
-            )}
+            <TabButton active={tab === "rewards"} onClick={() => setTab("rewards")} icon={<Trophy size={14} />} compact label="Awards">
+              {points !== null && <span className="ml-1 font-mono" style={{ color: LIME }}>{points}</span>}
+            </TabButton>
           </nav>
         </div>
 
@@ -851,7 +914,14 @@ function SessionView({
             }}
           />
         ) : tab === "rewards" ? (
-          <RewardsTab api={rewardsApi} view={rewards.view} reload={rewards.reload} />
+          <AwardsTab
+            api={awardsApi}
+            view={awards.view}
+            reload={awards.reload}
+            rewardsApi={rewardsApi}
+            rewardsView={rewards.view}
+            reloadRewards={rewards.reload}
+          />
         ) : (
           <SettingsTab settings={settings} change={changeSetting} />
         )}
