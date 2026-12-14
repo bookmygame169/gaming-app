@@ -1,8 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Gamepad2, Plus, Save, Trash2 } from 'lucide-react';
+import { Gamepad2, Loader2, Plus, Save, Sparkles, Trash2 } from 'lucide-react';
 import { ownerApi } from '../ownerApi';
+import { GameCoverField, searchGameCovers } from './GameCoverField';
 
 type GameRow = {
   id?: string;
@@ -33,6 +34,53 @@ export function CafePcGamesEditor({ cafeId }: CafePcGamesEditorProps) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [filling, setFilling] = useState(false);
+  const [unsaved, setUnsaved] = useState(false);
+
+  const setCover = (index: number, url: string) => {
+    setGames((prev) => prev.map((row, i) => (i === index ? { ...row, cover_url: url } : row)));
+    setUnsaved(true);
+    setSuccess(null);
+  };
+
+  /**
+   * Every game without a cover gets the one that clearly matches its name on
+   * Steam. Games with no clear match are left alone for the owner to pick or
+   * upload, and nothing is saved until they press Save.
+   */
+  const fillAllCovers = async () => {
+    if (!cafeId) return;
+    setFilling(true);
+    setError(null);
+    setSuccess(null);
+    const missing = games
+      .map((game, index) => ({ game, index }))
+      .filter(({ game }) => game.name.trim() && !game.cover_url.trim());
+    let found = 0;
+    for (const { game, index } of missing) {
+      try {
+        const { results, best } = await searchGameCovers(cafeId, game.name.trim());
+        const match = results.find((r) => r.appId === best);
+        if (match) {
+          found += 1;
+          setCover(index, match.cover);
+        }
+      } catch {
+        // One game failing to search should not stop the rest.
+      }
+    }
+    setFilling(false);
+    if (missing.length === 0) {
+      setSuccess('Every game already has a cover.');
+    } else {
+      const left = missing.length - found;
+      setSuccess(
+        `Found ${found} of ${missing.length} cover${missing.length === 1 ? '' : 's'}.` +
+          (left > 0 ? ` Use Find cover or Upload for the other ${left}.` : '') +
+          (found > 0 ? ' Press Save games to keep them.' : '')
+      );
+    }
+  };
 
   const load = useCallback(async () => {
     if (!cafeId) return;
@@ -95,7 +143,8 @@ export function CafePcGamesEditor({ cafeId }: CafePcGamesEditorProps) {
         },
         fallbackMessage: 'Could not save games',
       });
-      setSuccess('Saved. Restart the lock app on each PC (or reboot) to refresh the game menu.');
+      setUnsaved(false);
+      setSuccess('Saved. Covers show on the kiosk within a minute. For new games or paths, restart the lock app on each PC (or reboot).');
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save games');
@@ -118,15 +167,26 @@ export function CafePcGamesEditor({ cafeId }: CafePcGamesEditorProps) {
             </p>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={save}
-          disabled={saving || loading || games.length === 0}
-          className="inline-flex items-center gap-1.5 bg-[#d8ff3c] px-3 py-2 text-[12px] font-bold text-[#0b0b0c] transition-colors hover:bg-[#d8ff3c] disabled:opacity-40"
-        >
-          <Save size={13} />
-          {saving ? 'Saving…' : 'Save games'}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={fillAllCovers}
+            disabled={filling || loading || games.length === 0}
+            className="inline-flex items-center gap-1.5 border border-[#d8ff3c]/40 px-3 py-2 text-[12px] font-bold text-[#d8ff3c] hover:bg-[#d8ff3c]/10 disabled:opacity-40"
+          >
+            {filling ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />}
+            {filling ? 'Finding covers…' : 'Find covers for all'}
+          </button>
+          <button
+            type="button"
+            onClick={save}
+            disabled={saving || loading || games.length === 0}
+            className="inline-flex items-center gap-1.5 bg-[#d8ff3c] px-3 py-2 text-[12px] font-bold text-[#0b0b0c] transition-colors hover:bg-[#d8ff3c] disabled:opacity-40"
+          >
+            <Save size={13} />
+            {saving ? 'Saving…' : unsaved ? 'Save games •' : 'Save games'}
+          </button>
+        </div>
       </div>
 
       {error && (
@@ -205,16 +265,14 @@ export function CafePcGamesEditor({ cafeId }: CafePcGamesEditorProps) {
                 placeholder="Process name without .exe (e.g. VALORANT-Win64-Shipping)"
                 className="w-full border border-[#f2f0ea]/10 bg-black/20 px-2.5 py-2 text-[12px] text-[#f2f0ea]"
               />
-              <input
-                value={game.cover_url}
-                onChange={(e) =>
-                  setGames((prev) =>
-                    prev.map((row, i) => (i === index ? { ...row, cover_url: e.target.value } : row))
-                  )
-                }
-                placeholder="Cover image link for the kiosk (optional, https://…, portrait works best)"
-                className="w-full border border-[#f2f0ea]/10 bg-black/20 px-2.5 py-2 text-[12px] text-[#f2f0ea]"
-              />
+              {cafeId && (
+                <GameCoverField
+                  cafeId={cafeId}
+                  gameName={game.name}
+                  value={game.cover_url}
+                  onChange={(url) => setCover(index, url)}
+                />
+              )}
             </div>
           ))}
 
@@ -229,8 +287,9 @@ export function CafePcGamesEditor({ cafeId }: CafePcGamesEditorProps) {
 
           <p className="text-[11px] text-[#f2f0ea]/40 leading-relaxed">
             Paths must match how games are installed <strong>on your PCs</strong>. After saving,
-            restart the lock app on each gaming PC so it downloads the new list. Cover images show
-            on the new kiosk screen straight away; Steam games get theirs from the PC automatically.
+            restart the lock app on each gaming PC so it downloads the new list. Covers show on the
+            kiosk screen without a restart: Find cover searches Steam, and for games that are not on
+            Steam (Valorant, League) upload a picture of the cover.
           </p>
         </div>
       )}
