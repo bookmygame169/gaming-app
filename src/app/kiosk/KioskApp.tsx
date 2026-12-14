@@ -732,20 +732,17 @@ function SessionView({
   return (
     <div className="flex h-full flex-col">
       {/* Top bar */}
-      <header className="mx-[2vw] mt-[2vh] flex items-center justify-between gap-4 border border-[#f2f0ea]/10 bg-[#111113]/80 px-5 py-3 backdrop-blur">
-        <div className="flex items-center gap-6">
-          <span className="text-base font-black tracking-[0.2em]" style={{ color: LIME }}>
+      {/* Fits on one line from 1024px wide (small café monitors are 1366x768):
+          nothing wraps, and less important bits drop out as it narrows. */}
+      <header className="mx-[2vw] mt-[2vh] flex items-center justify-between gap-3 whitespace-nowrap border border-[#f2f0ea]/10 bg-[#111113]/80 px-4 py-3 backdrop-blur xl:gap-4 xl:px-5">
+        <div className="flex min-w-0 items-center gap-3 xl:gap-6">
+          <span className="shrink-0 text-sm font-black tracking-[0.15em] xl:text-base xl:tracking-[0.2em]" style={{ color: LIME }}>
             BOOKMYGAME
           </span>
-          <nav className="flex items-center gap-1 text-sm">
-            <TabButton active={tab === "home"} onClick={() => setTab("home")} icon={<LayoutGrid size={14} />}>
-              Home
-            </TabButton>
-            <TabButton active={tab === "library"} onClick={() => setTab("library")} icon={<Library size={14} />}>
-              Games
-            </TabButton>
-            <TabButton active={tab === "shop"} onClick={() => setTab("shop")} icon={<ShoppingBag size={14} />}>
-              Food &amp; drinks
+          <nav className="flex items-center gap-0.5 text-sm xl:gap-1">
+            <TabButton active={tab === "home"} onClick={() => setTab("home")} icon={<LayoutGrid size={14} />} compact label="Home" />
+            <TabButton active={tab === "library"} onClick={() => setTab("library")} icon={<Library size={14} />} compact label="Games" />
+            <TabButton active={tab === "shop"} onClick={() => setTab("shop")} icon={<ShoppingBag size={14} />} compact label="Food & drinks">
               {cartCount > 0 && (
                 <span
                   className="ml-1 min-w-5 rounded-full px-1.5 text-center text-[11px] font-black text-[#0b0b0c]"
@@ -756,15 +753,14 @@ function SessionView({
               )}
             </TabButton>
             {loyaltyOn && (
-              <TabButton active={tab === "rewards"} onClick={() => setTab("rewards")} icon={<Gift size={14} />}>
-                Rewards
+              <TabButton active={tab === "rewards"} onClick={() => setTab("rewards")} icon={<Gift size={14} />} compact label="Rewards">
                 {points !== null && <span className="ml-1 font-mono" style={{ color: LIME }}>{points}</span>}
               </TabButton>
             )}
           </nav>
         </div>
 
-        <div className="flex items-center gap-3 text-sm">
+        <div className="flex shrink-0 items-center gap-2 text-sm xl:gap-3">
           <button
             type="button"
             onClick={() => setTab("settings")}
@@ -780,7 +776,7 @@ function SessionView({
           </button>
           <ChatButton unread={chat.unread} onClick={() => setChatOpen(true)} />
           {secondsPlayed !== null && (
-            <span className="flex items-center gap-2 text-[#f2f0ea]/50">
+            <span className="hidden items-center gap-2 text-[#f2f0ea]/50 xl:flex">
               <span className="h-2 w-2 rounded-full" style={{ background: ORANGE }} />
               SESSION
               <span className="font-mono font-semibold text-[#f2f0ea]">{formatClock(secondsPlayed)}</span>
@@ -877,22 +873,30 @@ function TabButton({
   active,
   onClick,
   icon,
+  label,
+  compact = false,
   children,
 }: {
   active: boolean;
   onClick: () => void;
   icon: React.ReactNode;
-  children: React.ReactNode;
+  label: string;
+  /** In the top bar: below 1280px only the active tab keeps its label. */
+  compact?: boolean;
+  children?: React.ReactNode;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`flex items-center gap-1.5 px-3 py-1.5 font-semibold transition-colors ${
+      aria-label={label}
+      title={label}
+      className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap px-2.5 py-1.5 font-semibold transition-colors xl:px-3 ${
         active ? "bg-[#f2f0ea]/[0.08] text-[#f2f0ea]" : "text-[#f2f0ea]/50 hover:text-[#f2f0ea]"
       }`}
     >
       {icon}
+      <span className={compact && !active ? "hidden xl:inline" : ""}>{label}</span>
       {children}
     </button>
   );
@@ -1096,8 +1100,8 @@ function LibraryTab({
                 setQuery("");
               }}
               icon={key === "apps" ? <AppWindow size={14} /> : key === "games" ? <Gamepad2 size={14} /> : <LayoutGrid size={14} />}
+              label={key === "games" ? "Games" : key === "apps" ? "Apps" : "All"}
             >
-              {key === "games" ? "Games" : key === "apps" ? "Apps" : "All"}
               <span className="ml-1 text-[#f2f0ea]/35">{counts[key]}</span>
             </TabButton>
           ))}
