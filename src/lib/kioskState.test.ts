@@ -97,3 +97,25 @@ describe("owner cover links", () => {
     expect(cleanCoverUrl("https://x.com/" + "a".repeat(1000))).toBeNull();
   });
 });
+
+describe("settings messages from the agent", () => {
+  it("keeps values in range and drops bad outputs", () => {
+    expect(
+      parseHostMessage({
+        type: "settings",
+        outputs: [{ id: "a", name: "Speakers", isDefault: true }, { id: 3 }, null],
+        volume: 140,
+        muted: true,
+        mouseSpeed: 0,
+        pointerPrecision: "yes",
+      })
+    ).toEqual({
+      type: "settings",
+      outputs: [{ id: "a", name: "Speakers", isDefault: true }],
+      volume: 100,
+      muted: true,
+      mouseSpeed: 1,
+      pointerPrecision: null,
+    });
+  });
+});

@@ -10,6 +10,7 @@ import {
   Flame,
   Gamepad2,
   Gift,
+  SlidersHorizontal,
   LayoutGrid,
   Library,
   Play,
@@ -34,6 +35,7 @@ import {
   type KioskHello,
   type KioskHostState,
   type KioskMedia,
+  type KioskSettings,
   type PageMessage,
 } from "@/lib/kioskBridge";
 import type { KioskState } from "@/lib/kioskState";
@@ -55,6 +57,7 @@ import {
   type FeedApi,
 } from "./NewsAndChat";
 import type { KioskMessage, KioskNewsItem } from "@/lib/kioskNews";
+import { applyDemoSetting, DEMO_SETTINGS, SettingsTab, type SettingMessage } from "./SettingsTab";
 import { RewardsTab, useRewardsView, type RewardsApi } from "./RewardsTab";
 import { buildRewardList, earnRuleText } from "@/lib/kioskRewards";
 
@@ -264,6 +267,7 @@ export default function KioskApp() {
   const [hello, setHello] = useState<KioskHello | null>(null);
   const [host, setHost] = useState<KioskHostState | null>(null);
   const [media, setMedia] = useState<KioskMedia | null>(null);
+  const [settings, setSettings] = useState<KioskSettings | null>(null);
   const [kiosk, setKiosk] = useState<KioskState | null>(null);
   const [now, setNow] = useState(() => Date.now());
   /** When the agent's last state arrived, so the clocks can run on from it. */
@@ -291,6 +295,8 @@ export default function KioskApp() {
         setHello(message);
       } else if (message.type === "media") {
         setMedia(message);
+      } else if (message.type === "settings") {
+        setSettings(message);
       } else {
         setHostAt(Date.now());
         setHost(message);
@@ -406,6 +412,16 @@ export default function KioskApp() {
     [demo]
   );
 
+  // Settings go to the agent, which answers with what the PC is now set to.
+  // In demo mode this page plays the agent.
+  const changeSetting = useCallback(
+    (message: SettingMessage) => {
+      if (sendToHost(message)) return;
+      if (demo) setSettings((prev) => applyDemoSetting(prev ?? DEMO_SETTINGS, message));
+    },
+    [demo]
+  );
+
   if (hasBridge === null) return <Shell />;
 
   if (!hasBridge && !demo) {
@@ -460,6 +476,8 @@ export default function KioskApp() {
           shopApi={shopApi}
           feedApi={feedApi}
           rewardsApi={rewardsApi}
+          settings={settings}
+          changeSetting={changeSetting}
           news={news}
           send={send}
         />
@@ -639,7 +657,7 @@ function SmallButton({
 // In a session: who is playing, how long is left, and the games.
 // ---------------------------------------------------------------------------
 
-type SessionTab = "home" | "library" | "shop" | "rewards";
+type SessionTab = "home" | "library" | "shop" | "rewards" | "settings";
 
 function SessionView({
   host,
@@ -651,6 +669,8 @@ function SessionView({
   shopApi,
   feedApi,
   rewardsApi,
+  settings,
+  changeSetting,
   news,
   send,
 }: {
@@ -663,6 +683,8 @@ function SessionView({
   shopApi: ShopApi;
   feedApi: FeedApi;
   rewardsApi: RewardsApi;
+  settings: KioskSettings | null;
+  changeSetting: (message: SettingMessage) => void;
   news: KioskNewsItem[];
   send: (message: PageMessage) => void;
 }) {
@@ -743,6 +765,19 @@ function SessionView({
         </div>
 
         <div className="flex items-center gap-3 text-sm">
+          <button
+            type="button"
+            onClick={() => setTab("settings")}
+            aria-label="Settings"
+            title="Sound and mouse"
+            className="flex h-9 w-9 items-center justify-center border"
+            style={{
+              borderColor: tab === "settings" ? LIME : "rgba(242,240,234,0.12)",
+              color: tab === "settings" ? LIME : "rgba(242,240,234,0.7)",
+            }}
+          >
+            <SlidersHorizontal size={15} />
+          </button>
           <ChatButton unread={chat.unread} onClick={() => setChatOpen(true)} />
           {secondsPlayed !== null && (
             <span className="flex items-center gap-2 text-[#f2f0ea]/50">
@@ -803,8 +838,10 @@ function SessionView({
           <LibraryTab tiles={tiles} running={running} onLaunch={launch} />
         ) : tab === "shop" ? (
           <ShopTab api={shopApi} stationLabel={stationLabel(stationName)} cart={cart} setCart={setCart} />
-        ) : (
+        ) : tab === "rewards" ? (
           <RewardsTab api={rewardsApi} view={rewards.view} reload={rewards.reload} />
+        ) : (
+          <SettingsTab settings={settings} change={changeSetting} />
         )}
 
         <p className="mt-10 text-center text-xs text-[#f2f0ea]/30">

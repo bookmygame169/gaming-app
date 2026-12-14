@@ -46,6 +46,7 @@ internal sealed class AgentShell : ApplicationContext
     private bool _brokerConnected;
     private string? _scanUrl;
     private string? _kioskMediaSignature;
+    private readonly PcSettings? _pcSettings;
     private DateTimeOffset? _sessionStartedUtc;
 
     private bool _exiting;
@@ -144,6 +145,10 @@ internal sealed class AgentShell : ApplicationContext
             _webMenu = new WebKiosk(_gameMenu, config, "game menu");
             _webLock.Requested += OnKioskRequest;
             _webMenu.Requested += OnKioskRequest;
+
+            // Read now, before any customer can change anything: this is the
+            // café's own setup, put back after every session.
+            _pcSettings = new PcSettings();
 
             _gameMenu.ClearLayeringOnRestore = true;
             _gameMenu.PlayingOverlayChanged += (_, hidden) => _webMenu.SetSuppressed(hidden);
@@ -429,6 +434,19 @@ internal sealed class AgentShell : ApplicationContext
 
             case "returnToGame" when inSession && _gameMenu.IsGameRunning:
                 OnReturnToGameClicked();
+                break;
+
+            // Settings: only during a session, and answered with what the PC
+            // is really set to now, so the page never shows a value that did
+            // not take.
+            case "getSettings" when inSession && _pcSettings is not null:
+                (sender as WebKiosk)?.PostMessage(_pcSettings.Read());
+                break;
+
+            case "setOutput" or "setVolume" or "setMute" or "setMouseSpeed" or "setPointerPrecision"
+                when inSession && _pcSettings is not null:
+                _pcSettings.Apply(request);
+                (sender as WebKiosk)?.PostMessage(_pcSettings.Read());
                 break;
 
             default:
@@ -760,6 +778,7 @@ internal sealed class AgentShell : ApplicationContext
 
         ReportState(locked: true, sessionId: null);
         _sessionStartedUtc = null;
+        _pcSettings?.RestoreBaseline();
         PushKioskState();
     }
 

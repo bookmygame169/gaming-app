@@ -65,6 +65,16 @@ Last updated: 2026-08-14
         what to hand over; Accept takes the points (check Loyalty);
       - claimed points are held while waiting, so they cannot be claimed
         twice; Reject and Cancel give them back.
+      Phase 6 (settings, 2026-12-14) - needs a new agent build on the PC:
+      - the sliders button in the top bar opens Sound and Mouse;
+      - picking Headphones moves game sound there; volume and Mute work
+        and match the Windows volume icon;
+      - pointer speed and "Enhance pointer precision" change the mouse at
+        once, also inside a game started afterwards;
+      - when the session ends (End session, time up, staff lock), output,
+        volume, mute and mouse go back to what the PC had when the agent
+        started; agent.log says "PC settings put back";
+      - on the lock screen the settings cannot be changed.
 
 - [ ] **`AllowDevExit = false` build** — now the default. With the escape chord
       gone, does the machine still behave, and is the admin account still

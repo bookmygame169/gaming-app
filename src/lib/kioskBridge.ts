@@ -63,7 +63,20 @@ export type KioskHostState = {
   runningGame: string | null;
 };
 
-export type HostMessage = KioskHello | KioskHostState | KioskMedia;
+/** The PC's own settings, sent when the page asks and after every change. */
+export type KioskSettings = {
+  type: "settings";
+  outputs: { id: string; name: string; isDefault: boolean }[];
+  /** 0-100, or null when the PC has no sound output. */
+  volume: number | null;
+  muted: boolean;
+  /** Windows mouse speed, 1-20 (10 is Windows' default). */
+  mouseSpeed: number | null;
+  /** Windows' "Enhance pointer precision" (mouse acceleration). */
+  pointerPrecision: boolean | null;
+};
+
+export type HostMessage = KioskHello | KioskHostState | KioskMedia | KioskSettings;
 
 export type PageMessage =
   | { type: "ready" }
@@ -73,7 +86,13 @@ export type PageMessage =
   | { type: "endSession" }
   | { type: "restart" }
   | { type: "shutDown" }
-  | { type: "returnToGame" };
+  | { type: "returnToGame" }
+  | { type: "getSettings" }
+  | { type: "setOutput"; id: string }
+  | { type: "setVolume"; value: number }
+  | { type: "setMute"; flag: boolean }
+  | { type: "setMouseSpeed"; value: number }
+  | { type: "setPointerPrecision"; flag: boolean };
 
 type WebViewBridge = {
   postMessage(message: unknown): void;
@@ -154,6 +173,23 @@ export function parseHostMessage(raw: unknown): HostMessage | null {
         .filter((p): p is Record<string, unknown> => !!p && typeof p === "object")
         .filter((p) => isString(p.label) && isString(p.price))
         .map((p) => ({ label: p.label as string, price: p.price as string })),
+    };
+  }
+
+  if (message.type === "settings") {
+    const outputs = Array.isArray(message.outputs) ? message.outputs : [];
+    const volume = numberOrNull(message.volume);
+    const speed = numberOrNull(message.mouseSpeed);
+    return {
+      type: "settings",
+      outputs: outputs
+        .filter((o): o is Record<string, unknown> => !!o && typeof o === "object")
+        .filter((o) => isString(o.id) && isString(o.name))
+        .map((o) => ({ id: o.id as string, name: o.name as string, isDefault: o.isDefault === true })),
+      volume: volume === null ? null : Math.min(100, Math.max(0, Math.round(volume))),
+      muted: message.muted === true,
+      mouseSpeed: speed === null ? null : Math.min(20, Math.max(1, Math.round(speed))),
+      pointerPrecision: typeof message.pointerPrecision === "boolean" ? message.pointerPrecision : null,
     };
   }
 

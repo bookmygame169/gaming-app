@@ -87,6 +87,84 @@ internal static class AudioDevices
     public static AudioOutput? CurrentOutput() =>
         ListOutputs().FirstOrDefault(output => output.IsDefault);
 
+    /// <summary>The default output's volume, 0-100, and whether it is muted. Null if there is none.</summary>
+    public static (int Percent, bool Muted)? GetVolume()
+    {
+        try
+        {
+            var volume = DefaultEndpointVolume();
+            if (volume is null)
+            {
+                return null;
+            }
+
+            Check(volume.GetMasterVolumeLevelScalar(out var level));
+            Check(volume.GetMute(out var muted));
+            return ((int)Math.Round(Math.Clamp(level, 0f, 1f) * 100), muted != 0);
+        }
+        catch (Exception ex)
+        {
+            AgentLog.Warn($"Could not read the volume: {ex.Message}");
+            return null;
+        }
+    }
+
+    public static bool SetVolume(int percent)
+    {
+        try
+        {
+            var volume = DefaultEndpointVolume();
+            if (volume is null)
+            {
+                return false;
+            }
+
+            var context = Guid.Empty;
+            Check(volume.SetMasterVolumeLevelScalar(Math.Clamp(percent, 0, 100) / 100f, ref context));
+            return true;
+        }
+        catch (Exception ex)
+        {
+            AgentLog.Warn($"Could not set the volume: {ex.Message}");
+            return false;
+        }
+    }
+
+    public static bool SetMute(bool muted)
+    {
+        try
+        {
+            var volume = DefaultEndpointVolume();
+            if (volume is null)
+            {
+                return false;
+            }
+
+            var context = Guid.Empty;
+            Check(volume.SetMute(muted ? 1 : 0, ref context));
+            return true;
+        }
+        catch (Exception ex)
+        {
+            AgentLog.Warn($"Could not {(muted ? "mute" : "unmute")}: {ex.Message}");
+            return false;
+        }
+    }
+
+    private static IAudioEndpointVolume? DefaultEndpointVolume()
+    {
+        var enumerator = (IMMDeviceEnumerator)new MMDeviceEnumeratorComObject();
+        if (enumerator.GetDefaultAudioEndpoint(EDataFlow.Render, ERole.Multimedia, out var device) != 0
+            || device is null)
+        {
+            return null;
+        }
+
+        var iid = typeof(IAudioEndpointVolume).GUID;
+        Check(device.Activate(ref iid, ClsctxAll, IntPtr.Zero, out var instance));
+        return instance as IAudioEndpointVolume;
+    }
+
     private static string? DefaultOutputId(IMMDeviceEnumerator enumerator)
     {
         // E_NOTFOUND when there are no outputs at all. Not an error here.
@@ -135,6 +213,7 @@ internal static class AudioDevices
     // -----------------------------------------------------------------------
 
     private const int DeviceStateActive = 0x1;
+    private const int ClsctxAll = 0x17;
     private const int StgmRead = 0x0;
     private const ushort VtLpwstr = 31;
 
@@ -205,6 +284,25 @@ internal static class AudioDevices
         [PreserveSig] int OpenPropertyStore(int access, out IPropertyStore properties);
         [PreserveSig] int GetId([MarshalAs(UnmanagedType.LPWStr)] out string id);
         [PreserveSig] int GetState(out int state);
+    }
+
+    /// <summary>Documented Core Audio. Method order is the vtable order and must not change.</summary>
+    [ComImport, Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IAudioEndpointVolume
+    {
+        [PreserveSig] int RegisterControlChangeNotify(IntPtr notify);
+        [PreserveSig] int UnregisterControlChangeNotify(IntPtr notify);
+        [PreserveSig] int GetChannelCount(out uint count);
+        [PreserveSig] int SetMasterVolumeLevel(float levelDb, ref Guid eventContext);
+        [PreserveSig] int SetMasterVolumeLevelScalar(float level, ref Guid eventContext);
+        [PreserveSig] int GetMasterVolumeLevel(out float levelDb);
+        [PreserveSig] int GetMasterVolumeLevelScalar(out float level);
+        [PreserveSig] int SetChannelVolumeLevel(uint channel, float levelDb, ref Guid eventContext);
+        [PreserveSig] int SetChannelVolumeLevelScalar(uint channel, float level, ref Guid eventContext);
+        [PreserveSig] int GetChannelVolumeLevel(uint channel, out float levelDb);
+        [PreserveSig] int GetChannelVolumeLevelScalar(uint channel, out float level);
+        [PreserveSig] int SetMute(int mute, ref Guid eventContext);
+        [PreserveSig] int GetMute(out int mute);
     }
 
     [ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]

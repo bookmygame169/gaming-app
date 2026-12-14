@@ -266,6 +266,8 @@ internal sealed class WebKiosk : IDisposable
 
         string type;
         string? id = null;
+        int? value = null;
+        bool? flag = null;
 
         try
         {
@@ -282,6 +284,19 @@ internal sealed class WebKiosk : IDisposable
             if (root.TryGetProperty("id", out var idElement) && idElement.ValueKind == JsonValueKind.String)
             {
                 id = idElement.GetString();
+            }
+
+            if (root.TryGetProperty("value", out var valueElement)
+                && valueElement.ValueKind == JsonValueKind.Number
+                && valueElement.TryGetInt32(out var number))
+            {
+                value = number;
+            }
+
+            if (root.TryGetProperty("flag", out var flagElement)
+                && (flagElement.ValueKind == JsonValueKind.True || flagElement.ValueKind == JsonValueKind.False))
+            {
+                flag = flagElement.GetBoolean();
             }
         }
         catch (JsonException)
@@ -309,7 +324,29 @@ internal sealed class WebKiosk : IDisposable
             return;
         }
 
-        Requested?.Invoke(this, new KioskRequest(type, id));
+        Requested?.Invoke(this, new KioskRequest(type, id, value, flag));
+    }
+
+    /// <summary>Sends this page alone a one-off message, such as the settings it asked for.</summary>
+    public void PostMessage(object message)
+    {
+        var json = JsonSerializer.Serialize(message, message.GetType(), JsonOptions);
+
+        if (_host.IsDisposed)
+        {
+            return;
+        }
+
+        if (_host.InvokeRequired)
+        {
+            _host.BeginInvoke(new Action(() => PostMessage(message)));
+            return;
+        }
+
+        if (_loaded && IsOurPage())
+        {
+            _view!.CoreWebView2.PostWebMessageAsJson(json);
+        }
     }
 
     private void SendHello()
@@ -389,7 +426,7 @@ internal sealed class WebKiosk : IDisposable
 }
 
 /// <summary>Something the kiosk page asked for: "launch" (with a game id), "payNow", ...</summary>
-internal sealed record KioskRequest(string Type, string? Id);
+internal sealed record KioskRequest(string Type, string? Id, int? Value = null, bool? Flag = null);
 
 /// <summary>What the page needs to draw. Serialised in camelCase; see kioskBridge.ts.</summary>
 internal sealed class KioskStateMessage
