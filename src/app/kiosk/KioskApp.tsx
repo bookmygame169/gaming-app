@@ -1395,6 +1395,7 @@ function LibraryTab({
 }) {
   const [tab, setTab] = useState<LibraryTab>("games");
   const [query, setQuery] = useState("");
+  const [genre, setGenre] = useState<string | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
   // Typing anywhere goes into the search box: no need to click it first.
@@ -1414,7 +1415,11 @@ function LibraryTab({
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const shown = filterTiles(tiles, query ? "all" : tab, query);
+  const listed = filterTiles(tiles, query ? "all" : tab, query);
+  // Genre chips only for genres this PC has, and only when there is a choice.
+  const genres = Array.from(new Set(listed.map((t) => genreOf(t.name)).filter((g): g is string => !!g))).sort();
+  const activeGenre = genre && genres.includes(genre) ? genre : null;
+  const shown = activeGenre ? listed.filter((t) => genreOf(t.name) === activeGenre) : listed;
   const counts = {
     all: tiles.length,
     games: tiles.filter((t) => !t.isApp).length,
@@ -1423,6 +1428,14 @@ function LibraryTab({
 
   return (
     <section>
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h1 className="text-3xl font-black">Games &amp; apps</h1>
+          <p className="text-[#f2f0ea]/50">
+            {counts.games} games on this PC. Just start typing to search.
+          </p>
+        </div>
+      </div>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-1">
           {(["games", "apps", "all"] as const).map((key) => (
@@ -1460,6 +1473,28 @@ function LibraryTab({
         </label>
       </div>
 
+      {genres.length >= 2 && (
+        <div className="mt-4 flex flex-wrap gap-2">
+          {[null, ...genres].map((g) => {
+            const on = g === activeGenre;
+            return (
+              <button
+                key={g ?? "all"}
+                type="button"
+                onClick={() => setGenre(g)}
+                className="px-3.5 py-1.5 text-sm font-semibold transition-colors"
+                style={on ? { background: LIME, color: "#0b0b0c" } : { background: "rgba(242,240,234,0.05)", color: "rgba(242,240,234,0.65)" }}
+              >
+                {g ?? "Every genre"}
+                <span className="ml-1.5 font-mono text-xs opacity-60">
+                  {g ? listed.filter((t) => genreOf(t.name) === g).length : listed.length}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       <div className="mt-6">
         {shown.length > 0 ? (
           <TileGrid tiles={shown} running={running} onLaunch={onLaunch} />
@@ -1473,7 +1508,6 @@ function LibraryTab({
   );
 }
 
-/** A colour of its own for each name, so tiles without art still look different. */
 /**
  * A designed stand-in for games with no cover art (anything outside Steam,
  * unless the café set a cover): the game's own colour, its icon if the PC
@@ -1517,6 +1551,7 @@ function Poster({ tile, large = false }: { tile: LibraryTile; large?: boolean })
   );
 }
 
+/** A colour of its own for each name, so tiles without art still look different. */
 function hueFor(name: string): number {
   let hash = 0;
   for (const char of name) hash = (hash * 31 + char.charCodeAt(0)) | 0;

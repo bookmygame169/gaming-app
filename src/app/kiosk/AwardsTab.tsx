@@ -116,6 +116,7 @@ export function AwardsTab({
         </p>
       )}
 
+      <div key={section} className="k-up">
       {section === "overview" &&
         (view.identified ? (
           <Badges view={view} />
@@ -130,6 +131,7 @@ export function AwardsTab({
       {section === "leaderboard" && <Leaderboard view={view} />}
 
       {section === "prizes" && <RewardsTab api={rewardsApi} view={rewardsView} reload={reloadRewards} />}
+      </div>
     </div>
   );
 }
@@ -149,7 +151,9 @@ function ProfileCard({ view, points }: { view: Extract<KioskAwardsView, { identi
           <p className="text-3xl font-black">{view.name}</p>
           <p className="font-semibold uppercase tracking-[0.2em]" style={{ color: LIME }}>{level.title}</p>
           <div className="mt-3 h-2.5 w-full bg-[#f2f0ea]/10">
-            <div className="h-2.5" style={{ width: `${pct}%`, background: LIME }} />
+            <div className="h-2.5" style={{ width: `${pct}%` }}>
+              <div className="k-progress h-2.5" style={{ background: LIME, animationDuration: "1.1s", animationTimingFunction: "cubic-bezier(.2,.7,.2,1)" }} />
+            </div>
           </div>
           <p className="mt-1.5 text-sm text-[#f2f0ea]/50">
             {hours(level.span - level.into)} more hours to level {level.level + 1}
@@ -183,11 +187,12 @@ function Badges({ view }: { view: Extract<KioskAwardsView, { identified: true }>
   const sorted = [...view.badges].sort((a, b) => Number(b.earned) - Number(a.earned));
   return (
     <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
-      {sorted.map((badge) => (
+      {sorted.map((badge, index) => (
         <div
           key={badge.id}
-          className="flex items-start gap-3 border p-4"
+          className="k-up flex items-start gap-3 border p-4"
           style={{
+            animationDelay: `${index * 40}ms`,
             borderColor: badge.earned ? "rgba(216,255,60,0.45)" : "rgba(242,240,234,0.08)",
             background: badge.earned ? "rgba(216,255,60,0.05)" : "#111113",
           }}
@@ -237,7 +242,9 @@ function Challenges({
               {view.identified && (
                 <>
                   <div className="mt-4 h-2 w-full bg-[#f2f0ea]/10">
-                    <div className="h-2" style={{ width: `${pct}%`, background: c.complete ? LIME : ORANGE }} />
+                    <div className="h-2" style={{ width: `${pct}%` }}>
+                      <div className="k-progress h-2" style={{ background: c.complete ? LIME : ORANGE, animationDuration: "1.1s", animationTimingFunction: "cubic-bezier(.2,.7,.2,1)" }} />
+                    </div>
                   </div>
                   <p className="mt-1.5 font-mono text-xs text-[#f2f0ea]/60">{c.progressText}</p>
                 </>
