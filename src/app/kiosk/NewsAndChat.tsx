@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CalendarDays, MessageCircle, Pin, Send, Trophy, X } from "lucide-react";
+import { CalendarDays, Megaphone, MessageCircle, Pin, Send, Trophy, X } from "lucide-react";
 import { MAX_MESSAGE_LENGTH, QUICK_MESSAGES, type KioskMessage, type KioskNewsItem } from "@/lib/kioskNews";
 
 const LIME = "#d8ff3c";
@@ -68,6 +68,67 @@ export function NewsCards({ items, max = 3, compact = false }: { items: KioskNew
           </div>
         </article>
       ))}
+    </div>
+  );
+}
+
+/** Everything the café has posted: the newest (or pinned) one large, tournaments, then the rest. */
+export function NewsPage({ items, cafeName }: { items: KioskNewsItem[]; cafeName: string | null }) {
+  if (items.length === 0) {
+    return <p className="py-20 text-center text-[#f2f0ea]/40">Nothing new from the café right now.</p>;
+  }
+  const [lead, ...rest] = items;
+  const tournaments = rest.filter((item) => item.kind === "tournament");
+  const posts = rest.filter((item) => item.kind !== "tournament");
+  return (
+    <div className="space-y-8">
+      <div>
+        <h1 className="text-3xl font-black">News</h1>
+        <p className="text-[#f2f0ea]/50">Offers, events and updates from {cafeName ?? "the café"}.</p>
+      </div>
+
+      <article
+        className={`grid overflow-hidden border border-[#f2f0ea]/10 ${lead.imageUrl ? "bg-[#111113] md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]" : ""}`}
+        style={lead.imageUrl ? undefined : { background: lead.kind === "tournament" ? "linear-gradient(110deg, #3a1608, #111113 60%)" : "linear-gradient(110deg, #23290b, #111113 60%)" }}
+      >
+        {lead.imageUrl && (
+          // A link the café set in its dashboard; https only.
+          <img src={lead.imageUrl} alt="" className="h-full max-h-80 w-full object-cover" />
+        )}
+        <div className="p-7 md:p-9">
+          <Label item={lead} />
+          <h2 className="mt-2 max-w-4xl text-3xl font-black leading-tight xl:text-4xl">{lead.title}</h2>
+          {lead.when && (
+            <p className="mt-2 flex items-center gap-2 text-[#f2f0ea]/75">
+              <CalendarDays size={15} /> {lead.when}
+            </p>
+          )}
+          {lead.body && <p className="mt-3 whitespace-pre-line text-[#f2f0ea]/65">{lead.body}</p>}
+          {lead.kind === "tournament" && <p className="mt-4 text-sm text-[#f2f0ea]/45">Ask at the counter to sign up.</p>}
+        </div>
+      </article>
+
+      {tournaments.length > 0 && (
+        <section>
+          <h2 className="mb-3 text-sm font-semibold uppercase tracking-[0.25em] text-[#f2f0ea]/40">Tournaments</h2>
+          <NewsCards items={tournaments} max={tournaments.length} />
+        </section>
+      )}
+      {posts.length > 0 && (
+        <section>
+          <h2 className="mb-3 text-sm font-semibold uppercase tracking-[0.25em] text-[#f2f0ea]/40">Earlier</h2>
+          <NewsCards items={posts} max={posts.length} />
+        </section>
+      )}
+    </div>
+  );
+}
+
+function Label({ item }: { item: KioskNewsItem }) {
+  return (
+    <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider" style={{ color: item.kind === "tournament" ? ORANGE : LIME }}>
+      {item.kind === "tournament" ? <Trophy size={13} /> : item.pinned ? <Pin size={13} /> : <Megaphone size={13} />}
+      {item.kind === "tournament" ? "Tournament" : "From the café"}
     </div>
   );
 }

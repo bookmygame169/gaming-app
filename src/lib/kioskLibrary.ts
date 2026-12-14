@@ -74,3 +74,56 @@ export function popularTiles(tiles: LibraryTile[], count = 6): LibraryTile[] {
     .sort((a, b) => b.plays - a.plays || a.name.localeCompare(b.name))
     .slice(0, count);
 }
+
+/**
+ * A short genre for the games most cafés have, matched on the name the PC
+ * reports ("Counter-Strike 2", "EA SPORTS FC 25"). Null for anything else:
+ * the tile then shows no genre line rather than a guess.
+ */
+const GENRES: [string, string][] = [
+  ["valorant", "Tactical shooter"],
+  ["counterstrike", "Tactical shooter"],
+  ["rainbow six", "Tactical shooter"],
+  ["call of duty", "Shooter"],
+  ["warzone", "Battle royale"],
+  ["overwatch", "Hero shooter"],
+  ["marvel rivals", "Hero shooter"],
+  ["the finals", "Shooter"],
+  ["apex legends", "Battle royale"],
+  ["fortnite", "Battle royale"],
+  ["pubg", "Battle royale"],
+  ["free fire", "Battle royale"],
+  ["dota", "MOBA"],
+  ["league of legends", "MOBA"],
+  ["grand theft auto", "Open world"],
+  ["gta", "Open world"],
+  ["red dead", "Open world"],
+  ["cyberpunk", "Action RPG"],
+  ["elden ring", "Action RPG"],
+  ["genshin", "Action RPG"],
+  ["ea sports fc", "Football"],
+  ["fifa", "Football"],
+  ["efootball", "Football"],
+  ["rocket league", "Car football"],
+  ["nba 2k", "Basketball"],
+  ["wwe 2k", "Wrestling"],
+  ["forza", "Racing"],
+  ["need for speed", "Racing"],
+  ["f1 ", "Racing"],
+  ["asphalt", "Racing"],
+  ["tekken", "Fighting"],
+  ["mortal kombat", "Fighting"],
+  ["street fighter", "Fighting"],
+  ["minecraft", "Sandbox"],
+  ["roblox", "Sandbox"],
+  ["among us", "Party"],
+  ["fall guys", "Party"],
+];
+
+export function genreOf(name: string): string | null {
+  const n = `${normalizeForSearch(name)} `;
+  for (const [key, genre] of GENRES) {
+    if (n.startsWith(key) || n.includes(` ${key}`)) return genre;
+  }
+  return null;
+}

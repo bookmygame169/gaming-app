@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseHostMessage, type KioskGame } from "./kioskBridge";
-import { buildTiles, filterTiles, matchesSearch, popularTiles } from "./kioskLibrary";
+import { buildTiles, filterTiles, genreOf, matchesSearch, popularTiles } from "./kioskLibrary";
 
 const game = (name: string, plays = 0, category = "game"): KioskGame => ({ id: name, name, category, plays });
 
@@ -61,5 +61,20 @@ describe("media message", () => {
   it("reads play counts and defaults them to 0", () => {
     const parsed = parseHostMessage({ type: "state", locked: false, games: [{ id: "a", name: "A", plays: 3.7 }, { id: "b", name: "B" }] });
     expect(parsed?.type === "state" && parsed.games.map((g) => g.plays)).toEqual([3, 0]);
+  });
+});
+
+describe("genreOf", () => {
+  it("knows the usual café games by the names PCs report", () => {
+    expect(genreOf("Counter-Strike 2")).toBe("Tactical shooter");
+    expect(genreOf("EA SPORTS FC 25")).toBe("Football");
+    expect(genreOf("PUBG: BATTLEGROUNDS")).toBe("Battle royale");
+    expect(genreOf("Grand Theft Auto V")).toBe("Open world");
+    expect(genreOf("F1 24")).toBe("Racing");
+  });
+  it("does not guess", () => {
+    expect(genreOf("Notepad")).toBeNull();
+    expect(genreOf("Fifteen Puzzle")).toBeNull();
+    expect(genreOf("Affinity")).toBeNull();
   });
 });

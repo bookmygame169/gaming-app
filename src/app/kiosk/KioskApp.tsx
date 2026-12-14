@@ -10,6 +10,7 @@ import {
   Flame,
   Gamepad2,
   Gift,
+  Megaphone,
   SlidersHorizontal,
   Trophy,
   LayoutGrid,
@@ -42,6 +43,7 @@ import {
 import type { KioskState } from "@/lib/kioskState";
 import {
   buildTiles,
+  genreOf,
   filterTiles,
   popularTiles,
   type LibraryTab,
@@ -52,6 +54,7 @@ import {
   ChatButton,
   ChatDrawer,
   NewsCards,
+  NewsPage,
   ReplyToast,
   useKioskChat,
   useKioskNews,
@@ -723,7 +726,7 @@ function SmallButton({
 // In a session: who is playing, how long is left, and the games.
 // ---------------------------------------------------------------------------
 
-type SessionTab = "home" | "library" | "shop" | "rewards" | "settings";
+type SessionTab = "home" | "library" | "shop" | "news" | "rewards" | "settings";
 
 function SessionView({
   host,
@@ -759,6 +762,13 @@ function SessionView({
   const customer = kiosk?.customer ?? null;
   const lowTime = !host.openEnded && secondsLeft !== null && secondsLeft <= 5 * 60;
   const [tab, setTab] = useState<SessionTab>("home");
+  // News seen in this session: the count on the tab is what came in since.
+  const [seenNews, setSeenNews] = useState<ReadonlySet<string>>(() => new Set());
+  const unreadNews = news.filter((item) => !seenNews.has(item.id)).length;
+  const openNews = () => {
+    setTab("news");
+    setSeenNews(new Set(news.map((item) => item.id)));
+  };
   const [starting, setStarting] = useState<string | null>(null);
   // Kept here so it survives a trip to the games and back.
   const [cart, setCart] = useState<Cart>({});
@@ -810,7 +820,7 @@ function SessionView({
           <nav className="flex items-center gap-0.5 text-sm xl:gap-1">
             <TabButton active={tab === "home"} onClick={() => setTab("home")} icon={<LayoutGrid size={14} />} compact label="Home" />
             <TabButton active={tab === "library"} onClick={() => setTab("library")} icon={<Library size={14} />} compact label="Games" />
-            <TabButton active={tab === "shop"} onClick={() => setTab("shop")} icon={<ShoppingBag size={14} />} compact label="Food & drinks">
+            <TabButton active={tab === "shop"} onClick={() => setTab("shop")} icon={<ShoppingBag size={14} />} compact label="Shop">
               {cartCount > 0 && (
                 <span
                   className="ml-1 min-w-5 rounded-full px-1.5 text-center text-[11px] font-black text-[#0b0b0c]"
@@ -820,6 +830,15 @@ function SessionView({
                 </span>
               )}
             </TabButton>
+            {news.length > 0 && (
+              <TabButton active={tab === "news"} onClick={openNews} icon={<Megaphone size={14} />} compact label="News">
+                {unreadNews > 0 && tab !== "news" && (
+                  <span className="ml-1 min-w-5 rounded-full px-1.5 text-center text-[11px] font-black text-[#0b0b0c]" style={{ background: ORANGE }}>
+                    {unreadNews}
+                  </span>
+                )}
+              </TabButton>
+            )}
             <TabButton active={tab === "rewards"} onClick={() => setTab("rewards")} icon={<Trophy size={14} />} compact label="Awards">
               {points !== null && <span className="ml-1 font-mono" style={{ color: LIME }}>{points}</span>}
             </TabButton>
@@ -913,6 +932,8 @@ function SessionView({
               onBuy: () => send({ type: "addTime" }),
             }}
           />
+        ) : tab === "news" ? (
+          <NewsPage items={news} cafeName={kiosk?.cafeName ?? null} />
         ) : tab === "rewards" ? (
           <AwardsTab
             api={awardsApi}
@@ -1089,8 +1110,8 @@ function HomeTab({
           <div className="grid grid-cols-2 gap-4">
             <QuickCard
               icon={<ShoppingBag size={18} color={LIME} />}
-              title="Food & drinks"
-              detail="Brought to your PC"
+              title="Shop"
+              detail="Snacks, drinks and more time"
               onClick={onShowShop}
             />
             {points !== null ? (
@@ -1194,13 +1215,11 @@ function HeroBanner({
             className="absolute bottom-0 right-6 top-6 hidden aspect-[2/3] h-[calc(100%-3rem)] border border-white/10 object-cover shadow-2xl md:block"
           />
         </>
-      ) : tile?.icon ? (
-        <img src={tile.icon} alt="" className="absolute right-10 top-1/2 hidden h-40 w-40 -translate-y-1/2 object-contain opacity-80 drop-shadow-2xl md:block" />
       ) : (
         tile && (
-          <span className="pointer-events-none absolute -right-4 top-1/2 -translate-y-1/2 text-[11rem] font-black leading-none text-white/[0.06]">
-            {tile.name.slice(0, 2).toUpperCase()}
-          </span>
+          <div className="absolute bottom-6 right-6 top-6 hidden aspect-[2/3] overflow-hidden border border-white/10 shadow-2xl md:block">
+            <Poster tile={tile} large />
+          </div>
         )
       )}
       <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/40 to-transparent" />
@@ -1210,6 +1229,11 @@ function HeroBanner({
           {greeting}
           <span className="text-[#f2f0ea]/40"> · {isRunning ? "Now playing" : tile ? "Most played here" : "Welcome"}</span>
         </p>
+        {tile && genreOf(tile.name) && (
+          <span className="mt-3 inline-block border border-white/20 bg-black/30 px-2.5 py-1 text-xs font-bold uppercase tracking-wider text-white/70">
+            {genreOf(tile.name)}
+          </span>
+        )}
         <h1 className="mt-3 text-5xl font-black uppercase leading-[0.95] tracking-tight xl:text-6xl">
           {tile ? tile.name : "Ready when you are"}
         </h1>
@@ -1357,6 +1381,49 @@ function LibraryTab({
 }
 
 /** A colour of its own for each name, so tiles without art still look different. */
+/**
+ * A designed stand-in for games with no cover art (anything outside Steam,
+ * unless the café set a cover): the game's own colour, its icon if the PC
+ * sent one, and its name set big like a poster.
+ */
+function Poster({ tile, large = false }: { tile: LibraryTile; large?: boolean }) {
+  const hue = hueFor(tile.name);
+  const genre = genreOf(tile.name);
+  // Long single words ("BATTLEGROUNDS") get a smaller size rather than a break mid-word.
+  const longest = Math.max(...tile.name.split(/\s+/).map((word) => word.length));
+  const nameSize = large
+    ? longest > 12 ? "text-2xl" : "text-4xl"
+    : longest > 10 ? "text-base xl:text-lg" : longest > 8 ? "text-lg xl:text-xl" : "text-xl xl:text-2xl";
+  return (
+    <div
+      className="absolute inset-0 flex flex-col justify-between overflow-hidden"
+      style={{ background: `linear-gradient(160deg, hsl(${hue} 55% 26%), hsl(${(hue + 40) % 360} 45% 8%) 75%)` }}
+    >
+      <div
+        className="pointer-events-none absolute inset-0 opacity-[0.07]"
+        style={{ backgroundImage: "repeating-linear-gradient(135deg, #fff 0 2px, transparent 2px 14px)" }}
+      />
+      <div className="pointer-events-none absolute -right-[20%] -top-[10%] aspect-square w-[90%] rounded-full" style={{ background: `hsl(${hue} 80% 60% / 0.18)`, filter: "blur(40px)" }} />
+      <div className={`relative flex items-start justify-between ${large ? "p-6" : "p-3"}`}>
+        {genre ? (
+          <span className={`border border-white/20 bg-black/30 font-bold uppercase tracking-wider text-white/75 ${large ? "px-2.5 py-1 text-xs" : "px-1.5 py-0.5 text-[10px]"}`}>
+            {genre}
+          </span>
+        ) : (
+          <span />
+        )}
+        {tile.icon && <img src={tile.icon} alt="" className={`${large ? "h-16 w-16" : "h-10 w-10"} object-contain drop-shadow-lg`} />}
+      </div>
+      <div className={`relative ${large ? "p-6" : "p-3 pb-9"}`}>
+        <div className={`mb-2 h-1 ${large ? "w-14" : "w-8"}`} style={{ background: LIME }} />
+        <span className={`line-clamp-4 break-words font-black uppercase leading-[0.95] tracking-tight text-white ${nameSize}`}>
+          {tile.name}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 function hueFor(name: string): number {
   let hash = 0;
   for (const char of name) hash = (hash * 31 + char.charCodeAt(0)) | 0;
@@ -1376,7 +1443,6 @@ function TileGrid({
     <div className="grid grid-cols-3 gap-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7">
       {tiles.map((tile) => {
         const isRunning = tile.name === running;
-        const hue = hueFor(tile.name);
         return (
           <button
             key={tile.id}
@@ -1393,24 +1459,10 @@ function TileGrid({
                 className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
               />
             ) : (
-              <div
-                className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-4"
-                style={{
-                  background: `linear-gradient(160deg, hsl(${hue} 45% 22%), hsl(${(hue + 40) % 360} 40% 9%))`,
-                }}
-              >
-                {tile.icon ? (
-                  <img src={tile.icon} alt="" className="h-20 w-20 object-contain drop-shadow-lg" />
-                ) : (
-                  <span className="text-6xl font-black text-white/15">{tile.name.slice(0, 2).toUpperCase()}</span>
-                )}
-                <span className="line-clamp-3 text-center text-lg font-black uppercase leading-tight tracking-wide text-white/85">
-                  {tile.name}
-                </span>
-              </div>
+              <Poster tile={tile} />
             )}
 
-            <div className="absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-black/95 via-black/60 to-transparent" />
+            {tile.cover && <div className="absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-black/95 via-black/60 to-transparent" />}
 
             {isRunning && (
               <span
@@ -1422,7 +1474,12 @@ function TileGrid({
             )}
 
             <div className="relative p-3">
-              {tile.cover && <div className="truncate text-sm font-bold">{tile.name}</div>}
+              {tile.cover && (
+                <>
+                  <div className="truncate text-sm font-bold">{tile.name}</div>
+                  {genreOf(tile.name) && <div className="truncate text-xs text-[#f2f0ea]/55">{genreOf(tile.name)}</div>}
+                </>
+              )}
               <div
                 className="mt-1 flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider opacity-0 transition-opacity group-hover:opacity-100"
                 style={{ color: LIME }}
