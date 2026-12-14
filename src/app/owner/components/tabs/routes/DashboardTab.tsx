@@ -8,6 +8,7 @@ import { DashboardStats, ActiveSessions } from "../../";
 import { NeedsAttention } from '../../NeedsAttention';
 import { KioskOrdersPanel } from '../../KioskOrdersPanel';
 import { KioskMessagesPanel } from '../../KioskMessagesPanel';
+import { KioskRewardClaimsPanel } from '../../KioskRewardClaimsPanel';
 import { DashboardBookingsTable } from '../../DashboardBookingsTable';
 import { ErrorBoundary } from '../../ErrorBoundary';
 import { useOwnerDashboard } from '../../../context/OwnerDashboardContext';
@@ -177,6 +178,7 @@ export function DashboardTab() {
               <div className="space-y-4">
                 <KioskOrdersPanel cafeId={currentCafeId} onAccepted={refreshData} />
                 <KioskMessagesPanel cafeId={currentCafeId} />
+                <KioskRewardClaimsPanel cafeId={currentCafeId} />
                 <NeedsAttention summary={ownerSummary} onNavigate={handleTabChange} />
               </div>
               </div>

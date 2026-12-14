@@ -9,6 +9,7 @@ import {
   CreditCard,
   Flame,
   Gamepad2,
+  Gift,
   LayoutGrid,
   Library,
   Play,
@@ -54,6 +55,8 @@ import {
   type FeedApi,
 } from "./NewsAndChat";
 import type { KioskMessage, KioskNewsItem } from "@/lib/kioskNews";
+import { RewardsTab, useRewardsView, type RewardsApi } from "./RewardsTab";
+import { buildRewardList, earnRuleText } from "@/lib/kioskRewards";
 
 const LIME = "#d8ff3c";
 const ORANGE = "#ff5c2b";
@@ -198,6 +201,45 @@ const DEMO_NEWS: KioskNewsItem[] = [
   },
 ];
 
+/** Points without a server: 45 to spend, and a claim waits until cancelled. */
+function makeDemoRewardsApi(): RewardsApi {
+  const menu = [
+    { id: "r1", name: "Free Coke", description: null, pointsCost: 20, kind: "free_item" as const, value: 40, isActive: true, sortOrder: 0 },
+    { id: "r2", name: "1 hour free", description: "Any PC, any day", pointsCost: 60, kind: "free_minutes" as const, value: 60, isActive: true, sortOrder: 1 },
+    { id: "r3", name: "₹100 off", description: null, pointsCost: 100, kind: "discount" as const, value: 100, isActive: true, sortOrder: 2 },
+  ];
+  const claims: { id: string; rewardName: string; pointsCost: number; status: string; createdAt: string }[] = [];
+  const balance = 45;
+  return async (action, body = {}) => {
+    if (action === "claim") {
+      const reward = menu.find((r) => r.id === body.rewardId);
+      if (reward) claims.unshift({ id: String(Date.now()), rewardName: reward.name, pointsCost: reward.pointsCost, status: "pending", createdAt: new Date().toISOString() });
+    }
+    if (action === "cancel") {
+      const found = claims.find((c) => c.id === body.claimId);
+      if (found) found.status = "cancelled";
+    }
+    const held = claims.filter((c) => c.status === "pending").reduce((sum, c) => sum + c.pointsCost, 0);
+    const available = balance - held;
+    const { rewards, next } = buildRewardList(menu, available);
+    return {
+      enabled: true,
+      identified: true,
+      balance,
+      available,
+      earnRule: earnRuleText(300, 5),
+      rewards,
+      next,
+      history: [
+        { points: 5, label: "Earned for playing", date: "2026-12-13T12:00:00Z" },
+        { points: -20, label: "Spent on Free Coke", date: "2026-12-10T12:00:00Z" },
+        { points: 5, label: "Earned for playing", date: "2026-12-09T12:00:00Z" },
+      ],
+      claims: [...claims],
+    };
+  };
+}
+
 /** News and a chat without a server: staff "reply" a few seconds after you write. */
 function makeDemoFeedApi(): FeedApi {
   const messages: KioskMessage[] = [];
@@ -334,6 +376,26 @@ export default function KioskApp() {
   );
   const news = useKioskNews(feedApi, !!hello || !!demo);
 
+  const demoRewards = useMemo(() => makeDemoRewardsApi(), []);
+  const rewardsApi = useCallback<RewardsApi>(
+    async (action, body = {}) => {
+      if (!hello) {
+        if (demo) return demoRewards(action, body);
+        throw new Error("Not connected yet.");
+      }
+      const response = await fetch("/api/stations/kiosk-rewards", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${hello.token}` },
+        body: JSON.stringify({ cafeId: hello.cafeId, stationName: hello.stationName, action, ...body }),
+        cache: "no-store",
+      });
+      const data = (await response.json().catch(() => ({}))) as { error?: string };
+      if (!response.ok) throw new Error(data.error || "Something went wrong. Please ask at the counter.");
+      return data;
+    },
+    [hello, demo, demoRewards]
+  );
+
   const send = useCallback(
     (message: PageMessage) => {
       if (!sendToHost(message) && demo) {
@@ -397,6 +459,7 @@ export default function KioskApp() {
           media={media}
           shopApi={shopApi}
           feedApi={feedApi}
+          rewardsApi={rewardsApi}
           news={news}
           send={send}
         />
@@ -576,7 +639,7 @@ function SmallButton({
 // In a session: who is playing, how long is left, and the games.
 // ---------------------------------------------------------------------------
 
-type SessionTab = "home" | "library" | "shop";
+type SessionTab = "home" | "library" | "shop" | "rewards";
 
 function SessionView({
   host,
@@ -587,6 +650,7 @@ function SessionView({
   media,
   shopApi,
   feedApi,
+  rewardsApi,
   news,
   send,
 }: {
@@ -598,6 +662,7 @@ function SessionView({
   media: KioskMedia | null;
   shopApi: ShopApi;
   feedApi: FeedApi;
+  rewardsApi: RewardsApi;
   news: KioskNewsItem[];
   send: (message: PageMessage) => void;
 }) {
@@ -610,6 +675,9 @@ function SessionView({
   const cartCount = Object.values(cart).reduce((a, b) => a + b, 0);
   const [chatOpen, setChatOpen] = useState(false);
   const chat = useKioskChat(feedApi, secondsPlayed, true, chatOpen);
+  const rewards = useRewardsView(rewardsApi, tab === "rewards");
+  const points = rewards.view?.enabled && rewards.view.identified ? rewards.view.available : null;
+  const loyaltyOn = rewards.view?.enabled === true;
 
   const tiles = useMemo(
     () => buildTiles(host.games, media, kiosk?.covers ?? {}),
@@ -665,6 +733,12 @@ function SessionView({
                 </span>
               )}
             </TabButton>
+            {loyaltyOn && (
+              <TabButton active={tab === "rewards"} onClick={() => setTab("rewards")} icon={<Gift size={14} />}>
+                Rewards
+                {points !== null && <span className="ml-1 font-mono" style={{ color: LIME }}>{points}</span>}
+              </TabButton>
+            )}
           </nav>
         </div>
 
@@ -727,8 +801,10 @@ function SessionView({
           />
         ) : tab === "library" ? (
           <LibraryTab tiles={tiles} running={running} onLaunch={launch} />
-        ) : (
+        ) : tab === "shop" ? (
           <ShopTab api={shopApi} stationLabel={stationLabel(stationName)} cart={cart} setCart={setCart} />
+        ) : (
+          <RewardsTab api={rewardsApi} view={rewards.view} reload={rewards.reload} />
         )}
 
         <p className="mt-10 text-center text-xs text-[#f2f0ea]/30">

@@ -55,6 +55,16 @@ Last updated: 2026-08-14
         badge on Help;
       - after the session ends and a new one starts on that PC, the chat
         starts empty.
+      Phase 5 (rewards, 2026-12-14) - needs loyalty switched on and a
+      booking with the customer's phone on the PC:
+      - a "Rewards" tab with the points count appears; with loyalty off it
+        does not;
+      - points match the dashboard's Loyalty tab; the bar shows how many
+        more for the next reward;
+      - Claim -> the dashboard shows it under REWARDS CLAIMED ON PCS with
+        what to hand over; Accept takes the points (check Loyalty);
+      - claimed points are held while waiting, so they cannot be claimed
+        twice; Reject and Cancel give them back.
 
 - [ ] **`AllowDevExit = false` build** — now the default. With the escape chord
       gone, does the machine still behave, and is the admin account still
