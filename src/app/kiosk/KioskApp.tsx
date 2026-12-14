@@ -64,6 +64,7 @@ import type { KioskMessage, KioskNewsItem } from "@/lib/kioskNews";
 import { applyDemoSetting, DEMO_SETTINGS, SettingsTab, type SettingMessage } from "./SettingsTab";
 import { useRewardsView, type RewardsApi } from "./RewardsTab";
 import { AwardsTab, useAwardsView, type AwardsApi } from "./AwardsTab";
+import { AddTimeSheet, type TimeApi } from "./AddTimeSheet";
 import { badgesFor, challengeProgress, leaderboard, levelFor, playerStats, type PlayRow } from "@/lib/kioskAwards";
 import { buildRewardList, earnRuleText } from "@/lib/kioskRewards";
 
@@ -134,6 +135,31 @@ const DEMO_SHOP_ITEMS = [
   { id: "d7", name: "Lays Magic Masala", category: "Snacks", price: 20, lowStock: false },
   { id: "d8", name: "KitKat", category: "Snacks", price: 30, lowStock: false },
 ];
+
+/** Buying time without a server: a ₹340 wallet, spent down by each purchase. */
+function makeDemoTimeApi(): TimeApi {
+  let wallet = 340;
+  const packs = [
+    { minutes: 30, label: "30 minutes", price: 35 },
+    { minutes: 60, label: "1 hour", price: 60 },
+    { minutes: 120, label: "2 hours", price: 110 },
+    { minutes: 180, label: "3 hours", price: 160 },
+  ];
+  const done = new Set<string>();
+  return async (action, body = {}) => {
+    if (action === "options") return { packs, walletBalance: wallet };
+    const pack = packs.find((p) => p.minutes === body.minutes);
+    if (!pack) throw new Error("Choose how much time to add.");
+    const key = String(body.requestId);
+    if (!done.has(key)) {
+      if (wallet < pack.price) throw new Error(`Not enough in your wallet for ${pack.label} (₹${pack.price}).`);
+      wallet -= pack.price;
+      done.add(key);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    return { ok: true, minutes: pack.minutes, label: pack.label, amount: pack.price, walletBalance: wallet };
+  };
+}
 
 /** The shop without a server: SNACK10 takes 10% off. */
 function makeDemoShopApi(): ShopApi {
@@ -407,6 +433,26 @@ export default function KioskApp() {
     [hello, demo, demoShop]
   );
 
+  const demoTime = useMemo(() => makeDemoTimeApi(), []);
+  const timeApi = useCallback<TimeApi>(
+    async (action, body = {}) => {
+      if (!hello) {
+        if (demo) return demoTime(action, body);
+        throw new Error("Not connected yet.");
+      }
+      const response = await fetch("/api/stations/kiosk-time", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${hello.token}` },
+        body: JSON.stringify({ cafeId: hello.cafeId, stationName: hello.stationName, action, ...body }),
+        cache: "no-store",
+      });
+      const data = (await response.json().catch(() => ({}))) as { error?: string };
+      if (!response.ok) throw new Error(data.error || "Something went wrong. Nothing was charged.");
+      return data;
+    },
+    [hello, demo, demoTime]
+  );
+
   const demoFeed = useMemo(() => makeDemoFeedApi(), []);
   const feedApi = useCallback<FeedApi>(
     async (action, body = {}) => {
@@ -543,6 +589,7 @@ export default function KioskApp() {
           feedApi={feedApi}
           rewardsApi={rewardsApi}
           awardsApi={awardsApi}
+          timeApi={timeApi}
           settings={settings}
           changeSetting={changeSetting}
           news={news}
@@ -777,6 +824,7 @@ function SessionView({
   feedApi,
   rewardsApi,
   awardsApi,
+  timeApi,
   settings,
   changeSetting,
   news,
@@ -792,6 +840,7 @@ function SessionView({
   feedApi: FeedApi;
   rewardsApi: RewardsApi;
   awardsApi: AwardsApi;
+  timeApi: TimeApi;
   settings: KioskSettings | null;
   changeSetting: (message: SettingMessage) => void;
   news: KioskNewsItem[];
@@ -815,6 +864,10 @@ function SessionView({
   const [cart, setCart] = useState<Cart>({});
   const cartCount = Object.values(cart).reduce((a, b) => a + b, 0);
   const [chatOpen, setChatOpen] = useState(false);
+  const [addTimeOpen, setAddTimeOpen] = useState(false);
+  const openAddTime = useCallback(() => setAddTimeOpen(true), []);
+  // Stable, so the sheet's own timers are not restarted by every clock tick.
+  const closeAddTime = useCallback(() => setAddTimeOpen(false), []);
   const chat = useKioskChat(feedApi, secondsPlayed, true, chatOpen);
   const rewards = useRewardsView(rewardsApi, tab === "rewards");
   const points = rewards.view?.enabled && rewards.view.identified ? rewards.view.available : null;
@@ -963,6 +1016,7 @@ function SessionView({
             onShowLibrary={() => setTab("library")}
             onShowShop={() => setTab("shop")}
             onShowRewards={() => setTab("rewards")}
+            onAddTime={openAddTime}
             points={points}
             news={news}
             send={send}
@@ -978,7 +1032,7 @@ function SessionView({
             gameTime={{
               prices: host.prices,
               walletBalance: customer?.walletBalance ?? null,
-              onBuy: () => send({ type: "addTime" }),
+              onBuy: openAddTime,
             }}
           />
         ) : tab === "news" ? (
@@ -1001,6 +1055,10 @@ function SessionView({
           Press Win+D any time to come back to this screen.
         </p>
       </main>
+
+      {addTimeOpen && (
+        <AddTimeSheet api={timeApi} onClose={closeAddTime} onOtherWay={() => send({ type: "addTime" })} />
+      )}
 
       {chatOpen && (
         <ChatDrawer
@@ -1074,6 +1132,7 @@ function HomeTab({
   onShowLibrary,
   onShowShop,
   onShowRewards,
+  onAddTime,
   points,
   news,
   send,
@@ -1089,6 +1148,7 @@ function HomeTab({
   onShowLibrary: () => void;
   onShowShop: () => void;
   onShowRewards: () => void;
+  onAddTime: () => void;
   /** Spendable loyalty points, or null when the café has none or the customer is unknown. */
   points: number | null;
   news: KioskNewsItem[];
@@ -1149,7 +1209,7 @@ function HomeTab({
             <div className="mt-4 flex gap-2">
               <button
                 type="button"
-                onClick={() => send({ type: "addTime" })}
+                onClick={onAddTime}
                 className="flex flex-1 items-center justify-center gap-1.5 px-4 py-3 font-bold text-[#0b0b0c]"
                 style={{ background: LIME }}
               >

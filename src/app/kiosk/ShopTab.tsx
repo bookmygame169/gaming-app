@@ -247,7 +247,7 @@ export function ShopTab({
               ))}
             </div>
             <p className="mt-2 text-xs text-[#f2f0ea]/40">
-              You pay on the next screen. The time is added to this PC as soon as the café confirms it.
+              Paid from your wallet, it is added instantly. By UPI or at the counter, once the café confirms it.
             </p>
           </div>
         )}
