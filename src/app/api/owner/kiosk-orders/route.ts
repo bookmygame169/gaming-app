@@ -3,6 +3,8 @@ import { requireOwnerCafeAccess, requireOwnerContext } from "@/lib/ownerAuth";
 import { adjustInventoryStockBatch } from "@/lib/inventoryStock";
 import { spreadDiscount, type PricedLine } from "@/lib/kioskShop";
 import { checkShopCoupon } from "@/lib/kioskShopCoupon";
+import { refundOrderWallet, walletPaidRequestIds } from "@/lib/kioskOrderWallet";
+import { recordWalletOnBill } from "@/lib/walletOnBill";
 
 export const dynamic = "force-dynamic";
 
@@ -20,12 +22,13 @@ type KioskOrderRow = {
   coupon_id: string | null;
   coupon_code: string | null;
   status: string;
+  request_id: string | null;
   created_at: string;
   decided_at: string | null;
 };
 
 const ORDER_COLUMNS =
-  "id, cafe_id, booking_id, station_name, customer_name, customer_phone, items, subtotal, discount, total, coupon_id, coupon_code, status, created_at, decided_at";
+  "id, cafe_id, booking_id, station_name, customer_name, customer_phone, items, subtotal, discount, total, coupon_id, coupon_code, status, request_id, created_at, decided_at";
 
 /**
  * GET /api/owner/kiosk-orders?cafeId=... - orders from the PCs: everything
@@ -59,7 +62,16 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ pending: [], recent: [], unavailable: true });
   }
 
-  return NextResponse.json({ pending: pending.data ?? [], recent: recent.data ?? [] });
+  // Which were paid from the wallet on the PC: staff must not charge them again.
+  const all = [...(pending.data ?? []), ...(recent.data ?? [])] as KioskOrderRow[];
+  const paid = await walletPaidRequestIds(supabase, cafeId, all.map((order) => order.request_id));
+  const shape = (rows: KioskOrderRow[] | null) =>
+    (rows ?? []).map(({ request_id, ...order }) => ({ ...order, paid_from_wallet: request_id ? paid.has(request_id) : false }));
+
+  return NextResponse.json({
+    pending: shape(pending.data as KioskOrderRow[] | null),
+    recent: shape(recent.data as KioskOrderRow[] | null),
+  });
 }
 
 /**
@@ -108,7 +120,13 @@ export async function POST(request: NextRequest) {
       .maybeSingle();
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
     if (!data) return NextResponse.json({ error: "Someone else already decided this order." }, { status: 409 });
-    return NextResponse.json({ order: data });
+    const refunded = await refundOrderWallet(
+      supabase,
+      order.cafe_id,
+      order.request_id,
+      `${order.station_name.toUpperCase()}: order not accepted by staff, refunded`
+    );
+    return NextResponse.json({ order: data, refunded });
   }
 
   // The booking must still be there to bill.
@@ -215,5 +233,9 @@ export async function POST(request: NextRequest) {
     if (couponError) console.error("use_coupon failed for kiosk order", orderId, couponError.message);
   }
 
-  return NextResponse.json({ order: { id: orderId, status: "accepted" }, amountAdded: order.total });
+  // Paid from the wallet on the PC: on the bill, and already paid.
+  const paidFromWallet = (await walletPaidRequestIds(supabase, order.cafe_id, [order.request_id])).size > 0;
+  if (paidFromWallet) await recordWalletOnBill(supabase, order.booking_id, order.total);
+
+  return NextResponse.json({ order: { id: orderId, status: "accepted" }, amountAdded: order.total, paidFromWallet });
 }

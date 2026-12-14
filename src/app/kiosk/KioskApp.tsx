@@ -183,13 +183,25 @@ function makeDemoTimeApi(): TimeApi {
 /** The shop without a server: SNACK10 takes 10% off. */
 function makeDemoShopApi(): ShopApi {
   const orders: ShopOrder[] = [];
+  let wallet = 340;
   const price = (items: unknown) =>
     (items as { id: string; quantity: number }[]).reduce(
       (sum, line) => sum + (DEMO_SHOP_ITEMS.find((i) => i.id === line.id)?.price ?? 0) * line.quantity,
       0
     );
   return async (action, body = {}) => {
-    if (action === "menu") return { canOrder: true, items: DEMO_SHOP_ITEMS, orders: [...orders] } satisfies ShopMenu;
+    if (action === "menu") return { canOrder: true, items: DEMO_SHOP_ITEMS, orders: orders.map((o) => ({ ...o })), walletBalance: wallet } satisfies ShopMenu;
+    if (action === "cancel") {
+      const found = orders.find((o) => o.id === body.orderId);
+      if (found && found.status === "pending") {
+        found.status = "cancelled";
+        if (found.paidFromWallet) {
+          wallet += found.total;
+          found.paidFromWallet = false;
+        }
+      }
+      return { order: found };
+    }
     const subtotal = price(body.items);
     const code = typeof body.couponCode === "string" ? body.couponCode : "";
     const ok = code === "SNACK10";
@@ -202,7 +214,11 @@ function makeDemoShopApi(): ShopApi {
     };
     if (action === "quote") return quote;
     if (action === "order") {
+      const fromWallet = body.payWith === "wallet" && quote.total > 0;
+      if (fromWallet && quote.total > wallet) throw new Error(`Not enough in your wallet for ₹${quote.total}.`);
+      if (fromWallet) wallet -= quote.total;
       orders.unshift({
+        paidFromWallet: fromWallet,
         id: String(Date.now()),
         items: (body.items as { id: string; quantity: number }[]).map((line) => ({
           name: DEMO_SHOP_ITEMS.find((i) => i.id === line.id)?.name ?? "?",
@@ -216,9 +232,7 @@ function makeDemoShopApi(): ShopApi {
       });
       return { order: orders[0] };
     }
-    const found = orders.find((o) => o.id === body.orderId);
-    if (found) found.status = "cancelled";
-    return { order: found };
+    return { error: "Unknown action" };
   };
 }
 

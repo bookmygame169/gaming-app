@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { recordWalletOnBill } from "@/lib/walletOnBill";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { readStationIdentity, requireKnownStation, requireStationToken } from "@/lib/stationAgentAuth";
 import {
@@ -166,6 +167,9 @@ export async function POST(request: NextRequest) {
         { status: extended.status }
       );
     }
+
+    // Already paid: on the bill as paid, so checkout does not ask for it again.
+    await recordWalletOnBill(supabase, live.id, price);
 
     await supabase.from("station_unlock_log").insert({
       cafe_id: cafeId,

@@ -7,6 +7,9 @@ import { isSellable, normalizeCart, priceCart, rupees, shopCategoryName, type St
 import { cleanCoverUrl } from "@/lib/kioskState";
 import { checkShopCoupon } from "@/lib/kioskShopCoupon";
 import { firstNameOf } from "@/lib/kioskState";
+import { orderWalletKey, refundOrderWallet, walletPaidRequestIds } from "@/lib/kioskOrderWallet";
+import { getWalletBalance, isMissingWalletTable } from "@/lib/wallet";
+import { phoneKey } from "@/lib/phone";
 
 export const dynamic = "force-dynamic";
 
@@ -55,20 +58,27 @@ export async function POST(request: NextRequest) {
       return (data ?? []) as StockRow[];
     };
 
+    const phone = phoneKey(booking?.customerPhone);
+    const walletBalance = async () => (booking && phone ? await getWalletBalance(supabase, identity.cafeId, phone) : null);
+
     if (action === "menu") {
       const stock = await loadStock();
-      const orders = booking
+      const rows = booking
         ? (
             await supabase
               .from("kiosk_orders")
-              .select("id, items, total, discount, coupon_code, status, created_at")
+              .select("id, items, total, discount, coupon_code, status, created_at, request_id")
               .eq("booking_id", booking.id)
               .order("created_at", { ascending: false })
               .limit(10)
           ).data ?? []
         : [];
+      const paid = await walletPaidRequestIds(supabase, identity.cafeId, rows.map((row) => row.request_id as string | null));
+      const orders = rows.map(({ request_id, ...order }) => ({ ...order, paidFromWallet: paid.has(request_id as string) }));
 
       return reply({
+        // Null when there is no wallet to pay from: the order goes on the bill.
+        walletBalance: await walletBalance(),
         canOrder: !!booking,
         items: stock.filter(isSellable).map((row) => ({
           id: row.id,
@@ -146,6 +156,37 @@ export async function POST(request: NextRequest) {
         return reply({ error: "You have 3 orders waiting already. Staff will be with you shortly." }, 429);
       }
 
+      // Paying from the wallet: take it first, keyed by the order, so a
+      // double tap or a retry is one payment. The ledger refuses a spend the
+      // balance cannot cover.
+      const payWithWallet = body?.payWith === "wallet" && quote.total > 0;
+      if (payWithWallet) {
+        if (!phone) {
+          return reply({ error: "This session has no phone number, so there is no wallet to pay from. Put it on your bill." }, 409);
+        }
+        const { error: spendError } = await supabase.from("wallet_ledger").insert({
+          cafe_id: identity.cafeId,
+          customer_phone: phone,
+          amount: -quote.total,
+          reason: "spend",
+          booking_id: booking.id,
+          idempotency_key: orderWalletKey(requestId),
+          payment_mode: "wallet",
+          note: `${identity.stationName.toUpperCase()}: food and drinks from the PC`,
+        });
+        if (spendError && spendError.code !== "23505") {
+          if (spendError.code === "23514" || /balance is only/i.test(spendError.message)) {
+            return reply(
+              { error: `Not enough in your wallet for ₹${quote.total}. Put it on your bill instead, or top up first.`, walletBalance: await walletBalance() },
+              402
+            );
+          }
+          if (isMissingWalletTable(spendError.message)) return reply({ error: "Wallet payments are not set up at this café." }, 503);
+          console.error("Kiosk order wallet spend failed:", spendError.message);
+          return reply({ error: "Could not take the payment. Nothing was charged." }, 500);
+        }
+      }
+
       const { data: order, error } = await supabase
         .from("kiosk_orders")
         .insert({
@@ -174,13 +215,19 @@ export async function POST(request: NextRequest) {
             .eq("cafe_id", identity.cafeId)
             .eq("request_id", requestId)
             .maybeSingle();
-          if (raced) return reply({ order: raced });
+          if (raced) return reply({ order: { ...raced, paidFromWallet: payWithWallet }, walletBalance: await walletBalance() });
         }
         console.error("Could not save kiosk order:", error.message);
-        return reply({ error: "Could not send your order. Please ask at the counter." }, 500);
+        const refunded = payWithWallet
+          ? await refundOrderWallet(supabase, identity.cafeId, requestId, `${identity.stationName.toUpperCase()}: order could not be sent, refunded`)
+          : 0;
+        return reply(
+          { error: `Could not send your order. Please ask at the counter.${refunded ? " Your wallet was not charged." : ""}` },
+          500
+        );
       }
 
-      return reply({ order });
+      return reply({ order: { ...order, paidFromWallet: payWithWallet }, walletBalance: await walletBalance() });
     }
 
     if (action === "cancel") {
@@ -193,11 +240,17 @@ export async function POST(request: NextRequest) {
         .eq("booking_id", booking.id)
         .eq("station_name", identity.stationName)
         .eq("status", "pending")
-        .select("id, status")
+        .select("id, status, request_id")
         .maybeSingle();
       if (error) return reply({ error: "Could not cancel. Please ask at the counter." }, 500);
       if (!data) return reply({ error: "Staff have already picked this order up." }, 409);
-      return reply({ order: data });
+      const refunded = await refundOrderWallet(
+        supabase,
+        identity.cafeId,
+        data.request_id as string | null,
+        `${identity.stationName.toUpperCase()}: order cancelled on the PC, refunded`
+      );
+      return reply({ order: { id: data.id, status: data.status }, refunded, walletBalance: await walletBalance() });
     }
 
     return reply({ error: "Unknown action" }, 400);

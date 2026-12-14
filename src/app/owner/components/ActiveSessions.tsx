@@ -550,7 +550,7 @@ export function ActiveSessions({
                                 <>
                                 {paidUpfront && (
                                     <p className="mt-3 text-[12px] leading-relaxed text-[#f2f0ea]/65">
-                                        Paid ₹{(Number(wholeBooking.paid_amount) || 0).toLocaleString('en-IN')} at the start. ₹{checkoutAmount} more for time or snacks added since.
+                                        Paid ₹{(Number(wholeBooking.paid_amount) || 0).toLocaleString('en-IN')} so far (at the counter, or from the wallet on the PC). ₹{checkoutAmount} more for time or snacks added since.
                                     </p>
                                 )}
                                 <div className="mt-3 grid grid-cols-2 gap-2">

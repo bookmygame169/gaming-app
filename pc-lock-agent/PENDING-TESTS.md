@@ -157,6 +157,13 @@ café PC with a real booking.
       should show the covers on Home, Games and the lock screen, and Steam
       games should get wide art behind the Home banner. A game with no cover
       (Valorant) should show the title card, not an empty box.
+- [ ] **Checkout after wallet payments** - on a pay-at-the-end booking, add
+      time from the wallet on the PC, then end the session in the dashboard:
+      it should ask only for the rest, not the wallet part again.
+- [ ] **Food from the wallet** - order with "Wallet" picked: the wallet drops
+      at once and the dashboard order says "Paid from wallet". Accept it, end
+      the session: checkout should not ask for it. Order again and reject it
+      (or cancel on the PC): the wallet should get it back.
 - [ ] **Shop photos** - add a photo to an item in Inventory; the PC's Shop
       should show it. Remove it: the icon comes back.
 - [ ] **News** - post a tournament with a date and prize in the dashboard; the

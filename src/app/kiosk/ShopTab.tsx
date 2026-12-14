@@ -14,11 +14,13 @@ import {
   Pizza,
   Plus,
   Popcorn,
+  Receipt,
   Sandwich,
   ShoppingBag,
   Soup,
   Tag,
   UtensilsCrossed,
+  Wallet,
   X,
   Zap,
 } from "lucide-react";
@@ -61,8 +63,16 @@ export type ShopOrder = {
   coupon_code: string | null;
   status: string;
   created_at: string;
+  /** Paid from the wallet when ordered; given back if it is not delivered. */
+  paidFromWallet?: boolean;
 };
-export type ShopMenu = { canOrder: boolean; items: ShopItem[]; orders: ShopOrder[] };
+export type ShopMenu = {
+  canOrder: boolean;
+  items: ShopItem[];
+  orders: ShopOrder[];
+  /** Null when this session has no wallet to pay from. */
+  walletBalance?: number | null;
+};
 export type ShopQuote = {
   subtotal: number;
   discount: number;
@@ -105,6 +115,8 @@ export function ShopTab({
   const [sending, setSending] = useState(false);
   const [requestId, setRequestId] = useState(newRequestId);
   const [sentMessage, setSentMessage] = useState<string | null>(null);
+  // Null until the customer picks; then the wallet is the default whenever it covers the order.
+  const [payChoice, setPayChoice] = useState<"wallet" | "bill" | null>(null);
 
   const loadMenu = useCallback(async () => {
     try {
@@ -163,6 +175,11 @@ export function ShopTab({
       return next;
     });
 
+  const walletBalance = menu?.walletBalance ?? gameTime?.walletBalance ?? null;
+  const orderTotal = quote?.total ?? localSubtotal;
+  const walletCovers = walletBalance !== null && orderTotal > 0 && walletBalance >= orderTotal;
+  const payWith: "wallet" | "bill" = walletCovers && payChoice !== "bill" ? "wallet" : "bill";
+
   const send = async () => {
     if (lines.length === 0 || sending) return;
     setSending(true);
@@ -172,12 +189,18 @@ export function ShopTab({
         items: lines.map((line) => ({ id: line.item.id, quantity: line.quantity })),
         couponCode: coupon ?? undefined,
         requestId,
+        payWith,
       });
       setCart(() => ({}));
       setCoupon(null);
       setCouponInput("");
       setRequestId(newRequestId());
-      setSentMessage("Order sent. Staff will confirm it and bring it to you.");
+      setSentMessage(
+        payWith === "wallet"
+          ? `Paid ₹${orderTotal} from your wallet. Staff will bring it to you.`
+          : "Order sent. Staff will confirm it and bring it to you."
+      );
+      setPayChoice(null);
       window.setTimeout(() => setSentMessage(null), 6000);
       void loadMenu();
     } catch (err) {
@@ -188,6 +211,7 @@ export function ShopTab({
   };
 
   const cancel = async (orderId: string) => {
+    setSentMessage(null);
     try {
       await api("cancel", { orderId });
     } catch (err) {
@@ -357,11 +381,11 @@ export function ShopTab({
       </section>
 
       <aside className="space-y-4 lg:sticky lg:top-0 lg:self-start">
-        {gameTime?.walletBalance != null && (
+        {walletBalance !== null && (
           <div className="flex items-center justify-between border border-[#f2f0ea]/10 bg-[#111113] p-5">
             <div>
               <p className="text-xs uppercase tracking-[0.25em] text-[#f2f0ea]/40">Wallet</p>
-              <p className="mt-1 font-mono text-3xl font-black">₹{gameTime.walletBalance.toLocaleString("en-IN")}</p>
+              <p className="mt-1 font-mono text-3xl font-black">₹{walletBalance.toLocaleString("en-IN")}</p>
             </div>
             <p className="max-w-[9rem] text-right text-xs text-[#f2f0ea]/40">Top up at the counter or on the BookMyGame app.</p>
           </div>
@@ -461,17 +485,40 @@ export function ShopTab({
                 </p>
               )}
 
+              {walletBalance !== null && (
+                <div className="mt-4 grid grid-cols-2 gap-2" role="radiogroup" aria-label="How to pay">
+                  <PayOption
+                    on={payWith === "wallet"}
+                    disabled={!walletCovers}
+                    onClick={() => setPayChoice("wallet")}
+                    icon={<Wallet size={16} />}
+                    title="Wallet"
+                    detail={walletCovers ? `₹${walletBalance.toLocaleString("en-IN")} · paid now` : `₹${Math.max(0, orderTotal - walletBalance)} short`}
+                  />
+                  <PayOption
+                    on={payWith === "bill"}
+                    onClick={() => setPayChoice("bill")}
+                    icon={<Receipt size={16} />}
+                    title="On my bill"
+                    detail="Pay at the end"
+                  />
+                </div>
+              )}
+
               <button
                 type="button"
                 onClick={send}
                 disabled={sending || !!quoteError || (!!coupon && quote?.coupon?.ok === false)}
-                className="mt-4 w-full px-4 py-3.5 font-bold text-[#0b0b0c] disabled:opacity-40"
+                className="mt-4 flex w-full items-center justify-center gap-2 px-4 py-3.5 font-bold text-[#0b0b0c] disabled:opacity-40"
                 style={{ background: LIME }}
               >
-                {sending ? "Sending…" : `Order · ₹${total} on your bill`}
+                {payWith === "wallet" && !sending && <Zap size={16} fill="#0b0b0c" />}
+                {sending ? "Sending…" : payWith === "wallet" ? `Pay ₹${total} from wallet` : `Order · ₹${total} on your bill`}
               </button>
               <p className="mt-2 text-center text-xs text-[#f2f0ea]/40">
-                Staff confirm it and bring it to {stationLabel}. Pay with the rest of your bill.
+                {payWith === "wallet"
+                  ? `Paid now, nothing to pay at the end. If staff can't bring it, it goes straight back to your wallet.`
+                  : `Staff confirm it and bring it to ${stationLabel}. Pay with the rest of your bill.`}
               </p>
             </>
           )}
@@ -490,6 +537,14 @@ export function ShopTab({
                   <div className="mt-1 text-[#f2f0ea]/50">
                     {order.items.map((line) => `${line.quantity} × ${line.name}`).join(", ")}
                   </div>
+                  {order.paidFromWallet && (
+                    <div className="mt-1 flex items-center gap-1 text-xs" style={{ color: LIME }}>
+                      <Wallet size={11} /> Paid from wallet
+                    </div>
+                  )}
+                  {!order.paidFromWallet && (order.status === "cancelled" || order.status === "rejected") && order.total > 0 && (
+                    <div className="mt-1 text-xs text-[#f2f0ea]/40">Nothing to pay for this</div>
+                  )}
                   {order.status === "pending" && (
                     <button
                       type="button"
@@ -506,6 +561,43 @@ export function ShopTab({
         )}
       </aside>
     </div>
+  );
+}
+
+function PayOption({
+  on,
+  disabled = false,
+  onClick,
+  icon,
+  title,
+  detail,
+}: {
+  on: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+  icon: React.ReactNode;
+  title: string;
+  detail: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={on}
+      disabled={disabled}
+      onClick={onClick}
+      className="flex items-start gap-2.5 border px-3 py-2.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-45"
+      style={{
+        borderColor: on ? "rgba(216,255,60,0.7)" : "rgba(242,240,234,0.12)",
+        background: on ? "rgba(216,255,60,0.08)" : "transparent",
+      }}
+    >
+      <span className="mt-0.5" style={{ color: on ? LIME : "rgba(242,240,234,0.55)" }}>{icon}</span>
+      <span className="min-w-0">
+        <span className="block text-sm font-bold">{title}</span>
+        <span className="block text-[11px]" style={{ color: on ? LIME : "rgba(242,240,234,0.45)" }}>{detail}</span>
+      </span>
+    </button>
   );
 }
 

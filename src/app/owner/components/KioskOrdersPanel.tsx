@@ -18,6 +18,8 @@ type KioskOrder = {
   status: string;
   created_at: string;
   decided_at: string | null;
+  /** Paid from the wallet on the PC: accepting puts it on the bill as paid. */
+  paid_from_wallet?: boolean;
 };
 
 function minutesAgo(iso: string, now: number): string {
@@ -126,9 +128,16 @@ export function KioskOrdersPanel({ cafeId, onAccepted }: { cafeId?: string | nul
               </div>
             )}
             <div className="mt-2 flex items-center justify-between border-t border-[#f2f0ea]/10 pt-2">
-              <span className="text-[12px] text-[#f2f0ea]/50">
-                Add to bill <span className="font-mono font-bold text-[#f2f0ea]">₹{order.total}</span>
-              </span>
+              {order.paid_from_wallet ? (
+                <span className="text-[12px] text-[#d8ff3c]">
+                  Paid from wallet <span className="font-mono font-bold">₹{order.total}</span>
+                  <span className="block text-[10.5px] text-[#f2f0ea]/45">Nothing to collect. Reject refunds it.</span>
+                </span>
+              ) : (
+                <span className="text-[12px] text-[#f2f0ea]/50">
+                  Add to bill <span className="font-mono font-bold text-[#f2f0ea]">₹{order.total}</span>
+                </span>
+              )}
               <div className="flex gap-2">
                 <button
                   type="button"
