@@ -61,7 +61,7 @@ export async function POST(request: NextRequest) {
     // bookings and returned 1,000, so the reported revenue was a third of the
     // real number and looked entirely plausible.
     const REPORT_COLUMNS = `
-        id, total_amount, created_at, booking_date, status, payment_mode, start_time,
+        id, total_amount, created_at, booking_date, status, payment_mode, wallet_paid, start_time,
         customer_name, customer_phone, source,
         booking_items (console, quantity, price)
       `;
@@ -133,7 +133,7 @@ export async function POST(request: NextRequest) {
         supabase
           .from('bookings')
           .select(`
-        id, total_amount, booking_date, status, payment_mode, source,
+        id, total_amount, booking_date, status, payment_mode, wallet_paid, source,
         booking_items (console, quantity, price)
       `)
           .eq('cafe_id', cafeId)

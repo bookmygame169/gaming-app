@@ -16,6 +16,8 @@ export type OwnerBookingRevenueLike = {
   total_amount?: number | string | null;
   paid_at?: string | null;
   paid_amount?: number | string | null;
+  /** Rupees of it paid from the customer's wallet. */
+  wallet_paid?: number | string | null;
 };
 
 export const DIGITAL_OWNER_PAYMENT_MODES = new Set([
@@ -89,6 +91,22 @@ export function isBillableRevenueBooking(booking: OwnerBookingRevenueLike): bool
 export function getOwnerPaymentBucket(mode?: string | null): "cash" | "upi" {
   const normalized = mode?.toLowerCase().trim() || "cash";
   return DIGITAL_OWNER_PAYMENT_MODES.has(normalized) ? "upi" : "cash";
+}
+
+/**
+ * How a booking's revenue was paid, split three ways. The wallet's part is
+ * all of it for a booking paid wholly from the wallet online, otherwise what
+ * the wallet paid towards it (from the PC, say); the rest goes by how the
+ * booking was settled. Wallet money is neither cash nor UPI taken that day:
+ * it came in when the wallet was topped up.
+ */
+export function getOwnerPaymentSplit(booking: OwnerBookingRevenueLike): { cash: number; upi: number; wallet: number } {
+  const total = getBookingRevenueTotal(booking);
+  const mode = (booking.payment_mode || "").toLowerCase().trim();
+  const wallet = mode === "wallet" ? total : Math.min(total, Math.max(0, toOwnerAmount(booking.wallet_paid)));
+  const rest = total - wallet;
+  if (rest <= 0) return { cash: 0, upi: 0, wallet };
+  return getOwnerPaymentBucket(mode) === "upi" ? { cash: 0, upi: rest, wallet } : { cash: rest, upi: 0, wallet };
 }
 
 /**

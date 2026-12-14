@@ -525,6 +525,13 @@ export async function POST(request: NextRequest) {
           );
         }
       }
+
+      // Reports count this part as Wallet, not as the cash or UPI of the rest.
+      const { error: walletPaidError } = await supabase
+        .from("bookings")
+        .update({ wallet_paid: walletUsed })
+        .eq("id", bookingId);
+      if (walletPaidError) console.error("Could not record wallet_paid on booking", bookingId, walletPaidError.message);
     }
 
     // Tells the lock agent about the booking. It locks rather than unlocks for

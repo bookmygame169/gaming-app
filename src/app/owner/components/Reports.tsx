@@ -9,7 +9,7 @@ import {
     getBookingGamingTotal,
     getBookingRevenueTotal,
     getBookingSnackTotal,
-    getOwnerPaymentBucket,
+    getOwnerPaymentSplit,
     isBillableRevenueBooking,
 } from '@/lib/ownerRevenue';
 import { getTimezoneOffset } from '../utils';
@@ -30,6 +30,7 @@ import {
     X,
     Globe,
     Store,
+    Wallet,
 } from 'lucide-react';
 
 interface ReportsProps {
@@ -59,6 +60,7 @@ interface BookingData {
     booking_date: string;
     status: string;
     payment_mode: string;
+    wallet_paid?: number | string | null;
     start_time?: string;
     booking_items?: BookingItem[];
     booking_orders?: BookingOrder[];
@@ -73,6 +75,7 @@ interface PreviousBookingData {
     booking_date: string;
     status: string;
     payment_mode: string;
+    wallet_paid?: number | string | null;
     source?: string;
     booking_items?: BookingItem[];
     booking_orders?: BookingOrder[];
@@ -539,25 +542,22 @@ export function Reports({ cafeId, cafeName, isMobile, openingHours }: ReportsPro
         const methods: Record<string, { count: number; amount: number }> = {
             cash: { count: 0, amount: 0 },
             online: { count: 0, amount: 0 }, // UPI + all digital modes merged here
+            wallet: { count: 0, amount: 0 }, // paid from the customer's wallet
         };
 
+        // A booking counts towards each way it was paid; the amounts split.
         billableBookings.forEach(b => {
-            const bucket = getOwnerPaymentBucket(b.payment_mode);
-            const amount = getBookingRevenueTotal(b);
-            if (bucket === 'cash') {
-                methods.cash.count++;
-                methods.cash.amount += amount;
-            } else {
-                // upi, online, card, gpay, paytm, phonepe → all digital
-                methods.online.count++;
-                methods.online.amount += amount;
-            }
+            const split = getOwnerPaymentSplit(b);
+            if (split.cash > 0) { methods.cash.count++; methods.cash.amount += split.cash; }
+            if (split.upi > 0) { methods.online.count++; methods.online.amount += split.upi; }
+            if (split.wallet > 0) { methods.wallet.count++; methods.wallet.amount += split.wallet; }
         });
 
         const total = billableBookings.length || 1;
         return {
             cash: { ...methods.cash, percent: (methods.cash.count / total) * 100 },
             online: { ...methods.online, percent: (methods.online.count / total) * 100 },
+            wallet: { ...methods.wallet, percent: (methods.wallet.count / total) * 100 },
             upi: { count: 0, amount: 0, percent: 0 },   // kept for type compat, not displayed
             card: { count: 0, amount: 0, percent: 0 },  // kept for type compat, not displayed
         };
@@ -1327,6 +1327,30 @@ export function Reports({ cafeId, cafeName, isMobile, openingHours }: ReportsPro
                                     <p className="text-xs text-[#f2f0ea]/40 mt-1">₹{paymentData.online.amount.toLocaleString()}</p>
                                 </div>
                             </div>
+
+                            {/* Wallet: topped up earlier, so neither cash nor UPI taken that day */}
+                            {paymentData.wallet.count > 0 && (
+                                <div className="flex items-center gap-4">
+                                    <div className="p-2 bg-[#ff5c2b]/10 text-[#ff5c2b]">
+                                        <Wallet size={18} />
+                                    </div>
+                                    <div className="flex-1">
+                                        <div className="flex justify-between items-center mb-1">
+                                            <span className="text-sm font-medium text-[#f2f0ea]">Wallet</span>
+                                            <span className="text-sm text-[#f2f0ea]/50">
+                                                {paymentData.wallet.count} ({paymentData.wallet.percent.toFixed(0)}%)
+                                            </span>
+                                        </div>
+                                        <div className="h-2 bg-[#f2f0ea]/[0.06] overflow-hidden">
+                                            <div
+                                                className="h-full bg-[#ff5c2b] transition-all duration-500"
+                                                style={{ width: `${paymentData.wallet.percent}%` }}
+                                            />
+                                        </div>
+                                        <p className="text-xs text-[#f2f0ea]/40 mt-1">₹{paymentData.wallet.amount.toLocaleString()} · topped up earlier</p>
+                                    </div>
+                                </div>
+                            )}
                         </div>
                     )}
                 </Card>

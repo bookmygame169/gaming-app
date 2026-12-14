@@ -7,7 +7,8 @@ import { toRupees } from "@/lib/wallet";
  * checkout asks the counter only for the rest instead of charging it twice.
  *
  * The bill's "paid so far" is paid_amount, counted once paid_at is set (see
- * getBookingAmountDue). A refund takes the amount back off.
+ * getBookingAmountDue); wallet_paid keeps the wallet's share for reports.
+ * A refund takes the amount back off both.
  */
 export function nextPaid(
   current: { paid_amount: unknown; paid_at: string | null },
@@ -35,15 +36,19 @@ export async function recordWalletOnBill(
   for (let attempt = 0; attempt < 4; attempt += 1) {
     const { data: row, error } = await supabase
       .from("bookings")
-      .select("paid_amount, paid_at")
+      .select("paid_amount, paid_at, wallet_paid")
       .eq("id", bookingId)
       .maybeSingle();
     if (error || !row) {
       console.error(`Wallet payment not put on the bill of ${bookingId}:`, error?.message ?? "booking not found");
       return false;
     }
-    const next = nextPaid(row as { paid_amount: unknown; paid_at: string | null }, delta, new Date().toISOString());
-    let update = supabase.from("bookings").update(next).eq("id", bookingId);
+    const next = {
+      ...nextPaid(row as { paid_amount: unknown; paid_at: string | null }, delta, new Date().toISOString()),
+      // The wallet's share, for reports: never more than was taken from it.
+      wallet_paid: Math.max(0, toRupees(row.wallet_paid) + Math.round(delta)),
+    };
+    let update = supabase.from("bookings").update(next).eq("id", bookingId).eq("wallet_paid", row.wallet_paid ?? 0);
     update = row.paid_at === null ? update.is("paid_at", null) : update.eq("paid_at", row.paid_at);
     update = row.paid_amount === null ? update.is("paid_amount", null) : update.eq("paid_amount", row.paid_amount);
     const { data: written, error: writeError } = await update.select("id");

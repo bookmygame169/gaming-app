@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireOwnerContext } from "@/lib/ownerAuth";
 import { isSessionBooking, normalizeRealtimeBookingStatus } from "@/lib/bookingFilters";
-import { getBookingRevenueTotal, getOwnerPaymentBucket, isBillableRevenueBooking } from "@/lib/ownerRevenue";
+import { getOwnerPaymentSplit, isBillableRevenueBooking } from "@/lib/ownerRevenue";
 import { completeEndedBookings } from "@/lib/autoComplete";
 
 export const dynamic = "force-dynamic";
@@ -11,14 +11,14 @@ export const fetchCache = "force-no-store";
 const ALLOWED_PAGE_SIZES = [10, 30, 50, 100];
 const BOOKING_SELECT_BASE: string = `
   id, cafe_id, user_id, booking_date, start_time, duration, total_amount, status,
-  source, payment_mode, paid_at, paid_amount, created_at, customer_name, customer_phone, deleted_at,
+  source, payment_mode, paid_at, paid_amount, wallet_paid, created_at, customer_name, customer_phone, deleted_at,
   booking_items (id, console, quantity, price, title, game_title),
   booking_orders (id, item_name, quantity, total_price)
 `;
 const BOOKING_SELECT_WITH_UPDATED_AT: string = `
   id, cafe_id, user_id, booking_date, start_time, duration, total_amount, status,
   updated_at,
-  source, payment_mode, paid_at, paid_amount, created_at, customer_name, customer_phone, deleted_at,
+  source, payment_mode, paid_at, paid_amount, wallet_paid, created_at, customer_name, customer_phone, deleted_at,
   booking_items (id, console, quantity, price, title, game_title),
   booking_orders (id, item_name, quantity, total_price)
 `;
@@ -81,6 +81,7 @@ type BookingSummaryRecord = {
   booking_orders?: { id?: string | null; total_price?: number | string | null }[] | null;
   deleted_at?: string | null;
   payment_mode?: string | null;
+  wallet_paid?: number | string | null;
   id?: string | null;
   duration?: number | null;
   start_time?: string | null;
@@ -93,6 +94,7 @@ type BookingSummary = {
   inProgress: number;
   pending: number;
   upiTotal: number;
+  walletTotal: number;
 };
 
 function isMissingBookingsUpdatedAtError(error: { message?: string | null } | null | undefined): boolean {
@@ -188,8 +190,7 @@ function buildBookingSummary(summaryRows: BookingSummaryRecord[]): BookingSummar
   return summaryRows.reduce<BookingSummary>((acc, booking) => {
     if (booking.deleted_at || !isSessionBooking(booking)) return acc;
 
-    const amount = getBookingRevenueTotal(booking);
-    const paymentBucket = getOwnerPaymentBucket(booking.payment_mode);
+    const split = getOwnerPaymentSplit(booking);
     const status = booking.status?.toLowerCase() || "";
 
     if (status === "completed") acc.completed += 1;
@@ -197,8 +198,9 @@ function buildBookingSummary(summaryRows: BookingSummaryRecord[]): BookingSummar
     if (status === "confirmed" || status === "pending") acc.pending += 1;
 
     if (isBillableRevenueBooking(booking)) {
-      if (paymentBucket === "cash") acc.cashTotal += amount;
-      if (paymentBucket === "upi") acc.upiTotal += amount;
+      acc.cashTotal += split.cash;
+      acc.upiTotal += split.upi;
+      acc.walletTotal += split.wallet;
     }
 
     return acc;
@@ -208,6 +210,7 @@ function buildBookingSummary(summaryRows: BookingSummaryRecord[]): BookingSummar
     inProgress: 0,
     pending: 0,
     upiTotal: 0,
+    walletTotal: 0,
   });
 }
 
@@ -354,7 +357,7 @@ export async function GET(request: NextRequest) {
     const runBookingSummaryQuery = async (): Promise<BookingQueryResult> => {
       let query: unknown = supabase
         .from("bookings")
-        .select("id, booking_date, start_time, duration, status, payment_mode, total_amount, deleted_at, booking_items(id, price, title), booking_orders(id, total_price)", { count: "exact" })
+        .select("id, booking_date, start_time, duration, status, payment_mode, wallet_paid, total_amount, deleted_at, booking_items(id, price, title), booking_orders(id, total_price)", { count: "exact" })
         .in("cafe_id", targetCafeIds)
         .is("deleted_at", null);
 

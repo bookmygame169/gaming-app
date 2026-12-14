@@ -20,6 +20,7 @@ const EMPTY_BOOKING_SUMMARY = {
     inProgress: 0,
     pending: 0,
     upiTotal: 0,
+    walletTotal: 0,
 };
 
 function filterVisibleBookings(bookings: any[]): any[] {
@@ -445,9 +446,9 @@ export function BookingsManagement({ cafeId, loading: externalLoading, onUpdateS
                     },
                     { label: 'COMPLETED', value: String(summary.completed) },
                     {
-                        label: `COLLECTED · ₹${summary.cashTotal.toLocaleString('en-IN')} CASH / ₹${summary.upiTotal.toLocaleString('en-IN')} UPI`,
-                        value: `₹${(summary.cashTotal + summary.upiTotal).toLocaleString('en-IN')}`,
-                        tone: summary.cashTotal + summary.upiTotal > 0 ? 'lime' : 'ink',
+                        label: `COLLECTED · ₹${summary.cashTotal.toLocaleString('en-IN')} CASH / ₹${summary.upiTotal.toLocaleString('en-IN')} UPI${(summary.walletTotal ?? 0) > 0 ? ` / ₹${summary.walletTotal.toLocaleString('en-IN')} WALLET` : ''}`,
+                        value: `₹${(summary.cashTotal + summary.upiTotal + (summary.walletTotal ?? 0)).toLocaleString('en-IN')}`,
+                        tone: summary.cashTotal + summary.upiTotal + (summary.walletTotal ?? 0) > 0 ? 'lime' : 'ink',
                     },
                 ]}
             />
@@ -854,8 +855,8 @@ export function BookingsManagement({ cafeId, loading: externalLoading, onUpdateS
                             <p className="truncate">
                                 Showing {showingEnd - showingStart + 1} of {total.toLocaleString()} bookings
                                 {activeSessionCount > 0 && ` · ${activeSessionCount} active`}
-                                {summary.cashTotal + summary.upiTotal > 0 &&
-                                    ` · ₹${(summary.cashTotal + summary.upiTotal).toLocaleString('en-IN')} collected`}
+                                {summary.cashTotal + summary.upiTotal + (summary.walletTotal ?? 0) > 0 &&
+                                    ` · ₹${(summary.cashTotal + summary.upiTotal + (summary.walletTotal ?? 0)).toLocaleString('en-IN')} collected`}
                             </p>
                             <div className="flex flex-wrap items-center gap-3">
                                 <button

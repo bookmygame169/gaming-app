@@ -6,6 +6,7 @@ import {
   getBookingRevenueTotal,
   getBookingSnackTotal,
   getOwnerPaymentBucket,
+  getOwnerPaymentSplit,
   hasBookingSessionItems,
   isBillableRevenueBooking,
 } from '@/lib/ownerRevenue';
@@ -149,11 +150,13 @@ export function DashboardStats({ bookings, subscriptions, activeTimers, loadingD
   }, [bookings]);
   const bookingPaymentSplit = todayBookings.reduce(
     (totals, booking) => {
-      const bucket = getOwnerPaymentBucket(booking.payment_mode);
-      totals[bucket] += getBookingRevenueTotal(booking);
+      const split = getOwnerPaymentSplit(booking);
+      totals.cash += split.cash;
+      totals.upi += split.upi;
+      totals.wallet += split.wallet;
       return totals;
     },
-    { cash: 0, upi: 0 }
+    { cash: 0, upi: 0, wallet: 0 }
   );
   const membershipPaymentSplit = todayMembershipBookings.reduce(
     (totals, subscription) => {
@@ -165,9 +168,13 @@ export function DashboardStats({ bookings, subscriptions, activeTimers, loadingD
   );
   const cashTotal = bookingPaymentSplit.cash + membershipPaymentSplit.cash;
   const upiTotal = bookingPaymentSplit.upi + membershipPaymentSplit.upi;
-  const paymentSplitTotal = cashTotal + upiTotal;
+  const walletTotal = bookingPaymentSplit.wallet;
+  const paymentSplitTotal = cashTotal + upiTotal + walletTotal;
+  // Digital: UPI and the wallet (topped up ahead), as against cash in the drawer.
   const upiPct = paymentSplitTotal > 0 ? Math.round((upiTotal / paymentSplitTotal) * 100) : 0;
-  const cashPct = paymentSplitTotal > 0 ? 100 - upiPct : 0;
+  const walletPct = paymentSplitTotal > 0 ? Math.round((walletTotal / paymentSplitTotal) * 100) : 0;
+  const cashPct = paymentSplitTotal > 0 ? Math.max(0, 100 - upiPct - walletPct) : 0;
+  const digitalPct = paymentSplitTotal > 0 ? 100 - cashPct : 0;
   const totalCheckouts = todayBookings.length + todayMembershipBookings.length;
   const averageCheckout = totalCheckouts > 0 ? Math.round(totalRevenue / totalCheckouts) : 0;
 
@@ -354,12 +361,13 @@ export function DashboardStats({ bookings, subscriptions, activeTimers, loadingD
         <span className="font-mono text-[9.5px] tracking-[0.2em] text-[#f2f0ea]/[0.42]">PAYMENT MIX</span>
         <div className="flex items-baseline gap-1.5">
           <span className="text-[34px] font-black leading-none tracking-[-0.02em] text-[#f2f0ea]">
-            {upiPct}%
+            {digitalPct}%
           </span>
           <span className="font-mono text-xs text-[#f2f0ea]/[0.42]">digital</span>
         </div>
         <div className="flex h-1 bg-[#f2f0ea]/10">
           <div style={{ width: `${upiPct}%`, background: '#d8ff3c' }} />
+          <div style={{ width: `${walletPct}%`, background: '#ff5c2b' }} />
           <div style={{ width: `${cashPct}%`, background: '#f2f0ea' }} />
         </div>
         <div className="flex flex-col gap-[5px] font-mono text-[11px]">
@@ -373,6 +381,12 @@ export function DashboardStats({ bookings, subscriptions, activeTimers, loadingD
               {revenueVisible ? money(upiTotal) : '••••'}
             </span>
           </div>
+          {walletTotal > 0 && (
+            <div className="flex min-w-0 justify-between gap-2.5">
+              <span className="truncate text-[#f2f0ea]/50">WALLET</span>
+              <span style={{ color: '#ff5c2b' }}>{revenueVisible ? money(walletTotal) : '••••'}</span>
+            </div>
+          )}
         </div>
       </div>
 
