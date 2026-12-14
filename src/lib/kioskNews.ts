@@ -22,16 +22,9 @@ export type KioskMessage = {
   sender: "customer" | "staff";
   body: string;
   createdAt: string;
+  /** A customer message staff have opened on the counter screen. */
+  seen?: boolean;
 };
-
-/** Ready-made messages, so asking for help is one tap. */
-export const QUICK_MESSAGES = [
-  "Please come to my PC",
-  "Controller or headset not working",
-  "Game won't start",
-  "Internet is slow",
-  "Can I get some water?",
-] as const;
 
 export const MAX_MESSAGE_LENGTH = 500;
 

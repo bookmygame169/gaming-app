@@ -126,7 +126,7 @@ export async function POST(request: NextRequest) {
 
       const { data, error } = await supabase
         .from("kiosk_messages")
-        .select("id, sender, body, created_at")
+        .select("id, sender, body, created_at, read_at")
         .eq("cafe_id", identity.cafeId)
         .eq("station_name", identity.stationName)
         .gte("created_at", since)
@@ -151,6 +151,7 @@ export async function POST(request: NextRequest) {
         sender: row.sender === "staff" ? "staff" : "customer",
         body: row.body as string,
         createdAt: row.created_at as string,
+        seen: row.sender === "customer" ? Boolean(row.read_at) : undefined,
       }));
       return reply({ messages });
     }

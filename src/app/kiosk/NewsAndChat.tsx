@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CalendarDays, Megaphone, MessageCircle, Pin, Send, Trophy, X } from "lucide-react";
-import { MAX_MESSAGE_LENGTH, QUICK_MESSAGES, type KioskMessage, type KioskNewsItem } from "@/lib/kioskNews";
+import { CalendarDays, Megaphone, MessageCircle, Pin, Trophy, X } from "lucide-react";
+import { type KioskMessage, type KioskNewsItem } from "@/lib/kioskNews";
 
 const LIME = "#d8ff3c";
 const ORANGE = "#ff5c2b";
@@ -335,116 +335,6 @@ export function ChatButton({ unread, onClick }: { unread: number; onClick: () =>
         </span>
       )}
     </button>
-  );
-}
-
-export function ChatDrawer({
-  messages,
-  onSend,
-  onClose,
-  stationLabel,
-}: {
-  messages: KioskMessage[];
-  onSend: (text: string) => Promise<void>;
-  onClose: () => void;
-  stationLabel: string;
-}) {
-  const [draft, setDraft] = useState("");
-  const [sending, setSending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const bottom = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    bottom.current?.scrollIntoView({ block: "end" });
-  }, [messages.length]);
-
-  const send = async (text: string) => {
-    if (!text.trim() || sending) return;
-    setSending(true);
-    setError(null);
-    try {
-      await onSend(text);
-      setDraft("");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not send.");
-    } finally {
-      setSending(false);
-    }
-  };
-
-  return (
-    <div className="fixed inset-0 z-40 flex justify-end bg-black/50" onClick={onClose}>
-      <aside className="flex h-full w-full max-w-md flex-col border-l border-[#f2f0ea]/10 bg-[#0f0f11]" onClick={(e) => e.stopPropagation()}>
-        <header className="flex items-center justify-between border-b border-[#f2f0ea]/10 px-5 py-4">
-          <div>
-            <h2 className="text-lg font-bold">Message the counter</h2>
-            <p className="text-xs text-[#f2f0ea]/45">Staff see it on their screen with {stationLabel}.</p>
-          </div>
-          <button type="button" onClick={onClose} aria-label="Close">
-            <X size={20} className="text-[#f2f0ea]/60" />
-          </button>
-        </header>
-
-        <div className="flex-1 space-y-2 overflow-y-auto px-5 py-4">
-          {messages.length === 0 ? (
-            <p className="pt-6 text-center text-sm text-[#f2f0ea]/40">Need something? Tap a message below or type your own.</p>
-          ) : (
-            messages.map((m) => (
-              <div key={m.id} className={`flex ${m.sender === "customer" ? "justify-end" : "justify-start"}`}>
-                <div
-                  className="max-w-[85%] whitespace-pre-wrap px-3 py-2 text-sm"
-                  style={m.sender === "customer" ? { background: LIME, color: "#0b0b0c" } : { background: "rgba(242,240,234,0.08)" }}
-                >
-                  {m.sender === "staff" && <div className="mb-0.5 text-[10px] font-bold uppercase tracking-wider text-[#f2f0ea]/45">Staff</div>}
-                  {m.body}
-                </div>
-              </div>
-            ))
-          )}
-          <div ref={bottom} />
-        </div>
-
-        <div className="border-t border-[#f2f0ea]/10 px-5 py-4">
-          <div className="mb-3 flex flex-wrap gap-2">
-            {QUICK_MESSAGES.map((text) => (
-              <button
-                key={text}
-                type="button"
-                disabled={sending}
-                onClick={() => send(text)}
-                className="border border-[#f2f0ea]/15 px-2.5 py-1.5 text-xs text-[#f2f0ea]/75 hover:border-[#d8ff3c]/50 hover:text-[#f2f0ea] disabled:opacity-40"
-              >
-                {text}
-              </button>
-            ))}
-          </div>
-          <form
-            className="flex gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void send(draft);
-            }}
-          >
-            <input
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              maxLength={MAX_MESSAGE_LENGTH}
-              placeholder="Type a message…"
-              autoFocus
-              className="flex-1 border border-[#f2f0ea]/12 bg-[#111113] px-3 py-2.5 text-sm outline-none focus:border-[#d8ff3c]/60"
-            />
-            <button type="submit" disabled={!draft.trim() || sending} className="px-4 text-[#0b0b0c] disabled:opacity-40" style={{ background: LIME }} aria-label="Send">
-              <Send size={16} />
-            </button>
-          </form>
-          {error && (
-            <p className="mt-2 text-xs" style={{ color: ORANGE }}>
-              {error}
-            </p>
-          )}
-        </div>
-      </aside>
-    </div>
   );
 }
 

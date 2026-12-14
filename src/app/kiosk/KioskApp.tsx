@@ -52,7 +52,6 @@ import {
 import { ShopTab, type Cart, type ShopApi, type ShopMenu, type ShopOrder } from "./ShopTab";
 import {
   ChatButton,
-  ChatDrawer,
   NewsCards,
   NewsPage,
   ReplyToast,
@@ -65,6 +64,7 @@ import { applyDemoSetting, DEMO_SETTINGS, SettingsTab, type SettingMessage } fro
 import { useRewardsView, type RewardsApi } from "./RewardsTab";
 import { AwardsTab, useAwardsView, type AwardsApi } from "./AwardsTab";
 import { AddTimeSheet, type TimeApi } from "./AddTimeSheet";
+import { HelpCenter } from "./HelpCenter";
 import { badgesFor, challengeProgress, leaderboard, levelFor, playerStats, type PlayRow } from "@/lib/kioskAwards";
 import { buildRewardList, earnRuleText } from "@/lib/kioskRewards";
 
@@ -321,12 +321,16 @@ function makeDemoFeedApi(): FeedApi {
   return async (action, body = {}) => {
     if (action === "news") return { items: DEMO_NEWS };
     if (action === "send") {
-      messages.push({ id: String(Date.now()), sender: "customer", body: String(body.body ?? ""), createdAt: new Date().toISOString() });
+      const sent: KioskMessage = { id: String(Date.now()), sender: "customer", body: String(body.body ?? ""), createdAt: new Date().toISOString(), seen: false };
+      messages.push(sent);
+      window.setTimeout(() => {
+        sent.seen = true;
+      }, 1500);
       window.setTimeout(() => {
         messages.push({ id: `${Date.now()}s`, sender: "staff", body: "On my way!", createdAt: new Date().toISOString() });
-      }, 3000);
+      }, 4000);
     }
-    return { messages: [...messages] };
+    return { messages: messages.map((m) => ({ ...m })) };
   };
 }
 
@@ -1061,11 +1065,14 @@ function SessionView({
       )}
 
       {chatOpen && (
-        <ChatDrawer
+        <HelpCenter
           messages={chat.messages}
           onSend={chat.send}
           onClose={() => setChatOpen(false)}
           stationLabel={stationLabel(stationName)}
+          onAddTime={openAddTime}
+          onOpenShop={() => setTab("shop")}
+          onOpenSettings={() => setTab("settings")}
         />
       )}
       {!chatOpen && chat.unread > 0 && chat.latestStaff && (
