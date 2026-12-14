@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, Clock, Minus, Plus, ShoppingBag, Tag, X } from "lucide-react";
+import type { KioskPrice } from "@/lib/kioskBridge";
 
 const LIME = "#d8ff3c";
 const ORANGE = "#ff5c2b";
@@ -40,11 +41,14 @@ export function ShopTab({
   stationLabel,
   cart,
   setCart,
+  gameTime,
 }: {
   api: ShopApi;
   stationLabel: string;
   cart: Cart;
   setCart: (update: (prev: Cart) => Cart) => void;
+  /** The café's time prices. Buying opens the lock app's own pay-for-time window. */
+  gameTime?: { prices: KioskPrice[]; walletBalance: number | null; onBuy: () => void };
 }) {
   const [menu, setMenu] = useState<ShopMenu | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -160,6 +164,38 @@ export function ShopTab({
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_380px]">
       <section>
+        {gameTime && gameTime.prices.length > 0 && (
+          <div className="mb-8">
+            <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.25em] text-[#f2f0ea]/40">
+              <Clock size={14} /> More game time
+            </h2>
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
+              {gameTime.prices.map((row) => (
+                <button
+                  key={row.label}
+                  type="button"
+                  onClick={gameTime.onBuy}
+                  className="group flex flex-col items-start border border-[#f2f0ea]/10 bg-gradient-to-br from-[#1a1c10] to-[#111113] p-5 text-left transition-colors hover:border-[#d8ff3c]/60"
+                >
+                  <span className="font-mono text-3xl font-black uppercase leading-none" style={{ color: LIME }}>
+                    {row.label}
+                  </span>
+                  <span className="mt-3 text-xl font-bold">{row.price}</span>
+                  <span className="mt-3 text-xs font-semibold uppercase tracking-wider text-[#f2f0ea]/45 group-hover:text-[#f2f0ea]">
+                    Add to this session →
+                  </span>
+                </button>
+              ))}
+            </div>
+            <p className="mt-2 text-xs text-[#f2f0ea]/40">
+              You pay on the next screen. The time is added to this PC as soon as the café confirms it.
+            </p>
+          </div>
+        )}
+
+        <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.25em] text-[#f2f0ea]/40">
+          <ShoppingBag size={14} /> Food &amp; drinks
+        </h2>
         <div className="flex flex-wrap gap-2">
           {categories.map((name) => (
             <button
@@ -223,6 +259,15 @@ export function ShopTab({
       </section>
 
       <aside className="space-y-4">
+        {gameTime?.walletBalance != null && (
+          <div className="flex items-center justify-between border border-[#f2f0ea]/10 bg-[#111113] p-5">
+            <div>
+              <p className="text-xs uppercase tracking-[0.25em] text-[#f2f0ea]/40">Wallet</p>
+              <p className="mt-1 font-mono text-3xl font-black">₹{gameTime.walletBalance.toLocaleString("en-IN")}</p>
+            </div>
+            <p className="max-w-[9rem] text-right text-xs text-[#f2f0ea]/40">Top up at the counter or on the BookMyGame app.</p>
+          </div>
+        )}
         <div className="border border-[#f2f0ea]/10 bg-[#111113] p-5">
           <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.25em] text-[#f2f0ea]/40">
             <ShoppingBag size={14} /> Your order
