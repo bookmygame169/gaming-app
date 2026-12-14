@@ -1,20 +1,26 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { QRCodeSVG } from "qrcode.react";
 import {
+  AppWindow,
   Clock,
   CreditCard,
+  Flame,
   Gamepad2,
   LayoutGrid,
+  Library,
+  Play,
   Plus,
   Power,
   RotateCcw,
+  Search,
   Square,
   Wallet,
   Wifi,
   WifiOff,
+  X,
 } from "lucide-react";
 import {
   formatClock,
@@ -25,9 +31,17 @@ import {
   type KioskGame,
   type KioskHello,
   type KioskHostState,
+  type KioskMedia,
   type PageMessage,
 } from "@/lib/kioskBridge";
 import type { KioskState } from "@/lib/kioskState";
+import {
+  buildTiles,
+  filterTiles,
+  popularTiles,
+  type LibraryTab,
+  type LibraryTile,
+} from "@/lib/kioskLibrary";
 
 const LIME = "#d8ff3c";
 const ORANGE = "#ff5c2b";
@@ -37,18 +51,24 @@ const ORANGE = "#ff5c2b";
 // ---------------------------------------------------------------------------
 
 const DEMO_GAMES: KioskGame[] = [
-  { id: "valorant", name: "VALORANT", category: "game" },
-  { id: "cs2", name: "Counter-Strike 2", category: "game" },
-  { id: "gta5", name: "Grand Theft Auto V", category: "game" },
-  { id: "fc24", name: "EA SPORTS FC 24", category: "game" },
-  { id: "rl", name: "Rocket League", category: "game" },
-  { id: "fortnite", name: "Fortnite", category: "game" },
-  { id: "steam", name: "Steam", category: "launcher" },
-  { id: "chrome", name: "Browse the internet", category: "app" },
+  { id: "valorant", name: "VALORANT", category: "game", plays: 41 },
+  { id: "cs2", name: "Counter-Strike 2", category: "game", plays: 37 },
+  { id: "gta5", name: "Grand Theft Auto V", category: "game", plays: 22 },
+  { id: "fc24", name: "EA SPORTS FC 24", category: "game", plays: 18 },
+  { id: "rl", name: "Rocket League", category: "game", plays: 6 },
+  { id: "fortnite", name: "Fortnite", category: "game", plays: 3 },
+  { id: "apex", name: "Apex Legends", category: "game", plays: 1 },
+  { id: "pubg", name: "PUBG: BATTLEGROUNDS", category: "game", plays: 0 },
+  { id: "dota2", name: "Dota 2", category: "game", plays: 0 },
+  { id: "minecraft", name: "Minecraft", category: "game", plays: 0 },
+  { id: "steam", name: "Steam", category: "launcher", plays: 0 },
+  { id: "chrome", name: "Browse the internet", category: "app", plays: 12 },
+  { id: "discord", name: "Discord", category: "app", plays: 4 },
+  { id: "spotify", name: "Spotify", category: "app", plays: 0 },
 ];
 
 function demoHostState(mode: string): KioskHostState {
-  const locked = mode !== "session";
+  const locked = mode !== "session" && mode !== "playing";
   return {
     type: "state",
     locked,
@@ -64,7 +84,7 @@ function demoHostState(mode: string): KioskHostState {
       { label: "2 hours", price: "₹110" },
       { label: "5 hours", price: "₹250" },
     ],
-    runningGame: null,
+    runningGame: mode === "playing" ? "Counter-Strike 2" : null,
   };
 }
 
@@ -77,6 +97,7 @@ const DEMO_KIOSK: KioskState = {
     walletBalance: 340,
     plan: { name: "Gold 20-hour pack", hoursRemaining: 12.5 },
   },
+  covers: {},
 };
 
 // ---------------------------------------------------------------------------
@@ -87,6 +108,7 @@ export default function KioskApp() {
   const [hasBridge, setHasBridge] = useState<boolean | null>(null);
   const [hello, setHello] = useState<KioskHello | null>(null);
   const [host, setHost] = useState<KioskHostState | null>(null);
+  const [media, setMedia] = useState<KioskMedia | null>(null);
   const [kiosk, setKiosk] = useState<KioskState | null>(null);
   const [now, setNow] = useState(() => Date.now());
   /** When the agent's last state arrived, so the clocks can run on from it. */
@@ -112,6 +134,8 @@ export default function KioskApp() {
       if (!message) return;
       if (message.type === "hello") {
         setHello(message);
+      } else if (message.type === "media") {
+        setMedia(message);
       } else {
         setHostAt(Date.now());
         setHost(message);
@@ -214,6 +238,7 @@ export default function KioskApp() {
           stationName={stationName}
           secondsLeft={secondsLeft}
           secondsPlayed={secondsPlayed}
+          media={media}
           send={send}
         />
       )}
@@ -384,12 +409,15 @@ function SmallButton({
 // In a session: who is playing, how long is left, and the games.
 // ---------------------------------------------------------------------------
 
+type SessionTab = "home" | "library";
+
 function SessionView({
   host,
   kiosk,
   stationName,
   secondsLeft,
   secondsPlayed,
+  media,
   send,
 }: {
   host: KioskHostState;
@@ -397,17 +425,40 @@ function SessionView({
   stationName: string;
   secondsLeft: number | null;
   secondsPlayed: number | null;
+  media: KioskMedia | null;
   send: (message: PageMessage) => void;
 }) {
   const customer = kiosk?.customer ?? null;
   const lowTime = !host.openEnded && secondsLeft !== null && secondsLeft <= 5 * 60;
+  const [tab, setTab] = useState<SessionTab>("home");
+  const [starting, setStarting] = useState<string | null>(null);
 
-  const { games, apps } = useMemo(
-    () => ({
-      games: host.games.filter((g) => g.category === "game"),
-      apps: host.games.filter((g) => g.category !== "game"),
-    }),
-    [host.games]
+  const tiles = useMemo(
+    () => buildTiles(host.games, media, kiosk?.covers ?? {}),
+    [host.games, media, kiosk?.covers]
+  );
+
+  // "Starting…" stays until the agent says the game is running, or 20s pass
+  // (a launcher can take that long, or the customer may have backed out).
+  useEffect(() => {
+    if (!starting) return;
+    const timer = window.setTimeout(() => setStarting(null), 20_000);
+    return () => window.clearTimeout(timer);
+  }, [starting]);
+
+  const running = host.runningGame;
+  const shownStarting = starting && starting !== running ? starting : null;
+
+  const launch = useCallback(
+    (tile: LibraryTile) => {
+      if (tile.name === running) {
+        send({ type: "returnToGame" });
+        return;
+      }
+      setStarting(tile.isApp ? null : tile.name);
+      send({ type: "launch", id: tile.id });
+    },
+    [running, send]
   );
 
   return (
@@ -419,10 +470,12 @@ function SessionView({
             BOOKMYGAME
           </span>
           <nav className="flex items-center gap-1 text-sm">
-            <span className="flex items-center gap-1.5 bg-[#f2f0ea]/[0.06] px-3 py-1.5 font-semibold">
-              <LayoutGrid size={14} />
+            <TabButton active={tab === "home"} onClick={() => setTab("home")} icon={<LayoutGrid size={14} />}>
               Home
-            </span>
+            </TabButton>
+            <TabButton active={tab === "library"} onClick={() => setTab("library")} icon={<Library size={14} />}>
+              Games
+            </TabButton>
           </nav>
         </div>
 
@@ -468,138 +521,391 @@ function SessionView({
       </header>
 
       <main className="flex-1 overflow-y-auto px-[2vw] pb-[3vh] pt-[3vh]">
-        {/* Welcome + time */}
-        <section className="grid grid-cols-1 gap-4 lg:grid-cols-[1.6fr_1fr]">
-          <div className="border border-[#f2f0ea]/10 bg-[#111113] p-6">
-            <p className="text-sm uppercase tracking-[0.25em] text-[#f2f0ea]/40">
-              {stationLabel(stationName)}
-              {kiosk?.cafeName ? ` · ${kiosk.cafeName}` : ""}
-            </p>
-            <h1 className="mt-2 text-4xl font-black">
-              {customer ? `Welcome, ${customer.firstName}` : "Welcome"}
-            </h1>
-            {host.runningGame ? (
-              <button
-                type="button"
-                onClick={() => send({ type: "returnToGame" })}
-                className="mt-5 flex items-center gap-2 px-5 py-3 font-bold text-[#0b0b0c]"
-                style={{ background: LIME }}
-              >
-                <Gamepad2 size={18} />
-                Back to {host.runningGame}
-              </button>
-            ) : (
-              <p className="mt-3 text-[#f2f0ea]/50">Pick a game below to start playing.</p>
-            )}
-          </div>
-
-          <div className="flex flex-col justify-between border border-[#f2f0ea]/10 bg-[#111113] p-6">
-            <div>
-              <p className="text-sm uppercase tracking-[0.25em] text-[#f2f0ea]/40">Time left</p>
-              <p
-                className="mt-1 font-mono text-5xl font-black"
-                style={{ color: lowTime ? ORANGE : "#f2f0ea" }}
-              >
-                {host.openEnded ? "Plan" : secondsLeft !== null ? formatClock(secondsLeft) : "—"}
-              </p>
-              {customer?.plan && (
-                <p className="mt-2 text-sm text-[#f2f0ea]/50">
-                  {customer.plan.name}
-                  {customer.plan.hoursRemaining !== null
-                    ? ` · ${customer.plan.hoursRemaining}h left on plan`
-                    : " · unlimited"}
-                </p>
-              )}
-            </div>
-            <div className="mt-5 flex gap-2">
-              <button
-                type="button"
-                onClick={() => send({ type: "addTime" })}
-                className="flex flex-1 items-center justify-center gap-1.5 px-4 py-3 font-bold text-[#0b0b0c]"
-                style={{ background: LIME }}
-              >
-                <Plus size={16} />
-                Add time
-              </button>
-              <button
-                type="button"
-                onClick={() => send({ type: "endSession" })}
-                className="flex items-center justify-center gap-1.5 border border-[#f2f0ea]/15 px-4 py-3 font-semibold text-[#f2f0ea]/70 hover:text-[#f2f0ea]"
-              >
-                <Square size={14} />
-                End session
-              </button>
-            </div>
-          </div>
-        </section>
-
-        {/* Games */}
-        <GameGrid title="Games" items={games} send={send} />
-        <GameGrid title="Apps" items={apps} send={send} />
-
-        {host.games.length === 0 && (
-          <p className="mt-10 text-center text-[#f2f0ea]/40">
-            No games are set up for this PC yet. Please ask at the counter.
-          </p>
+        {tab === "home" ? (
+          <HomeTab
+            host={host}
+            kiosk={kiosk}
+            stationName={stationName}
+            secondsLeft={secondsLeft}
+            lowTime={lowTime}
+            tiles={tiles}
+            running={running}
+            onLaunch={launch}
+            onShowLibrary={() => setTab("library")}
+            send={send}
+          />
+        ) : (
+          <LibraryTab tiles={tiles} running={running} onLaunch={launch} />
         )}
 
         <p className="mt-10 text-center text-xs text-[#f2f0ea]/30">
           Press Win+D any time to come back to this screen.
         </p>
       </main>
+
+      {shownStarting && (
+        <div className="pointer-events-none fixed inset-x-0 bottom-[6vh] flex justify-center">
+          <div className="flex items-center gap-3 border border-[#d8ff3c]/40 bg-[#111113]/95 px-6 py-4 shadow-2xl">
+            <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#d8ff3c] border-t-transparent" />
+            <span className="font-semibold">Starting {shownStarting}…</span>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
-function GameGrid({
-  title,
-  items,
+function TabButton({
+  active,
+  onClick,
+  icon,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  icon: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`flex items-center gap-1.5 px-3 py-1.5 font-semibold transition-colors ${
+        active ? "bg-[#f2f0ea]/[0.08] text-[#f2f0ea]" : "text-[#f2f0ea]/50 hover:text-[#f2f0ea]"
+      }`}
+    >
+      {icon}
+      {children}
+    </button>
+  );
+}
+
+function HomeTab({
+  host,
+  kiosk,
+  stationName,
+  secondsLeft,
+  lowTime,
+  tiles,
+  running,
+  onLaunch,
+  onShowLibrary,
   send,
 }: {
-  title: string;
-  items: KioskGame[];
+  host: KioskHostState;
+  kiosk: KioskState | null;
+  stationName: string;
+  secondsLeft: number | null;
+  lowTime: boolean;
+  tiles: LibraryTile[];
+  running: string | null;
+  onLaunch: (tile: LibraryTile) => void;
+  onShowLibrary: () => void;
   send: (message: PageMessage) => void;
 }) {
-  if (items.length === 0) return null;
+  const customer = kiosk?.customer ?? null;
+  const popular = popularTiles(tiles);
+  // Before anything has been played here, the first games on the list.
+  const featured = popular.length > 0 ? popular : filterTiles(tiles, "games", "").slice(0, 6);
+  const apps = filterTiles(tiles, "apps", "");
 
   return (
-    <section className="mt-8">
-      <h2 className="mb-3 text-sm font-semibold uppercase tracking-[0.25em] text-[#f2f0ea]/40">{title}</h2>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 2xl:grid-cols-6">
-        {items.map((item) => (
+    <>
+      <section className="grid grid-cols-1 gap-4 lg:grid-cols-[1.6fr_1fr]">
+        <div className="border border-[#f2f0ea]/10 bg-[#111113] p-6">
+          <p className="text-sm uppercase tracking-[0.25em] text-[#f2f0ea]/40">
+            {stationLabel(stationName)}
+            {kiosk?.cafeName ? ` · ${kiosk.cafeName}` : ""}
+          </p>
+          <h1 className="mt-2 text-4xl font-black">
+            {customer ? `Welcome, ${customer.firstName}` : "Welcome"}
+          </h1>
+          {running ? (
+            <button
+              type="button"
+              onClick={() => send({ type: "returnToGame" })}
+              className="mt-5 flex items-center gap-2 px-5 py-3 font-bold text-[#0b0b0c]"
+              style={{ background: LIME }}
+            >
+              <Gamepad2 size={18} />
+              Back to {running}
+            </button>
+          ) : (
+            <p className="mt-3 text-[#f2f0ea]/50">Pick a game below to start playing.</p>
+          )}
+        </div>
+
+        <div className="flex flex-col justify-between border border-[#f2f0ea]/10 bg-[#111113] p-6">
+          <div>
+            <p className="text-sm uppercase tracking-[0.25em] text-[#f2f0ea]/40">Time left</p>
+            <p
+              className="mt-1 font-mono text-5xl font-black"
+              style={{ color: lowTime ? ORANGE : "#f2f0ea" }}
+            >
+              {host.openEnded ? "Plan" : secondsLeft !== null ? formatClock(secondsLeft) : "—"}
+            </p>
+            {customer?.plan && (
+              <p className="mt-2 text-sm text-[#f2f0ea]/50">
+                {customer.plan.name}
+                {customer.plan.hoursRemaining !== null
+                  ? ` · ${customer.plan.hoursRemaining}h left on plan`
+                  : " · unlimited"}
+              </p>
+            )}
+          </div>
+          <div className="mt-5 flex gap-2">
+            <button
+              type="button"
+              onClick={() => send({ type: "addTime" })}
+              className="flex flex-1 items-center justify-center gap-1.5 px-4 py-3 font-bold text-[#0b0b0c]"
+              style={{ background: LIME }}
+            >
+              <Plus size={16} />
+              Add time
+            </button>
+            <button
+              type="button"
+              onClick={() => send({ type: "endSession" })}
+              className="flex items-center justify-center gap-1.5 border border-[#f2f0ea]/15 px-4 py-3 font-semibold text-[#f2f0ea]/70 hover:text-[#f2f0ea]"
+            >
+              <Square size={14} />
+              End session
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {featured.length > 0 && (
+        <section className="mt-8">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.25em] text-[#f2f0ea]/40">
+              {popular.length > 0 ? (
+                <>
+                  <Flame size={14} color={ORANGE} />
+                  Popular on this PC
+                </>
+              ) : (
+                "Games"
+              )}
+            </h2>
+            <button
+              type="button"
+              onClick={onShowLibrary}
+              className="text-sm font-semibold hover:underline"
+              style={{ color: LIME }}
+            >
+              All {filterTiles(tiles, "games", "").length} games →
+            </button>
+          </div>
+          <TileGrid tiles={featured} running={running} onLaunch={onLaunch} />
+        </section>
+      )}
+
+      {apps.length > 0 && (
+        <section className="mt-8">
+          <h2 className="mb-3 text-sm font-semibold uppercase tracking-[0.25em] text-[#f2f0ea]/40">Apps</h2>
+          <AppRow tiles={apps} onLaunch={onLaunch} />
+        </section>
+      )}
+
+      {tiles.length === 0 && (
+        <p className="mt-10 text-center text-[#f2f0ea]/40">
+          No games are set up for this PC yet. Please ask at the counter.
+        </p>
+      )}
+    </>
+  );
+}
+
+function LibraryTab({
+  tiles,
+  running,
+  onLaunch,
+}: {
+  tiles: LibraryTile[];
+  running: string | null;
+  onLaunch: (tile: LibraryTile) => void;
+}) {
+  const [tab, setTab] = useState<LibraryTab>("games");
+  const [query, setQuery] = useState("");
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  // Typing anywhere goes into the search box: no need to click it first.
+  useEffect(() => {
+    searchRef.current?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.altKey || event.metaKey) return;
+      if (event.key === "Escape") {
+        setQuery("");
+        return;
+      }
+      if (event.key.length === 1 && document.activeElement !== searchRef.current) {
+        searchRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const shown = filterTiles(tiles, query ? "all" : tab, query);
+  const counts = {
+    all: tiles.length,
+    games: tiles.filter((t) => !t.isApp).length,
+    apps: tiles.filter((t) => t.isApp).length,
+  };
+
+  return (
+    <section>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-1">
+          {(["games", "apps", "all"] as const).map((key) => (
+            <TabButton
+              key={key}
+              active={!query && tab === key}
+              onClick={() => {
+                setTab(key);
+                setQuery("");
+              }}
+              icon={key === "apps" ? <AppWindow size={14} /> : key === "games" ? <Gamepad2 size={14} /> : <LayoutGrid size={14} />}
+            >
+              {key === "games" ? "Games" : key === "apps" ? "Apps" : "All"}
+              <span className="ml-1 text-[#f2f0ea]/35">{counts[key]}</span>
+            </TabButton>
+          ))}
+        </div>
+
+        <label className="flex w-full max-w-md items-center gap-2 border border-[#f2f0ea]/12 bg-[#111113] px-4 py-2.5 focus-within:border-[#d8ff3c]/60">
+          <Search size={16} className="text-[#f2f0ea]/40" />
+          <input
+            ref={searchRef}
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search games — try “cs” or “gta”"
+            className="flex-1 bg-transparent text-base outline-none placeholder:text-[#f2f0ea]/30"
+            spellCheck={false}
+            autoComplete="off"
+          />
+          {query && (
+            <button type="button" onClick={() => setQuery("")} aria-label="Clear search">
+              <X size={16} className="text-[#f2f0ea]/50" />
+            </button>
+          )}
+        </label>
+      </div>
+
+      <div className="mt-6">
+        {shown.length > 0 ? (
+          <TileGrid tiles={shown} running={running} onLaunch={onLaunch} />
+        ) : (
+          <p className="py-16 text-center text-[#f2f0ea]/40">
+            {query ? `Nothing called “${query}” on this PC. Ask at the counter if you need it.` : "Nothing here yet."}
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/** A colour of its own for each name, so tiles without art still look different. */
+function hueFor(name: string): number {
+  let hash = 0;
+  for (const char of name) hash = (hash * 31 + char.charCodeAt(0)) | 0;
+  return Math.abs(hash) % 360;
+}
+
+function TileGrid({
+  tiles,
+  running,
+  onLaunch,
+}: {
+  tiles: LibraryTile[];
+  running: string | null;
+  onLaunch: (tile: LibraryTile) => void;
+}) {
+  return (
+    <div className="grid grid-cols-3 gap-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7">
+      {tiles.map((tile) => {
+        const isRunning = tile.name === running;
+        const hue = hueFor(tile.name);
+        return (
           <button
-            key={item.id}
+            key={tile.id}
             type="button"
-            onClick={() => send({ type: "launch", id: item.id })}
-            className="group relative flex aspect-[4/5] flex-col justify-end overflow-hidden border border-[#f2f0ea]/10 bg-[#17171a] p-3 text-left transition-transform hover:-translate-y-0.5 hover:border-[#d8ff3c]/50"
+            onClick={() => onLaunch(tile)}
+            className="group relative flex aspect-[2/3] flex-col justify-end overflow-hidden border bg-[#17171a] text-left transition-all duration-150 hover:-translate-y-1 hover:shadow-[0_12px_40px_rgba(0,0,0,0.6)]"
+            style={{ borderColor: isRunning ? LIME : "rgba(242,240,234,0.1)" }}
           >
-            {item.art ? (
-              // Cover art comes from the café's own dashboard settings.
-              <img src={item.art} alt="" className="absolute inset-0 h-full w-full object-cover" />
+            {tile.cover ? (
+              // Data URLs from the PC, or an https link the café set in its dashboard.
+              <img
+                src={tile.cover}
+                alt=""
+                className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+              />
             ) : (
-              <div className="absolute inset-0 flex items-center justify-center">
-                {item.icon ? (
-                  <img src={item.icon} alt="" className="h-16 w-16 object-contain opacity-90" />
+              <div
+                className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-4"
+                style={{
+                  background: `linear-gradient(160deg, hsl(${hue} 45% 22%), hsl(${(hue + 40) % 360} 40% 9%))`,
+                }}
+              >
+                {tile.icon ? (
+                  <img src={tile.icon} alt="" className="h-20 w-20 object-contain drop-shadow-lg" />
                 ) : (
-                  <span className="text-5xl font-black text-[#f2f0ea]/10">
-                    {item.name.slice(0, 2).toUpperCase()}
-                  </span>
+                  <span className="text-6xl font-black text-white/15">{tile.name.slice(0, 2).toUpperCase()}</span>
                 )}
+                <span className="line-clamp-3 text-center text-lg font-black uppercase leading-tight tracking-wide text-white/85">
+                  {tile.name}
+                </span>
               </div>
             )}
-            <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/90 to-transparent" />
-            <div className="relative">
-              <div className="truncate text-sm font-bold">{item.name}</div>
+
+            <div className="absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-black/95 via-black/60 to-transparent" />
+
+            {isRunning && (
+              <span
+                className="absolute left-2 top-2 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-[#0b0b0c]"
+                style={{ background: LIME }}
+              >
+                Playing
+              </span>
+            )}
+
+            <div className="relative p-3">
+              {tile.cover && <div className="truncate text-sm font-bold">{tile.name}</div>}
               <div
-                className="mt-1 text-[11px] font-bold uppercase tracking-wider opacity-0 transition-opacity group-hover:opacity-100"
+                className="mt-1 flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider opacity-0 transition-opacity group-hover:opacity-100"
                 style={{ color: LIME }}
               >
-                ▶ Launch
+                <Play size={11} fill={LIME} />
+                {isRunning ? "Back to game" : "Play"}
               </div>
             </div>
           </button>
-        ))}
-      </div>
-    </section>
+        );
+      })}
+    </div>
+  );
+}
+
+function AppRow({ tiles, onLaunch }: { tiles: LibraryTile[]; onLaunch: (tile: LibraryTile) => void }) {
+  return (
+    <div className="flex flex-wrap gap-3">
+      {tiles.map((tile) => (
+        <button
+          key={tile.id}
+          type="button"
+          onClick={() => onLaunch(tile)}
+          className="flex items-center gap-3 border border-[#f2f0ea]/10 bg-[#111113] px-4 py-3 text-left transition-colors hover:border-[#d8ff3c]/50"
+        >
+          {tile.icon ? (
+            <img src={tile.icon} alt="" className="h-8 w-8 object-contain" />
+          ) : (
+            <AppWindow size={22} className="text-[#f2f0ea]/50" />
+          )}
+          <span className="font-semibold">{tile.name}</span>
+        </button>
+      ))}
+    </div>
   );
 }

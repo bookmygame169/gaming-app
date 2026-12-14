@@ -10,6 +10,7 @@ type GameRow = {
   exe_path: string;
   arguments: string;
   process_name: string;
+  cover_url: string;
   sort_order: number;
 };
 
@@ -22,6 +23,7 @@ const EMPTY_ROW = (): GameRow => ({
   exe_path: '',
   arguments: '',
   process_name: '',
+  cover_url: '',
   sort_order: 0,
 });
 
@@ -54,6 +56,7 @@ export function CafePcGamesEditor({ cafeId }: CafePcGamesEditorProps) {
           exe_path: row.exe_path || '',
           arguments: row.arguments || '',
           process_name: row.process_name || '',
+          cover_url: row.cover_url || '',
           sort_order: row.sort_order ?? index + 1,
         }))
       );
@@ -86,6 +89,7 @@ export function CafePcGamesEditor({ cafeId }: CafePcGamesEditorProps) {
             exe_path: game.exe_path,
             arguments: game.arguments || null,
             process_name: game.process_name || null,
+            cover_url: game.cover_url.trim() || null,
             sort_order: index + 1,
           })),
         },
@@ -201,6 +205,16 @@ export function CafePcGamesEditor({ cafeId }: CafePcGamesEditorProps) {
                 placeholder="Process name without .exe (e.g. VALORANT-Win64-Shipping)"
                 className="w-full border border-[#f2f0ea]/10 bg-black/20 px-2.5 py-2 text-[12px] text-[#f2f0ea]"
               />
+              <input
+                value={game.cover_url}
+                onChange={(e) =>
+                  setGames((prev) =>
+                    prev.map((row, i) => (i === index ? { ...row, cover_url: e.target.value } : row))
+                  )
+                }
+                placeholder="Cover image link for the kiosk (optional, https://…, portrait works best)"
+                className="w-full border border-[#f2f0ea]/10 bg-black/20 px-2.5 py-2 text-[12px] text-[#f2f0ea]"
+              />
             </div>
           ))}
 
@@ -215,7 +229,8 @@ export function CafePcGamesEditor({ cafeId }: CafePcGamesEditorProps) {
 
           <p className="text-[11px] text-[#f2f0ea]/40 leading-relaxed">
             Paths must match how games are installed <strong>on your PCs</strong>. After saving,
-            restart the lock app on each gaming PC so it downloads the new list.
+            restart the lock app on each gaming PC so it downloads the new list. Cover images show
+            on the new kiosk screen straight away; Steam games get theirs from the PC automatically.
           </p>
         </div>
       )}

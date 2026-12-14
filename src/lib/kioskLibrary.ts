@@ -1,0 +1,76 @@
+/**
+ * The game library on the kiosk: which tiles to show, in what order, with
+ * which picture. Kept apart from the page so it can be tested.
+ */
+
+import type { KioskGame, KioskMedia } from "./kioskBridge";
+
+export type LibraryTab = "all" | "games" | "apps";
+
+export type LibraryTile = {
+  id: string;
+  name: string;
+  isApp: boolean;
+  plays: number;
+  /** A tall cover: the owner's from the dashboard first, else Steam's from the PC. */
+  cover: string | null;
+  icon: string | null;
+};
+
+/** Lower-case, accents and punctuation gone: "Counter-Strike 2" → "counterstrike 2". */
+export function normalizeForSearch(text: string): string {
+  return text
+    .normalize("NFKD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9 ]+/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** "cs" finds "Counter-Strike 2" by initials as well as by plain substring. */
+export function matchesSearch(name: string, query: string): boolean {
+  const q = normalizeForSearch(query);
+  if (!q) return true;
+  const n = normalizeForSearch(name);
+  if (n.includes(q) || n.replace(/ /g, "").includes(q.replace(/ /g, ""))) return true;
+  const initials = normalizeForSearch(name.replace(/[-_:]/g, " "))
+    .split(" ")
+    .map((word) => word[0] ?? "")
+    .join("");
+  return q.length >= 2 && !q.includes(" ") && initials.startsWith(q);
+}
+
+export function buildTiles(
+  games: KioskGame[],
+  media: KioskMedia | null,
+  ownerCovers: Record<string, string>
+): LibraryTile[] {
+  return games
+    .filter((game) => game.category !== "launcher")
+    .map((game) => ({
+      id: game.id,
+      name: game.name,
+      isApp: game.category === "app",
+      plays: game.plays,
+      cover:
+        ownerCovers[game.name.trim().toLowerCase()] ?? media?.covers[game.name] ?? null,
+      icon: media?.icons[game.name] ?? null,
+    }));
+}
+
+/** The tiles for a tab and search, most played first, then by name. */
+export function filterTiles(tiles: LibraryTile[], tab: LibraryTab, query: string): LibraryTile[] {
+  return tiles
+    .filter((tile) => (tab === "games" ? !tile.isApp : tab === "apps" ? tile.isApp : true))
+    .filter((tile) => matchesSearch(tile.name, query))
+    .sort((a, b) => b.plays - a.plays || a.name.localeCompare(b.name));
+}
+
+/** Up to `count` games played at least twice here, most played first. */
+export function popularTiles(tiles: LibraryTile[], count = 6): LibraryTile[] {
+  return tiles
+    .filter((tile) => !tile.isApp && tile.plays >= 2)
+    .sort((a, b) => b.plays - a.plays || a.name.localeCompare(b.name))
+    .slice(0, count);
+}

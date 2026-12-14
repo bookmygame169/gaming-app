@@ -91,6 +91,57 @@ internal static class GameArtwork
         return null;
     }
 
+    /// <summary>
+    /// Steam's tall cover for this game (600x900), for the web kiosk's library.
+    /// Null for anything Steam does not launch, or whose cover it has not cached.
+    /// </summary>
+    public static Image? TryLoadSteamPortrait(GameEntry game)
+    {
+        var appId = ReadAppId(game);
+        var steamRoot = appId is null ? null : InstalledGames.FindSteamRoot();
+        if (appId is null || steamRoot is null)
+        {
+            return null;
+        }
+
+        var cache = Path.Combine(steamRoot, "appcache", "librarycache");
+
+        // Both layouts, as above. Newer Steam keeps it in a hashed subfolder
+        // too, so the game's own folder is searched when the plain name misses.
+        foreach (var path in new[]
+        {
+            Path.Combine(cache, appId, "library_600x900.jpg"),
+            Path.Combine(cache, $"{appId}_library_600x900.jpg"),
+        })
+        {
+            if (TryLoad(path) is { } image)
+            {
+                return image;
+            }
+        }
+
+        try
+        {
+            var folder = Path.Combine(cache, appId);
+            if (Directory.Exists(folder))
+            {
+                foreach (var path in Directory.EnumerateFiles(folder, "library_600x900*.jpg", SearchOption.AllDirectories))
+                {
+                    if (TryLoad(path) is { } image)
+                    {
+                        return image;
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            AgentLog.Warn($"Could not look for a Steam cover for '{game.Name}': {ex.Message}");
+        }
+
+        return null;
+    }
+
     /// <summary>The Steam app id this entry launches, if it launches one.</summary>
     /// <summary>
     /// The Steam app id behind this tile, wherever it is written down.

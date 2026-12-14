@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { NextRequest, NextResponse } from "next/server";
 import { DEFAULT_CAFE_PC_GAMES } from "@/lib/cafePcGames";
+import { cleanCoverUrl } from "@/lib/kioskState";
 import { requireOwnerCafeAccess, requireOwnerContext } from "@/lib/ownerAuth";
 
 export const dynamic = "force-dynamic";
@@ -12,6 +13,7 @@ type GameInput = {
   process_name?: string | null;
   icon_path?: string | null;
   working_directory?: string | null;
+  cover_url?: string | null;
   sort_order?: number;
 };
 
@@ -70,7 +72,7 @@ export async function GET(request: NextRequest) {
     const { data, error } = await supabase
       .from("cafe_pc_games")
       .select(
-        "id, name, exe_path, arguments, process_name, icon_path, working_directory, sort_order, active"
+        "id, name, exe_path, arguments, process_name, icon_path, working_directory, cover_url, sort_order, active"
       )
       .eq("cafe_id", cafeId)
       .order("sort_order", { ascending: true });
@@ -121,6 +123,7 @@ export async function PUT(request: NextRequest) {
       process_name: game.process_name ? String(game.process_name).trim() : null,
       icon_path: game.icon_path ? String(game.icon_path).trim() : null,
       working_directory: game.working_directory ? String(game.working_directory).trim() : null,
+      cover_url: cleanCoverUrl(game.cover_url),
       sort_order: Number.isFinite(game.sort_order) ? Number(game.sort_order) : index + 1,
       active: true,
     }))

@@ -14,10 +14,19 @@ export type KioskGame = {
   name: string;
   /** "game", "app" or "launcher". */
   category: string;
-  /** A small PNG of the game's icon, as a data: URL, when the agent has one. */
-  icon?: string | null;
-  /** Cover art from the dashboard, when the café set one. */
-  art?: string | null;
+  /** Times started on this PC, for "Popular on this PC". */
+  plays: number;
+};
+
+/**
+ * The pictures, keyed by game name, as data: URLs. Sent apart from the state
+ * because they are large: once when the page loads, again if the menu changes.
+ */
+export type KioskMedia = {
+  type: "media";
+  icons: Record<string, string>;
+  /** Steam's tall covers, for games that have one cached on the PC. */
+  covers: Record<string, string>;
 };
 
 export type KioskPrice = { label: string; price: string };
@@ -54,7 +63,7 @@ export type KioskHostState = {
   runningGame: string | null;
 };
 
-export type HostMessage = KioskHello | KioskHostState;
+export type HostMessage = KioskHello | KioskHostState | KioskMedia;
 
 export type PageMessage =
   | { type: "ready" }
@@ -139,8 +148,7 @@ export function parseHostMessage(raw: unknown): HostMessage | null {
           id: g.id as string,
           name: g.name as string,
           category: isString(g.category) ? g.category : "game",
-          icon: isString(g.icon) && g.icon.startsWith("data:image/") ? g.icon : null,
-          art: isString(g.art) && /^https:\/\//.test(g.art) ? g.art : null,
+          plays: Math.max(0, Math.floor(numberOrNull(g.plays) ?? 0)),
         })),
       prices: prices
         .filter((p): p is Record<string, unknown> => !!p && typeof p === "object")
@@ -149,7 +157,25 @@ export function parseHostMessage(raw: unknown): HostMessage | null {
     };
   }
 
+  if (message.type === "media") {
+    return {
+      type: "media",
+      icons: pictureMap(message.icons),
+      covers: pictureMap(message.covers),
+    };
+  }
+
   return null;
+}
+
+/** Only data:image addresses, so a picture can never make the page fetch anything. */
+function pictureMap(value: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!value || typeof value !== "object") return out;
+  for (const [name, url] of Object.entries(value as Record<string, unknown>)) {
+    if (isString(url) && /^data:image\/(png|jpeg|webp);base64,/.test(url)) out[name] = url;
+  }
+  return out;
 }
 
 function safeJson(text: string): unknown {

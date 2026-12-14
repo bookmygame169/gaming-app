@@ -1,0 +1,65 @@
+import { describe, expect, it } from "vitest";
+import { parseHostMessage, type KioskGame } from "./kioskBridge";
+import { buildTiles, filterTiles, matchesSearch, popularTiles } from "./kioskLibrary";
+
+const game = (name: string, plays = 0, category = "game"): KioskGame => ({ id: name, name, category, plays });
+
+describe("matchesSearch", () => {
+  it("finds by part of the name, ignoring case and punctuation", () => {
+    expect(matchesSearch("Counter-Strike 2", "counter")).toBe(true);
+    expect(matchesSearch("Counter-Strike 2", "counterstrike")).toBe(true);
+    expect(matchesSearch("Counter-Strike 2", "STRIKE")).toBe(true);
+    expect(matchesSearch("Valorant", "fifa")).toBe(false);
+  });
+
+  it("finds by initials", () => {
+    expect(matchesSearch("Counter-Strike 2", "cs")).toBe(true);
+    expect(matchesSearch("Grand Theft Auto V", "gta")).toBe(true);
+    expect(matchesSearch("Valorant", "v")).toBe(true); // plain substring
+  });
+
+  it("shows everything for an empty search", () => {
+    expect(matchesSearch("Valorant", "  ")).toBe(true);
+  });
+});
+
+describe("library tiles", () => {
+  const games = [game("Valorant", 5), game("Chrome", 9, "app"), game("Steam", 0, "launcher"), game("FIFA 24", 2)];
+  const media = { type: "media" as const, icons: { Chrome: "data:image/png;base64,AA" }, covers: { Valorant: "data:image/jpeg;base64,BB" } };
+
+  it("prefers the owner's cover, then Steam's, and drops launchers", () => {
+    const tiles = buildTiles(games, media, { "fifa 24": "https://example.com/fifa.jpg" });
+    expect(tiles.map((t) => t.name)).toEqual(["Valorant", "Chrome", "FIFA 24"]);
+    expect(tiles.find((t) => t.name === "FIFA 24")?.cover).toBe("https://example.com/fifa.jpg");
+    expect(tiles.find((t) => t.name === "Valorant")?.cover).toBe("data:image/jpeg;base64,BB");
+    expect(tiles.find((t) => t.name === "Chrome")?.icon).toBe("data:image/png;base64,AA");
+  });
+
+  it("filters by tab and sorts most played first", () => {
+    const tiles = buildTiles(games, media, {});
+    expect(filterTiles(tiles, "games", "").map((t) => t.name)).toEqual(["Valorant", "FIFA 24"]);
+    expect(filterTiles(tiles, "apps", "").map((t) => t.name)).toEqual(["Chrome"]);
+    expect(filterTiles(tiles, "all", "").map((t) => t.name)).toEqual(["Chrome", "Valorant", "FIFA 24"]);
+  });
+
+  it("popular is games played at least twice", () => {
+    const tiles = buildTiles([...games, game("Fortnite", 1)], media, {});
+    expect(popularTiles(tiles).map((t) => t.name)).toEqual(["Valorant", "FIFA 24"]);
+  });
+});
+
+describe("media message", () => {
+  it("keeps only data:image pictures", () => {
+    const parsed = parseHostMessage({
+      type: "media",
+      icons: { A: "data:image/png;base64,AA", B: "https://evil.example/x.png", C: "data:text/html;base64,AA" },
+      covers: { A: "data:image/jpeg;base64,BB" },
+    });
+    expect(parsed).toEqual({ type: "media", icons: { A: "data:image/png;base64,AA" }, covers: { A: "data:image/jpeg;base64,BB" } });
+  });
+
+  it("reads play counts and defaults them to 0", () => {
+    const parsed = parseHostMessage({ type: "state", locked: false, games: [{ id: "a", name: "A", plays: 3.7 }, { id: "b", name: "B" }] });
+    expect(parsed?.type === "state" && parsed.games.map((g) => g.plays)).toEqual([3, 0]);
+  });
+});

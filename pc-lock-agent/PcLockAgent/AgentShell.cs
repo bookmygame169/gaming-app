@@ -45,6 +45,7 @@ internal sealed class AgentShell : ApplicationContext
     private readonly Dictionary<string, string?> _kioskIcons = new(StringComparer.Ordinal);
     private bool _brokerConnected;
     private string? _scanUrl;
+    private string? _kioskMediaSignature;
     private DateTimeOffset? _sessionStartedUtc;
 
     private bool _exiting;
@@ -270,6 +271,7 @@ internal sealed class AgentShell : ApplicationContext
             ? (int)Math.Max(0, (DateTimeOffset.UtcNow - started).TotalSeconds)
             : (int?)null;
 
+        var menu = _gameMenu.MenuItems;
         var state = new KioskStateMessage
         {
             Locked = locked,
@@ -280,13 +282,13 @@ internal sealed class AgentShell : ApplicationContext
             ScanUrl = locked ? _scanUrl : null,
             CanPayHere = true,
             RunningGame = !locked && _gameMenu.IsGameRunning ? _gameMenu.CurrentGameName : null,
-            Games = _gameMenu.MenuItems
+            Games = menu
                 .Select(item => new KioskGameMessage
                 {
                     Id = item.Name,
                     Name = item.Name,
                     Category = GameDiscovery.IsApp(item) ? "app" : "game",
-                    Icon = KioskIcon(item),
+                    Plays = LaunchStats.CountFor(item.Name),
                 })
                 .ToList(),
             Prices = _lockedScreen.PriceRows
@@ -294,14 +296,52 @@ internal sealed class AgentShell : ApplicationContext
                 .ToList(),
         };
 
+        PushKioskMediaIfChanged(menu);
         _webLock.PostState(state);
         _webMenu.PostState(state);
     }
 
-    /// <summary>A small PNG of a menu item's picture, as a data: address. Worked out once per item.</summary>
-    private string? KioskIcon(GameEntry item)
+    /// <summary>
+    /// Sends icons and covers when the set of menu items differs from the last
+    /// one sent. They are tens of kilobytes each, so not every five seconds.
+    /// </summary>
+    private void PushKioskMediaIfChanged(IReadOnlyList<GameEntry> menu)
     {
-        if (_kioskIcons.TryGetValue(item.Name, out var cached))
+        var signature = string.Join("\n", menu.Select(item => item.Name));
+        if (signature == _kioskMediaSignature)
+        {
+            return;
+        }
+
+        _kioskMediaSignature = signature;
+
+        var media = new KioskMediaMessage();
+        foreach (var item in menu)
+        {
+            if (KioskPicture(item, cover: false) is { } icon)
+            {
+                media.Icons[item.Name] = icon;
+            }
+
+            if (!GameDiscovery.IsApp(item) && KioskPicture(item, cover: true) is { } cover)
+            {
+                media.Covers[item.Name] = cover;
+            }
+        }
+
+        AgentLog.Info($"Web kiosk: sending {media.Icons.Count} icons and {media.Covers.Count} covers.");
+        _webLock!.PostMedia(media);
+        _webMenu!.PostMedia(media);
+    }
+
+    /// <summary>
+    /// A menu item's icon (at most 160 across) or Steam cover (300 tall), as a
+    /// data: address. Worked out once per item and kind.
+    /// </summary>
+    private string? KioskPicture(GameEntry item, bool cover)
+    {
+        var key = (cover ? "cover:" : "icon:") + item.Name;
+        if (_kioskIcons.TryGetValue(key, out var cached))
         {
             return cached;
         }
@@ -310,27 +350,39 @@ internal sealed class AgentShell : ApplicationContext
 
         try
         {
-            using var image = GameMenuForm.LoadIconFor(item);
+            using var image = cover ? GameArtwork.TryLoadSteamPortrait(item) : GameMenuForm.LoadIconFor(item);
             if (image is not null)
             {
-                // At most 160 across, keeping its shape: Steam art is wide.
-                var scale = Math.Min(1.0, 160.0 / Math.Max(image.Width, image.Height));
+                var scale = cover
+                    ? Math.Min(1.0, 300.0 / image.Height)
+                    : Math.Min(1.0, 160.0 / Math.Max(image.Width, image.Height));
                 var size = new Size(
                     Math.Max(1, (int)(image.Width * scale)),
                     Math.Max(1, (int)(image.Height * scale)));
 
                 using var small = new Bitmap(image, size);
                 using var stream = new MemoryStream();
-                small.Save(stream, System.Drawing.Imaging.ImageFormat.Png);
-                dataUrl = "data:image/png;base64," + Convert.ToBase64String(stream.ToArray());
+
+                // Covers are photos: JPEG is a fraction of the size. Icons keep
+                // their see-through edges as PNG.
+                if (cover)
+                {
+                    small.Save(stream, System.Drawing.Imaging.ImageFormat.Jpeg);
+                    dataUrl = "data:image/jpeg;base64," + Convert.ToBase64String(stream.ToArray());
+                }
+                else
+                {
+                    small.Save(stream, System.Drawing.Imaging.ImageFormat.Png);
+                    dataUrl = "data:image/png;base64," + Convert.ToBase64String(stream.ToArray());
+                }
             }
         }
         catch (Exception ex)
         {
-            AgentLog.Warn($"Web kiosk: no picture for '{item.Name}': {ex.Message}");
+            AgentLog.Warn($"Web kiosk: no {(cover ? "cover" : "icon")} for '{item.Name}': {ex.Message}");
         }
 
-        _kioskIcons[item.Name] = dataUrl;
+        _kioskIcons[key] = dataUrl;
         return dataUrl;
     }
 

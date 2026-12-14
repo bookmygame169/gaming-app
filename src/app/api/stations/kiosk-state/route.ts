@@ -7,7 +7,7 @@ import {
 } from "@/lib/stationAgentAuth";
 import { findLiveBookingForStation } from "@/lib/stationLiveSession";
 import { getWalletBalance } from "@/lib/wallet";
-import { buildKioskCustomer, type KioskState } from "@/lib/kioskState";
+import { buildKioskCustomer, cleanCoverUrl, type KioskState } from "@/lib/kioskState";
 
 export const dynamic = "force-dynamic";
 
@@ -38,7 +38,7 @@ export async function POST(request: NextRequest) {
     const unknown = await requireKnownStation(supabase, identity);
     if (unknown) return unknown;
 
-    const [{ data: cafe }, booking, { data: subscription }] = await Promise.all([
+    const [{ data: cafe }, booking, { data: subscription }, { data: coverRows }] = await Promise.all([
       supabase.from("cafes").select("name").eq("id", identity.cafeId).maybeSingle(),
       findLiveBookingForStation(supabase, identity.cafeId, identity.stationName),
       supabase
@@ -49,7 +49,19 @@ export async function POST(request: NextRequest) {
         .eq("timer_active", true)
         .limit(1)
         .maybeSingle(),
+      supabase
+        .from("cafe_pc_games")
+        .select("name, cover_url")
+        .eq("cafe_id", identity.cafeId)
+        .eq("active", true)
+        .not("cover_url", "is", null),
     ]);
+
+    const covers: Record<string, string> = {};
+    for (const row of (coverRows ?? []) as { name: string | null; cover_url: string | null }[]) {
+      const url = cleanCoverUrl(row.cover_url);
+      if (row.name && url) covers[row.name.trim().toLowerCase()] = url;
+    }
 
     let customer = null;
     if (booking || subscription) {
@@ -80,6 +92,7 @@ export async function POST(request: NextRequest) {
       cafeName: (cafe?.name as string | undefined) ?? null,
       stationName: identity.stationName,
       customer,
+      covers,
     };
 
     return NextResponse.json(state, { headers: { "Cache-Control": "no-store" } });

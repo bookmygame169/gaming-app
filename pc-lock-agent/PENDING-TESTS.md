@@ -27,6 +27,16 @@ Last updated: 2026-08-14
         and the page appears by itself within a minute of reconnecting;
       - right-click, Ctrl+P, F12, Ctrl+N and Ctrl+L do nothing on the page.
       If WebView2 is missing, agent.log says so and the old screens stay.
+      Phase 2 (games library, 2026-12-14):
+      - Steam games show their tall cover; others show their icon on a
+        coloured card; agent.log says "sending N icons and M covers";
+      - a cover link set in the dashboard shows instead, without a restart;
+      - "Popular on this PC" appears once a game has been started twice
+        (counts live in launch-stats.json next to agent.log);
+      - the Games tab: typing goes straight into search, "cs" finds
+        Counter-Strike 2, Esc clears it;
+      - clicking a game shows "Starting…" until it runs; the running game's
+        tile says Playing and clicking it goes back to the game.
 
 - [ ] **`AllowDevExit = false` build** — now the default. With the escape chord
       gone, does the machine still behave, and is the admin account still

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildKioskCustomer, firstNameOf, initialsOf } from "./kioskState";
+import { buildKioskCustomer, cleanCoverUrl, firstNameOf, initialsOf } from "./kioskState";
 import { formatClock, formatTimeLeft, parseHostMessage } from "./kioskBridge";
 
 describe("what reaches the shared kiosk screen", () => {
@@ -54,7 +54,7 @@ describe("messages from the lock agent", () => {
         secondsPlayed: 30,
         scanUrl: "javascript:alert(1)",
         games: [
-          { id: "cs2", name: "CS2", category: "game", icon: "data:image/png;base64,AAAA", art: "http://x/a.png" },
+          { id: "cs2", name: "CS2", category: "game", plays: 4 },
           { id: 5, name: "bad" },
         ],
         prices: [{ label: "1 hour", price: "₹60" }, { label: 1 }],
@@ -65,7 +65,7 @@ describe("messages from the lock agent", () => {
       locked: false,
       secondsLeft: 600,
       scanUrl: null,
-      games: [{ id: "cs2", name: "CS2", icon: "data:image/png;base64,AAAA", art: null }],
+      games: [{ id: "cs2", name: "CS2", category: "game", plays: 4 }],
       prices: [{ label: "1 hour", price: "₹60" }],
     });
   });
@@ -83,5 +83,17 @@ describe("messages from the lock agent", () => {
     expect(formatTimeLeft(3725)).toBe("1h 02m");
     expect(formatTimeLeft(125)).toBe("2m");
     expect(formatTimeLeft(-4)).toBe("0m");
+  });
+});
+
+describe("owner cover links", () => {
+  it("keeps https links only", () => {
+    expect(cleanCoverUrl(" https://cdn.example.com/cover.jpg ")).toBe("https://cdn.example.com/cover.jpg");
+    expect(cleanCoverUrl("http://cdn.example.com/cover.jpg")).toBeNull();
+    expect(cleanCoverUrl("javascript:alert(1)")).toBeNull();
+    expect(cleanCoverUrl("data:image/png;base64,AA")).toBeNull();
+    expect(cleanCoverUrl("")).toBeNull();
+    expect(cleanCoverUrl(42)).toBeNull();
+    expect(cleanCoverUrl("https://x.com/" + "a".repeat(1000))).toBeNull();
   });
 });

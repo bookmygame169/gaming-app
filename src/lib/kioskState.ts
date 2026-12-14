@@ -24,7 +24,26 @@ export type KioskState = {
   cafeName: string | null;
   stationName: string;
   customer: KioskCustomer | null;
+  /** Owner-set cover art, keyed by lower-cased game name. */
+  covers: Record<string, string>;
 };
+
+/**
+ * An owner's cover image link, or null. Only https (the kiosk page refuses
+ * anything else, and so does the database), and short enough to be a link
+ * rather than a pasted image.
+ */
+export function cleanCoverUrl(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > 1000) return null;
+  try {
+    const url = new URL(trimmed);
+    return url.protocol === "https:" ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
 
 /** "Aarav Mehta" → "Aarav"; nothing usable → null. */
 export function firstNameOf(name: string | null | undefined): string | null {

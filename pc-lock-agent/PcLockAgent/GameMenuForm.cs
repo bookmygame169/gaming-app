@@ -1442,6 +1442,11 @@ internal sealed class GameMenuForm : Form
             // running while the screen shows them the menu is how "it says
             // Valorant is running but it is not there" starts.
             EnterBackgroundMode(game.Name, confirmedRunning: string.IsNullOrWhiteSpace(game.ProcessName));
+
+            // For the web kiosk's "Popular on this PC". Counted once the launch
+            // has gone out, so a refused click is not a play.
+            LaunchStats.Record(game.Name);
+
             GameStarted?.Invoke(this, EventArgs.Empty);
         }
         catch (Exception ex)

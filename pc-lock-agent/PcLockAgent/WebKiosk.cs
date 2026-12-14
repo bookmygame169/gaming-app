@@ -40,6 +40,7 @@ internal sealed class WebKiosk : IDisposable
     private bool _loaded;
     private bool _disposed;
     private string? _lastStateJson;
+    private string? _lastMediaJson;
 
     /// <summary>A request from the page. Raised on the UI thread.</summary>
     public event EventHandler<KioskRequest>? Requested;
@@ -177,6 +178,38 @@ internal sealed class WebKiosk : IDisposable
         PostStateJson(json);
     }
 
+    /// <summary>
+    /// Sends the pictures: icons and covers, keyed by game name. Large, so sent
+    /// once and again only when the menu changes, never with every state.
+    /// </summary>
+    public void PostMedia(KioskMediaMessage media)
+    {
+        var json = JsonSerializer.Serialize(media, JsonOptions);
+
+        if (_host.IsDisposed)
+        {
+            return;
+        }
+
+        if (_host.InvokeRequired)
+        {
+            _host.BeginInvoke(new Action(() => PostMediaJson(json)));
+            return;
+        }
+
+        PostMediaJson(json);
+    }
+
+    private void PostMediaJson(string json)
+    {
+        _lastMediaJson = json;
+
+        if (_loaded && IsOurPage())
+        {
+            _view!.CoreWebView2.PostWebMessageAsJson(json);
+        }
+    }
+
     private void PostStateJson(string json)
     {
         _lastStateJson = json;
@@ -262,6 +295,11 @@ internal sealed class WebKiosk : IDisposable
             if (_lastStateJson is not null)
             {
                 _view!.CoreWebView2.PostWebMessageAsJson(_lastStateJson);
+            }
+
+            if (_lastMediaJson is not null)
+            {
+                _view!.CoreWebView2.PostWebMessageAsJson(_lastMediaJson);
             }
 
             _loaded = true;
@@ -374,7 +412,17 @@ internal sealed class KioskGameMessage
     public string Id { get; init; } = string.Empty;
     public string Name { get; init; } = string.Empty;
     public string Category { get; init; } = "game";
-    public string? Icon { get; init; }
+
+    /// <summary>Times started on this PC, for "Popular on this PC".</summary>
+    public int Plays { get; init; }
+}
+
+/// <summary>Pictures for the page, keyed by game name, as data: addresses.</summary>
+internal sealed class KioskMediaMessage
+{
+    public string Type { get; init; } = "media";
+    public Dictionary<string, string> Icons { get; init; } = new(StringComparer.Ordinal);
+    public Dictionary<string, string> Covers { get; init; } = new(StringComparer.Ordinal);
 }
 
 internal sealed class KioskPriceMessage
