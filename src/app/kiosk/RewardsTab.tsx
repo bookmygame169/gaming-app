@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Check, Clock, Gift, Sparkles, X } from "lucide-react";
+import { Check, Clock, CupSoda, Gift, Percent, Sparkles, X } from "lucide-react";
 import type { KioskRewardsView } from "@/lib/kioskRewards";
 
 const LIME = "#d8ff3c";
@@ -144,12 +144,26 @@ export function RewardsTab({
                 style={{ borderColor: reward.canClaim ? "rgba(216,255,60,0.45)" : "rgba(242,240,234,0.1)" }}
               >
                 <div>
-                  <div className="font-mono text-sm font-bold" style={{ color: reward.canClaim ? LIME : "rgba(242,240,234,0.45)" }}>
-                    {reward.pointsCost} points
+                  <div className="flex items-start justify-between gap-3">
+                    <RewardIcon name={`${reward.name} ${reward.summary}`} ready={reward.canClaim} />
+                    <div className="font-mono text-sm font-bold" style={{ color: reward.canClaim ? LIME : "rgba(242,240,234,0.45)" }}>
+                      {reward.pointsCost} points
+                    </div>
                   </div>
-                  <div className="mt-1 text-lg font-bold">{reward.name}</div>
+                  <div className="mt-3 text-lg font-bold">{reward.name}</div>
                   <div className="text-sm text-[#f2f0ea]/55">{reward.summary}</div>
                   {reward.description && <div className="mt-1 text-xs text-[#f2f0ea]/40">{reward.description}</div>}
+                  {!reward.canClaim && reward.pointsCost > 0 && (
+                    <div className="mt-4 h-1.5 w-full bg-[#f2f0ea]/10">
+                      <div
+                        className="h-1.5"
+                        style={{
+                          width: `${Math.round(Math.max(0, Math.min(1, 1 - reward.pointsShort / reward.pointsCost)) * 100)}%`,
+                          background: "rgba(242,240,234,0.45)",
+                        }}
+                      />
+                    </div>
+                  )}
                 </div>
                 <button
                   type="button"
@@ -240,6 +254,27 @@ function ClaimStatus({ status }: { status: string }) {
   return (
     <span className="flex items-center gap-1.5 font-semibold">
       <Clock size={13} /> Waiting for staff
+    </span>
+  );
+}
+
+/** A picture for a reward, guessed from its name: free time, money off, a drink or snack, or a gift. */
+function RewardIcon({ name, ready }: { name: string; ready: boolean }) {
+  const n = name.toLowerCase();
+  // A drink "worth ₹40" is a drink, so things come before money.
+  const Icon = /(coke|drink|coffee|tea|soda|juice|snack|maggi|chips|food|burger|fries)/.test(n)
+    ? CupSoda
+    : /(hour|minute|free play|game time)/.test(n)
+      ? Clock
+      : /(%|₹|off|discount)/.test(n)
+        ? Percent
+        : Gift;
+  return (
+    <span
+      className="flex h-11 w-11 items-center justify-center"
+      style={ready ? { background: LIME, color: "#0b0b0c" } : { background: "rgba(242,240,234,0.06)", color: "rgba(242,240,234,0.6)" }}
+    >
+      <Icon size={20} />
     </span>
   );
 }

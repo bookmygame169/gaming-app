@@ -6,6 +6,10 @@ import { QRCodeSVG } from "qrcode.react";
 import {
   AppWindow,
   Clock,
+  Globe,
+  MessageSquare,
+  Music,
+  Tv,
   CreditCard,
   Flame,
   Gamepad2,
@@ -50,6 +54,7 @@ import {
   type LibraryTab,
   type LibraryTile,
 } from "@/lib/kioskLibrary";
+import { timePacks } from "@/lib/kioskShopLook";
 import { ShopTab, type Cart, type ShopApi, type ShopMenu, type ShopOrder } from "./ShopTab";
 import {
   ChatButton,
@@ -674,6 +679,7 @@ function Shell({ children }: { children?: React.ReactNode }) {
 .k-marquee{animation:k-marquee 90s linear infinite}
 @keyframes k-hero-pan{from{transform:scale(1.08)}to{transform:scale(1)}}
 .k-hero-pan{animation:k-hero-pan 9s ease-out both}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #d8ff3c;outline-offset:2px}
 @keyframes k-drift{from{transform:translate(0,-50%)}to{transform:translate(-12%,-50%)}}
 .k-drift{animation:k-drift 24s ease-in-out infinite alternate}
 .k-range{-webkit-appearance:none;appearance:none;height:6px;outline:none;cursor:pointer}
@@ -776,14 +782,28 @@ function LockedView({
           </p>
 
           {host.prices.length > 0 && (
-            <div className="mt-8 flex flex-wrap gap-3">
-              {host.prices.map((row) => (
+            <div className="mt-8 flex max-w-xl flex-wrap gap-3">
+              {timePacks(host.prices).map((pack) => (
                 <div
-                  key={row.label}
-                  className="border border-[#f2f0ea]/10 bg-[#f2f0ea]/[0.03] px-4 py-3"
+                  key={pack.label}
+                  className="relative min-w-[8.5rem] flex-1 border px-5 pb-4 pt-5"
+                  style={{
+                    borderColor: pack.bestValue ? "rgba(216,255,60,0.55)" : "rgba(242,240,234,0.1)",
+                    background: pack.bestValue ? "rgba(216,255,60,0.06)" : "rgba(242,240,234,0.03)",
+                  }}
                 >
-                  <div className="text-xs uppercase tracking-wider text-[#f2f0ea]/40">{row.label}</div>
-                  <div className="text-xl font-bold">{row.price}</div>
+                  {pack.bestValue && (
+                    <span className="absolute -top-2.5 left-4 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-[#0b0b0c]" style={{ background: LIME }}>
+                      Best value
+                    </span>
+                  )}
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="font-mono text-3xl font-black leading-none" style={{ color: pack.bestValue ? LIME : "#f2f0ea" }}>
+                      {pack.amount ?? pack.label}
+                    </span>
+                    {pack.unit && <span className="text-xs font-bold tracking-[0.2em] text-[#f2f0ea]/50">{pack.unit}</span>}
+                  </div>
+                  <div className="mt-2 font-mono text-lg font-bold text-[#f2f0ea]/85">{pack.price}</div>
                 </div>
               ))}
             </div>
@@ -1807,22 +1827,43 @@ function TileGrid({
 
 function AppRow({ tiles, onLaunch }: { tiles: LibraryTile[]; onLaunch: (tile: LibraryTile) => void }) {
   return (
-    <div className="flex flex-wrap gap-3">
-      {tiles.map((tile) => (
-        <button
-          key={tile.id}
-          type="button"
-          onClick={() => onLaunch(tile)}
-          className="flex items-center gap-3 border border-[#f2f0ea]/10 bg-[#111113] px-4 py-3 text-left transition-colors hover:border-[#d8ff3c]/50"
-        >
-          {tile.icon ? (
-            <img src={tile.icon} alt="" className="h-8 w-8 object-contain" />
-          ) : (
-            <AppWindow size={22} className="text-[#f2f0ea]/50" />
-          )}
-          <span className="font-semibold">{tile.name}</span>
-        </button>
-      ))}
+    <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5 2xl:grid-cols-6">
+      {tiles.map((tile, index) => {
+        const Icon = appIconFor(tile.name);
+        const hue = hueFor(tile.name);
+        return (
+          <button
+            key={tile.id}
+            type="button"
+            onClick={() => onLaunch(tile)}
+            className="k-up group flex items-center gap-4 border border-[#f2f0ea]/10 bg-[#111113] p-4 text-left transition-all hover:-translate-y-0.5 hover:border-[#d8ff3c]/50"
+            style={{ animationDelay: `${index * 40}ms` }}
+          >
+            <span
+              className="flex h-12 w-12 shrink-0 items-center justify-center transition-transform group-hover:scale-105"
+              style={{ background: `linear-gradient(145deg, hsl(${hue} 60% 30%), hsl(${(hue + 40) % 360} 50% 14%))` }}
+            >
+              {tile.icon ? <img src={tile.icon} alt="" className="h-8 w-8 object-contain" /> : <Icon size={22} className="text-white/90" />}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="line-clamp-2 font-bold leading-tight">{tile.name}</span>
+              <span className="block text-xs text-[#f2f0ea]/40">Opens on this PC</span>
+            </span>
+            <Play size={14} className="shrink-0 text-[#f2f0ea]/25 transition-colors group-hover:text-[#d8ff3c]" />
+          </button>
+        );
+      })}
     </div>
   );
+}
+
+/** A plain icon for an app with no icon of its own, picked from its name. */
+function appIconFor(name: string): typeof AppWindow {
+  const n = name.toLowerCase();
+  if (/(browse|chrome|edge|firefox|internet|web)/.test(n)) return Globe;
+  if (/(discord|chat|whatsapp|telegram)/.test(n)) return MessageSquare;
+  if (/(spotify|music|audio)/.test(n)) return Music;
+  if (/(youtube|netflix|video|vlc|prime)/.test(n)) return Tv;
+  if (/(steam|epic|launcher|battle\.net|riot|ubisoft|ea app)/.test(n)) return Gamepad2;
+  return AppWindow;
 }

@@ -305,15 +305,32 @@ function Challenges({
   }
   const canClaim = view.identified && view.canClaim;
   return (
+    <div className="space-y-6">
     <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
       {view.challenges.map((c) => {
         const pct = Math.min(100, Math.round((Math.min(c.done, c.target) / c.target) * 100));
         return (
-          <div key={c.id} className="flex flex-col justify-between border border-[#f2f0ea]/10 bg-[#111113] p-5">
+          <div
+            key={c.id}
+            className="flex flex-col justify-between border p-5"
+            style={{
+              borderColor: c.complete && !c.claimed ? "rgba(216,255,60,0.5)" : "rgba(242,240,234,0.1)",
+              background: c.complete && !c.claimed ? "radial-gradient(120% 90% at 0% 0%, rgba(216,255,60,0.1), #111113 60%)" : "#111113",
+            }}
+          >
             <div>
               <div className="flex items-start justify-between gap-3">
+                <span
+                  className="flex h-11 w-11 shrink-0 items-center justify-center"
+                  style={c.complete ? { background: LIME, color: "#0b0b0c" } : { background: "rgba(255,92,43,0.12)", color: ORANGE }}
+                >
+                  {c.kind === "minutes" ? <Clock size={20} /> : <CalendarCheck size={20} />}
+                </span>
+                <span className="shrink-0 border border-[#d8ff3c]/30 px-2 py-0.5 font-mono text-sm font-bold" style={{ color: LIME }}>+{c.rewardPoints} pts</span>
+              </div>
+              <div className="mt-3 flex items-baseline justify-between gap-3">
                 <p className="text-lg font-bold">{c.title}</p>
-                <span className="shrink-0 font-mono text-sm font-bold" style={{ color: LIME }}>+{c.rewardPoints} pts</span>
+                {view.identified && <span className="font-mono text-2xl font-black" style={{ color: c.complete ? LIME : "#f2f0ea" }}>{pct}%</span>}
               </div>
               {c.description && <p className="text-sm text-[#f2f0ea]/55">{c.description}</p>}
               {view.identified && (
@@ -352,6 +369,24 @@ function Challenges({
           </div>
         );
       })}
+    </div>
+    <ol className="grid grid-cols-1 gap-px overflow-hidden border border-[#f2f0ea]/10 bg-[#f2f0ea]/10 md:grid-cols-3">
+      {[
+        { n: "1", title: "Play", text: "Your hours and visits here count, on any PC." },
+        { n: "2", title: "Watch it fill", text: "Progress updates once a session ends." },
+        { n: "3", title: "Claim and spend", text: "Points go to the Prize vault: free time, drinks and more." },
+      ].map((step) => (
+        <li key={step.n} className="flex items-start gap-3 bg-[#0e0e10] p-4">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center font-mono text-sm font-black text-[#0b0b0c]" style={{ background: LIME }}>
+            {step.n}
+          </span>
+          <span>
+            <span className="block font-bold">{step.title}</span>
+            <span className="block text-sm text-[#f2f0ea]/50">{step.text}</span>
+          </span>
+        </li>
+      ))}
+    </ol>
     </div>
   );
 }
