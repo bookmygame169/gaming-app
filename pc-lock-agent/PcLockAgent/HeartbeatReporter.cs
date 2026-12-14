@@ -32,6 +32,12 @@ internal sealed class HeartbeatReporter : IDisposable
     private volatile string _status = "locked";
     private volatile string? _sessionId;
 
+    /// <summary>Seconds left on the running session, for the dashboard. Read on each beat.</summary>
+    public Func<int?>? SecondsLeft { get; set; }
+
+    /// <summary>This PC's wired network card, so its neighbours can wake it. Read once.</summary>
+    private readonly Lazy<string?> _mac = new(WakeOnLan.WiredMacAddress);
+
     /// <summary>Stops the log filling with the same failure every 30 seconds.</summary>
     private bool _lastAttemptFailed;
 
@@ -141,6 +147,8 @@ internal sealed class HeartbeatReporter : IDisposable
                 stationName = _config.StationId,
                 status = _status,
                 sessionId = _sessionId,
+                secondsLeft = _status == "unlocked" ? SecondsLeft?.Invoke() : null,
+                macAddress = _mac.Value,
             });
 
             using var request = new HttpRequestMessage(HttpMethod.Post, _config.Heartbeat.Url)

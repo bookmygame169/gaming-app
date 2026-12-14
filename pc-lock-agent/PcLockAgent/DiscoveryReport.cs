@@ -52,6 +52,13 @@ internal sealed class DiscoveryReport
     /// Safe to call as often as the caller likes; it decides for itself whether
     /// enough time has passed.
     /// </remarks>
+    /// <summary>Scans now, whatever the time since the last one: the owner asked.</summary>
+    public void ReportNow()
+    {
+        _lastReportUtc = DateTime.MinValue;
+        ReportIfDue();
+    }
+
     public void ReportIfDue()
     {
         if (DateTime.UtcNow - _lastReportUtc < Interval)

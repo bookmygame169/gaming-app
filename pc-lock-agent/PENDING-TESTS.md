@@ -11,6 +11,23 @@ Last updated: 2026-12-15
 
 ### Never run at all
 
+- [ ] **PC management from the dashboard** - added 2026-12-15. Compiles,
+      never run on Windows. Needs migration 20261215140000 applied. On two
+      PCs with the new agent:
+      - the dashboard's PC card shows time left while a session runs;
+      - Manage → Restart and Shut down work on a locked PC, and are refused
+        (greyed out, and by the agent) on one in use;
+      - a 60-minute staff unlock: Add time +15 and Remove time -5 change the
+        clock on the PC; removing more than is left locks it;
+      - Scan games: "Scanned for installed games" appears in the log at once;
+      - Message: the text shows on the PC's chat;
+      - Power on: shut one PC down, press Power on, and it starts. Needs
+        Wake-on-LAN on in its BIOS and network card, a wired connection, and
+        another PC on. The log of the PC that sent it says "Sent the wake
+        signal";
+      - Rename shows the new name; Remove hides the PC and its heartbeats are
+        refused; Restore brings it back.
+
 - [ ] **Game icons and moved games** - added 2026-12-15. Compiles, never run
       on Windows. On one PC, restart the agent and check the log and kiosk:
       - Steam games show their own art, never the Steam logo (look for

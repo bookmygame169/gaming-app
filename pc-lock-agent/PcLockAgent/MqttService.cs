@@ -35,6 +35,18 @@ internal sealed class MqttService : IAsyncDisposable
     /// <summary>Raised when the dashboard asks this PC to restart.</summary>
     public event EventHandler? RestartRequested;
 
+    /// <summary>Raised for "reboot" or "shutdown" from the dashboard.</summary>
+    public event EventHandler<string>? PowerRequested;
+
+    /// <summary>Raised for "add_time" (positive seconds) or "remove_time" (negative).</summary>
+    public event EventHandler<TimeChange>? TimeChangeRequested;
+
+    /// <summary>Raised when the dashboard asks for a scan for installed games now.</summary>
+    public event EventHandler? ScanRequested;
+
+    /// <summary>Raised when the dashboard asks this PC to wake another, by its network card's address.</summary>
+    public event EventHandler<string>? WakeRequested;
+
     /// <summary>Raised when the broker connection comes up or goes down.</summary>
     public event EventHandler<bool>? ConnectionChanged;
 
@@ -450,6 +462,38 @@ internal sealed class MqttService : IAsyncDisposable
                     RaiseOnUi(() => RestartRequested?.Invoke(this, EventArgs.Empty));
                     break;
 
+                case "reboot":
+                case "shutdown":
+                    var power = command.Action.Trim().ToLowerInvariant();
+                    AgentLog.Info($"{power.ToUpperInvariant()} requested by the dashboard.");
+                    RaiseOnUi(() => PowerRequested?.Invoke(this, power));
+                    break;
+
+                case "add_time":
+                case "remove_time":
+                    var seconds = command.DurationSeconds ?? 0;
+                    if (seconds <= 0)
+                    {
+                        AgentLog.Warn($"Ignoring {command.Action} with no time in it.");
+                        break;
+                    }
+
+                    var signed = command.Action.Trim().Equals("remove_time", StringComparison.OrdinalIgnoreCase) ? -seconds : seconds;
+                    AgentLog.Info($"TIME {(signed > 0 ? "+" : "")}{signed}s for session {command.SessionId ?? "(none)"}.");
+                    RaiseOnUi(() => TimeChangeRequested?.Invoke(this, new TimeChange(signed, command.SessionId)));
+                    break;
+
+                case "scan_apps":
+                    AgentLog.Info("SCAN for installed games requested by the dashboard.");
+                    RaiseOnUi(() => ScanRequested?.Invoke(this, EventArgs.Empty));
+                    break;
+
+                // The target's address rides in session_id, which is signed.
+                case "wake" when !string.IsNullOrWhiteSpace(command.SessionId):
+                    var mac = command.SessionId!;
+                    _ = Task.Run(() => WakeRequested?.Invoke(this, mac));
+                    break;
+
                 default:
                     AgentLog.Warn($"Unknown action '{command.Action}' ignored.");
                     break;
@@ -543,3 +587,6 @@ internal sealed class UnlockEventArgs(int durationSeconds, string? sessionId, bo
     /// <summary>An unlimited plan: the duration is a backstop, not a budget.</summary>
     public bool OpenEnded { get; } = openEnded;
 }
+
+/// <summary>A change to the running session's length, in seconds (negative takes time off).</summary>
+internal sealed record TimeChange(int Seconds, string? SessionId);

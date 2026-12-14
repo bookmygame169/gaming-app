@@ -16,6 +16,10 @@ const OFFLINE_AFTER_SECONDS = 90;
 type StationStatusRow = {
   station_name: string;
   agent_version?: string | null;
+  display_name?: string | null;
+  mac_address?: string | null;
+  seconds_left?: number | null;
+  removed_at?: string | null;
   status: string;
   session_id: string | null;
   last_seen_at: string;
@@ -53,12 +57,25 @@ export async function GET(request: NextRequest) {
       session_id: string | null;
       last_seen_at: string | null;
       agent_version?: string | null;
+      display_name?: string | null;
+      mac_address?: string | null;
+      seconds_left?: number | null;
+      removed_at?: string | null;
     };
 
     let { data, error } = (await supabase
       .from("station_status")
-      .select("station_name, status, session_id, last_seen_at, agent_version")
+      .select("station_name, status, session_id, last_seen_at, agent_version, display_name, mac_address, seconds_left, removed_at")
       .eq("cafe_id", cafeId)) as { data: StatusRow[] | null; error: { message: string } | null };
+
+    // Before the PC management migration: the list still works, without names,
+    // power-on or time left.
+    if (error && /display_name|mac_address|seconds_left|removed_at/i.test(error.message)) {
+      ({ data, error } = (await supabase
+        .from("station_status")
+        .select("station_name, status, session_id, last_seen_at, agent_version")
+        .eq("cafe_id", cafeId)) as { data: StatusRow[] | null; error: { message: string } | null });
+    }
 
     // The same fallback as the heartbeat, for the same reason: this page is the
     // one place an owner can see whether their machines are alive, and it went
@@ -94,7 +111,11 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       offlineAfterSeconds: OFFLINE_AFTER_SECONDS,
       latestAgentVersion,
-      stations: rows.map((row) => {
+      managementReady: rows.length === 0 || rows.some((row) => "removed_at" in row),
+      removed: rows
+        .filter((row) => row.removed_at)
+        .map((row) => ({ station_name: row.station_name, display_name: row.display_name ?? null })),
+      stations: rows.filter((row) => !row.removed_at).map((row) => {
         const secondsSinceSeen = Math.max(
           0,
           Math.round((now - new Date(row.last_seen_at).getTime()) / 1000)
@@ -106,6 +127,9 @@ export async function GET(request: NextRequest) {
           session_id: row.session_id,
           last_seen_at: row.last_seen_at,
           agent_version: row.agent_version ?? null,
+          display_name: row.display_name ?? null,
+          can_wake: !!row.mac_address,
+          seconds_left: row.status === "unlocked" ? (row.seconds_left ?? null) : null,
           seconds_since_seen: secondsSinceSeen,
           online: secondsSinceSeen <= OFFLINE_AFTER_SECONDS,
           update_available: isOlderVersion(row.agent_version ?? null, latestAgentVersion),

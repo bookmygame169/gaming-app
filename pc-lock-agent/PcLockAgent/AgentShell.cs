@@ -135,6 +135,12 @@ internal sealed class AgentShell : ApplicationContext
         _mqttService.LockRequested += (_, _) => ApplyLocked();
         _mqttService.WarnRequested += OnWarnRequested;
         _mqttService.RestartRequested += (_, _) => RestartForUpdate();
+        _mqttService.PowerRequested += (_, power) => OnPowerRequested(power);
+        _mqttService.TimeChangeRequested += (_, change) => OnTimeChangeRequested(change);
+        _mqttService.ScanRequested += (_, _) => _discoveryReport.ReportNow();
+        _mqttService.WakeRequested += (_, mac) => WakeOnLan.Send(mac);
+        _heartbeat.SecondsLeft = () =>
+            _session.IsActive && !_session.OpenEnded ? (int)Math.Max(0, _session.TimeRemaining.TotalSeconds) : null;
         _mqttService.ConnectionChanged += (_, connected) =>
         {
             _brokerConnected = connected;
@@ -685,6 +691,65 @@ internal sealed class AgentShell : ApplicationContext
     /// machine itself is the only thing that knows for certain.
     /// </para>
     /// </remarks>
+    /// <summary>
+    /// Restart or shut down, as the dashboard asked - only while nobody is on
+    /// this PC. The dashboard checks too, but this is the part that knows.
+    /// </summary>
+    private void OnPowerRequested(string power)
+    {
+        if (_session.IsActive || !_lockedScreen.Visible)
+        {
+            AgentLog.Warn($"Refusing to {power}: somebody may be using this PC. Lock it first.");
+            return;
+        }
+
+        if (power == "shutdown")
+        {
+            PowerControl.ShutDown();
+        }
+        else
+        {
+            PowerControl.Restart();
+        }
+    }
+
+    /// <summary>
+    /// Time added or taken off by staff on the dashboard. Only for the session
+    /// it was meant for: a change that arrives after that session ended must
+    /// not land on the next customer's.
+    /// </summary>
+    private void OnTimeChangeRequested(TimeChange change)
+    {
+        if (!_session.IsActive
+            || string.IsNullOrWhiteSpace(change.SessionId)
+            || !string.Equals(_session.SessionId, change.SessionId, StringComparison.Ordinal))
+        {
+            AgentLog.Warn($"Ignoring a time change for session '{change.SessionId ?? "(none)"}': it is not the one running.");
+            return;
+        }
+
+        var left = _session.AdjustBy(change.Seconds);
+        if (left is null)
+        {
+            return;
+        }
+
+        if (left == TimeSpan.Zero)
+        {
+            ApplyLocked();
+            return;
+        }
+
+        _gameMenu.UpdateRemaining(_session.TimeRemaining);
+        if (change.Seconds > 0)
+        {
+            ShowTimeAddedCard(TimeSpan.FromSeconds(change.Seconds));
+        }
+
+        PushKioskState();
+        ReportState(locked: false, sessionId: _session.SessionId);
+    }
+
     private void RestartForUpdate()
     {
         if (_session.IsActive)

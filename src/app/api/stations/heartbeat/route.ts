@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse, after } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { requireKnownStation, requireStationToken } from "@/lib/stationAgentAuth";
+import { normalizeMac } from "@/lib/pcActions";
 import { syncDueStationSessions } from "@/lib/stationSchedule";
 import { alertSessionsEndingSoon } from "@/lib/endingSoonAlerts";
 
@@ -106,6 +107,16 @@ export async function POST(request: NextRequest) {
     // does not, and a station reporting no version is still a station reporting.
     const agentVersion = body?.version ? String(body.version).slice(0, 20) : null;
 
+    // From agents new enough to send them: the wired network card, so a PC
+    // that is off can be woken by its neighbours, and the time left on the
+    // session, for the dashboard.
+    const macAddress = normalizeMac(typeof body?.macAddress === "string" ? body.macAddress : null);
+    const rawSecondsLeft = Number(body?.secondsLeft);
+    const secondsLeft =
+      status === "unlocked" && Number.isFinite(rawSecondsLeft) && rawSecondsLeft >= 0
+        ? Math.min(Math.round(rawSecondsLeft), 7 * 24 * 3600)
+        : null;
+
     if (!cafeId || !stationName) {
       return NextResponse.json(
         { error: "cafeId and stationName are required" },
@@ -127,6 +138,22 @@ export async function POST(request: NextRequest) {
       return stationCheck;
     }
 
+    // The owner removed this PC on the dashboard. Its reports are refused so it
+    // does not reappear by itself; restoring it there lets it back in.
+    const { data: removed } = await supabase
+      .from("station_status")
+      .select("removed_at")
+      .eq("cafe_id", cafeId)
+      .eq("station_name", stationName)
+      .not("removed_at", "is", null)
+      .maybeSingle();
+    if (removed) {
+      return NextResponse.json(
+        { error: "This PC was removed from the café's dashboard. Restore it there to use it again." },
+        { status: 403 }
+      );
+    }
+
     const base = {
       cafe_id: cafeId,
       station_name: stationName,
@@ -135,9 +162,24 @@ export async function POST(request: NextRequest) {
       last_seen_at: new Date().toISOString(),
     };
 
-    let { error } = await supabase
-      .from("station_status")
-      .upsert({ ...base, agent_version: agentVersion }, { onConflict: "cafe_id,station_name" });
+    // The newest columns first; each fallback below drops what an
+    // un-migrated database does not have yet.
+    let { error } = await supabase.from("station_status").upsert(
+      {
+        ...base,
+        agent_version: agentVersion,
+        seconds_left: secondsLeft,
+        ...(macAddress ? { mac_address: macAddress } : {}),
+      },
+      { onConflict: "cafe_id,station_name" }
+    );
+
+    if (error && /seconds_left|mac_address/i.test(error.message)) {
+      console.warn("station_status has no PC management columns yet; recording the heartbeat without them.");
+      ({ error } = await supabase
+        .from("station_status")
+        .upsert({ ...base, agent_version: agentVersion }, { onConflict: "cafe_id,station_name" }));
+    }
 
     /**
      * Written again without the version if that column is not there yet.

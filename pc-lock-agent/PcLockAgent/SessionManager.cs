@@ -179,6 +179,42 @@ internal sealed class SessionManager : IDisposable
         return gained;
     }
 
+    /// <summary>
+    /// Moves the end of the running session by this many seconds, either way,
+    /// and says how long is left afterwards.
+    /// </summary>
+    /// <remarks>
+    /// For staff adding or taking off time from the dashboard. Unlike
+    /// <see cref="ExtendTo"/> this can shorten a session, which is the point.
+    /// Null when there is no session to change; zero when the change takes
+    /// it past its end, for the caller to lock.
+    /// </remarks>
+    public TimeSpan? AdjustBy(int seconds)
+    {
+        if (_endsAtUtc is not { } endsAt || OpenEnded)
+        {
+            return null;
+        }
+
+        var proposed = endsAt.AddSeconds(seconds);
+        var left = proposed - DateTimeOffset.UtcNow;
+        if (left <= TimeSpan.Zero)
+        {
+            AgentLog.Info($"Session '{SessionId ?? "(none)"}': {-seconds / 60} min taken off, which ends it.");
+            return TimeSpan.Zero;
+        }
+
+        _endsAtUtc = proposed;
+        _firedWarnings.Clear();
+        PersistState();
+
+        AgentLog.Info(
+            $"Session '{SessionId ?? "(none)"}' {(seconds >= 0 ? "extended" : "shortened")} by " +
+            $"{Math.Abs(seconds) / 60} min; now ends {_endsAtUtc:O}.");
+
+        return left;
+    }
+
     /// <summary>Ends the countdown without raising <see cref="SessionExpired"/>.</summary>
     public void Stop()
     {

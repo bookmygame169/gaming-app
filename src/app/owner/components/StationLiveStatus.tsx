@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Activity, AlertCircle, ArrowUpCircle, FlaskConical, Lock, RefreshCw, Unlock, WifiOff } from 'lucide-react';
+import { Activity, AlertCircle, ArrowUpCircle, FlaskConical, Lock, RefreshCw, RotateCcw, SlidersHorizontal, Unlock, WifiOff, Zap } from 'lucide-react';
+import { PcManagePanel, formatLeft, pcLabel } from './PcManagePanel';
 
 type StationStatus = {
     station_name: string;
@@ -12,7 +13,12 @@ type StationStatus = {
     online: boolean;
     agent_version?: string | null;
     update_available?: boolean;
+    display_name?: string | null;
+    can_wake?: boolean;
+    seconds_left?: number | null;
 };
+
+type RemovedStation = { station_name: string; display_name: string | null };
 
 interface StationLiveStatusProps {
     cafeId?: string;
@@ -42,6 +48,9 @@ export function StationLiveStatus({ cafeId }: StationLiveStatusProps) {
     const [latestVersion, setLatestVersion] = useState<string | null>(null);
     const [updating, setUpdating] = useState<string | null>(null);
     const [commandError, setCommandError] = useState<string | null>(null);
+    const [managing, setManaging] = useState<string | null>(null);
+    const [removed, setRemoved] = useState<RemovedStation[]>([]);
+    const [restoring, setRestoring] = useState<string | null>(null);
 
     const load = useCallback(async () => {
         if (!cafeId) return;
@@ -56,6 +65,7 @@ export function StationLiveStatus({ cafeId }: StationLiveStatusProps) {
             if (!res.ok) throw new Error(data.error || 'Failed to load station status');
 
             setStations(Array.isArray(data.stations) ? data.stations : []);
+            setRemoved(Array.isArray(data.removed) ? data.removed : []);
             setLatestVersion(typeof data.latestAgentVersion === 'string' ? data.latestAgentVersion : null);
             setError(null);
         } catch (err) {
@@ -170,6 +180,27 @@ export function StationLiveStatus({ cafeId }: StationLiveStatusProps) {
         }
     };
 
+    const manage = async (stationName: string, action: 'restore' | 'wake') => {
+        if (!cafeId) return;
+        setRestoring(`${stationName}:${action}`);
+        setCommandError(null);
+        try {
+            const res = await fetch('/api/owner/stations/manage', {
+                method: 'POST',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ cafeId, stationName, action }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.error || 'That did not work.');
+            void load();
+        } catch (err) {
+            setCommandError(err instanceof Error ? err.message : 'That did not work.');
+        } finally {
+            setRestoring(null);
+        }
+    };
+
     const describeLastSeen = (seconds: number) => {
         // "just now" rather than "3s ago": at a glance the number reads as
         // something to act on, when it only means the heartbeat is current.
@@ -226,6 +257,7 @@ export function StationLiveStatus({ cafeId }: StationLiveStatusProps) {
     const unlocked = online.filter((s) => s.status === 'unlocked');
     const offline = stations.filter((s) => !s.online);
     const behind = stations.filter((s) => s.update_available);
+    const managingStation = stations.find((s) => s.station_name === managing) ?? null;
 
     return (
         <section className=" border border-[#f2f0ea]/10 bg-[#111113] p-4 sm:p-5">
@@ -338,9 +370,10 @@ export function StationLiveStatus({ cafeId }: StationLiveStatusProps) {
                                     <div className="flex items-start justify-between gap-2">
                                         <div className="min-w-0">
                                             <p className="truncate text-[15px] font-bold uppercase tracking-wide text-[#f2f0ea]">
-                                                {station.station_name}
+                                                {pcLabel(station)}
                                             </p>
-                                            <p className="mt-0.5 text-[10px] text-[#f2f0ea]/40">
+                                            <p className="mt-0.5 text-[10px] text-[#9b9a94]">
+                                                {station.display_name ? `${station.station_name.toUpperCase()} · ` : ''}
                                                 Seen {describeLastSeen(station.seconds_since_seen)}
                                                 {station.agent_version ? ` · v${station.agent_version}` : ''}
                                             </p>
@@ -387,7 +420,11 @@ export function StationLiveStatus({ cafeId }: StationLiveStatusProps) {
                                         </span>
                                     </div>
 
-                                    <p className="mt-1.5 text-[11px] text-[#f2f0ea]/40">{state.note}</p>
+                                    <p className="mt-1.5 text-[11px] text-[#9b9a94]">
+                                        {isUnlocked && station.online && formatLeft(station.seconds_left)
+                                            ? formatLeft(station.seconds_left)
+                                            : state.note}
+                                    </p>
 
                                     {showControls && (
                                         <div className="mt-3 flex gap-2">
@@ -407,7 +444,7 @@ export function StationLiveStatus({ cafeId }: StationLiveStatusProps) {
                                                 className={`flex flex-1 items-center justify-center gap-1.5  px-2 py-2 text-[11px] font-bold transition-colors disabled:opacity-40 ${
                                                     !station.online || isUnlocked
                                                         ? 'border border-[#f2f0ea]/10 text-[#f2f0ea]/50 hover:bg-white/[0.05]'
-                                                        : 'bg-[#d8ff3c] text-[#d8ff3c] hover:bg-[#d8ff3c]'
+                                                        : 'bg-[#d8ff3c] text-[#0b0b0c] hover:bg-[#e4ff6e]'
                                                 }`}
                                             >
                                                 <Unlock size={12} />
@@ -435,20 +472,44 @@ export function StationLiveStatus({ cafeId }: StationLiveStatusProps) {
                                                 onClick={() => sendCommand(station.station_name, 'lock')}
                                                 className={`flex flex-1 items-center justify-center gap-1.5  px-2 py-2 text-[11px] font-bold transition-colors disabled:opacity-40 ${
                                                     isUnlocked && station.online
-                                                        ? 'bg-[#f2f0ea] text-[#f2f0ea]/[0.06] hover:bg-white'
+                                                        ? 'bg-[#f2f0ea] text-[#0b0b0c] hover:bg-white'
                                                         : 'border border-[#f2f0ea]/10 text-[#f2f0ea]/50 hover:bg-white/[0.05]'
                                                 }`}
                                             >
                                                 <Lock size={12} />
                                                 {lockBusy ? 'Locking…' : 'Lock'}
                                             </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => setManaging(station.station_name)}
+                                                aria-label={`Manage ${pcLabel(station)}`}
+                                                title="Power, time, message, rename and more"
+                                                className="flex items-center justify-center border border-[#f2f0ea]/15 px-2.5 py-2 text-[#f2f0ea]/80 transition-colors hover:border-[#d8ff3c] hover:text-[#d8ff3c]"
+                                            >
+                                                <SlidersHorizontal size={13} />
+                                            </button>
                                         </div>
                                     )}
 
                                     {!station.online && (
-                                        <p className="mt-3 bg-black/20 px-2 py-1.5 text-[10px] text-[#ff5c2b]/80">
-                                            Check the PC is on and the lock app is running.
-                                        </p>
+                                        <div className="mt-3 flex items-center gap-2">
+                                            <p className="flex-1 bg-black/20 px-2 py-1.5 text-[10px] text-[#ff5c2b]/80">
+                                                {station.can_wake
+                                                    ? 'Off or not reporting.'
+                                                    : 'Check the PC is on and the lock app is running.'}
+                                            </p>
+                                            {station.can_wake && (
+                                                <button
+                                                    type="button"
+                                                    disabled={restoring === `${station.station_name}:wake`}
+                                                    onClick={() => manage(station.station_name, 'wake')}
+                                                    className="flex items-center gap-1.5 bg-[#d8ff3c] px-2.5 py-1.5 text-[11px] font-bold text-[#0b0b0c] disabled:opacity-40"
+                                                >
+                                                    <Zap size={12} />
+                                                    {restoring === `${station.station_name}:wake` ? 'Waking…' : 'Power on'}
+                                                </button>
+                                            )}
+                                        </div>
                                     )}
                                 </div>
                             );
@@ -457,6 +518,36 @@ export function StationLiveStatus({ cafeId }: StationLiveStatusProps) {
                 </>
             )}
 
+            {removed.length > 0 && (
+                <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[#232327] pt-3 text-[11px] text-[#9b9a94]">
+                    <span>Removed:</span>
+                    {removed.map((pc) => (
+                        <button
+                            key={pc.station_name}
+                            type="button"
+                            disabled={restoring === `${pc.station_name}:restore`}
+                            onClick={() => manage(pc.station_name, 'restore')}
+                            title="Put it back on the dashboard"
+                            className="flex items-center gap-1.5 border border-[#232327] px-2 py-1 font-bold text-[#f2f0ea]/80 hover:border-[#d8ff3c] hover:text-[#d8ff3c] disabled:opacity-40"
+                        >
+                            <RotateCcw size={11} />
+                            {pcLabel(pc)}
+                        </button>
+                    ))}
+                </div>
+            )}
+
+            {managingStation && cafeId && (
+                <PcManagePanel
+                    cafeId={cafeId}
+                    pc={managingStation}
+                    busy={commanding?.startsWith(`${managingStation.station_name}:`) ?? false}
+                    onClose={() => setManaging(null)}
+                    onLock={() => sendCommand(managingStation.station_name, 'lock')}
+                    onUnlock={() => sendCommand(managingStation.station_name, 'unlock')}
+                    onChanged={() => window.setTimeout(load, 1500)}
+                />
+            )}
         </section>
     );
 }

@@ -34,7 +34,26 @@ export type StationCommand =
   // day never gives it the chance. The agent decides for itself whether obeying
   // is safe - it is the only thing that knows for certain whether somebody is
   // playing.
-  | { action: "restart" };
+  | { action: "restart" }
+
+  // PC management from the dashboard. The agent refuses the power ones while
+  // a customer is playing: it is the only part that knows for certain.
+  | { action: "reboot" }
+  | { action: "shutdown" }
+
+  // Moves the running session's end by this many seconds. Only for sessions
+  // staff started by hand: a booked session's length is the booking's, and
+  // changes there go through billing so the bill grows with it.
+  | { action: "add_time"; duration_seconds: number; session_id: string }
+  | { action: "remove_time"; duration_seconds: number; session_id: string }
+
+  // Looks for installed games now, rather than at the next idle moment.
+  | { action: "scan_apps" }
+
+  // Sent to a PC that is on, asking it to wake another on the same network.
+  // The target's network card address rides in session_id because that field
+  // is signed: nobody can redirect the packet without breaking the signature.
+  | { action: "wake"; session_id: string };
 
 export type SendStationCommandOptions = {
   cafeId?: string | null;
@@ -66,6 +85,9 @@ function getBrokerUrl(): string {
  */
 function wholeSeconds(command: StationCommand): StationCommand {
   if (command.action === "unlock") {
+    return { ...command, duration_seconds: Math.round(command.duration_seconds) };
+  }
+  if (command.action === "add_time" || command.action === "remove_time") {
     return { ...command, duration_seconds: Math.round(command.duration_seconds) };
   }
   if (command.action === "warn") {
