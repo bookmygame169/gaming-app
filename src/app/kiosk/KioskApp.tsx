@@ -44,6 +44,16 @@ import {
   type LibraryTile,
 } from "@/lib/kioskLibrary";
 import { ShopTab, type Cart, type ShopApi, type ShopMenu, type ShopOrder } from "./ShopTab";
+import {
+  ChatButton,
+  ChatDrawer,
+  NewsCards,
+  ReplyToast,
+  useKioskChat,
+  useKioskNews,
+  type FeedApi,
+} from "./NewsAndChat";
+import type { KioskMessage, KioskNewsItem } from "@/lib/kioskNews";
 
 const LIME = "#d8ff3c";
 const ORANGE = "#ff5c2b";
@@ -155,6 +165,54 @@ function makeDemoShopApi(): ShopApi {
   };
 }
 
+const DEMO_NEWS: KioskNewsItem[] = [
+  {
+    id: "n1",
+    kind: "post",
+    title: "Happy hours: 20% off before 4 pm",
+    body: "Every weekday. Ask at the counter or book online.",
+    imageUrl: null,
+    pinned: true,
+    when: null,
+    createdAt: "2026-12-14T08:00:00Z",
+  },
+  {
+    id: "t1",
+    kind: "tournament",
+    title: "Valorant 5v5 Cup",
+    body: "VALORANT · Prize ₹10,000 · Teams of five, sign up at the counter",
+    imageUrl: null,
+    pinned: true,
+    when: "2026-12-20 6:00 PM",
+    createdAt: "2026-12-10T08:00:00Z",
+  },
+  {
+    id: "n2",
+    kind: "post",
+    title: "New: PS5 room upstairs",
+    body: "Four PS5s with FC 25, Tekken 8 and GTA V.",
+    imageUrl: null,
+    pinned: false,
+    when: null,
+    createdAt: "2026-12-12T08:00:00Z",
+  },
+];
+
+/** News and a chat without a server: staff "reply" a few seconds after you write. */
+function makeDemoFeedApi(): FeedApi {
+  const messages: KioskMessage[] = [];
+  return async (action, body = {}) => {
+    if (action === "news") return { items: DEMO_NEWS };
+    if (action === "send") {
+      messages.push({ id: String(Date.now()), sender: "customer", body: String(body.body ?? ""), createdAt: new Date().toISOString() });
+      window.setTimeout(() => {
+        messages.push({ id: `${Date.now()}s`, sender: "staff", body: "On my way!", createdAt: new Date().toISOString() });
+      }, 3000);
+    }
+    return { messages: [...messages] };
+  };
+}
+
 // ---------------------------------------------------------------------------
 
 export default function KioskApp() {
@@ -255,6 +313,27 @@ export default function KioskApp() {
     [hello, demo, demoShop]
   );
 
+  const demoFeed = useMemo(() => makeDemoFeedApi(), []);
+  const feedApi = useCallback<FeedApi>(
+    async (action, body = {}) => {
+      if (!hello) {
+        if (demo) return demoFeed(action, body);
+        throw new Error("Not connected yet.");
+      }
+      const response = await fetch("/api/stations/kiosk-feed", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${hello.token}` },
+        body: JSON.stringify({ cafeId: hello.cafeId, stationName: hello.stationName, action, ...body }),
+        cache: "no-store",
+      });
+      const data = (await response.json().catch(() => ({}))) as { error?: string };
+      if (!response.ok) throw new Error(data.error || "Something went wrong. Please ask at the counter.");
+      return data;
+    },
+    [hello, demo, demoFeed]
+  );
+  const news = useKioskNews(feedApi, !!hello || !!demo);
+
   const send = useCallback(
     (message: PageMessage) => {
       if (!sendToHost(message) && demo) {
@@ -305,6 +384,7 @@ export default function KioskApp() {
           cafeName={kiosk?.cafeName ?? null}
           stationName={stationName}
           now={now}
+          news={news}
           send={send}
         />
       ) : (
@@ -316,6 +396,8 @@ export default function KioskApp() {
           secondsPlayed={secondsPlayed}
           media={media}
           shopApi={shopApi}
+          feedApi={feedApi}
+          news={news}
           send={send}
         />
       )}
@@ -351,12 +433,14 @@ function LockedView({
   cafeName,
   stationName,
   now,
+  news,
   send,
 }: {
   host: KioskHostState;
   cafeName: string | null;
   stationName: string;
   now: number;
+  news: KioskNewsItem[];
   send: (message: PageMessage) => void;
 }) {
   const time = new Date(now).toLocaleTimeString("en-IN", {
@@ -410,6 +494,12 @@ function LockedView({
                   <div className="text-xl font-bold">{row.price}</div>
                 </div>
               ))}
+            </div>
+          )}
+
+          {news.length > 0 && (
+            <div className="mt-8 max-w-xl">
+              <NewsCards items={news} max={2} compact />
             </div>
           )}
         </section>
@@ -496,6 +586,8 @@ function SessionView({
   secondsPlayed,
   media,
   shopApi,
+  feedApi,
+  news,
   send,
 }: {
   host: KioskHostState;
@@ -505,6 +597,8 @@ function SessionView({
   secondsPlayed: number | null;
   media: KioskMedia | null;
   shopApi: ShopApi;
+  feedApi: FeedApi;
+  news: KioskNewsItem[];
   send: (message: PageMessage) => void;
 }) {
   const customer = kiosk?.customer ?? null;
@@ -514,6 +608,8 @@ function SessionView({
   // Kept here so it survives a trip to the games and back.
   const [cart, setCart] = useState<Cart>({});
   const cartCount = Object.values(cart).reduce((a, b) => a + b, 0);
+  const [chatOpen, setChatOpen] = useState(false);
+  const chat = useKioskChat(feedApi, secondsPlayed, true, chatOpen);
 
   const tiles = useMemo(
     () => buildTiles(host.games, media, kiosk?.covers ?? {}),
@@ -573,6 +669,7 @@ function SessionView({
         </div>
 
         <div className="flex items-center gap-3 text-sm">
+          <ChatButton unread={chat.unread} onClick={() => setChatOpen(true)} />
           {secondsPlayed !== null && (
             <span className="flex items-center gap-2 text-[#f2f0ea]/50">
               <span className="h-2 w-2 rounded-full" style={{ background: ORANGE }} />
@@ -625,6 +722,7 @@ function SessionView({
             running={running}
             onLaunch={launch}
             onShowLibrary={() => setTab("library")}
+            news={news}
             send={send}
           />
         ) : tab === "library" ? (
@@ -637,6 +735,18 @@ function SessionView({
           Press Win+D any time to come back to this screen.
         </p>
       </main>
+
+      {chatOpen && (
+        <ChatDrawer
+          messages={chat.messages}
+          onSend={chat.send}
+          onClose={() => setChatOpen(false)}
+          stationLabel={stationLabel(stationName)}
+        />
+      )}
+      {!chatOpen && chat.unread > 0 && chat.latestStaff && (
+        <ReplyToast message={chat.latestStaff} onOpen={() => setChatOpen(true)} />
+      )}
 
       {shownStarting && (
         <div className="pointer-events-none fixed inset-x-0 bottom-[6vh] flex justify-center">
@@ -685,6 +795,7 @@ function HomeTab({
   running,
   onLaunch,
   onShowLibrary,
+  news,
   send,
 }: {
   host: KioskHostState;
@@ -696,6 +807,7 @@ function HomeTab({
   running: string | null;
   onLaunch: (tile: LibraryTile) => void;
   onShowLibrary: () => void;
+  news: KioskNewsItem[];
   send: (message: PageMessage) => void;
 }) {
   const customer = kiosk?.customer ?? null;
@@ -793,6 +905,15 @@ function HomeTab({
             </button>
           </div>
           <TileGrid tiles={featured} running={running} onLaunch={onLaunch} />
+        </section>
+      )}
+
+      {news.length > 0 && (
+        <section className="mt-8">
+          <h2 className="mb-3 text-sm font-semibold uppercase tracking-[0.25em] text-[#f2f0ea]/40">
+            News from {kiosk?.cafeName ?? "the café"}
+          </h2>
+          <NewsCards items={news} max={3} />
         </section>
       )}
 

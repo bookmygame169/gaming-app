@@ -16,6 +16,10 @@ const StationLockSetupModal = dynamic(
   { ssr: false }
 );
 const UnlockHistory = dynamic(() => import("../../UnlockHistory").then((mod) => mod.UnlockHistory), { ssr: false });
+const KioskNewsEditor = dynamic(
+  () => import("../../KioskNewsEditor").then((mod) => mod.KioskNewsEditor),
+  { ssr: false }
+);
 const CafePcGamesEditor = dynamic(
   () => import("../../CafePcGamesEditor").then((mod) => mod.CafePcGamesEditor),
   { ssr: false }
@@ -208,6 +212,7 @@ export function StationsTabRoute() {
         <div className="flex flex-col gap-4">
           {selectedCafeId && <GamePricesEditor cafeId={selectedCafeId} />}
           <CafePcGamesEditor cafeId={selectedCafeId || undefined} />
+          {selectedCafeId && <KioskNewsEditor cafeId={selectedCafeId} />}
           {selectedCafeId && <DiscoveredGames cafeId={selectedCafeId} />}
         </div>
       )}

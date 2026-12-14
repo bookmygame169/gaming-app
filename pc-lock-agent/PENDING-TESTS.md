@@ -46,6 +46,15 @@ Last updated: 2026-08-14
       - Reject and the PC's own Cancel change nothing on the bill or stock;
       - with no booking on the PC (membership only), the shop says to order
         at the counter.
+      Phase 4 (news and chat, 2026-12-14):
+      - a post added under Stations -> Games -> "News on the PCs" shows on
+        the lock screen (2 newest) and Home (3) within 5 minutes; one with
+        an end date disappears after it; upcoming tournaments show too;
+      - Help -> a quick message appears on the dashboard under MESSAGES
+        FROM PCS with a beep; a reply shows on the PC as a pop-up and a
+        badge on Help;
+      - after the session ends and a new one starts on that PC, the chat
+        starts empty.
 
 - [ ] **`AllowDevExit = false` build** — now the default. With the escape chord
       gone, does the machine still behave, and is the admin account still
