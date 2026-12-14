@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Components, type and spacing</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&amp;family=Inter:wght@400..800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#d8ff3c;text-decoration:none}a:hover{color:#f2f0ea}
+input::placeholder{color:#8a8984}
+</style>
+</helmet>
+<div style="width: 1920px; height: 1780px; overflow: hidden; background: #0b0b0c; color: #f2f0ea; font-family: Inter, sans-serif; box-sizing: border-box; padding: 56px 64px; display: flex; flex-direction: column; gap: 48px">
+  <div style="display: flex; align-items: baseline; gap: 24px">
+    <h1 style="margin: 0; font-family: Archivo, sans-serif; font-weight: 900; font-stretch: 125%; font-size: 56px; line-height: 1">KIOSK SYSTEM</h1>
+    <span style="font: 600 17px/1 Inter, sans-serif; color: #9b9a94">Square edges · Archivo Black display · Inter body · 4 px spacing grid · drawn at 1920, scaled for smaller screens</span>
+  </div>
+
+  <div style="display: flex; gap: 48px">
+    <section aria-label="Colour" style="width: 860px; display: flex; flex-direction: column; gap: 18px">
+      <h2 style="margin: 0; font: 800 13px/1 Inter, sans-serif; letter-spacing: 0.16em; color: #9b9a94">COLOUR</h2>
+      <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px">
+        <sc-for list="{{colors}}" as="c" hint-placeholder-count="10">
+          <div style="display: flex; flex-direction: column; gap: 8px">
+            <div style="height: 76px; background: {{c.hex}}; border: 1px solid #2a2a2e"></div>
+            <span style="font: 800 14px/1 Inter, sans-serif">{{c.name}}</span>
+            <span style="font: 600 13px/1.3 Inter, sans-serif; color: #9b9a94">{{c.hex}} · {{c.use}}</span>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+
+    <section aria-label="Spacing" style="flex: 1; display: flex; flex-direction: column; gap: 18px">
+      <h2 style="margin: 0; font: 800 13px/1 Inter, sans-serif; letter-spacing: 0.16em; color: #9b9a94">SPACING · 4 PX GRID</h2>
+      <div style="display: flex; flex-direction: column; gap: 9px">
+        <sc-for list="{{space}}" as="s" hint-placeholder-count="8">
+          <div style="display: flex; align-items: center; gap: 16px">
+            <span style="width: 44px; font: 800 14px/1 Inter, sans-serif; font-variant-numeric: tabular-nums">{{s.px}}</span>
+            <span style="height: 14px; width: {{s.w}}; background: #d8ff3c"></span>
+            <span style="font: 600 14px/1 Inter, sans-serif; color: #9b9a94">{{s.use}}</span>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+  </div>
+
+  <section aria-label="Type scale" style="display: flex; flex-direction: column; gap: 14px">
+    <h2 style="margin: 0; font: 800 13px/1 Inter, sans-serif; letter-spacing: 0.16em; color: #9b9a94">TYPE SCALE · AT 1920 (× 0.71 AT 1366)</h2>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 48px">
+      <div style="display: flex; align-items: baseline; gap: 20px; border-top: 1px solid #232327; padding-top: 12px"><span style="width: 150px; font: 700 13px/1.4 Inter, sans-serif; color: #9b9a94">DISPLAY · 300 / 210<br>Archivo 900</span><span style="font-family: Archivo, sans-serif; font-weight: 900; font-size: 96px; line-height: 0.85; letter-spacing: -0.04em">PC<span style="color: #d8ff3c">07</span></span></div>
+      <div style="display: flex; align-items: baseline; gap: 20px; border-top: 1px solid #232327; padding-top: 12px"><span style="width: 150px; font: 700 13px/1.4 Inter, sans-serif; color: #9b9a94">TIMER · 100 / 44<br>Archivo 900 tabular</span><span style="font-family: Archivo, sans-serif; font-weight: 900; font-size: 80px; line-height: 0.85; color: #d8ff3c; font-variant-numeric: tabular-nums">1:42:18</span></div>
+      <div style="display: flex; align-items: baseline; gap: 20px; border-top: 1px solid #232327; padding-top: 12px"><span style="width: 150px; font: 700 13px/1.4 Inter, sans-serif; color: #9b9a94">H1 · 52<br>Archivo 900 · 120% wide</span><span style="font-family: Archivo, sans-serif; font-weight: 900; font-stretch: 120%; font-size: 52px; line-height: 1">GAMES</span></div>
+      <div style="display: flex; align-items: baseline; gap: 20px; border-top: 1px solid #232327; padding-top: 12px"><span style="width: 150px; font: 700 13px/1.4 Inter, sans-serif; color: #9b9a94">H2 · 24<br>Archivo 900 · 112%</span><span style="font-family: Archivo, sans-serif; font-weight: 900; font-stretch: 112%; font-size: 24px; line-height: 1">CONTINUE PLAYING</span></div>
+      <div style="display: flex; align-items: baseline; gap: 20px; border-top: 1px solid #232327; padding-top: 12px"><span style="width: 150px; font: 700 13px/1.4 Inter, sans-serif; color: #9b9a94">TITLE · 19<br>Inter 800</span><span style="font: 800 19px/1.25 Inter, sans-serif">Masala Maggi · New RTX 4070 rigs</span></div>
+      <div style="display: flex; align-items: baseline; gap: 20px; border-top: 1px solid #232327; padding-top: 12px"><span style="width: 150px; font: 700 13px/1.4 Inter, sans-serif; color: #9b9a94">BODY · 17<br>Inter 600 · min 15</span><span style="font: 600 17px/1.45 Inter, sans-serif; color: #d6d4cc">Scan with any UPI app. Your time starts when payment goes through.</span></div>
+      <div style="display: flex; align-items: baseline; gap: 20px; border-top: 1px solid #232327; padding-top: 12px"><span style="width: 150px; font: 700 13px/1.4 Inter, sans-serif; color: #9b9a94">LABEL · 13<br>Inter 800 · 0.16em caps</span><span style="font: 800 13px/1 Inter, sans-serif; letter-spacing: 0.16em; color: #9b9a94">NEXT TOURNAMENT · 6:00 PM</span></div>
+      <div style="display: flex; align-items: baseline; gap: 20px; border-top: 1px solid #232327; padding-top: 12px"><span style="width: 150px; font: 700 13px/1.4 Inter, sans-serif; color: #9b9a94">PRICE · 26–36<br>Archivo 900</span><span style="font-family: Archivo, sans-serif; font-weight: 900; font-size: 36px; line-height: 1">₹110 <span style="font: 600 16px/1 Inter, sans-serif; color: #9b9a94">₹55 / hour</span></span></div>
+    </div>
+  </section>
+
+  <div style="display: flex; gap: 48px">
+    <section aria-label="Buttons" style="width: 860px; display: flex; flex-direction: column; gap: 18px">
+      <h2 style="margin: 0; font: 800 13px/1 Inter, sans-serif; letter-spacing: 0.16em; color: #9b9a94">BUTTONS · L 68 · M 52 · S 44 (MIN TARGET)</h2>
+      <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap">
+        <button style="height: 68px; padding: 0 26px; background: #d8ff3c; color: #0b0b0c; border: 0; display: flex; align-items: center; gap: 12px; font-family: Archivo, sans-serif; font-weight: 900; font-stretch: 110%; font-size: 21px; cursor: pointer">PAY ON THIS PC <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0b0b0c" stroke-width="2.6" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></button>
+        <button style="height: 52px; padding: 0 22px; background: #d8ff3c; color: #0b0b0c; border: 0; font: 800 14px/1 Inter, sans-serif; letter-spacing: 0.14em; cursor: pointer">ADD TIME</button>
+        <button style="height: 52px; padding: 0 22px; background: #f2f0ea; color: #0b0b0c; border: 0; font: 800 14px/1 Inter, sans-serif; letter-spacing: 0.14em; cursor: pointer">READ STORY</button>
+        <button style="height: 52px; padding: 0 22px; background: transparent; color: #f2f0ea; border: 1px solid #3a3a40; font: 800 14px/1 Inter, sans-serif; letter-spacing: 0.14em; cursor: pointer">ORDER FOOD</button>
+      </div>
+      <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap">
+        <button style="height: 52px; padding: 0 22px; background: #ff5c2b; color: #0b0b0c; border: 0; font: 800 14px/1 Inter, sans-serif; letter-spacing: 0.14em; cursor: pointer">REGISTER TEAM</button>
+        <button style="height: 44px; padding: 0 16px; background: transparent; color: #ff5c2b; border: 1px solid #ff5c2b; font: 800 13px/1 Inter, sans-serif; letter-spacing: 0.14em; cursor: pointer">CANCEL</button>
+        <button style="height: 52px; padding: 0 22px; background: #d8ff3c; color: #0b0b0c; border: 0; outline: 2px solid #f2f0ea; outline-offset: 3px; font: 800 14px/1 Inter, sans-serif; letter-spacing: 0.14em; cursor: pointer">FOCUSED</button>
+        <button disabled style="height: 52px; padding: 0 22px; background: #1c1c20; color: #6e6d68; border: 0; font: 800 14px/1 Inter, sans-serif; letter-spacing: 0.14em">SOLD OUT</button>
+        <button aria-label="Help" style="width: 52px; height: 52px; background: transparent; border: 1px solid #2a2a2e; color: #9b9a94; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14"></path><path d="M12 17.5h.01"></path><rect x="3" y="3" width="18" height="18"></rect></svg></button>
+        <span style="height: 44px; display: flex; align-items: center; border: 1px solid #d8ff3c"><button aria-label="Remove one" style="width: 40px; height: 42px; background: transparent; border: 0; color: #d8ff3c; font: 800 20px/1 Inter, sans-serif">−</button><span style="width: 28px; text-align: center; font: 800 16px/1 Inter, sans-serif">2</span><button aria-label="Add one" style="width: 40px; height: 42px; background: #d8ff3c; border: 0; color: #0b0b0c; font: 800 20px/1 Inter, sans-serif">+</button></span>
+      </div>
+      <div style="font: 600 14px/1.5 Inter, sans-serif; color: #9b9a94">Hover: lime lifts 6% lighter, outline fills #1c1c20 · Press: 0.98 scale, 120 ms · Focus (controller/keyboard): 2 px cream ring, 3 px gap.</div>
+    </section>
+
+    <section aria-label="Tabs, toggles and sliders" style="flex: 1; display: flex; flex-direction: column; gap: 18px">
+      <h2 style="margin: 0; font: 800 13px/1 Inter, sans-serif; letter-spacing: 0.16em; color: #9b9a94">TABS · FILTERS · TOGGLES · SLIDERS</h2>
+      <div style="display: flex; height: 64px; border-bottom: 1px solid #1f1f23">
+        <span style="position: relative; display: flex; align-items: center; padding: 0 22px; font: 800 15px/1 Inter, sans-serif; letter-spacing: 0.14em">HOME<span style="position: absolute; left: 22px; right: 22px; bottom: 0; height: 4px; background: #d8ff3c"></span></span>
+        <span style="display: flex; align-items: center; padding: 0 22px; font: 800 15px/1 Inter, sans-serif; letter-spacing: 0.14em; color: #9b9a94">GAMES</span>
+        <span style="display: flex; align-items: center; gap: 10px; padding: 0 22px; font: 800 15px/1 Inter, sans-serif; letter-spacing: 0.14em; color: #9b9a94">NEWS <span style="background: #ff5c2b; color: #0b0b0c; font-size: 12px; letter-spacing: 0; padding: 4px 6px">3</span></span>
+      </div>
+      <div style="display: flex; gap: 8px">
+        <span style="height: 48px; padding: 0 20px; display: flex; align-items: center; background: #d8ff3c; color: #0b0b0c; font: 800 14px/1 Inter, sans-serif; letter-spacing: 0.12em">ALL</span>
+        <span style="height: 48px; padding: 0 20px; display: flex; align-items: center; border: 1px solid #2f2f34; color: #d6d4cc; font: 800 14px/1 Inter, sans-serif; letter-spacing: 0.12em">SHOOTER</span>
+        <span style="display: flex; border: 1px solid #2a2a2e"><span style="height: 46px; padding: 0 18px; display: flex; align-items: center; background: #f2f0ea; color: #0b0b0c; font: 800 13px/1 Inter, sans-serif; letter-spacing: 0.12em">WALLET</span><span style="height: 46px; padding: 0 18px; display: flex; align-items: center; color: #9b9a94; font: 800 13px/1 Inter, sans-serif; letter-spacing: 0.12em">ADD TO BILL</span></span>
+      </div>
+      <div style="display: flex; gap: 40px; align-items: center">
+        <span style="display: flex; align-items: center; gap: 12px; font: 700 15px/1 Inter, sans-serif">
+          <span style="width: 64px; height: 34px; box-sizing: border-box; border: 2px solid #d8ff3c; background: #d8ff3c; position: relative"><span style="position: absolute; top: 4px; left: 34px; width: 22px; height: 22px; background: #0b0b0c"></span></span>On
+        </span>
+        <span style="display: flex; align-items: center; gap: 12px; font: 700 15px/1 Inter, sans-serif">
+          <span style="width: 64px; height: 34px; box-sizing: border-box; border: 2px solid #55545a; position: relative"><span style="position: absolute; top: 4px; left: 4px; width: 22px; height: 22px; background: #8a8984"></span></span>Off
+        </span>
+        <span style="flex: 1; display: flex; flex-direction: column; gap: 12px">
+          <span style="display: flex; justify-content: space-between; font: 700 15px/1 Inter, sans-serif"><span>Volume</span><span style="color: #d8ff3c">70%</span></span>
+          <span style="height: 8px; background: #2a2a2e; position: relative; display: block"><span style="position: absolute; left: 0; top: 0; bottom: 0; width: 70%; background: #d8ff3c"></span><span style="position: absolute; left: calc(70% - 12px); top: -8px; width: 18px; height: 18px; background: #f2f0ea; border: 3px solid #0b0b0c; outline: 2px solid #f2f0ea"></span></span>
+        </span>
+      </div>
+      <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap">
+        <span style="background: #d8ff3c; color: #0b0b0c; font: 800 12px/1 Inter, sans-serif; letter-spacing: 0.14em; padding: 7px 10px">BEST VALUE</span>
+        <span style="background: #ff5c2b; color: #0b0b0c; font: 800 12px/1 Inter, sans-serif; letter-spacing: 0.14em; padding: 7px 10px">TOURNAMENT</span>
+        <span style="border: 1px solid #d8ff3c; color: #d8ff3c; font: 800 12px/1 Inter, sans-serif; letter-spacing: 0.06em; padding: 6px 8px">2,450 PTS</span>
+        <span style="background: rgba(242,240,234,0.92); color: #0b0b0c; font: 800 11px/1 Inter, sans-serif; letter-spacing: 0.16em; padding: 5px 7px">SHOOTER</span>
+        <span style="display: flex; align-items: center; gap: 8px; font: 800 12px/1 Inter, sans-serif; letter-spacing: 0.14em; color: #d8ff3c"><span style="width: 10px; height: 10px; background: #d8ff3c"></span>ONLINE</span>
+        <span style="display: flex; align-items: center; gap: 8px; font: 800 12px/1 Inter, sans-serif; letter-spacing: 0.14em; color: #ff5c2b"><span style="width: 10px; height: 10px; background: #ff5c2b"></span>UNREAD</span>
+      </div>
+    </section>
+  </div>
+
+  <section aria-label="Cards and inputs" style="display: flex; flex-direction: column; gap: 18px">
+    <h2 style="margin: 0; font: 800 13px/1 Inter, sans-serif; letter-spacing: 0.16em; color: #9b9a94">CARDS · #111113 ON #0B0B0C · 1 PX #232327 BORDER · 20–28 PADDING · SELECTED = 2 PX LIME</h2>
+    <div style="display: flex; gap: 20px; align-items: flex-start">
+      <div style="width: 200px; display: flex; flex-direction: column; gap: 8px">
+        <dc-import name="Poster" game="Counter-Strike 2" genre="Shooter" h="{{ 280 }}" hint-size="100%,280px"></dc-import>
+        <span style="font: 700 13px/1 Inter, sans-serif; color: #9b9a94">Game card</span>
+      </div>
+      <div style="width: 300px; display: flex; flex-direction: column; gap: 8px">
+        <div style="height: 180px; box-sizing: border-box; padding: 22px; background: rgba(216,255,60,0.07); border: 2px solid #d8ff3c; display: flex; flex-direction: column; position: relative">
+          <span style="font-family: Archivo, sans-serif; font-weight: 900; font-stretch: 115%; font-size: 52px; line-height: 0.9">2 H</span>
+          <span style="font: 600 15px/1 Inter, sans-serif; color: #9b9a94; margin-top: 8px">₹55 / hour</span>
+          <span style="margin-top: auto; display: flex; justify-content: space-between; align-items: baseline"><span style="font-family: Archivo, sans-serif; font-weight: 900; font-size: 32px">₹110</span><span style="font: 800 12px/1 Inter, sans-serif; letter-spacing: 0.14em; color: #d8ff3c">SAVE ₹10</span></span>
+          <span style="position: absolute; right: 0; top: 0; width: 36px; height: 36px; background: #d8ff3c; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0b0b0c" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span>
+        </div>
+        <span style="font: 700 13px/1 Inter, sans-serif; color: #9b9a94">Time pack · selected</span>
+      </div>
+      <div style="width: 380px; display: flex; flex-direction: column; gap: 8px">
+        <div style="background: #111113; border: 1px solid #232327; padding: 18px; display: flex; flex-direction: column; gap: 12px">
+          <div style="display: flex; justify-content: space-between"><span style="font: 700 17px/1.25 Inter, sans-serif">Win 5 Valorant matches</span><span style="font: 800 13px/1 Inter, sans-serif; letter-spacing: 0.1em; color: #d8ff3c">+200 PTS</span></div>
+          <div style="display: flex; align-items: center; gap: 12px"><div style="flex: 1; height: 8px; background: #232327; position: relative"><div style="position: absolute; left: 0; top: 0; bottom: 0; width: 60%; background: #d8ff3c"></div></div><span style="font: 700 14px/1 Inter, sans-serif; color: #b5b3ac">3 / 5</span></div>
+        </div>
+        <span style="font: 700 13px/1 Inter, sans-serif; color: #9b9a94">Challenge with progress</span>
+        <div style="background: #111113; border: 1px solid #232327; border-left: 4px solid #d8ff3c; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; margin-top: 12px">
+          <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px"><span style="height: 6px; background: #d8ff3c"></span><span style="height: 6px; background: #d8ff3c"></span><span style="height: 6px; background: #d8ff3c"></span><span style="height: 6px; background: #2a2a2e"></span></div>
+          <span style="font: 800 14px/1 Inter, sans-serif; letter-spacing: 0.1em; color: #d8ff3c">ON THE WAY · 4 MIN</span>
+        </div>
+        <span style="font: 700 13px/1 Inter, sans-serif; color: #9b9a94">Order tracker</span>
+      </div>
+      <div style="flex: 1; display: flex; flex-direction: column; gap: 14px">
+        <label style="position: relative; display: block">
+          <span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Search games</span>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#9b9a94" stroke-width="2" aria-hidden="true" style="position: absolute; left: 18px; top: 19px"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>
+          <input placeholder="Search — try cs2 or gta" style="width: 100%; height: 60px; box-sizing: border-box; background: #111113; border: 1px solid #2a2a2e; color: #f2f0ea; padding: 0 20px 0 56px; font: 600 18px/1 Inter, sans-serif; border-radius: 0">
+        </label>
+        <label style="display: block">
+          <span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Coupon code</span>
+          <input value="PLAY10" style="width: 100%; height: 52px; box-sizing: border-box; background: rgba(216,255,60,0.05); border: 1px dashed #d8ff3c; color: #f2f0ea; padding: 0 16px; font: 800 15px/1 Inter, sans-serif; letter-spacing: 0.12em; border-radius: 0">
+        </label>
+        <div style="display: flex; align-items: center; gap: 14px; background: #ff5c2b; color: #0b0b0c; padding: 14px 16px">
+          <span style="font-family: Archivo, sans-serif; font-weight: 900; font-size: 20px">10 MIN LEFT</span><span style="font: 700 14px/1 Inter, sans-serif; flex: 1">Your game keeps running</span><span style="font: 800 12px/1 Inter, sans-serif; letter-spacing: 0.14em; background: #0b0b0c; color: #ff5c2b; padding: 10px 12px">ADD TIME</span>
+        </div>
+        <div style="font: 600 14px/1.5 Inter, sans-serif; color: #9b9a94">Motion: 120 ms hover · 180 ms tab/panel (fade + 8 px rise) · 240 ms modal · ease-out cubic-bezier(.2,.7,.2,1). Reduced motion: fades only.</div>
+      </div>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1920,"height":1780}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      colors: [
+        { name: 'Ground', hex: '#0b0b0c', use: 'page' },
+        { name: 'Card', hex: '#111113', use: 'cards, panels' },
+        { name: 'Raised', hex: '#1c1c20', use: 'inputs, chips' },
+        { name: 'Line', hex: '#232327', use: 'borders' },
+        { name: 'Text', hex: '#f2f0ea', use: 'primary text' },
+        { name: 'Muted', hex: '#9b9a94', use: 'labels (7:1 on card)' },
+        { name: 'Soft', hex: '#b5b3ac', use: 'body on dark' },
+        { name: 'Lime', hex: '#d8ff3c', use: 'action, time, selected' },
+        { name: 'Orange', hex: '#ff5c2b', use: 'alerts, cups, wallet' },
+        { name: 'Lime tint', hex: '#1d2109', use: 'selected fill (7%)' }
+      ],
+      space: [
+        { px: '4', w: '4px', use: 'Icon to badge' },
+        { px: '8', w: '8px', use: 'Chips, pill rows, list gaps' },
+        { px: '12', w: '12px', use: 'Inside cards, label to value' },
+        { px: '16', w: '16px', use: 'Card grid gap (dense)' },
+        { px: '24', w: '24px', use: 'Card grid gap, section stacks' },
+        { px: '32', w: '32px', use: 'Column gap, top bar padding' },
+        { px: '48', w: '48px', use: 'Page side padding' },
+        { px: '64', w: '64px', use: 'Lock screen margins' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

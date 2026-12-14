@@ -77,7 +77,7 @@ export function AwardsTab({
   const [busy, setBusy] = useState<string | null>(null);
   const loyaltyOn = rewardsView?.enabled === true;
 
-  if (!view) return <p className="py-20 text-center text-[#f2f0ea]/40">Loading your awards…</p>;
+  if (!view) return <p className="py-20 text-center text-[#9b9a94]">Loading your awards…</p>;
 
   const claim = async (challengeId: string, title: string) => {
     setBusy(challengeId);
@@ -103,9 +103,9 @@ export function AwardsTab({
   return (
     <div className="space-y-6">
       {view.identified ? <ProfileCard view={view} points={rewardsView?.enabled && rewardsView.identified ? rewardsView.available : null} /> : (
-        <div className="border border-[#f2f0ea]/10 bg-[#111113] p-6">
-          <h2 className="text-2xl font-black">Levels, badges and challenges</h2>
-          <p className="mt-2 text-[#f2f0ea]/55">
+        <div className="border border-[#232327] bg-[#111113] p-6">
+          <h2 className="k-display k-h2 text-2xl uppercase">Levels, badges and challenges</h2>
+          <p className="mt-2 text-[#b5b3ac]">
             Book with your phone number and every hour you play here counts toward your level. Ask at the counter.
           </p>
         </div>
@@ -137,7 +137,7 @@ export function AwardsTab({
         (view.identified ? (
           <Badges view={view} />
         ) : (
-          <p className="text-[#f2f0ea]/45">Your badges show here once the café knows who you are.</p>
+          <p className="text-[#9b9a94]">Your badges show here once the café knows who you are.</p>
         ))}
 
       {section === "challenges" && (
@@ -158,33 +158,33 @@ function ProfileCard({ view, points }: { view: Extract<KioskAwardsView, { identi
   const earned = view.badges.filter((b) => b.earned).length;
   const next = nextBadge(view.badges);
   return (
-    <div className="border border-[#f2f0ea]/10 bg-gradient-to-br from-[#1a1c10] via-[#111113] to-[#111113] p-6">
+    <div className="border border-[#232327] bg-[#111113] p-7">
       <div className="flex flex-wrap items-center gap-6">
-        <div className="flex h-24 w-24 shrink-0 flex-col items-center justify-center border-2" style={{ borderColor: LIME }}>
-          <span className="text-xs font-bold uppercase tracking-widest text-[#f2f0ea]/50">Level</span>
-          <span className="font-mono text-4xl font-black leading-none" style={{ color: LIME }}>{level.level}</span>
+        <div className="flex h-20 w-20 shrink-0 flex-col items-center justify-center gap-1 bg-[#f2f0ea] text-[#0b0b0c]">
+          <span className="k-label text-[0.62rem]">LVL</span>
+          <span className="k-display text-[2.3rem] leading-none">{level.level}</span>
         </div>
         <div className="min-w-[16rem] flex-1">
-          <p className="text-3xl font-black">{view.name}</p>
-          <p className="font-semibold uppercase tracking-[0.2em]" style={{ color: LIME }}>{level.title}</p>
-          <div className="mt-3 h-2.5 w-full bg-[#f2f0ea]/10">
+          <p className="k-display text-[clamp(2.2rem,2.7vw,3.25rem)] uppercase leading-none" style={{ fontStretch: "120%" }}>{view.name}</p>
+          <p className="k-label mt-2" style={{ color: LIME }}>{level.title}</p>
+          <div className="mt-4 h-2.5 w-full bg-[#232327]">
             <div className="h-2.5" style={{ width: `${pct}%` }}>
               <div className="k-progress h-2.5" style={{ background: LIME, animationDuration: "1.1s", animationTimingFunction: "cubic-bezier(.2,.7,.2,1)" }} />
             </div>
           </div>
-          <p className="mt-1.5 text-sm text-[#f2f0ea]/50">
+          <p className="mt-1.5 text-sm text-[#9b9a94]">
             {hours(level.span - level.into)} more hours to level {level.level + 1}
           </p>
         </div>
         {next && (
-          <div className="flex min-w-[15rem] items-center gap-3 border border-[#ff5c2b]/30 bg-[#ff5c2b]/[0.07] p-4">
+          <div className="flex min-w-[15rem] items-center gap-3 border-l-4 bg-[#ff5c2b]/[0.07] p-4" style={{ borderLeftColor: ORANGE }}>
             <span className="flex h-12 w-12 shrink-0 items-center justify-center bg-[#ff5c2b]/15">
               <BadgeIcon id={next.id} size={22} color={ORANGE} />
             </span>
             <div className="min-w-0">
               <p className="text-[11px] font-bold uppercase tracking-wider" style={{ color: ORANGE }}>Almost there</p>
               <p className="font-bold">{next.name}</p>
-              <p className="font-mono text-xs text-[#f2f0ea]/55">{next.progress}</p>
+              <p className="font-mono text-xs text-[#b5b3ac]">{next.progress}</p>
             </div>
           </div>
         )}
@@ -195,16 +195,16 @@ function ProfileCard({ view, points }: { view: Extract<KioskAwardsView, { identi
         <Stat label="Week streak" value={String(stats.weekStreak)} icon={stats.weekStreak > 0 ? <Flame size={16} color={ORANGE} /> : null} />
         {points !== null ? <Stat label="Points" value={String(points)} accent /> : <Stat label="Badges" value={`${earned}/${view.badges.length}`} />}
       </div>
-      <p className="mt-3 text-xs text-[#f2f0ea]/35">Counts sessions that have ended, over the last year. This one counts once it ends.</p>
+      <p className="mt-3 text-xs text-[#9b9a94]">Counts sessions that have ended, over the last year. This one counts once it ends.</p>
     </div>
   );
 }
 
 function Stat({ label, value, icon, accent }: { label: string; value: string; icon?: React.ReactNode; accent?: boolean }) {
   return (
-    <div className="border border-[#f2f0ea]/10 bg-black/20 p-4">
-      <p className="text-xs uppercase tracking-[0.2em] text-[#f2f0ea]/40">{label}</p>
-      <p className="mt-1 flex items-center gap-2 font-mono text-3xl font-black" style={accent ? { color: LIME } : undefined}>
+    <div className="border border-[#232327] bg-[#0b0b0c]/40 p-[1.05rem]">
+      <p className="k-label text-[#9b9a94]">{label}</p>
+      <p className="k-display mt-2.5 flex items-center gap-2 text-[2.4rem] leading-none tabular-nums" style={accent ? { color: LIME } : undefined}>
         {value}
         {icon}
       </p>
@@ -246,7 +246,7 @@ function BadgeGroup({ title, badges, offset }: { title: string; badges: Badge[];
   if (badges.length === 0) return null;
   return (
     <section>
-      <h3 className="mb-3 text-sm font-semibold uppercase tracking-[0.25em] text-[#f2f0ea]/40">{title}</h3>
+      <h3 className="mb-3 k-display k-h2 text-[1.4rem] uppercase leading-none text-[#f2f0ea]">{title}</h3>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-6">
         {badges.map((badge, index) => (
           <div
@@ -269,7 +269,7 @@ function BadgeGroup({ title, badges, offset }: { title: string; badges: Badge[];
               <BadgeIcon id={badge.id} size={24} />
             </span>
             <p className="mt-3 font-bold" style={{ color: badge.earned ? "#f2f0ea" : "rgba(242,240,234,0.7)" }}>{badge.name}</p>
-            <p className="mt-0.5 text-xs leading-snug text-[#f2f0ea]/45">{badge.detail}</p>
+            <p className="mt-0.5 text-xs leading-snug text-[#9b9a94]">{badge.detail}</p>
             {badge.earned ? (
               <p className="mt-3 flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider" style={{ color: LIME }}>
                 <Check size={12} strokeWidth={3} /> Earned
@@ -281,7 +281,7 @@ function BadgeGroup({ title, badges, offset }: { title: string; badges: Badge[];
                     <div className="k-progress h-full" style={{ background: badge.fraction >= 0.75 ? ORANGE : "rgba(242,240,234,0.45)", animationDuration: "1.1s" }} />
                   </div>
                 </div>
-                <p className="mt-1.5 font-mono text-[11px] text-[#f2f0ea]/55">{badge.progress}</p>
+                <p className="mt-1.5 font-mono text-[11px] text-[#b5b3ac]">{badge.progress}</p>
               </div>
             )}
           </div>
@@ -301,7 +301,7 @@ function Challenges({
   onClaim: (id: string, title: string) => void;
 }) {
   if (view.challenges.length === 0) {
-    return <p className="text-[#f2f0ea]/45">No challenges running right now. Check back soon.</p>;
+    return <p className="text-[#9b9a94]">No challenges running right now. Check back soon.</p>;
   }
   const canClaim = view.identified && view.canClaim;
   return (
@@ -330,9 +330,9 @@ function Challenges({
               </div>
               <div className="mt-3 flex items-baseline justify-between gap-3">
                 <p className="text-lg font-bold">{c.title}</p>
-                {view.identified && <span className="font-mono text-2xl font-black" style={{ color: c.complete ? LIME : "#f2f0ea" }}>{pct}%</span>}
+                {view.identified && <span className="k-display text-2xl tabular-nums" style={{ color: c.complete ? LIME : "#f2f0ea" }}>{pct}%</span>}
               </div>
-              {c.description && <p className="text-sm text-[#f2f0ea]/55">{c.description}</p>}
+              {c.description && <p className="text-sm text-[#b5b3ac]">{c.description}</p>}
               {view.identified && (
                 <>
                   <div className="mt-4 h-2 w-full bg-[#f2f0ea]/10">
@@ -340,10 +340,10 @@ function Challenges({
                       <div className="k-progress h-2" style={{ background: c.complete ? LIME : ORANGE, animationDuration: "1.1s", animationTimingFunction: "cubic-bezier(.2,.7,.2,1)" }} />
                     </div>
                   </div>
-                  <p className="mt-1.5 font-mono text-xs text-[#f2f0ea]/60">{c.progressText}</p>
+                  <p className="mt-1.5 font-mono text-xs text-[#b5b3ac]">{c.progressText}</p>
                 </>
               )}
-              <p className="mt-2 text-xs text-[#f2f0ea]/40">{c.endsText}</p>
+              <p className="mt-2 text-xs text-[#9b9a94]">{c.endsText}</p>
             </div>
             {view.identified && (
               <div className="mt-4">
@@ -362,7 +362,7 @@ function Challenges({
                     {busy === c.id ? "Claiming…" : `Claim ${c.rewardPoints} points`}
                   </button>
                 ) : c.complete ? (
-                  <span className="text-sm text-[#f2f0ea]/50">Done! Ask at the counter for your reward.</span>
+                  <span className="text-sm text-[#9b9a94]">Done! Ask at the counter for your reward.</span>
                 ) : null}
               </div>
             )}
@@ -370,7 +370,7 @@ function Challenges({
         );
       })}
     </div>
-    <ol className="grid grid-cols-1 gap-px overflow-hidden border border-[#f2f0ea]/10 bg-[#f2f0ea]/10 md:grid-cols-3">
+    <ol className="grid grid-cols-1 gap-px overflow-hidden border border-[#232327] bg-[#f2f0ea]/10 md:grid-cols-3">
       {[
         { n: "1", title: "Play", text: "Your hours and visits here count, on any PC." },
         { n: "2", title: "Watch it fill", text: "Progress updates once a session ends." },
@@ -382,7 +382,7 @@ function Challenges({
           </span>
           <span>
             <span className="block font-bold">{step.title}</span>
-            <span className="block text-sm text-[#f2f0ea]/50">{step.text}</span>
+            <span className="block text-sm text-[#9b9a94]">{step.text}</span>
           </span>
         </li>
       ))}
@@ -395,14 +395,14 @@ function Leaderboard({ view }: { view: KioskAwardsView }) {
   const board = view.leaderboard;
   const month = new Date().toLocaleDateString("en-IN", { month: "long" });
   if (board.top.length === 0) {
-    return <p className="text-[#f2f0ea]/45">No one has finished a session in {month} yet. Be the first on the board.</p>;
+    return <p className="text-[#9b9a94]">No one has finished a session in {month} yet. Be the first on the board.</p>;
   }
   const podium = board.top.slice(0, 3);
   const rest = board.top.slice(3);
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_18rem]">
       <div>
-        <p className="mb-4 text-sm uppercase tracking-[0.25em] text-[#f2f0ea]/40">Most hours played in {month}</p>
+        <p className="mb-4 text-sm uppercase tracking-[0.25em] text-[#9b9a94]">Most hours played in {month}</p>
         <div className="grid grid-cols-3 items-end gap-3">
           {[podium[1], podium[0], podium[2]].map((p, i) =>
             p ? (
@@ -415,12 +415,12 @@ function Leaderboard({ view }: { view: KioskAwardsView }) {
                 }}
               >
                 {p.rank === 1 && <Crown size={20} color={LIME} />}
-                <span className="font-mono text-sm text-[#f2f0ea]/45">#{p.rank}</span>
+                <span className="font-mono text-sm text-[#9b9a94]">#{p.rank}</span>
                 <span className="mt-2 flex h-12 w-12 items-center justify-center rounded-full font-bold text-[#0b0b0c]" style={{ background: p.rank === 1 ? LIME : "#f2f0ea" }}>
                   {p.initials}
                 </span>
                 <span className="mt-2 font-bold">{p.name}{p.isYou ? " (you)" : ""}</span>
-                <span className="font-mono text-2xl font-black" style={{ color: p.rank === 1 ? LIME : "#f2f0ea" }}>{hours(p.minutes)}h</span>
+                <span className="k-display text-2xl tabular-nums" style={{ color: p.rank === 1 ? LIME : "#f2f0ea" }}>{hours(p.minutes)}h</span>
               </div>
             ) : (
               <div key={`empty-${i}`} />
@@ -428,11 +428,11 @@ function Leaderboard({ view }: { view: KioskAwardsView }) {
           )}
         </div>
         {rest.length > 0 && (
-          <ol className="mt-4 divide-y divide-[#f2f0ea]/5 border border-[#f2f0ea]/10 bg-[#111113]">
+          <ol className="mt-4 divide-y divide-[#f2f0ea]/5 border border-[#232327] bg-[#111113]">
             {rest.map((p) => (
               <li key={p.rank} className="flex items-center justify-between px-4 py-3" style={p.isYou ? { background: "rgba(216,255,60,0.06)" } : undefined}>
                 <span className="flex items-center gap-4">
-                  <span className="w-6 font-mono text-[#f2f0ea]/45">{p.rank}</span>
+                  <span className="w-6 font-mono text-[#9b9a94]">{p.rank}</span>
                   <span className="font-semibold">{p.name}{p.isYou ? " (you)" : ""}</span>
                 </span>
                 <span className="font-mono font-bold">{hours(p.minutes)}h</span>
@@ -441,12 +441,12 @@ function Leaderboard({ view }: { view: KioskAwardsView }) {
           </ol>
         )}
       </div>
-      <aside className="border border-[#f2f0ea]/10 bg-[#111113] p-5">
-        <p className="text-xs uppercase tracking-[0.25em] text-[#f2f0ea]/40">Your position</p>
+      <aside className="border border-[#232327] bg-[#111113] p-5">
+        <p className="text-xs uppercase tracking-[0.25em] text-[#9b9a94]">Your position</p>
         {board.you ? (
           <>
-            <p className="mt-2 font-mono text-5xl font-black" style={{ color: LIME }}>#{board.you.rank}</p>
-            <p className="text-sm text-[#f2f0ea]/50">of {board.players} players · {hours(board.you.minutes)}h this month</p>
+            <p className="mt-2 k-display text-5xl tabular-nums" style={{ color: LIME }}>#{board.you.rank}</p>
+            <p className="text-sm text-[#9b9a94]">of {board.players} players · {hours(board.you.minutes)}h this month</p>
             {board.you.rank > 1 && (() => {
               const ahead = board.top.find((r) => r.rank === board.you!.rank - 1);
               return ahead ? (
@@ -457,11 +457,11 @@ function Leaderboard({ view }: { view: KioskAwardsView }) {
             })()}
           </>
         ) : (
-          <p className="mt-2 text-sm text-[#f2f0ea]/55">
+          <p className="mt-2 text-sm text-[#b5b3ac]">
             {view.identified ? "Finish a session this month to get on the board." : "Book with your phone number to get on the board."}
           </p>
         )}
-        <p className="mt-6 text-xs text-[#f2f0ea]/35">Only first names and an initial are shown.</p>
+        <p className="mt-6 text-xs text-[#9b9a94]">Only first names and an initial are shown.</p>
       </aside>
     </div>
   );

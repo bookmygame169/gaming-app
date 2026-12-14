@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Add time</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&amp;family=Inter:wght@400..800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#d8ff3c;text-decoration:none}a:hover{color:#f2f0ea}
+</style>
+</helmet>
+<div style="width: 1920px; height: 1080px; overflow: hidden; background: #0b0b0c; color: #f2f0ea; font-family: Inter, sans-serif; display: flex; flex-direction: column">
+  <dc-import name="TopBar" active="home" time="0:08:41" low="{{ true }}" hint-size="100%,88px"></dc-import>
+
+  <div style="flex: 1; position: relative; overflow: hidden">
+    <div aria-hidden="true" style="position: absolute; inset: 0; padding: 36px 48px; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 20px; opacity: 0.22">
+      <sc-for list="{{bg}}" as="g" hint-placeholder-count="14">
+        <dc-import name="Poster" game="{{g}}" genre="" h="{{ 400 }}" hint-size="100%,400px"></dc-import>
+      </sc-for>
+    </div>
+    <div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(11,11,12,0.78)"></div>
+
+    <section role="dialog" aria-label="Add time" style="position: absolute; left: 400px; top: 64px; width: 1120px; box-sizing: border-box; background: #111113; border: 1px solid #2c2c31; border-top: 4px solid #ff5c2b; padding: 40px 44px 44px; display: flex; flex-direction: column; gap: 30px">
+      <div style="display: flex; align-items: flex-start; justify-content: space-between">
+        <div style="display: flex; flex-direction: column; gap: 14px">
+          <div style="align-self: flex-start; display: flex; align-items: center; gap: 10px; background: #ff5c2b; color: #0b0b0c; font: 800 13px/1 Inter, sans-serif; letter-spacing: 0.16em; padding: 8px 12px">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><circle cx="12" cy="13" r="8"></circle><path d="M12 9v4"></path></svg>8 MIN LEFT ON PC 07
+          </div>
+          <h1 style="margin: 0; font-family: Archivo, sans-serif; font-weight: 900; font-stretch: 120%; font-size: 56px; line-height: 0.95">ADD TIME</h1>
+          <p style="margin: 0; font-size: 18px; color: #b5b3ac">Top up now and your game keeps running. Nothing closes.</p>
+        </div>
+        <a href="Home.dc.html" aria-label="Close" style="width: 52px; height: 52px; border: 1px solid #2f2f34; color: #f2f0ea; display: flex; align-items: center; justify-content: center">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+        </a>
+      </div>
+
+      <div role="radiogroup" aria-label="Time pack" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px">
+        <sc-for list="{{packs}}" as="p" hint-placeholder-count="3">
+          <button role="radio" aria-checked="{{p.checked}}" onClick="{{p.pick}}" style="position: relative; height: 196px; box-sizing: border-box; padding: 24px; background: {{p.bg}}; border: {{p.bd}}; color: #f2f0ea; text-align: left; display: flex; flex-direction: column; cursor: pointer">
+            <span style="font-family: Archivo, sans-serif; font-weight: 900; font-stretch: 115%; font-size: 60px; line-height: 0.9">{{p.h}}</span>
+            <span style="font: 600 16px/1 Inter, sans-serif; color: #9b9a94; margin-top: 10px">{{p.rate}}</span>
+            <span style="margin-top: auto; display: flex; align-items: baseline; justify-content: space-between">
+              <span style="font-family: Archivo, sans-serif; font-weight: 900; font-size: 36px; line-height: 1">{{p.price}}</span>
+              <span style="font: 800 12px/1 Inter, sans-serif; letter-spacing: 0.14em; color: #d8ff3c">{{p.save}}</span>
+            </span>
+            <sc-if value="{{p.on}}" hint-placeholder-val="{{ false }}">
+              <span style="position: absolute; right: 0; top: 0; width: 40px; height: 40px; background: #d8ff3c; display: flex; align-items: center; justify-content: center">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0b0b0c" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>
+              </span>
+            </sc-if>
+          </button>
+        </sc-for>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 12px">
+        <div style="font: 700 13px/1 Inter, sans-serif; letter-spacing: 0.16em; color: #9b9a94">PAY WITH</div>
+        <div role="radiogroup" aria-label="Pay with" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px">
+          <sc-for list="{{pays}}" as="p" hint-placeholder-count="2">
+            <button role="radio" aria-checked="{{p.checked}}" onClick="{{p.pick}}" style="height: 92px; box-sizing: border-box; padding: 0 24px; background: {{p.bg}}; border: {{p.bd}}; color: #f2f0ea; display: flex; align-items: center; gap: 18px; text-align: left; cursor: pointer">
+              <span aria-hidden="true" style="width: 24px; height: 24px; box-sizing: border-box; border: 2px solid {{p.ring}}; display: flex; align-items: center; justify-content: center; flex: none"><span style="width: 12px; height: 12px; background: {{p.dot}}"></span></span>
+              <span style="display: flex; flex-direction: column; gap: 8px">
+                <span style="font: 800 19px/1 Inter, sans-serif">{{p.title}}</span>
+                <span style="font: 600 15px/1 Inter, sans-serif; color: #9b9a94">{{p.sub}}</span>
+              </span>
+            </button>
+          </sc-for>
+        </div>
+      </div>
+
+      <div style="display: flex; align-items: center; gap: 24px; border-top: 1px solid #26262a; padding-top: 28px">
+        <div style="display: flex; flex-direction: column; gap: 8px">
+          <div style="font: 700 13px/1 Inter, sans-serif; letter-spacing: 0.16em; color: #9b9a94">NEW TIME LEFT</div>
+          <div style="display: flex; align-items: baseline; gap: 14px">
+            <span style="font-family: Archivo, sans-serif; font-weight: 900; font-size: 44px; line-height: 1; color: #d8ff3c; font-variant-numeric: tabular-nums">{{newLeft}}</span>
+            <span style="font: 600 17px/1 Inter, sans-serif; color: #b5b3ac">ends {{ends}}</span>
+          </div>
+        </div>
+        <a href="Home.dc.html" style="margin-left: auto; height: 68px; padding: 0 28px; display: flex; align-items: center; color: #d6d4cc; font: 800 15px/1 Inter, sans-serif; letter-spacing: 0.14em">NOT NOW</a>
+        <a href="Home.dc.html" style="height: 68px; padding: 0 32px; background: #d8ff3c; color: #0b0b0c; display: flex; align-items: center; gap: 12px; font-family: Archivo, sans-serif; font-weight: 900; font-stretch: 110%; font-size: 22px">{{cta}}
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0b0b0c" stroke-width="2.6" aria-hidden="true"><path d="M5 12h14"></path><path d="M13 6l6 6-6 6"></path></svg>
+        </a>
+      </div>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1920,"height":1080}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { pack: 1, pay: 'wallet' }; }
+  renderVals() {
+    const { pack, pay } = this.state;
+    const defs = [
+      { h: '1 H', n: 1, word: '1 HOUR', rate: '₹60 / hour', price: 60, save: '' },
+      { h: '2 H', n: 2, word: '2 HOURS', rate: '₹55 / hour', price: 110, save: 'SAVE ₹10' },
+      { h: '5 H', n: 5, word: '5 HOURS', rate: '₹50 / hour', price: 250, save: 'BEST VALUE' }
+    ];
+    const packs = defs.map((d, i) => {
+      const on = i === pack;
+      return { ...d, price: '₹' + d.price, on, checked: on ? 'true' : 'false', bg: on ? 'rgba(216,255,60,0.07)' : '#16161a', bd: on ? '2px solid #d8ff3c' : '1px solid #2a2a2e', pick: () => this.setState({ pack: i }) };
+    });
+    const sel = defs[pack];
+    const wallet = 340;
+    const pays = [
+      { id: 'wallet', title: 'Wallet · ₹340', sub: wallet >= sel.price ? '₹' + (wallet - sel.price) + ' left after this' : 'Not enough balance' },
+      { id: 'bill', title: 'Add to my bill', sub: 'Pay at the counter when you leave' }
+    ].map((p) => {
+      const on = p.id === pay;
+      return { ...p, checked: on ? 'true' : 'false', bg: on ? '#1a1a1e' : '#141417', bd: on ? '2px solid #f2f0ea' : '1px solid #2a2a2e', ring: on ? '#d8ff3c' : '#55545a', dot: on ? '#d8ff3c' : 'transparent', pick: () => this.setState({ pay: p.id }) };
+    });
+    const ends = ['12:50 AM', '1:50 AM', '4:50 AM'][pack];
+    return {
+      bg: ['Valorant', 'GTA V', 'Counter-Strike 2', 'Fortnite', 'Forza Horizon 5', 'EA FC 25', 'Tekken 8', 'Dota 2', 'Minecraft', 'Apex Legends', 'Elden Ring', 'PUBG', 'F1 24', 'Rocket League'],
+      packs, pays,
+      newLeft: (sel.n) + ':08:41',
+      ends,
+      cta: 'ADD ' + sel.word + ' · ₹' + sel.price
+    };
+  }
+}
+</script>
+</body>
+</html>

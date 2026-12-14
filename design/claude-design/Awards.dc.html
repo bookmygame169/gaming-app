@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Awards</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&amp;family=Inter:wght@400..800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#d8ff3c;text-decoration:none}a:hover{color:#f2f0ea}
+</style>
+</helmet>
+<div style="width: 1920px; height: 1080px; overflow: hidden; background: #0b0b0c; color: #f2f0ea; font-family: Inter, sans-serif; display: flex; flex-direction: column">
+  <dc-import name="TopBar" active="awards" time="1:42:18" hint-size="100%,88px"></dc-import>
+
+  <div style="flex: 1; box-sizing: border-box; padding: 36px 48px 40px; display: flex; flex-direction: column; gap: 24px; min-height: 0">
+    <div style="display: flex; align-items: center; gap: 24px; height: 64px">
+      <h1 style="margin: 0; font-family: Archivo, sans-serif; font-weight: 900; font-stretch: 120%; font-size: 52px; line-height: 1">AWARDS</h1>
+      <span style="font: 600 17px/1 Inter, sans-serif; color: #9b9a94">Earn points for every hour you play here. Spend them at the counter.</span>
+    </div>
+
+    <div style="flex: 1; display: flex; gap: 32px; min-height: 0">
+      <div style="width: 560px; display: flex; flex-direction: column; gap: 28px">
+        <section aria-label="Points and level" style="background: #111113; border: 1px solid #232327; padding: 28px; display: flex; flex-direction: column; gap: 18px">
+          <div style="font: 700 13px/1 Inter, sans-serif; letter-spacing: 0.16em; color: #9b9a94">YOUR POINTS</div>
+          <div style="font-family: Archivo, sans-serif; font-weight: 900; font-size: 104px; line-height: 0.85; color: #d8ff3c; letter-spacing: -0.03em">2,450</div>
+          <div style="display: flex; align-items: center; gap: 16px; margin-top: 6px">
+            <div style="width: 56px; height: 56px; background: #f2f0ea; color: #0b0b0c; display: flex; flex-direction: column; align-items: center; justify-content: center; flex: none">
+              <span style="font: 800 10px/1 Inter, sans-serif; letter-spacing: 0.14em">LVL</span>
+              <span style="font-family: Archivo, sans-serif; font-weight: 900; font-size: 26px; line-height: 1">7</span>
+            </div>
+            <div style="flex: 1; display: flex; flex-direction: column; gap: 10px">
+              <div style="display: flex; justify-content: space-between; font: 700 15px/1 Inter, sans-serif"><span>Pro</span><span style="color: #9b9a94">550 to Level 8</span></div>
+              <div style="height: 10px; background: #232327; position: relative"><div style="position: absolute; left: 0; top: 0; bottom: 0; width: 82%; background: #d8ff3c"></div></div>
+            </div>
+          </div>
+        </section>
+
+        <section aria-label="Challenges" style="display: flex; flex-direction: column; gap: 12px">
+          <h2 style="margin: 0 0 2px; font-family: Archivo, sans-serif; font-weight: 900; font-stretch: 112%; font-size: 24px; line-height: 1">CHALLENGES</h2>
+          <sc-for list="{{challenges}}" as="c" hint-placeholder-count="4">
+            <div style="background: #111113; border: 1px solid #232327; padding: 16px 18px; display: flex; align-items: center; gap: 18px">
+              <div style="font-family: Archivo, sans-serif; font-weight: 900; font-size: 30px; width: 76px; color: {{c.color}}; font-variant-numeric: tabular-nums">{{c.pct}}</div>
+              <div style="flex: 1; display: flex; flex-direction: column; gap: 10px">
+                <div style="display: flex; justify-content: space-between; gap: 12px"><span style="font: 700 16px/1.2 Inter, sans-serif">{{c.title}}</span><span style="font: 800 12px/1 Inter, sans-serif; letter-spacing: 0.12em; color: #d8ff3c; white-space: nowrap">{{c.reward}}</span></div>
+                <div style="height: 6px; background: #232327; position: relative"><div style="position: absolute; left: 0; top: 0; bottom: 0; width: {{c.pct}}; background: {{c.color}}"></div></div>
+                <div style="font: 600 13px/1 Inter, sans-serif; color: #9b9a94">{{c.sub}}</div>
+              </div>
+            </div>
+          </sc-for>
+        </section>
+      </div>
+
+      <section aria-label="Badges" style="width: 700px; display: flex; flex-direction: column; gap: 24px">
+        <div style="display: flex; justify-content: space-between; align-items: baseline">
+          <h2 style="margin: 0; font-family: Archivo, sans-serif; font-weight: 900; font-stretch: 112%; font-size: 24px; line-height: 1">BADGES</h2>
+          <span style="font: 700 13px/1 Inter, sans-serif; letter-spacing: 0.14em; color: #9b9a94">9 OF 15 EARNED</span>
+        </div>
+        <sc-for list="{{groups}}" as="g" hint-placeholder-count="3">
+          <div style="background: #111113; border: 1px solid #232327; padding: 20px 22px; display: flex; flex-direction: column; gap: 16px">
+            <div style="display: flex; justify-content: space-between; align-items: baseline">
+              <span style="font: 800 14px/1 Inter, sans-serif; letter-spacing: 0.16em">{{g.name}}</span>
+              <span style="font: 700 13px/1 Inter, sans-serif; color: #9b9a94">{{g.count}}</span>
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px">
+              <sc-for list="{{g.badges}}" as="b" hint-placeholder-count="5">
+                <div style="display: flex; flex-direction: column; align-items: center; gap: 10px">
+                  <div style="width: 84px; height: 84px; display: flex; align-items: center; justify-content: center; position: relative">
+                    <div aria-hidden="true" style="position: absolute; width: 60px; height: 60px; transform: rotate(45deg); background: {{b.fill}}; border: {{b.bd}}"></div>
+                    <span style="position: relative; font-family: Archivo, sans-serif; font-weight: 900; font-size: 17px; color: {{b.fg}}">{{b.glyph}}</span>
+                  </div>
+                  <span style="font: 700 13px/1.2 Inter, sans-serif; color: {{b.label}}; text-align: center">{{b.name}}</span>
+                </div>
+              </sc-for>
+            </div>
+            <div style="display: flex; align-items: center; gap: 14px; background: #17171b; padding: 12px 14px">
+              <span style="font: 800 11px/1 Inter, sans-serif; letter-spacing: 0.16em; color: #0b0b0c; background: #d8ff3c; padding: 5px 7px">NEXT</span>
+              <span style="font: 700 15px/1.2 Inter, sans-serif; flex: 1">{{g.next}}</span>
+              <span style="font: 700 14px/1 Inter, sans-serif; color: #b5b3ac; font-variant-numeric: tabular-nums">{{g.nextProg}}</span>
+            </div>
+          </div>
+        </sc-for>
+      </section>
+
+      <section aria-label="Rewards" style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0 0 2px; font-family: Archivo, sans-serif; font-weight: 900; font-stretch: 112%; font-size: 24px; line-height: 1">REWARDS</h2>
+        <sc-for list="{{rewards}}" as="r" hint-placeholder-count="4">
+          <div style="background: #111113; border: 1px solid {{r.bd}}; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px">
+              <div style="display: flex; flex-direction: column; gap: 7px">
+                <span style="font: 800 19px/1.2 Inter, sans-serif">{{r.name}}</span>
+                <span style="font: 600 14px/1 Inter, sans-serif; color: #9b9a94">{{r.sub}}</span>
+              </div>
+              <span style="font-family: Archivo, sans-serif; font-weight: 900; font-size: 22px; white-space: nowrap">{{r.cost}}</span>
+            </div>
+            <div style="display: flex; align-items: center; gap: 12px">
+              <div style="flex: 1; height: 6px; background: #232327; position: relative"><div style="position: absolute; left: 0; top: 0; bottom: 0; width: {{r.pct}}; background: {{r.bar}}"></div></div>
+              <sc-if value="{{r.ready}}" hint-placeholder-val="{{ false }}">
+                <button style="height: 44px; padding: 0 18px; background: #d8ff3c; color: #0b0b0c; border: 0; font: 800 13px/1 Inter, sans-serif; letter-spacing: 0.14em; cursor: pointer">REDEEM</button>
+              </sc-if>
+              <sc-if value="{{r.notReady}}" hint-placeholder-val="{{ true }}">
+                <span style="font: 700 14px/1 Inter, sans-serif; color: #9b9a94; white-space: nowrap">{{r.left}}</span>
+              </sc-if>
+            </div>
+          </div>
+        </sc-for>
+      </section>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1920,"height":1080}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const badge = (glyph, name, earned) => earned
+      ? { glyph, name, fill: '#d8ff3c', bd: '0', fg: '#0b0b0c', label: '#f2f0ea' }
+      : { glyph, name, fill: 'transparent', bd: '2px solid #3a3a40', fg: '#8a8984', label: '#8a8984' };
+    const pts = 2450;
+    const reward = (name, sub, cost) => {
+      const ready = pts >= cost;
+      return { name, sub, cost: cost.toLocaleString('en-IN') + ' PTS', ready, notReady: !ready, pct: Math.min(100, Math.round(pts / cost * 100)) + '%', bar: ready ? '#d8ff3c' : '#ff5c2b', bd: ready ? '#3d4a12' : '#232327', left: (cost - pts).toLocaleString('en-IN') + ' to go' };
+    };
+    return {
+      challenges: [
+        { title: 'Win 5 Valorant matches', reward: '+200 PTS', pct: '60%', sub: '3 of 5 · ends Sunday', color: '#d8ff3c' },
+        { title: 'Play 10 hours this month', reward: '+300 PTS', pct: '75%', sub: '7.5 of 10 h · ends 31 Dec', color: '#d8ff3c' },
+        { title: 'Try 3 games you haven’t played', reward: '+150 PTS', pct: '33%', sub: '1 of 3', color: '#d8ff3c' },
+        { title: 'Enter a tournament', reward: '+500 PTS', pct: '0%', sub: 'Next: Valorant 5v5 Cup, Sat 19 Dec', color: '#ff5c2b' }
+      ],
+      groups: [
+        { name: 'TIME PLAYED', count: '4 / 5', next: 'Marathon · play 100 hours at Playtime', nextProg: '82 / 100 h', badges: [badge('1H', 'First hour', true), badge('10H', 'Regular', true), badge('25H', 'Hooked', true), badge('50H', 'Resident', true), badge('100', 'Marathon', false)] },
+        { name: 'SKILL', count: '2 / 5', next: 'Clutch · win 25 ranked matches here', nextProg: '17 / 25', badges: [badge('W1', 'First win', true), badge('W10', 'On a roll', true), badge('W25', 'Clutch', false), badge('MVP', 'Top frag', false), badge('CUP', 'Champion', false)] },
+        { name: 'CAFÉ LIFE', count: '3 / 5', next: 'Night owl · play past 2 AM three times', nextProg: '1 / 3', badges: [badge('HI', 'Welcome', true), badge('EAT', 'Foodie', true), badge('5X', 'Squad', true), badge('2AM', 'Night owl', false), badge('NEW', 'Explorer', false)] }
+      ],
+      rewards: [
+        reward('Free cold coffee', 'Any size, from the counter', 500),
+        reward('Free masala Maggi', 'Delivered to your PC', 900),
+        reward('10% off a 5-hour pack', 'Use on your next visit', 2000),
+        reward('One free hour', 'Any PC, any time', 3000)
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

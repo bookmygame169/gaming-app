@@ -117,7 +117,7 @@ function TournamentCard({
           <>
             <span className="text-[11px] font-bold uppercase tracking-wider text-[#ff5c2b]">{parts.weekday}</span>
             <span className={`font-black leading-none ${large ? "text-5xl" : "text-4xl"}`}>{parts.day}</span>
-            <span className="text-xs font-bold uppercase tracking-wider text-[#f2f0ea]/60">{parts.month}</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-[#b5b3ac]">{parts.month}</span>
           </>
         ) : (
           <Trophy size={28} color={ORANGE} />
@@ -143,7 +143,7 @@ function TournamentCard({
           )}
           {!parts && item.when && <span className="text-white/60">{item.when}</span>}
         </div>
-        {note && <p className={`mt-2 text-sm text-[#f2f0ea]/55 ${large ? "line-clamp-3" : "line-clamp-2"}`}>{note}</p>}
+        {note && <p className={`mt-2 text-sm text-[#b5b3ac] ${large ? "line-clamp-3" : "line-clamp-2"}`}>{note}</p>}
       </div>
     </article>
   );
@@ -167,7 +167,7 @@ function PostCard({
   return (
     <article
       onClick={onOpen}
-      className={`group relative flex overflow-hidden border border-[#f2f0ea]/10 bg-[#111113] ${onOpen ? "cursor-pointer transition-all hover:-translate-y-0.5 hover:border-[#d8ff3c]/50" : ""}`}
+      className={`group relative flex overflow-hidden border border-[#232327] bg-[#111113] ${onOpen ? "cursor-pointer transition-all hover:-translate-y-0.5 hover:border-[#d8ff3c]/50" : ""}`}
     >
       {isNew && <NewBadge />}
       {!compact &&
@@ -184,7 +184,7 @@ function PostCard({
           From the café
         </div>
         <h3 className="mt-1 text-lg font-bold leading-snug">{item.title}</h3>
-        {item.body && <p className={`mt-1 text-sm text-[#f2f0ea]/55 ${compact ? "line-clamp-2" : "line-clamp-3"}`}>{item.body}</p>}
+        {item.body && <p className={`mt-1 text-sm text-[#b5b3ac] ${compact ? "line-clamp-2" : "line-clamp-3"}`}>{item.body}</p>}
       </div>
     </article>
   );
@@ -243,11 +243,11 @@ export function NewsPage({
   if (items.length === 0) {
     return (
       <div className="flex flex-col items-center py-24 text-center">
-        <span className="flex h-16 w-16 items-center justify-center border border-[#f2f0ea]/10">
+        <span className="flex h-16 w-16 items-center justify-center border border-[#232327]">
           <Megaphone size={28} className="text-[#f2f0ea]/30" />
         </span>
         <p className="mt-4 text-lg font-bold">Nothing new right now</p>
-        <p className="mt-1 text-[#f2f0ea]/45">Offers and tournaments from {cafeName ?? "the café"} show up here.</p>
+        <p className="mt-1 text-[#9b9a94]">Offers and tournaments from {cafeName ?? "the café"} show up here.</p>
       </div>
     );
   }
@@ -260,10 +260,10 @@ export function NewsPage({
     <div className="space-y-6">
       <div className="flex items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-black">News</h1>
-          <p className="text-[#f2f0ea]/50">Offers, events and updates from {cafeName ?? "the café"}.</p>
+          <h1 className="text-[clamp(2.2rem,2.7vw,3.25rem)] uppercase leading-none" style={{ fontStretch: "120%" }}>News</h1>
+          <p className="text-[#9b9a94]">Offers, events and updates from {cafeName ?? "the café"}.</p>
         </div>
-        <p className="text-sm text-[#f2f0ea]/40">
+        <p className="text-sm text-[#9b9a94]">
           {posts.length} update{posts.length === 1 ? "" : "s"} · {tournaments.length} tournament{tournaments.length === 1 ? "" : "s"}
         </p>
       </div>
@@ -273,7 +273,7 @@ export function NewsPage({
           <div className="space-y-6">
             <article
               onClick={() => open(lead)}
-              className="group relative flex min-h-[22rem] cursor-pointer flex-col justify-end overflow-hidden border border-[#f2f0ea]/10 transition-colors hover:border-[#d8ff3c]/40"
+              className="group relative flex min-h-[22rem] cursor-pointer flex-col justify-end overflow-hidden border border-[#232327] transition-colors hover:border-[#d8ff3c]/40"
               style={{ background: "radial-gradient(120% 120% at 100% 0%, #2c3410, #111113 60%)" }}
             >
               {postPicture(lead, art) ? (
@@ -298,7 +298,7 @@ export function NewsPage({
 
             {rest.length > 0 && (
               <section>
-                <h2 className="mb-3 text-sm font-semibold uppercase tracking-[0.25em] text-[#f2f0ea]/40">More from the café</h2>
+                <h2 className="mb-3 k-display k-h2 text-[1.4rem] uppercase leading-none text-[#f2f0ea]">More from the café</h2>
                 <NewsCards items={rest} max={rest.length} onOpen={open} newIds={newIds} art={art} />
               </section>
             )}
@@ -307,7 +307,7 @@ export function NewsPage({
 
         {tournaments.length > 0 && (
           <section>
-            <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.25em] text-[#f2f0ea]/40">
+            <h2 className="mb-3 flex items-center gap-2 k-display k-h2 text-[1.4rem] uppercase leading-none text-[#f2f0ea]">
               <Trophy size={14} color={ORANGE} /> Coming up
             </h2>
             <div className={`grid gap-3 ${sideBySide ? "" : "md:grid-cols-2"}`}>
@@ -315,7 +315,7 @@ export function NewsPage({
                 <TournamentCard key={item.id} item={item} today={today} art={art} onOpen={() => open(item)} isNew={newIds?.has(item.id) ?? false} large />
               ))}
             </div>
-            <p className="mt-3 text-sm text-[#f2f0ea]/40">Sign up at the counter. Ask staff about teams and rules.</p>
+            <p className="mt-3 text-sm text-[#9b9a94]">Sign up at the counter. Ask staff about teams and rules.</p>
           </section>
         )}
       </div>
@@ -366,7 +366,7 @@ function NewsDetail({
     <div className="k-fade fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-[4vw] backdrop-blur-sm" onClick={onClose}>
       <div
         key={item.id}
-        className="k-up grid w-full max-w-5xl overflow-hidden border border-[#f2f0ea]/15 bg-[#111113] shadow-2xl md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
+        className="k-up grid w-full max-w-5xl overflow-hidden border border-[#2a2a2e] bg-[#111113] shadow-2xl md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
         onClick={(event) => event.stopPropagation()}
       >
         {picture ? (
@@ -382,7 +382,7 @@ function NewsDetail({
         <div className="flex flex-col p-8">
           <div className="flex items-start justify-between gap-4">
             <Label item={item} />
-            <button type="button" onClick={onClose} aria-label="Close" className="flex h-9 w-9 items-center justify-center border border-[#f2f0ea]/15 text-[#f2f0ea]/60 hover:text-[#f2f0ea]">
+            <button type="button" onClick={onClose} aria-label="Close" className="flex h-9 w-9 items-center justify-center border border-[#2a2a2e] text-[#b5b3ac] hover:text-[#f2f0ea]">
               <X size={16} />
             </button>
           </div>
@@ -403,19 +403,19 @@ function NewsDetail({
             </div>
           )}
           {(tournament ? tournamentNote(item) : item.body) && (
-            <p className="mt-4 whitespace-pre-line leading-relaxed text-[#f2f0ea]/65">{tournament ? tournamentNote(item) : item.body}</p>
+            <p className="mt-4 whitespace-pre-line leading-relaxed text-[#b5b3ac]">{tournament ? tournamentNote(item) : item.body}</p>
           )}
-          {tournament && <p className="mt-4 text-sm text-[#f2f0ea]/45">Ask at the counter to sign up.</p>}
+          {tournament && <p className="mt-4 text-sm text-[#9b9a94]">Ask at the counter to sign up.</p>}
           <div className="mt-auto flex items-center justify-between gap-3 pt-8">
             <button type="button" onClick={onClose} className="px-6 py-3 font-black text-[#0b0b0c]" style={{ background: LIME }}>
               Got it
             </button>
-            <div className="flex items-center gap-2 text-sm text-[#f2f0ea]/50">
-              <button type="button" disabled={!onPrev} onClick={() => onPrev?.()} aria-label="Previous" className="flex h-9 w-9 items-center justify-center border border-[#f2f0ea]/15 disabled:opacity-25">
+            <div className="flex items-center gap-2 text-sm text-[#9b9a94]">
+              <button type="button" disabled={!onPrev} onClick={() => onPrev?.()} aria-label="Previous" className="flex h-9 w-9 items-center justify-center border border-[#2a2a2e] disabled:opacity-25">
                 ‹
               </button>
               <span className="font-mono">{position}</span>
-              <button type="button" disabled={!onNext} onClick={() => onNext?.()} aria-label="Next" className="flex h-9 w-9 items-center justify-center border border-[#f2f0ea]/15 disabled:opacity-25">
+              <button type="button" disabled={!onNext} onClick={() => onNext?.()} aria-label="Next" className="flex h-9 w-9 items-center justify-center border border-[#2a2a2e] disabled:opacity-25">
                 ›
               </button>
             </div>
@@ -500,12 +500,13 @@ export function ChatButton({ unread, onClick }: { unread: number; onClick: () =>
     <button
       type="button"
       onClick={onClick}
-      className="relative flex items-center gap-1.5 border border-[#f2f0ea]/12 px-3 py-1.5 text-sm font-semibold hover:border-[#d8ff3c]/50"
+      aria-label={unread > 0 ? `Help, ${unread} new` : "Help"}
+      title="Help"
+      className="relative flex h-[3.05rem] w-[3.05rem] items-center justify-center border border-[#2a2a2e] text-[#9b9a94] transition-colors hover:bg-[#1c1c20] hover:text-[#f2f0ea]"
     >
-      <MessageCircle size={14} />
-      Help
+      <MessageCircle size={21} />
       {unread > 0 && (
-        <span className="absolute -right-2 -top-2 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-black text-[#0b0b0c]" style={{ background: ORANGE }}>
+        <span className="absolute -right-2 -top-2 flex h-5 min-w-5 items-center justify-center px-1 text-[11px] font-black text-[#0b0b0c]" style={{ background: ORANGE }}>
           {unread}
         </span>
       )}

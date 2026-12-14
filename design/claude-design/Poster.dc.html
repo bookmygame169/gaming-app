@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Generated game poster</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&amp;family=Inter:wght@400..800&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 100%; height: {{h}}px; position: relative; overflow: hidden; background: {{base}}; color: #f2f0ea; font-family: Archivo, sans-serif">
+  <div aria-hidden="true" style="position: absolute; width: 150%; height: 62%; left: -25%; top: -16%; background: {{shape}}; transform: rotate(-16deg)"></div>
+  <div aria-hidden="true" style="position: absolute; width: 46%; aspect-ratio: 1 / 1; right: -8%; top: 30%; border: 10px solid {{ring}}; transform: rotate(18deg)"></div>
+  <div aria-hidden="true" style="position: absolute; inset: 0; background: repeating-linear-gradient(135deg, rgba(255,255,255,0.045) 0 2px, transparent 2px 14px)"></div>
+  <div aria-hidden="true" style="position: absolute; left: 0; right: 0; bottom: 0; height: 60%; background: linear-gradient(180deg, rgba(11,11,12,0) 0%, rgba(11,11,12,0.72) 100%)"></div>
+  <div style="position: absolute; left: 14px; top: 14px; font: 800 11px/1 Inter, sans-serif; letter-spacing: 0.16em; text-transform: uppercase; color: #0b0b0c; background: rgba(242,240,234,0.92); padding: 5px 7px">{{genre}}</div>
+  <div style="position: absolute; left: 14px; right: 14px; bottom: 14px; font-weight: 900; font-stretch: {{stretch}}; font-size: {{fs}}px; line-height: 0.88; text-transform: uppercase; letter-spacing: -0.01em; overflow-wrap: anywhere">{{game}}</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"game":{"editor":"text","default":"Valorant"},"genre":{"editor":"text","default":"Shooter"},"h":{"editor":"int","default":340,"min":120,"max":600},"$preview":{"width":240,"height":340}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const game = this.props.game ?? 'Valorant';
+    const genre = this.props.genre ?? 'Shooter';
+    const h = this.props.h ?? 340;
+    let hash = 0;
+    for (const ch of game.toLowerCase()) hash = (hash * 31 + ch.charCodeAt(0)) % 3600;
+    const hue = hash % 360;
+    const len = game.length;
+    const fs = len <= 5 ? 58 : len <= 9 ? 40 : len <= 14 ? 31 : 25;
+    return {
+      game, genre, h, fs,
+      stretch: len <= 9 ? '118%' : '100%',
+      base: 'hsl(' + hue + ', 42%, 15%)',
+      shape: 'hsl(' + ((hue + 18) % 360) + ', 68%, 40%)',
+      ring: 'hsla(' + ((hue + 180) % 360) + ', 80%, 60%, 0.55)'
+    };
+  }
+}
+</script>
+</body>
+</html>

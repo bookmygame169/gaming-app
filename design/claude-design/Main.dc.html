@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lock screen · PC 07</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&amp;family=Inter:wght@400..800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#d8ff3c}a:hover{color:#f2f0ea}
+</style>
+</helmet>
+<div style="width: 1920px; height: 1080px; position: relative; overflow: hidden; background: #0b0b0c; color: #f2f0ea; font-family: Inter, sans-serif">
+
+  <div aria-hidden="true" style="position: absolute; left: 820px; top: -300px; width: 1700px; transform: rotate(-10deg); display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; opacity: 0.6">
+    <sc-for list="{{art}}" as="g" hint-placeholder-count="24">
+      <dc-import name="Poster" game="{{g.name}}" genre="{{g.genre}}" h="{{g.h}}" hint-size="100%,320px"></dc-import>
+    </sc-for>
+  </div>
+  <div aria-hidden="true" style="position: absolute; inset: 0; background: linear-gradient(90deg, #0b0b0c 0%, #0b0b0c 46%, rgba(11,11,12,0.80) 64%, rgba(11,11,12,0.88) 100%)"></div>
+
+  <div style="position: relative; height: 100%; box-sizing: border-box; padding: 48px 72px 56px; display: flex; flex-direction: column; gap: 40px">
+
+    <header style="display: flex; align-items: center; justify-content: space-between; height: 60px">
+      <div style="display: flex; align-items: center; gap: 16px">
+        <div style="width: 48px; height: 48px; background: #d8ff3c; display: flex; align-items: center; justify-content: center">
+          <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l14 8-14 8z" fill="#0b0b0c"></path></svg>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <div style="font-family: Archivo, sans-serif; font-weight: 900; font-stretch: 125%; font-size: 22px; line-height: 1">BOOKMYGAME</div>
+          <div style="font: 700 13px/1 Inter, sans-serif; letter-spacing: 0.16em; text-transform: uppercase; color: #9b9a94">Playtime Gaming Café · Devli</div>
+        </div>
+      </div>
+      <div style="display: flex; align-items: center; gap: 32px">
+        <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 6px">
+          <div style="font-family: Archivo, sans-serif; font-weight: 800; font-size: 32px; line-height: 1; font-variant-numeric: tabular-nums">11:42 PM</div>
+          <div style="font: 700 13px/1 Inter, sans-serif; letter-spacing: 0.16em; text-transform: uppercase; color: #9b9a94">Tue 15 Dec · IST</div>
+        </div>
+        <div style="display: flex; gap: 8px">
+          <button style="height: 52px; padding: 0 20px; background: transparent; border: 1px solid #2a2a2e; color: #f2f0ea; display: flex; align-items: center; gap: 10px; font: 700 14px/1 Inter, sans-serif; letter-spacing: 0.14em; text-transform: uppercase; cursor: pointer">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"></path><path d="M3 4v5h5"></path></svg>Restart
+          </button>
+          <button style="height: 52px; padding: 0 20px; background: transparent; border: 1px solid #2a2a2e; color: #f2f0ea; display: flex; align-items: center; gap: 10px; font: 700 14px/1 Inter, sans-serif; letter-spacing: 0.14em; text-transform: uppercase; cursor: pointer">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v9"></path><path d="M6.3 6.3a8 8 0 1 0 11.4 0"></path></svg>Shut down
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main style="flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 64px">
+      <div style="display: flex; flex-direction: column; gap: 36px; width: 940px">
+        <div style="display: flex; align-items: center; gap: 12px; font: 700 15px/1 Inter, sans-serif; letter-spacing: 0.18em; text-transform: uppercase; color: #d8ff3c">
+          <span style="width: 12px; height: 12px; background: #d8ff3c; display: inline-block"></span>This PC is free · Ready to play
+        </div>
+        <h1 style="margin: 0; font-family: Archivo, sans-serif; font-weight: 900; font-stretch: 100%; font-size: 300px; line-height: 0.8; letter-spacing: -0.045em">PC<span style="color: #d8ff3c; margin-left: 24px">07</span></h1>
+        <div style="display: flex; align-items: stretch; gap: 12px">
+          <sc-for list="{{steps}}" as="s" hint-placeholder-count="3">
+            <div style="flex: 1; background: rgba(17,17,19,0.9); border: 1px solid #232327; padding: 22px 22px 24px; display: flex; flex-direction: column; gap: 10px">
+              <div style="font: 800 14px/1 Inter, sans-serif; letter-spacing: 0.16em; color: #d8ff3c">{{s.n}}</div>
+              <div style="font-family: Archivo, sans-serif; font-weight: 900; font-stretch: 112%; font-size: 34px; line-height: 1">{{s.t}}</div>
+              <div style="font-size: 17px; line-height: 1.4; color: #b5b3ac">{{s.d}}</div>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+
+      <section aria-label="Start a session" style="width: 600px; background: #111113; border: 1px solid #26262a; padding: 28px; display: flex; flex-direction: column; gap: 20px; box-sizing: border-box">
+        <div style="display: flex; justify-content: space-between; align-items: flex-end">
+          <div style="display: flex; flex-direction: column; gap: 8px">
+            <div style="font: 700 13px/1 Inter, sans-serif; letter-spacing: 0.16em; text-transform: uppercase; color: #9b9a94">Scan · Pay · Play</div>
+            <h2 style="margin: 0; font-family: Archivo, sans-serif; font-weight: 900; font-stretch: 110%; font-size: 30px; line-height: 1">START ON PC 07</h2>
+          </div>
+          <div style="font: 600 14px/1 Inter, sans-serif; color: #9b9a94">UPI · Cards · Wallet</div>
+        </div>
+        <div style="display: flex; gap: 24px; align-items: center">
+          <div role="img" aria-label="Payment QR code for PC 07" style="width: 216px; height: 216px; background: #f2f0ea; padding: 8px; box-sizing: border-box; flex: none">
+            <div style="width: 200px; height: 200px; display: grid; grid-template-columns: repeat(25, minmax(0, 1fr))">
+              <sc-for list="{{qr}}" as="c" hint-placeholder-count="625">
+                <div style="height: 8px; background: {{c.f}}"></div>
+              </sc-for>
+            </div>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 14px">
+            <div style="font-size: 18px; line-height: 1.45; color: #d6d4cc">Scan with any UPI app. Your time starts the moment payment goes through.</div>
+            <div style="display: flex; align-items: center; gap: 10px; font: 700 13px/1 Inter, sans-serif; letter-spacing: 0.14em; text-transform: uppercase; color: #9b9a94">
+              <span style="width: 64px; height: 4px; background: #2a2a2e; position: relative; display: inline-block"><span style="position: absolute; left: 0; top: 0; bottom: 0; width: 60%; background: #d8ff3c"></span></span>New code in 0:48
+            </div>
+          </div>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 8px">
+          <sc-for list="{{packs}}" as="p" hint-placeholder-count="3">
+            <div style="height: 60px; box-sizing: border-box; display: flex; align-items: center; gap: 16px; padding: 0 20px; background: {{p.bg}}; border: {{p.border}}">
+              <div style="font-family: Archivo, sans-serif; font-weight: 900; font-stretch: 110%; font-size: 22px; width: 110px">{{p.h}}</div>
+              <div style="font: 600 15px/1 Inter, sans-serif; color: #9b9a94; flex: 1">{{p.rate}}</div>
+              <sc-if value="{{p.best}}" hint-placeholder-val="{{ false }}">
+                <div style="background: #d8ff3c; color: #0b0b0c; font: 800 12px/1 Inter, sans-serif; letter-spacing: 0.14em; padding: 7px 10px">BEST VALUE</div>
+              </sc-if>
+              <div style="font-family: Archivo, sans-serif; font-weight: 900; font-size: 26px; min-width: 72px; text-align: right">{{p.price}}</div>
+            </div>
+          </sc-for>
+        </div>
+        <button style="height: 68px; background: #d8ff3c; color: #0b0b0c; border: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 24px; font-family: Archivo, sans-serif; font-weight: 900; font-stretch: 112%; font-size: 22px; letter-spacing: 0.04em; cursor: pointer">
+          PAY ON THIS PC
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0b0b0c" stroke-width="2.5" aria-hidden="true"><path d="M5 12h14"></path><path d="M13 6l6 6-6 6"></path></svg>
+        </button>
+      </section>
+    </main>
+
+    <footer style="display: flex; gap: 16px; height: 140px">
+      <article style="flex: 1; background: rgba(17,17,19,0.92); border: 1px solid #232327; display: flex">
+        <div aria-hidden="true" style="width: 140px; flex: none; background: #1a1a1d; position: relative; overflow: hidden">
+          <div style="position: absolute; left: -30px; top: 30px; width: 200px; height: 60px; background: #d8ff3c; transform: rotate(-24deg)"></div>
+          <div style="position: absolute; left: 18px; bottom: 16px; font-family: Archivo, sans-serif; font-weight: 900; font-size: 40px; color: #f2f0ea; line-height: 1">RTX</div>
+        </div>
+        <div style="padding: 22px 28px; display: flex; flex-direction: column; gap: 10px; justify-content: center">
+          <div style="font: 700 13px/1 Inter, sans-serif; letter-spacing: 0.16em; text-transform: uppercase; color: #9b9a94">Café news · 2 h ago</div>
+          <div style="font-family: Archivo, sans-serif; font-weight: 800; font-size: 26px; line-height: 1.1">New RTX 4070 rigs on PCs 11–20</div>
+          <div style="font-size: 17px; color: #b5b3ac">Same price per hour. Ask at the counter to move to one.</div>
+        </div>
+      </article>
+      <article style="width: 760px; background: #ff5c2b; color: #0b0b0c; display: flex; align-items: center; padding: 0 28px; gap: 28px; box-sizing: border-box">
+        <div style="width: 96px; height: 96px; background: #0b0b0c; color: #ff5c2b; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; flex: none">
+          <div style="font: 800 13px/1 Inter, sans-serif; letter-spacing: 0.16em">SAT</div>
+          <div style="font-family: Archivo, sans-serif; font-weight: 900; font-size: 44px; line-height: 0.9">19</div>
+          <div style="font: 800 13px/1 Inter, sans-serif; letter-spacing: 0.16em">DEC</div>
+        </div>
+        <div style="flex: 1; display: flex; flex-direction: column; gap: 10px">
+          <div style="font: 800 13px/1 Inter, sans-serif; letter-spacing: 0.16em; text-transform: uppercase">Next tournament · 6:00 PM</div>
+          <div style="font-family: Archivo, sans-serif; font-weight: 900; font-stretch: 110%; font-size: 30px; line-height: 1">VALORANT 5V5 CUP</div>
+          <div style="display: flex; gap: 24px; font: 700 16px/1 Inter, sans-serif">
+            <span>Prize ₹10,000</span><span>Entry ₹500 / team</span><span>12 of 16 teams in</span>
+          </div>
+        </div>
+      </article>
+    </footer>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1920,"height":1080}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const names = [['Valorant','Shooter'],['GTA V','Open world'],['Counter-Strike 2','Shooter'],['Forza Horizon 5','Racing'],['EA FC 25','Sports'],['Apex Legends','Battle royale'],['Fortnite','Battle royale'],['Tekken 8','Fighting'],['Dota 2','MOBA'],['Minecraft','Sandbox'],['Rocket League','Sports'],['Elden Ring','RPG'],['PUBG','Battle royale'],['Red Dead 2','Open world'],['Overwatch 2','Shooter'],['Cyberpunk 2077','RPG'],['F1 24','Racing'],['Hades II','Indie'],['League of Legends','MOBA'],['Rainbow Six Siege','Shooter'],['WWE 2K24','Fighting'],['Assetto Corsa','Racing'],['Palworld','Survival'],['Among Us','Party']];
+    const art = names.map(([name, genre], i) => ({ name, genre, h: i % 2 ? 340 : 300 }));
+    const N = 25, qr = [];
+    const finder = (r, c) => {
+      const box = (r0, c0) => {
+        const rr = r - r0, cc = c - c0;
+        if (rr < 0 || cc < 0 || rr > 6 || cc > 6) return null;
+        const edge = rr === 0 || cc === 0 || rr === 6 || cc === 6;
+        const core = rr >= 2 && rr <= 4 && cc >= 2 && cc <= 4;
+        return edge || core;
+      };
+      for (const [a, b] of [[0, 0], [0, 18], [18, 0]]) { const v = box(a, b); if (v !== null) return v; }
+      if ((r === 7 || c === 7) && (r < 8 && c < 8)) return false;
+      if ((r === 7 && c > 16) || (c === 17 && r < 8)) return false;
+      if ((c === 7 && r > 16) || (r === 17 && c < 8)) return false;
+      return null;
+    };
+    let seed = 7;
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+      const f = finder(r, c);
+      seed = (seed * 9301 + 49297) % 233280;
+      const on = f === null ? seed / 233280 > 0.52 : f;
+      qr.push({ f: on ? '#0b0b0c' : 'transparent' });
+    }
+    return {
+      art, qr,
+      steps: [
+        { n: '01', t: 'SCAN', d: 'Point any UPI app at the code on the right.' },
+        { n: '02', t: 'PAY', d: 'Pick a time pack. ₹60 an hour, less for longer.' },
+        { n: '03', t: 'PLAY', d: 'PC 07 unlocks on its own. Your games are waiting.' }
+      ],
+      packs: [
+        { h: '1 HOUR', rate: '₹60 / hour', price: '₹60', best: false, bg: '#16161a', border: '1px solid #232327' },
+        { h: '2 HOURS', rate: '₹55 / hour', price: '₹110', best: false, bg: '#16161a', border: '1px solid #232327' },
+        { h: '5 HOURS', rate: '₹50 / hour', price: '₹250', best: true, bg: 'rgba(216,255,60,0.08)', border: '2px solid #d8ff3c' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

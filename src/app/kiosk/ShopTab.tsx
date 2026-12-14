@@ -222,7 +222,7 @@ export function ShopTab({
 
   if (!menu) {
     return (
-      <p className="py-20 text-center text-[#f2f0ea]/40">{loadError ?? "Loading the menu…"}</p>
+      <p className="py-20 text-center text-[#9b9a94]">{loadError ?? "Loading the menu…"}</p>
     );
   }
 
@@ -231,93 +231,76 @@ export function ShopTab({
   const total = quote?.total ?? localSubtotal;
 
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_380px]">
-      <section>
-        <div className="mb-6">
-          <h1 className="text-3xl font-black">Shop</h1>
-          <p className="text-[#f2f0ea]/50">More time on this PC, and food brought to your seat.</p>
+    <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,30%)]">
+      <section className="min-w-0">
+        <div className="mb-6 flex flex-wrap items-center gap-x-7 gap-y-2">
+          <h1 className="text-[clamp(2.2rem,2.7vw,3.25rem)] uppercase leading-none" style={{ fontStretch: "120%" }}>Shop</h1>
+          <span className="k-label flex items-center gap-2.5 text-[0.82rem] text-[#b5b3ac]">
+            <ShoppingBag size={18} /> Brought to {stationLabel} · pay now or on your bill
+          </span>
         </div>
 
         {gameTime && gameTime.prices.length > 0 && (
           <div className="mb-10">
-            <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.25em] text-[#f2f0ea]/40">
-              <Clock size={14} /> More game time
-            </h2>
+            <h2 className="k-display mb-3.5 text-[1.4rem] uppercase leading-none" style={{ fontStretch: "112%" }}>More game time</h2>
             <div className={`grid grid-cols-2 gap-4 md:grid-cols-3 ${gameTime.prices.length === 3 ? "" : "xl:grid-cols-4"}`}>
               {timePacks(gameTime.prices).map((pack) => (
                 <button
                   key={pack.label}
                   type="button"
                   onClick={gameTime.onBuy}
-                  className="group relative flex flex-col overflow-hidden border text-left transition-all hover:-translate-y-1 hover:shadow-[0_18px_50px_rgba(0,0,0,0.6)]"
-                  style={{ borderColor: pack.bestValue ? "rgba(216,255,60,0.55)" : "rgba(242,240,234,0.1)" }}
+                  className="group relative flex h-[9.5rem] flex-col p-[1.3rem] text-left transition-colors hover:border-[#d8ff3c]"
+                  style={{ background: pack.bestValue ? "rgba(216,255,60,0.07)" : "#111113", border: pack.bestValue ? `2px solid ${LIME}` : "1px solid #232327" }}
                 >
-                  <div className="relative flex h-36 items-center justify-center overflow-hidden bg-[radial-gradient(circle_at_50%_60%,rgba(216,255,60,0.18),transparent_65%)] bg-[#121309]">
-                    <div className="absolute h-28 w-28 rounded-full border-[6px] border-[#d8ff3c]/15 transition-transform duration-500 group-hover:rotate-90" style={{ borderTopColor: LIME }} />
-                    <div className="relative text-center">
-                      <div className="font-mono text-5xl font-black leading-none" style={{ color: LIME }}>
-                        {pack.amount ?? <Clock size={40} />}
-                      </div>
-                      {pack.unit && <div className="mt-1 text-[11px] font-bold tracking-[0.3em] text-[#f2f0ea]/60">{pack.unit}</div>}
-                    </div>
-                    {pack.bestValue && (
-                      <span className="absolute left-0 top-3 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-[#0b0b0c]" style={{ background: LIME }}>
-                        Best value
+                  <span className="k-display text-[2.6rem] uppercase leading-[0.9]" style={{ fontStretch: "115%" }}>
+                    {pack.amount ? `${pack.amount} ${pack.unit?.startsWith("H") ? "H" : pack.unit?.startsWith("M") ? "M" : (pack.unit ?? "")}` : pack.label}
+                  </span>
+                  <span className="mt-2 text-[0.9rem] font-semibold text-[#9b9a94]">
+                    {pack.perHour ? `₹${pack.perHour} / hour` : pack.label}
+                  </span>
+                  <span className="mt-auto flex items-baseline justify-between gap-2">
+                    <span className="k-display text-[1.75rem] leading-none">{pack.price}</span>
+                    {gameTime.walletBalance != null && rupeesOf(pack.price) !== null && (rupeesOf(pack.price) ?? Infinity) <= gameTime.walletBalance ? (
+                      <span className="k-label flex items-center gap-1 text-[0.65rem]" style={{ color: LIME }}>
+                        <Zap size={11} fill={LIME} /> Instant
                       </span>
-                    )}
-                    {gameTime.walletBalance != null && rupeesOf(pack.price) !== null && (rupeesOf(pack.price) ?? Infinity) <= gameTime.walletBalance && (
-                      <span className="absolute right-3 top-3 flex items-center gap-1 border border-[#d8ff3c]/40 bg-black/50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider" style={{ color: LIME }}>
-                        <Zap size={10} fill={LIME} /> Instant
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex items-center justify-between gap-3 bg-[#111113] p-4">
-                    <div>
-                      <div className="text-sm font-semibold text-[#f2f0ea]/70">{pack.label}</div>
-                      <div className="font-mono text-2xl font-black">{pack.price}</div>
-                    </div>
-                    <span className="flex h-10 w-10 items-center justify-center text-[#0b0b0c] transition-transform group-hover:scale-110" style={{ background: LIME }}>
-                      <Plus size={18} />
+                    ) : null}
+                  </span>
+                  {pack.bestValue && (
+                    <span className="k-label absolute right-0 top-0 px-2.5 py-1.5 text-[0.65rem] text-[#0b0b0c]" style={{ background: LIME }}>
+                      Best value
                     </span>
-                  </div>
+                  )}
                 </button>
               ))}
             </div>
-            <p className="mt-2 flex items-start gap-1.5 text-xs text-[#f2f0ea]/40">
+            <p className="mt-3 flex items-start gap-1.5 text-sm text-[#9b9a94]">
               <Zap size={12} className="mt-px shrink-0" color={LIME} fill={LIME} />
               <span>Instant means your wallet covers it: the time is added the moment you pay. By UPI or at the counter, once the café confirms it.</span>
             </p>
           </div>
         )}
 
-        <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.25em] text-[#f2f0ea]/40">
-          <ShoppingBag size={14} /> Food &amp; drinks
-        </h2>
-        <div className="flex flex-wrap gap-2">
+        <h2 className="k-display mb-3.5 text-[1.4rem] uppercase leading-none" style={{ fontStretch: "112%" }}>Food &amp; drinks</h2>
+        <div role="group" aria-label="Category" className="flex flex-wrap gap-2">
           {categories.map((name) => (
             <button
               key={name}
               type="button"
+              aria-pressed={category === name}
               onClick={() => setCategory(name)}
-              className="px-4 py-2 text-sm font-semibold transition-colors"
-              style={
-                category === name
-                  ? { background: LIME, color: "#0b0b0c" }
-                  : { background: "rgba(242,240,234,0.05)", color: "rgba(242,240,234,0.6)" }
-              }
+              className="k-label h-12 border px-[1.2rem] text-[0.82rem] transition-colors hover:border-[#55545a]"
+              style={category === name ? { background: LIME, color: "#0b0b0c", borderColor: LIME } : { color: "#d6d4cc", borderColor: "#2f2f34" }}
             >
               {name}
-              <span className="ml-1.5 font-mono text-xs opacity-60">
-                {name === "All" ? menu.items.length : menu.items.filter((item) => item.category === name).length}
-              </span>
             </button>
           ))}
         </div>
 
         {menu.items.length === 0 ? (
-          <p className="py-16 text-center text-[#f2f0ea]/40">Nothing on the menu right now. Ask at the counter.</p>
+          <p className="py-16 text-center text-[#9b9a94]">Nothing on the menu right now. Ask at the counter.</p>
         ) : (
-          <div className="mt-5 grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
+          <div className="mt-6 grid grid-cols-2 gap-5 md:grid-cols-3 xl:grid-cols-4">
             {shown.map((item, index) => {
               const qty = cart[item.id] ?? 0;
               const art = ART[itemArt(item.name, item.category)];
@@ -325,11 +308,11 @@ export function ShopTab({
               return (
                 <div
                   key={item.id}
-                  className="k-up group flex flex-col overflow-hidden border bg-[#111113] transition-all hover:-translate-y-0.5"
-                  style={{ borderColor: qty > 0 ? "rgba(216,255,60,0.6)" : "rgba(242,240,234,0.1)", animationDelay: `${Math.min(index, 12) * 30}ms` }}
+                  className="k-up group flex flex-col overflow-hidden bg-[#111113]"
+                  style={{ border: qty > 0 ? `2px solid ${LIME}` : "1px solid #232327", animationDelay: `${Math.min(index, 12) * 30}ms` }}
                 >
                   <div
-                    className="relative flex h-32 items-center justify-center overflow-hidden"
+                    className="relative flex h-[10rem] items-center justify-center overflow-hidden"
                     style={{ background: `radial-gradient(circle at 50% 70%, hsl(${art.hue} 70% 45% / 0.35), hsl(${art.hue} 40% 10%) 75%)` }}
                   >
                     {item.imageUrl ? (
@@ -341,32 +324,31 @@ export function ShopTab({
                       <Icon size={52} strokeWidth={1.6} className="text-white/85 drop-shadow-[0_8px_20px_rgba(0,0,0,0.5)] transition-transform duration-300 group-hover:scale-110" />
                     )}
                     {item.lowStock && (
-                      <span className="absolute left-2 top-2 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-[#0b0b0c]" style={{ background: ORANGE }}>
+                      <span className="k-label absolute left-3 top-3 px-2 py-1.5 text-[0.65rem] text-[#0b0b0c]" style={{ background: ORANGE }}>
                         Few left
                       </span>
                     )}
                     {qty > 0 && (
-                      <span className="absolute right-2 top-2 flex h-6 min-w-6 items-center justify-center px-1.5 font-mono text-xs font-black text-[#0b0b0c]" style={{ background: LIME }}>
+                      <span className="absolute right-0 top-0 flex h-9 min-w-9 items-center justify-center px-2 text-sm font-extrabold text-[#0b0b0c]" style={{ background: LIME }}>
                         ×{qty}
                       </span>
                     )}
                   </div>
-                  <div className="flex flex-1 flex-col justify-between p-4">
-                    <div>
-                      <div className="text-[11px] uppercase tracking-wider text-[#f2f0ea]/35">{item.category}</div>
-                      <div className="mt-0.5 text-lg font-bold leading-tight">{item.name}</div>
+                  <div className="flex flex-1 flex-col justify-between gap-2 py-4 pl-[1.05rem] pr-4">
+                    <div className="flex flex-col gap-2">
+                      <div className="text-[1.1rem] font-extrabold leading-tight">{item.name}</div>
+                      <div className="text-sm text-[#9b9a94]">{item.category}</div>
                     </div>
-                    <div className="mt-4 flex items-center justify-between">
-                      <span className="font-mono text-xl font-black">₹{item.price}</span>
+                    <div className="mt-2 flex items-center justify-between">
+                      <span className="k-display text-[1.5rem] leading-none">₹{item.price}</span>
                       {qty === 0 ? (
                         <button
                           type="button"
                           disabled={!menu.canOrder}
                           onClick={() => change(item.id, 1)}
-                          className="flex items-center gap-1 px-3 py-2 text-sm font-bold text-[#0b0b0c] transition-transform active:scale-95 disabled:opacity-30"
-                          style={{ background: LIME }}
+                          className="k-label flex h-11 items-center gap-1.5 border border-[#3a3a40] px-4 text-[0.82rem] transition-colors hover:border-[#d8ff3c] hover:text-[#d8ff3c] active:scale-95 disabled:opacity-30"
                         >
-                          <Plus size={14} /> Add
+                          <Plus size={14} strokeWidth={3} /> Add
                         </button>
                       ) : (
                         <Stepper qty={qty} onMinus={() => change(item.id, -1)} onPlus={() => change(item.id, 1)} />
@@ -382,25 +364,30 @@ export function ShopTab({
 
       <aside className="space-y-4 lg:sticky lg:top-0 lg:self-start">
         {walletBalance !== null && (
-          <div className="flex items-center justify-between border border-[#f2f0ea]/10 bg-[#111113] p-5">
-            <div>
-              <p className="text-xs uppercase tracking-[0.25em] text-[#f2f0ea]/40">Wallet</p>
-              <p className="mt-1 font-mono text-3xl font-black">₹{walletBalance.toLocaleString("en-IN")}</p>
+          <div className="flex items-center justify-between border border-[#232327] bg-[#111113] px-[1.3rem] py-5">
+            <div className="flex flex-col gap-2">
+              <p className="k-label" style={{ color: ORANGE }}>Wallet</p>
+              <p className="k-display text-[2rem] leading-none">₹{walletBalance.toLocaleString("en-IN")}</p>
             </div>
-            <p className="max-w-[9rem] text-right text-xs text-[#f2f0ea]/40">Top up at the counter or on the BookMyGame app.</p>
+            <p className="max-w-[10rem] text-right text-sm text-[#9b9a94]">Top up at the counter or on the BookMyGame app.</p>
           </div>
         )}
-        <div className="border border-[#f2f0ea]/10 bg-[#111113] p-5">
-          <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.25em] text-[#f2f0ea]/40">
-            <ShoppingBag size={14} /> Your order
-          </h2>
+        <div className="border border-[#232327] bg-[#111113] p-[1.3rem]">
+          <div className="flex items-baseline justify-between">
+            <h2 className="k-display text-[1.4rem] uppercase leading-none" style={{ fontStretch: "112%" }}>Your cart</h2>
+            {lines.length > 0 && (
+              <span className="k-label text-[#9b9a94]">
+                {lines.reduce((n, line) => n + line.quantity, 0)} items
+              </span>
+            )}
+          </div>
 
           {!menu.canOrder ? (
-            <p className="mt-4 text-sm text-[#f2f0ea]/50">
+            <p className="mt-4 text-sm text-[#9b9a94]">
               Ordering from this PC needs a booking on it. Please order at the counter.
             </p>
           ) : lines.length === 0 ? (
-            <div className="mt-4 flex flex-col items-center gap-2 border border-dashed border-[#f2f0ea]/10 px-4 py-8 text-center">
+            <div className="mt-4 flex flex-col items-center gap-2 border border-dashed border-[#232327] px-4 py-8 text-center">
               {sentMessage ? <Check size={28} color={LIME} /> : <ShoppingBag size={28} className="text-[#f2f0ea]/20" />}
               <p className="text-sm" style={{ color: sentMessage ? LIME : "rgba(242,240,234,0.45)" }}>
                 {sentMessage ?? "Your order is empty. Add something and staff bring it to your PC."}
@@ -413,7 +400,7 @@ export function ShopTab({
                   <li key={item.id} className="flex items-center justify-between gap-3">
                     <div className="min-w-0">
                       <div className="truncate font-semibold">{item.name}</div>
-                      <div className="font-mono text-xs text-[#f2f0ea]/40">₹{item.price} each</div>
+                      <div className="font-mono text-xs text-[#9b9a94]">₹{item.price} each</div>
                     </div>
                     <Stepper qty={quantity} onMinus={() => change(item.id, -1)} onPlus={() => change(item.id, 1)} />
                   </li>
@@ -427,7 +414,7 @@ export function ShopTab({
                       <Check size={14} /> {quote.coupon.code}
                     </span>
                     <button type="button" onClick={() => setCoupon(null)} aria-label="Remove coupon">
-                      <X size={14} className="text-[#f2f0ea]/50" />
+                      <X size={14} className="text-[#9b9a94]" />
                     </button>
                   </div>
                 ) : (
@@ -438,8 +425,8 @@ export function ShopTab({
                       if (couponInput.trim()) setCoupon(couponInput.trim().toUpperCase());
                     }}
                   >
-                    <label className="flex flex-1 items-center gap-2 border border-[#f2f0ea]/12 px-3 py-2">
-                      <Tag size={14} className="text-[#f2f0ea]/40" />
+                    <label className="flex flex-1 items-center gap-2 border border-[#2a2a2e] px-3 py-2">
+                      <Tag size={14} className="text-[#9b9a94]" />
                       <input
                         value={couponInput}
                         onChange={(event) => setCouponInput(event.target.value.toUpperCase())}
@@ -450,7 +437,7 @@ export function ShopTab({
                         autoComplete="off"
                       />
                     </label>
-                    <button type="submit" className="border border-[#f2f0ea]/15 px-3 text-sm font-semibold">
+                    <button type="submit" className="border border-[#2a2a2e] px-3 text-sm font-semibold">
                       Apply
                     </button>
                   </form>
@@ -463,7 +450,7 @@ export function ShopTab({
               </div>
 
               <dl className="mt-5 space-y-1 text-sm">
-                <div className="flex justify-between text-[#f2f0ea]/60">
+                <div className="flex justify-between text-[#b5b3ac]">
                   <dt>Items</dt>
                   <dd className="font-mono">₹{quote?.subtotal ?? localSubtotal}</dd>
                 </div>
@@ -473,9 +460,9 @@ export function ShopTab({
                     <dd className="font-mono">−₹{quote!.discount}</dd>
                   </div>
                 )}
-                <div className="flex justify-between pt-1 text-lg font-black">
-                  <dt>Total</dt>
-                  <dd className="font-mono">₹{total}</dd>
+                <div className="flex items-baseline justify-between pt-2 text-[#f2f0ea]">
+                  <dt className="k-label">Total</dt>
+                  <dd className="k-display text-[2rem] leading-none">₹{total}</dd>
                 </div>
               </dl>
 
@@ -509,13 +496,13 @@ export function ShopTab({
                 type="button"
                 onClick={send}
                 disabled={sending || !!quoteError || (!!coupon && quote?.coupon?.ok === false)}
-                className="mt-4 flex w-full items-center justify-center gap-2 px-4 py-3.5 font-bold text-[#0b0b0c] disabled:opacity-40"
-                style={{ background: LIME }}
+                className="k-display mt-4 flex h-[3.8rem] w-full items-center justify-center gap-2 px-5 text-[1.2rem] uppercase text-[#0b0b0c] transition-[filter,transform] hover:brightness-105 active:scale-[0.99] disabled:opacity-40"
+                style={{ background: LIME, fontStretch: "110%" }}
               >
                 {payWith === "wallet" && !sending && <Zap size={16} fill="#0b0b0c" />}
                 {sending ? "Sending…" : payWith === "wallet" ? `Pay ₹${total} from wallet` : `Order · ₹${total} on your bill`}
               </button>
-              <p className="mt-2 text-center text-xs text-[#f2f0ea]/40">
+              <p className="mt-2 text-center text-xs text-[#9b9a94]">
                 {payWith === "wallet"
                   ? `Paid now, nothing to pay at the end. If staff can't bring it, it goes straight back to your wallet.`
                   : `Staff confirm it and bring it to ${stationLabel}. Pay with the rest of your bill.`}
@@ -525,8 +512,8 @@ export function ShopTab({
         </div>
 
         {menu.orders.length > 0 && (
-          <div className="border border-[#f2f0ea]/10 bg-[#111113] p-5">
-            <h2 className="text-sm font-semibold uppercase tracking-[0.25em] text-[#f2f0ea]/40">This visit</h2>
+          <div className="border border-[#232327] border-l-4 bg-[#111113] p-5" style={{ borderLeftColor: LIME }}>
+            <h2 className="k-label text-[#9b9a94]">Your orders this visit</h2>
             <ul className="mt-3 space-y-3">
               {menu.orders.map((order) => (
                 <li key={order.id} className="text-sm">
@@ -534,7 +521,7 @@ export function ShopTab({
                     <OrderStatus status={order.status} />
                     <span className="font-mono">₹{order.total}</span>
                   </div>
-                  <div className="mt-1 text-[#f2f0ea]/50">
+                  <div className="mt-1 text-[#9b9a94]">
                     {order.items.map((line) => `${line.quantity} × ${line.name}`).join(", ")}
                   </div>
                   {order.paidFromWallet && (
@@ -543,15 +530,16 @@ export function ShopTab({
                     </div>
                   )}
                   {!order.paidFromWallet && (order.status === "cancelled" || order.status === "rejected") && order.total > 0 && (
-                    <div className="mt-1 text-xs text-[#f2f0ea]/40">Nothing to pay for this</div>
+                    <div className="mt-1 text-xs text-[#9b9a94]">Nothing to pay for this</div>
                   )}
                   {order.status === "pending" && (
                     <button
                       type="button"
                       onClick={() => cancel(order.id)}
-                      className="mt-1 text-xs text-[#f2f0ea]/40 underline hover:text-[#f2f0ea]"
+                      className="k-label mt-2.5 h-11 border px-4 text-[0.78rem]"
+                      style={{ borderColor: ORANGE, color: ORANGE }}
                     >
-                      Cancel order
+                      Cancel
                     </button>
                   )}
                 </li>
@@ -603,13 +591,13 @@ function PayOption({
 
 function Stepper({ qty, onMinus, onPlus }: { qty: number; onMinus: () => void; onPlus: () => void }) {
   return (
-    <div className="flex items-center border border-[#f2f0ea]/15">
-      <button type="button" onClick={onMinus} className="px-2.5 py-2" aria-label="One less">
-        <Minus size={14} />
+    <div className="flex h-11 items-center border" style={{ borderColor: LIME }}>
+      <button type="button" onClick={onMinus} className="flex h-full w-10 items-center justify-center" style={{ color: LIME }} aria-label="One less">
+        <Minus size={16} strokeWidth={3} />
       </button>
-      <span className="w-7 text-center font-mono font-bold">{qty}</span>
-      <button type="button" onClick={onPlus} className="px-2.5 py-2" aria-label="One more">
-        <Plus size={14} />
+      <span className="w-7 text-center font-extrabold">{qty}</span>
+      <button type="button" onClick={onPlus} className="flex h-full w-10 items-center justify-center text-[#0b0b0c]" style={{ background: LIME }} aria-label="One more">
+        <Plus size={16} strokeWidth={3} />
       </button>
     </div>
   );

@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Top bar</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&amp;family=Inter:wght@400..800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:#f2f0ea}
+</style>
+</helmet>
+<nav aria-label="Kiosk" style="width: 100%; height: 88px; box-sizing: border-box; background: #0b0b0c; border-bottom: 1px solid #1f1f23; padding: 0 32px; display: flex; align-items: center; gap: 32px; color: #f2f0ea; font-family: Inter, sans-serif">
+
+  <a href="Home.dc.html" aria-label="BookMyGame home" style="display: flex; align-items: center; gap: 14px; flex: none">
+    <span style="width: 40px; height: 40px; background: #d8ff3c; display: flex; align-items: center; justify-content: center">
+      <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l14 8-14 8z" fill="#0b0b0c"></path></svg>
+    </span>
+    <span style="display: flex; flex-direction: column; gap: 5px">
+      <span style="font-family: Archivo, sans-serif; font-weight: 900; font-stretch: 125%; font-size: 17px; line-height: 1">BOOKMYGAME</span>
+      <span style="font: 800 12px/1 Inter, sans-serif; letter-spacing: 0.16em; color: #d8ff3c">PC 07</span>
+    </span>
+  </a>
+
+  <div style="display: flex; height: 88px; margin-left: 16px">
+    <a href="Home.dc.html" style="position: relative; display: flex; align-items: center; gap: 10px; padding: 0 22px; color: {{c.home}}; font: 800 15px/1 Inter, sans-serif; letter-spacing: 0.14em; text-transform: uppercase">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 11l9-7 9 7"></path><path d="M5 10v10h14V10"></path></svg>Home
+      <sc-if value="{{on.home}}" hint-placeholder-val="{{ false }}"><span style="position: absolute; left: 22px; right: 22px; bottom: 0; height: 4px; background: #d8ff3c"></span></sc-if>
+    </a>
+    <a href="Games.dc.html" style="position: relative; display: flex; align-items: center; gap: 10px; padding: 0 22px; color: {{c.games}}; font: 800 15px/1 Inter, sans-serif; letter-spacing: 0.14em; text-transform: uppercase">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="7" width="20" height="11"></rect><path d="M7 11v4M5 13h4"></path><path d="M15 12h.01M18 14h.01"></path></svg>Games
+      <sc-if value="{{on.games}}" hint-placeholder-val="{{ false }}"><span style="position: absolute; left: 22px; right: 22px; bottom: 0; height: 4px; background: #d8ff3c"></span></sc-if>
+    </a>
+    <a href="Shop.dc.html" style="position: relative; display: flex; align-items: center; gap: 10px; padding: 0 22px; color: {{c.shop}}; font: 800 15px/1 Inter, sans-serif; letter-spacing: 0.14em; text-transform: uppercase">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16l-1 13H5z"></path><path d="M9 7a3 3 0 0 1 6 0"></path></svg>Shop
+      <sc-if value="{{on.shop}}" hint-placeholder-val="{{ false }}"><span style="position: absolute; left: 22px; right: 22px; bottom: 0; height: 4px; background: #d8ff3c"></span></sc-if>
+    </a>
+    <a href="News.dc.html" style="position: relative; display: flex; align-items: center; gap: 10px; padding: 0 22px; color: {{c.news}}; font: 800 15px/1 Inter, sans-serif; letter-spacing: 0.14em; text-transform: uppercase">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16"></rect><path d="M7 8h10M7 12h10M7 16h6"></path></svg>News
+      <span aria-label="3 unread" style="background: #ff5c2b; color: #0b0b0c; font: 800 12px/1 Inter, sans-serif; letter-spacing: 0; padding: 4px 6px">3</span>
+      <sc-if value="{{on.news}}" hint-placeholder-val="{{ false }}"><span style="position: absolute; left: 22px; right: 22px; bottom: 0; height: 4px; background: #d8ff3c"></span></sc-if>
+    </a>
+    <a href="Awards.dc.html" style="position: relative; display: flex; align-items: center; gap: 10px; padding: 0 22px; color: {{c.awards}}; font: 800 15px/1 Inter, sans-serif; letter-spacing: 0.14em; text-transform: uppercase">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0z"></path><path d="M12 14v4M8 20h8"></path><path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3"></path></svg>Awards
+      <span style="border: 1px solid #d8ff3c; color: #d8ff3c; font: 800 12px/1 Inter, sans-serif; letter-spacing: 0.06em; padding: 4px 6px">2,450</span>
+      <sc-if value="{{on.awards}}" hint-placeholder-val="{{ false }}"><span style="position: absolute; left: 22px; right: 22px; bottom: 0; height: 4px; background: #d8ff3c"></span></sc-if>
+    </a>
+  </div>
+
+  <div style="margin-left: auto; display: flex; align-items: center; gap: 12px">
+    <a href="Settings.dc.html" aria-label="Settings" style="width: 52px; height: 52px; display: flex; align-items: center; justify-content: center; border: 1px solid {{c.setBorder}}; color: {{c.settings}}">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"></path><rect x="14" y="5" width="4" height="4"></rect><rect x="8" y="15" width="4" height="4"></rect></svg>
+    </a>
+    <a href="Help.dc.html" aria-label="Help" style="width: 52px; height: 52px; display: flex; align-items: center; justify-content: center; border: 1px solid {{c.helpBorder}}; color: {{c.help}}">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14"></path><path d="M12 17.5h.01"></path><rect x="3" y="3" width="18" height="18"></rect></svg>
+    </a>
+
+    <a href="AddTime.dc.html" aria-label="Time left {{time}}. Add time" style="height: 60px; display: flex; align-items: center; gap: 14px; padding: 0 18px 0 16px; background: {{clockBg}}; color: #0b0b0c; margin-left: 8px">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0b0b0c" stroke-width="2.4" aria-hidden="true"><circle cx="12" cy="13" r="8"></circle><path d="M12 9v4l3 2"></path><path d="M9 2h6"></path></svg>
+      <span style="display: flex; flex-direction: column; gap: 4px">
+        <span style="font-family: Archivo, sans-serif; font-weight: 900; font-size: 28px; line-height: 0.9; font-variant-numeric: tabular-nums; letter-spacing: -0.01em">{{time}}</span>
+        <span style="font: 800 11px/1 Inter, sans-serif; letter-spacing: 0.16em">{{clockLabel}}</span>
+      </span>
+      <span style="width: 28px; height: 28px; background: #0b0b0c; color: {{clockBg}}; display: flex; align-items: center; justify-content: center; margin-left: 4px">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+      </span>
+    </a>
+
+    <a href="Shop.dc.html" aria-label="Wallet balance ₹340" style="height: 60px; display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 0 18px; border: 1px solid #2a2a2e">
+      <span style="font: 800 11px/1 Inter, sans-serif; letter-spacing: 0.16em; color: #ff5c2b">WALLET</span>
+      <span style="font-family: Archivo, sans-serif; font-weight: 900; font-size: 22px; line-height: 1">₹340</span>
+    </a>
+
+    <div style="height: 60px; display: flex; align-items: center; gap: 12px; padding-left: 8px">
+      <span aria-hidden="true" style="width: 48px; height: 48px; background: #1c1c20; border: 2px solid #d8ff3c; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font-family: Archivo, sans-serif; font-weight: 900; font-size: 18px">RK</span>
+      <span style="display: flex; flex-direction: column; gap: 5px">
+        <span style="font: 700 16px/1 Inter, sans-serif">Rahul</span>
+        <span style="font: 700 11px/1 Inter, sans-serif; letter-spacing: 0.14em; color: #9b9a94">LEVEL 7</span>
+      </span>
+    </div>
+  </div>
+</nav>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"enum","options":["home","games","shop","news","awards","settings","help"],"default":"home"},"time":{"editor":"text","default":"1:42:18"},"low":{"editor":"boolean","default":false},"$preview":{"width":1920,"height":88}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const active = this.props.active ?? 'home';
+    const low = this.props.low === true || this.props.low === 'yes';
+    const keys = ['home', 'games', 'shop', 'news', 'awards', 'settings', 'help'];
+    const on = {}, c = {};
+    keys.forEach((k) => { on[k] = k === active; c[k] = k === active ? '#f2f0ea' : '#9b9a94'; });
+    c.settings = active === 'settings' ? '#d8ff3c' : '#9b9a94';
+    c.help = active === 'help' ? '#d8ff3c' : '#9b9a94';
+    c.setBorder = active === 'settings' ? '#d8ff3c' : '#2a2a2e';
+    c.helpBorder = active === 'help' ? '#d8ff3c' : '#2a2a2e';
+    return {
+      on, c,
+      time: this.props.time ?? '1:42:18',
+      clockBg: low ? '#ff5c2b' : '#d8ff3c',
+      clockLabel: low ? 'LEFT · ADD TIME NOW' : 'LEFT · ADD TIME'
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -157,17 +157,17 @@ export function HelpCenter({
   return (
     <div className="k-fade fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-[3vw] backdrop-blur-sm" onClick={onClose}>
       <div
-        className="k-up flex h-[min(46rem,88vh)] w-full max-w-6xl flex-col overflow-hidden border border-[#f2f0ea]/15 bg-[#0f0f11] shadow-2xl"
+        className="k-up flex h-[min(46rem,88vh)] w-full max-w-6xl flex-col overflow-hidden border border-[#2a2a2e] bg-[#0f0f11] shadow-2xl"
         onClick={(event) => event.stopPropagation()}
       >
-        <header className="flex items-center justify-between border-b border-[#f2f0ea]/10 px-7 py-5">
+        <header className="flex items-center justify-between border-b border-[#232327] px-7 py-5">
           <div className="flex items-center gap-3">
             <span className="flex h-10 w-10 items-center justify-center" style={{ background: LIME }}>
               <MessageCircle size={20} color="#0b0b0c" />
             </span>
             <div>
-              <h2 className="text-2xl font-black">Help</h2>
-              <p className="text-sm text-[#f2f0ea]/50">
+              <h2 className="k-display k-h2 text-2xl uppercase">Help</h2>
+              <p className="text-sm text-[#9b9a94]">
                 Staff see your requests on the counter screen, next to{" "}
                 <span className="font-semibold text-[#f2f0ea]/80">{stationLabel}</span>.
               </p>
@@ -177,7 +177,7 @@ export function HelpCenter({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="flex h-10 w-10 items-center justify-center border border-[#f2f0ea]/15 text-[#f2f0ea]/60 hover:text-[#f2f0ea]"
+            className="flex h-10 w-10 items-center justify-center border border-[#2a2a2e] text-[#b5b3ac] hover:text-[#f2f0ea]"
           >
             <X size={18} />
           </button>
@@ -185,8 +185,8 @@ export function HelpCenter({
 
         <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
           {/* Ask and do */}
-          <div className="min-h-0 overflow-y-auto border-r border-[#f2f0ea]/10 p-7">
-            <h3 className="text-xs font-bold uppercase tracking-[0.18em] text-[#f2f0ea]/45">Ask staff</h3>
+          <div className="min-h-0 overflow-y-auto border-r border-[#232327] p-7">
+            <h3 className="k-label text-[#9b9a94]">Ask staff</h3>
             <div className="mt-3 grid grid-cols-2 gap-2.5">
               {REQUESTS.map(({ icon: Icon, label, text }, index) => {
                 const busy = sending === text;
@@ -222,7 +222,7 @@ export function HelpCenter({
               <button
                 type="button"
                 onClick={() => input.current?.focus()}
-                className="k-up group flex items-center gap-3 border border-dashed border-[#f2f0ea]/15 p-3.5 text-left hover:border-[#d8ff3c]/60"
+                className="k-up group flex items-center gap-3 border border-dashed border-[#2a2a2e] p-3.5 text-left hover:border-[#d8ff3c]/60"
                 style={{ animationDelay: `${REQUESTS.length * 40}ms` }}
               >
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center bg-[#f2f0ea]/[0.06]">
@@ -230,13 +230,13 @@ export function HelpCenter({
                 </span>
                 <span>
                   <span className="block text-sm font-bold leading-tight">Something else</span>
-                  <span className="mt-0.5 block text-xs text-[#f2f0ea]/40">Type your own message</span>
+                  <span className="mt-0.5 block text-xs text-[#9b9a94]">Type your own message</span>
                 </span>
               </button>
             </div>
 
-            <h3 className="mt-8 text-xs font-bold uppercase tracking-[0.18em] text-[#f2f0ea]/45">Do it yourself</h3>
-            <div className="mt-3 divide-y divide-[#f2f0ea]/[0.07] border border-[#f2f0ea]/10">
+            <h3 className="mt-8 k-label text-[#9b9a94]">Do it yourself</h3>
+            <div className="mt-3 divide-y divide-[#f2f0ea]/[0.07] border border-[#232327]">
               {[
                 { icon: Clock, title: "Add more time", detail: "Pay from your wallet and keep playing", action: onAddTime },
                 { icon: ShoppingBag, title: "Order food and drinks", detail: "Brought to your seat", action: onOpenShop },
@@ -248,18 +248,18 @@ export function HelpCenter({
                   onClick={() => goTo(action)}
                   className="group flex w-full items-center gap-3 px-4 py-3.5 text-left hover:bg-[#f2f0ea]/[0.03]"
                 >
-                  <Icon size={18} className="shrink-0 text-[#f2f0ea]/55 group-hover:text-[#d8ff3c]" />
+                  <Icon size={18} className="shrink-0 text-[#b5b3ac] group-hover:text-[#d8ff3c]" />
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-bold">{title}</span>
-                    <span className="block text-xs text-[#f2f0ea]/40">{detail}</span>
+                    <span className="block text-xs text-[#9b9a94]">{detail}</span>
                   </span>
                   <ChevronRight size={16} className="text-[#f2f0ea]/30 transition-transform group-hover:translate-x-0.5 group-hover:text-[#d8ff3c]" />
                 </button>
               ))}
             </div>
 
-            <h3 className="mt-8 text-xs font-bold uppercase tracking-[0.18em] text-[#f2f0ea]/45">Quick fixes</h3>
-            <div className="mt-3 divide-y divide-[#f2f0ea]/[0.07] border border-[#f2f0ea]/10">
+            <h3 className="mt-8 k-label text-[#9b9a94]">Quick fixes</h3>
+            <div className="mt-3 divide-y divide-[#f2f0ea]/[0.07] border border-[#232327]">
               {QUICK_FIXES.map((fix, index) => {
                 const open = openFix === index;
                 return (
@@ -271,10 +271,10 @@ export function HelpCenter({
                       className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-sm font-bold hover:bg-[#f2f0ea]/[0.03]"
                     >
                       {fix.title}
-                      <ChevronDown size={16} className={`shrink-0 text-[#f2f0ea]/40 transition-transform ${open ? "rotate-180" : ""}`} />
+                      <ChevronDown size={16} className={`shrink-0 text-[#9b9a94] transition-transform ${open ? "rotate-180" : ""}`} />
                     </button>
                     {open && (
-                      <div className="k-up px-4 pb-4 text-sm leading-relaxed text-[#f2f0ea]/65">
+                      <div className="k-up px-4 pb-4 text-sm leading-relaxed text-[#b5b3ac]">
                         {fix.steps}
                         {fix.action === "settings" && (
                           <button
@@ -296,10 +296,10 @@ export function HelpCenter({
 
           {/* Conversation */}
           <div className="flex min-h-0 flex-col">
-            <div className="flex items-center justify-between border-b border-[#f2f0ea]/10 px-7 py-3.5">
-              <h3 className="text-xs font-bold uppercase tracking-[0.18em] text-[#f2f0ea]/45">Chat with the counter</h3>
+            <div className="flex items-center justify-between border-b border-[#232327] px-7 py-3.5">
+              <h3 className="k-label text-[#9b9a94]">Chat with the counter</h3>
               {status === "waiting" && (
-                <span className="flex items-center gap-2 text-xs text-[#f2f0ea]/55">
+                <span className="flex items-center gap-2 text-xs text-[#b5b3ac]">
                   <span className="h-2 w-2 animate-pulse rounded-full" style={{ background: ORANGE }} />
                   {waitedMinutes < 1 ? "Sent just now" : `Sent ${waitedMinutes} min ago`} · waiting for staff
                 </span>
@@ -314,11 +314,11 @@ export function HelpCenter({
             <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-7 py-5">
               {messages.length === 0 ? (
                 <div className="flex h-full flex-col items-center justify-center text-center">
-                  <span className="flex h-14 w-14 items-center justify-center border border-[#f2f0ea]/10">
+                  <span className="flex h-14 w-14 items-center justify-center border border-[#232327]">
                     <MessageCircle size={24} className="text-[#f2f0ea]/30" />
                   </span>
                   <p className="mt-4 font-bold">No messages yet</p>
-                  <p className="mt-1 max-w-xs text-sm text-[#f2f0ea]/45">
+                  <p className="mt-1 max-w-xs text-sm text-[#9b9a94]">
                     Tap a request on the left, or type below. Replies from staff show up here.
                   </p>
                 </div>
@@ -341,7 +341,7 @@ export function HelpCenter({
                           {!mine && <div className="mb-0.5 text-[10px] font-bold uppercase tracking-wider" style={{ color: ORANGE }}>Staff</div>}
                           {m.body}
                         </div>
-                        <span className="mt-1 flex items-center gap-1 text-[11px] text-[#f2f0ea]/35">
+                        <span className="mt-1 flex items-center gap-1 text-[11px] text-[#9b9a94]">
                           {clock(m.createdAt)}
                           {mine && lastMine && (m.seen ? <CheckCheck size={12} style={{ color: LIME }} /> : <Check size={12} />)}
                         </span>
@@ -361,7 +361,7 @@ export function HelpCenter({
               <div ref={bottom} />
             </div>
 
-            <div className="border-t border-[#f2f0ea]/10 px-7 py-4">
+            <div className="border-t border-[#232327] px-7 py-4">
               {replies.length > 0 && (
                 <div className="mb-3 flex flex-wrap gap-2">
                   {replies.map((reply) => (
@@ -370,7 +370,7 @@ export function HelpCenter({
                       type="button"
                       disabled={sending !== null}
                       onClick={() => send(reply)}
-                      className="k-up border border-[#f2f0ea]/15 px-3.5 py-1.5 text-sm font-semibold text-[#f2f0ea]/80 transition-colors hover:border-[#d8ff3c]/60 hover:text-[#d8ff3c] disabled:opacity-40"
+                      className="k-up border border-[#2a2a2e] px-3.5 py-1.5 text-sm font-semibold text-[#f2f0ea]/80 transition-colors hover:border-[#d8ff3c]/60 hover:text-[#d8ff3c] disabled:opacity-40"
                     >
                       {reply}
                     </button>
@@ -390,7 +390,7 @@ export function HelpCenter({
                   onChange={(event) => setDraft(event.target.value)}
                   maxLength={MAX_MESSAGE_LENGTH}
                   placeholder="Type a message to the counter…"
-                  className="flex-1 border border-[#f2f0ea]/12 bg-[#111113] px-4 py-3 text-[15px] outline-none focus:border-[#d8ff3c]/60"
+                  className="flex-1 border border-[#2a2a2e] bg-[#111113] px-4 py-3 text-[15px] outline-none focus:border-[#d8ff3c]/60"
                 />
                 <button
                   type="submit"
@@ -402,7 +402,7 @@ export function HelpCenter({
                 </button>
               </form>
               {draft.length > MAX_MESSAGE_LENGTH - 80 && (
-                <p className="mt-1.5 text-right font-mono text-[11px] text-[#f2f0ea]/40">
+                <p className="mt-1.5 text-right font-mono text-[11px] text-[#9b9a94]">
                   {draft.length} / {MAX_MESSAGE_LENGTH}
                 </p>
               )}

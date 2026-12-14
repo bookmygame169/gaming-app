@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
+import { Archivo } from "next/font/google";
 import { Suspense } from "react";
 import KioskApp from "./KioskApp";
+
+/** The kiosk's display face, with its width axis: headings are set wide. */
+const display = Archivo({ subsets: ["latin"], axes: ["wdth"], variable: "--font-kiosk-display", display: "swap" });
 
 export const metadata: Metadata = {
   title: "BookMyGame Kiosk",
@@ -14,8 +18,10 @@ export const metadata: Metadata = {
  */
 export default function KioskPage() {
   return (
-    <Suspense fallback={null}>
-      <KioskApp />
-    </Suspense>
+    <div className={display.variable}>
+      <Suspense fallback={null}>
+        <KioskApp />
+      </Suspense>
+    </div>
   );
 }

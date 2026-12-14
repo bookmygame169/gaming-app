@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&amp;family=Inter:wght@400..800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#d8ff3c;text-decoration:none}a:hover{color:#f2f0ea}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:8px;margin:0;cursor:pointer;border-radius:0}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;background:#f2f0ea;border:3px solid #0b0b0c;outline:2px solid #f2f0ea;border-radius:0}
+input[type=range]::-moz-range-thumb{width:20px;height:20px;background:#f2f0ea;border:3px solid #0b0b0c;border-radius:0}
+input[type=range]:focus-visible{outline:2px solid #d8ff3c;outline-offset:8px}
+select:focus-visible,button:focus-visible{outline:2px solid #d8ff3c;outline-offset:2px}
+</style>
+</helmet>
+<div style="width: 1920px; height: 1080px; overflow: hidden; background: #0b0b0c; color: #f2f0ea; font-family: Inter, sans-serif; display: flex; flex-direction: column">
+  <dc-import name="TopBar" active="settings" time="1:42:18" hint-size="100%,88px"></dc-import>
+
+  <main style="flex: 1; box-sizing: border-box; padding: 36px 48px 40px; display: flex; flex-direction: column; gap: 24px; min-height: 0">
+    <div style="display: flex; align-items: center; gap: 24px; height: 64px">
+      <h1 style="margin: 0; font-family: Archivo, sans-serif; font-weight: 900; font-stretch: 120%; font-size: 52px; line-height: 1">SETTINGS</h1>
+      <div style="display: flex; align-items: center; gap: 10px; border: 1px solid #2f2f34; padding: 0 16px; height: 44px; font: 700 15px/1 Inter, sans-serif; color: #b5b3ac">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#d8ff3c" stroke-width="2" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"></path><path d="M3 4v5h5"></path></svg>
+        Everything goes back to café default when your session ends.
+      </div>
+      <button onClick="{{reset}}" style="margin-left: auto; height: 48px; padding: 0 20px; background: transparent; border: 1px solid #3a3a40; color: #f2f0ea; font: 800 14px/1 Inter, sans-serif; letter-spacing: 0.14em; cursor: pointer">RESET NOW</button>
+    </div>
+
+    <section aria-label="Quick setups" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px">
+      <sc-for list="{{presets}}" as="p" hint-placeholder-count="3">
+        <button onClick="{{p.pick}}" aria-pressed="{{p.pressed}}" style="height: 132px; box-sizing: border-box; padding: 22px 24px; background: {{p.bg}}; border: {{p.bd}}; color: #f2f0ea; text-align: left; display: flex; gap: 20px; align-items: center; cursor: pointer">
+          <span aria-hidden="true" style="width: 64px; height: 64px; flex: none; background: {{p.iconBg}}; color: {{p.iconFg}}; display: flex; align-items: center; justify-content: center; font-family: Archivo, sans-serif; font-weight: 900; font-size: 22px">{{p.mark}}</span>
+          <span style="display: flex; flex-direction: column; gap: 9px">
+            <span style="font-family: Archivo, sans-serif; font-weight: 900; font-stretch: 112%; font-size: 26px; line-height: 1">{{p.name}}</span>
+            <span style="font: 600 15px/1.35 Inter, sans-serif; color: #b5b3ac">{{p.desc}}</span>
+          </span>
+          <sc-if value="{{p.on}}" hint-placeholder-val="{{ false }}"><span style="margin-left: auto; align-self: flex-start; font: 800 11px/1 Inter, sans-serif; letter-spacing: 0.16em; color: #0b0b0c; background: #d8ff3c; padding: 5px 7px">ON</span></sc-if>
+        </button>
+      </sc-for>
+    </section>
+
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; flex: 1">
+      <section aria-label="Display" style="background: #111113; border: 1px solid #232327; padding: 26px; display: flex; flex-direction: column; gap: 26px">
+        <h2 style="margin: 0; font: 800 14px/1 Inter, sans-serif; letter-spacing: 0.16em; color: #9b9a94">DISPLAY</h2>
+        <label style="display: flex; flex-direction: column; gap: 14px">
+          <span style="display: flex; justify-content: space-between; font: 700 18px/1 Inter, sans-serif"><span>Brightness</span><span style="color: #d8ff3c; font-variant-numeric: tabular-nums">{{v.brightness}}%</span></span>
+          <input type="range" min="10" max="100" value="{{v.brightness}}" onChange="{{set.brightness}}" style="background: {{fill.brightness}}">
+        </label>
+        <div style="display: flex; align-items: center; justify-content: space-between">
+          <span style="display: flex; flex-direction: column; gap: 7px"><span style="font: 700 18px/1 Inter, sans-serif">Night light</span><span style="font: 600 14px/1 Inter, sans-serif; color: #9b9a94">Warmer colours, easier on the eyes</span></span>
+          <button onClick="{{toggle.night}}" aria-pressed="{{p.night}}" aria-label="Night light" style="width: 64px; height: 34px; padding: 0; border: 2px solid {{tg.nightBd}}; background: {{tg.nightBg}}; position: relative; cursor: pointer"><span style="position: absolute; top: 4px; left: {{tg.nightX}}; width: 22px; height: 22px; background: {{tg.nightKnob}}"></span></button>
+        </div>
+        <label style="display: flex; flex-direction: column; gap: 14px; opacity: {{nightOpacity}}">
+          <span style="display: flex; justify-content: space-between; font: 700 18px/1 Inter, sans-serif"><span>Night light strength</span><span style="color: #d8ff3c">{{v.nightStrength}}%</span></span>
+          <input type="range" min="0" max="100" value="{{v.nightStrength}}" onChange="{{set.nightStrength}}" style="background: {{fill.nightStrength}}">
+        </label>
+      </section>
+
+      <section aria-label="Sound" style="background: #111113; border: 1px solid #232327; padding: 26px; display: flex; flex-direction: column; gap: 26px">
+        <h2 style="margin: 0; font: 800 14px/1 Inter, sans-serif; letter-spacing: 0.16em; color: #9b9a94">SOUND</h2>
+        <label style="display: flex; flex-direction: column; gap: 12px">
+          <span style="font: 700 18px/1 Inter, sans-serif">Output</span>
+          <select style="height: 52px; background: #17171b; border: 1px solid #2f2f34; color: #f2f0ea; padding: 0 14px; font: 600 17px/1 Inter, sans-serif; border-radius: 0">
+            <option>Headset · USB</option>
+            <option>Monitor speakers</option>
+          </select>
+        </label>
+        <label style="display: flex; flex-direction: column; gap: 14px">
+          <span style="display: flex; justify-content: space-between; font: 700 18px/1 Inter, sans-serif"><span>Volume</span><span style="color: #d8ff3c">{{v.volume}}%</span></span>
+          <input type="range" min="0" max="100" value="{{v.volume}}" onChange="{{set.volume}}" style="background: {{fill.volume}}">
+        </label>
+        <label style="display: flex; flex-direction: column; gap: 14px">
+          <span style="display: flex; justify-content: space-between; font: 700 18px/1 Inter, sans-serif"><span>Mic</span><span style="color: #d8ff3c">{{v.mic}}%</span></span>
+          <input type="range" min="0" max="100" value="{{v.mic}}" onChange="{{set.mic}}" style="background: {{fill.mic}}">
+        </label>
+        <button style="margin-top: auto; height: 52px; background: transparent; border: 1px solid #3a3a40; color: #f2f0ea; display: flex; align-items: center; justify-content: center; gap: 10px; font: 800 14px/1 Inter, sans-serif; letter-spacing: 0.14em; cursor: pointer">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 10v4h4l5 4V6L8 10z"></path><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"></path></svg>PLAY TEST SOUND
+        </button>
+      </section>
+
+      <section aria-label="Mouse" style="background: #111113; border: 1px solid #232327; padding: 26px; display: flex; flex-direction: column; gap: 22px">
+        <h2 style="margin: 0; font: 800 14px/1 Inter, sans-serif; letter-spacing: 0.16em; color: #9b9a94">MOUSE</h2>
+        <label style="display: flex; flex-direction: column; gap: 14px">
+          <span style="display: flex; justify-content: space-between; font: 700 18px/1 Inter, sans-serif"><span>Pointer speed</span><span style="color: #d8ff3c">{{v.speed}} / 20</span></span>
+          <input type="range" min="1" max="20" value="{{v.speed}}" onChange="{{set.speed}}" style="background: {{fill.speed}}">
+        </label>
+        <div style="display: flex; align-items: center; justify-content: space-between">
+          <span style="display: flex; flex-direction: column; gap: 7px"><span style="font: 700 18px/1 Inter, sans-serif">Acceleration</span><span style="font: 600 14px/1 Inter, sans-serif; color: #9b9a94">Off for aiming in shooters</span></span>
+          <button onClick="{{toggle.accel}}" aria-pressed="{{p.accel}}" aria-label="Acceleration" style="width: 64px; height: 34px; padding: 0; border: 2px solid {{tg.accelBd}}; background: {{tg.accelBg}}; position: relative; cursor: pointer"><span style="position: absolute; top: 4px; left: {{tg.accelX}}; width: 22px; height: 22px; background: {{tg.accelKnob}}"></span></button>
+        </div>
+        <div style="display: flex; align-items: center; justify-content: space-between">
+          <span style="font: 700 18px/1 Inter, sans-serif">Left-handed</span>
+          <button onClick="{{toggle.left}}" aria-pressed="{{p.left}}" aria-label="Left-handed" style="width: 64px; height: 34px; padding: 0; border: 2px solid {{tg.leftBd}}; background: {{tg.leftBg}}; position: relative; cursor: pointer"><span style="position: absolute; top: 4px; left: {{tg.leftX}}; width: 22px; height: 22px; background: {{tg.leftKnob}}"></span></button>
+        </div>
+        <label style="display: flex; flex-direction: column; gap: 14px">
+          <span style="display: flex; justify-content: space-between; font: 700 18px/1 Inter, sans-serif"><span>Double-click speed</span><span style="color: #d8ff3c">{{v.dbl}} / 10</span></span>
+          <input type="range" min="1" max="10" value="{{v.dbl}}" onChange="{{set.dbl}}" style="background: {{fill.dbl}}">
+        </label>
+        <div style="display: flex; align-items: center; justify-content: space-between">
+          <span style="font: 700 18px/1 Inter, sans-serif">Scroll lines</span>
+          <span style="display: flex; border: 1px solid #2f2f34">
+            <button onClick="{{scrollDown}}" aria-label="Fewer lines" style="width: 48px; height: 46px; background: transparent; border: 0; color: #f2f0ea; font: 800 20px/1 Inter, sans-serif; cursor: pointer">−</button>
+            <span style="width: 48px; display: flex; align-items: center; justify-content: center; font-family: Archivo, sans-serif; font-weight: 900; font-size: 20px; border-left: 1px solid #2f2f34; border-right: 1px solid #2f2f34">{{v.scroll}}</span>
+            <button onClick="{{scrollUp}}" aria-label="More lines" style="width: 48px; height: 46px; background: transparent; border: 0; color: #f2f0ea; font: 800 20px/1 Inter, sans-serif; cursor: pointer">+</button>
+          </span>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1920,"height":1080}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { preset: 'competitive', ...Component.P.competitive }; }
+  static get P() {
+    return {
+      competitive: { brightness: 90, night: false, nightStrength: 40, volume: 70, mic: 80, speed: 8, accel: false, left: false, dbl: 6, scroll: 3 },
+      late: { brightness: 45, night: true, nightStrength: 60, volume: 40, mic: 60, speed: 10, accel: true, left: false, dbl: 5, scroll: 3 },
+      cafe: { brightness: 75, night: false, nightStrength: 40, volume: 60, mic: 70, speed: 10, accel: true, left: false, dbl: 5, scroll: 3 }
+    };
+  }
+  renderVals() {
+    const s = this.state;
+    const ranges = { brightness: [10, 100], nightStrength: [0, 100], volume: [0, 100], mic: [0, 100], speed: [1, 20], dbl: [1, 10] };
+    const set = {}, fill = {};
+    Object.keys(ranges).forEach((k) => {
+      const [lo, hi] = ranges[k];
+      const pct = Math.round((s[k] - lo) / (hi - lo) * 100);
+      fill[k] = 'linear-gradient(90deg, #d8ff3c 0 ' + pct + '%, #2a2a2e ' + pct + '% 100%)';
+      set[k] = (e) => this.setState({ [k]: Number(e.target.value), preset: null });
+    });
+    const toggle = {}, tg = {}, p = {};
+    ['night', 'accel', 'left'].forEach((k) => {
+      const on = !!s[k];
+      toggle[k] = () => this.setState({ [k]: !s[k], preset: null });
+      p[k] = on ? 'true' : 'false';
+      tg[k + 'Bg'] = on ? '#d8ff3c' : 'transparent';
+      tg[k + 'Bd'] = on ? '#d8ff3c' : '#55545a';
+      tg[k + 'Knob'] = on ? '#0b0b0c' : '#8a8984';
+      tg[k + 'X'] = on ? '34px' : '4px';
+    });
+    const defs = [
+      { id: 'competitive', name: 'COMPETITIVE', mark: 'CP', desc: 'Full brightness, no acceleration, mic up' },
+      { id: 'late', name: 'LATE NIGHT', mark: 'LN', desc: 'Dimmer, warmer screen, quieter sound' },
+      { id: 'cafe', name: 'CAFÉ DEFAULT', mark: 'CD', desc: 'How every PC starts a session' }
+    ];
+    const presets = defs.map((d) => {
+      const on = s.preset === d.id;
+      return { ...d, on, pressed: on ? 'true' : 'false', bg: on ? 'rgba(216,255,60,0.07)' : '#111113', bd: on ? '2px solid #d8ff3c' : '1px solid #232327', iconBg: on ? '#d8ff3c' : '#1c1c20', iconFg: on ? '#0b0b0c' : '#d6d4cc', pick: () => this.setState({ preset: d.id, ...Component.P[d.id] }) };
+    });
+    return {
+      v: s, set, fill, toggle, tg, p, presets,
+      nightOpacity: s.night ? 1 : 0.4,
+      scrollDown: () => this.setState({ scroll: Math.max(1, s.scroll - 1), preset: null }),
+      scrollUp: () => this.setState({ scroll: Math.min(10, s.scroll + 1), preset: null }),
+      reset: () => this.setState({ preset: 'cafe', ...Component.P.cafe })
+    };
+  }
+}
+</script>
+</body>
+</html>

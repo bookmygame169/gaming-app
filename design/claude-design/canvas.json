@@ -1,0 +1,26 @@
+{"v":3,"createdOnFiles":{"v":1,"at":"2026-12-14T18:45:00Z"},"title":"BookMyGame Kiosk Redesign","launch":{"view":"canvas"},"pages":[],
+"boards":{
+"Main.dc.html":{"x":0,"y":0,"w":1920,"h":1080,"title":"01 Lock screen · 1920×1080"},
+"Lock1366.dc.html":{"x":2000,"y":0,"w":1366,"h":768,"title":"01b Lock screen · 1366×768"},
+"Home.dc.html":{"x":0,"y":1680,"w":1920,"h":1080,"title":"03 Home","is_interactive":true},
+"Games.dc.html":{"x":2000,"y":1680,"w":1920,"h":1080,"title":"04 Games & apps","is_interactive":true},
+"AddTime.dc.html":{"x":4000,"y":1680,"w":1920,"h":1080,"title":"05 Add time (under 10 min)","is_interactive":true},
+"Shop.dc.html":{"x":0,"y":2880,"w":1920,"h":1080,"title":"06 Shop","is_interactive":true},
+"News.dc.html":{"x":2000,"y":2880,"w":1920,"h":1080,"title":"07 News","is_interactive":true},
+"Awards.dc.html":{"x":4000,"y":2880,"w":1920,"h":1080,"title":"08 Awards","is_interactive":true},
+"Settings.dc.html":{"x":0,"y":4080,"w":1920,"h":1080,"title":"09 Settings","is_interactive":true},
+"Help.dc.html":{"x":2000,"y":4080,"w":1920,"h":1080,"title":"10 Help","is_interactive":true},
+"States.dc.html":{"x":4000,"y":4080,"w":1920,"h":1080,"title":"11 Empty, loading & alert states"},
+"Components.dc.html":{"x":0,"y":5580,"w":1920,"h":1780,"title":"Components, type & spacing"},
+"TopBar.dc.html":{"x":2000,"y":5580,"w":1920,"h":88,"title":"02 Top bar (component)","is_interactive":true},
+"Poster.dc.html":{"x":2000,"y":5788,"w":240,"h":340,"title":"Generated poster (component)"}
+},
+"order":["Main.dc.html","Lock1366.dc.html","Home.dc.html","Games.dc.html","AddTime.dc.html","Shop.dc.html","News.dc.html","Awards.dc.html","Settings.dc.html","Help.dc.html","States.dc.html","Components.dc.html","TopBar.dc.html","Poster.dc.html"],
+"notes":{
+"t_lock":{"x":0,"y":-300,"text":"Locked PC","kind":"title1","maxW":3366},
+"t_session":{"x":0,"y":1380,"text":"In a session","kind":"title1","maxW":5920},
+"t_sys":{"x":0,"y":5280,"text":"System: components, type & spacing","kind":"title1","maxW":3920},
+"n_scale":{"x":3460,"y":0,"w":420,"text":"1366×768 and 1280×720: the kiosk keeps the 1920 layout and scales the root (1366 → 0.711, 1280 → 0.667). Smallest text is 15 px at 1920, so ≥10.7 px on screen at 1366; key numbers (time left, prices, PC number) never drop below 24 px. The lock screen gets its own tighter layout (left) because it's read from further away.","fill":"teal","size":"m"},
+"n_motion":{"x":3460,"y":420,"w":420,"text":"Motion: 120 ms hover/press, 180 ms tab and panel changes (fade + 8 px rise), 240 ms modal in. Ease-out only, no bounce. Launching a game never waits on an animation: the click starts the launch, the poster just dims with a progress bar.","fill":"orange","size":"m"}
+},
+"designSystems":[]}

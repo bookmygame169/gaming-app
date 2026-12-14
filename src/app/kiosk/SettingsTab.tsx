@@ -175,19 +175,19 @@ export function SettingsTab({
     change({ type: "getSettings" });
   }, [change]);
 
-  if (!settings) return <p className="py-20 text-center text-[#f2f0ea]/40">Reading this PC&apos;s settings…</p>;
+  if (!settings) return <p className="py-20 text-center text-[#9b9a94]">Reading this PC&apos;s settings…</p>;
 
   const displayOk = settings.brightness !== null;
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-black">Settings</h1>
-        <p className="text-[#f2f0ea]/50">Set this PC up the way you play. Everything goes back to the café&apos;s settings when your session ends.</p>
+        <h1 className="text-[clamp(2.2rem,2.7vw,3.25rem)] uppercase leading-none" style={{ fontStretch: "120%" }}>Settings</h1>
+        <p className="text-[#9b9a94]">Set this PC up the way you play. Everything goes back to the café&apos;s settings when your session ends.</p>
       </div>
 
       <section>
-        <h2 className="mb-3 text-sm font-semibold uppercase tracking-[0.25em] text-[#f2f0ea]/40">Quick setups</h2>
+        <h2 className="mb-3 k-display k-h2 text-[1.4rem] uppercase leading-none text-[#f2f0ea]">Quick setups</h2>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           {SETUPS.map((setup) => {
             const on = setupIsOn(setup, settings);
@@ -211,7 +211,7 @@ export function SettingsTab({
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-lg font-bold">{setup.name}</span>
-                  <span className="block text-sm text-[#f2f0ea]/50">{setup.detail}</span>
+                  <span className="block text-sm text-[#9b9a94]">{setup.detail}</span>
                 </span>
                 {on && (
                   <span className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider" style={{ color: LIME }}>
@@ -283,14 +283,14 @@ export function SettingsTab({
               )}
             </>
           ) : (
-            <p className="mt-4 text-sm text-[#f2f0ea]/50">This screen does not allow brightness changes. Use the buttons on the monitor.</p>
+            <p className="mt-4 text-sm text-[#9b9a94]">This screen does not allow brightness changes. Use the buttons on the monitor.</p>
           )}
         </Panel>
 
         <Panel icon={<Headphones size={18} color={LIME} />} title="Sound" subtitle="Speakers, headset and mic">
-          <p className="mt-5 text-xs font-semibold uppercase tracking-[0.2em] text-[#f2f0ea]/40">Play sound through</p>
+          <p className="mt-5 text-xs font-semibold uppercase tracking-[0.2em] text-[#9b9a94]">Play sound through</p>
           {settings.outputs.length === 0 ? (
-            <p className="mt-2 text-[#f2f0ea]/50">No speakers or headphones found. Ask at the counter.</p>
+            <p className="mt-2 text-[#9b9a94]">No speakers or headphones found. Ask at the counter.</p>
           ) : (
             <div className="mt-2 space-y-2">
               {settings.outputs.map((output) => {
@@ -308,7 +308,7 @@ export function SettingsTab({
                   >
                     <span className="min-w-0">
                       <span className="font-semibold">{label.name}</span>
-                      {label.detail && <span className="ml-2 truncate text-xs text-[#f2f0ea]/40">{label.detail}</span>}
+                      {label.detail && <span className="ml-2 truncate text-xs text-[#9b9a94]">{label.detail}</span>}
                     </span>
                     {output.isDefault && <Check size={16} color={LIME} className="shrink-0" />}
                   </button>
@@ -426,12 +426,12 @@ export function SettingsTab({
 
 function Panel({ icon, title, subtitle, children }: { icon: React.ReactNode; title: string; subtitle: string; children: React.ReactNode }) {
   return (
-    <section className="border border-[#f2f0ea]/10 bg-[#111113] p-6">
+    <section className="border border-[#232327] bg-[#111113] p-6">
       <div className="flex items-center gap-3">
         <span className="flex h-10 w-10 items-center justify-center bg-[#d8ff3c]/10">{icon}</span>
         <div>
           <h2 className="text-lg font-bold leading-tight">{title}</h2>
-          <p className="text-xs text-[#f2f0ea]/45">{subtitle}</p>
+          <p className="text-xs text-[#9b9a94]">{subtitle}</p>
         </div>
       </div>
       {children}
@@ -477,7 +477,7 @@ function Slider({
   return (
     <div className="mt-6">
       <div className="flex items-center justify-between">
-        <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.2em] text-[#f2f0ea]/50">
+        <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.2em] text-[#9b9a94]">
           {icon}
           {label}
         </p>
@@ -517,12 +517,12 @@ function Slider({
         />
       </div>
       {ends && (
-        <div className="mt-1.5 flex justify-between text-[11px] text-[#f2f0ea]/35">
+        <div className="mt-1.5 flex justify-between text-[11px] text-[#9b9a94]">
           <span>{ends[0]}</span>
           <span>{ends[1]}</span>
         </div>
       )}
-      {hint && <p className="mt-1.5 text-xs text-[#f2f0ea]/40">{hint}</p>}
+      {hint && <p className="mt-1.5 text-xs text-[#9b9a94]">{hint}</p>}
     </div>
   );
 }
@@ -532,7 +532,7 @@ function Toggle({ label, hint, on, onChange }: { label: string; hint: string; on
     <button type="button" role="switch" aria-checked={on} onClick={() => onChange(!on)} className="mt-6 flex w-full items-center justify-between gap-4 text-left">
       <span>
         <span className="block font-semibold">{label}</span>
-        <span className="mt-0.5 block text-xs text-[#f2f0ea]/45">{hint}</span>
+        <span className="mt-0.5 block text-xs text-[#9b9a94]">{hint}</span>
       </span>
       <span className="relative h-6 w-11 shrink-0 transition-colors" style={{ background: on ? LIME : "rgba(242,240,234,0.15)" }}>
         <span className="absolute top-1 h-4 w-4 transition-all" style={{ left: on ? "1.5rem" : "0.25rem", background: on ? "#0b0b0c" : "#f2f0ea" }} />
@@ -543,7 +543,7 @@ function Toggle({ label, hint, on, onChange }: { label: string; hint: string; on
 
 function ResetLink({ onClick, label = "Back to normal" }: { onClick: () => void; label?: string }) {
   return (
-    <button type="button" onClick={onClick} className="mt-5 flex items-center gap-1.5 text-xs font-semibold text-[#f2f0ea]/50 hover:text-[#f2f0ea]">
+    <button type="button" onClick={onClick} className="mt-5 flex items-center gap-1.5 text-xs font-semibold text-[#9b9a94] hover:text-[#f2f0ea]">
       <RotateCcw size={12} />
       {label}
     </button>
@@ -598,7 +598,7 @@ function TestSound({ muted }: { muted: boolean }) {
         <Volume2 size={15} className={playing ? "animate-pulse" : ""} />
         {playing ? "Playing…" : "Play a test sound"}
       </button>
-      <span className="text-xs text-[#f2f0ea]/40">{muted ? "Sound is muted: unmute to hear it." : "Hear it? You are set."}</span>
+      <span className="text-xs text-[#9b9a94]">{muted ? "Sound is muted: unmute to hear it." : "Hear it? You are set."}</span>
     </div>
   );
 }

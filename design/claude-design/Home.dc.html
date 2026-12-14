@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Home</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&amp;family=Inter:wght@400..800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#d8ff3c;text-decoration:none}a:hover{color:#f2f0ea}
+</style>
+</helmet>
+<div style="width: 1920px; height: 1080px; overflow: hidden; background: #0b0b0c; color: #f2f0ea; font-family: Inter, sans-serif; display: flex; flex-direction: column">
+  <dc-import name="TopBar" active="home" time="1:42:18" hint-size="100%,88px"></dc-import>
+
+  <div style="flex: 1; box-sizing: border-box; padding: 36px 48px 40px; display: flex; gap: 32px; min-height: 0">
+
+    <main style="width: 1264px; display: flex; flex-direction: column; gap: 32px">
+      <div style="display: flex; gap: 24px; height: 300px">
+        <section aria-label="Your session" style="width: 440px; box-sizing: border-box; background: #111113; border: 1px solid #232327; padding: 28px; display: flex; flex-direction: column">
+          <div style="font: 700 13px/1 Inter, sans-serif; letter-spacing: 0.16em; color: #9b9a94">GOOD EVENING, RAHUL · TIME LEFT</div>
+          <div style="font-family: Archivo, sans-serif; font-weight: 900; font-size: 100px; line-height: 0.86; letter-spacing: -0.03em; color: #d8ff3c; font-variant-numeric: tabular-nums; margin-top: 18px">1:42:18</div>
+          <div style="font: 600 17px/1 Inter, sans-serif; color: #b5b3ac; margin-top: 14px">PC 07 · ends 1:24 AM</div>
+          <div style="display: flex; gap: 10px; margin-top: auto">
+            <a href="AddTime.dc.html" style="height: 56px; flex: 1; background: #d8ff3c; color: #0b0b0c; display: flex; align-items: center; justify-content: center; gap: 8px; font: 800 15px/1 Inter, sans-serif; letter-spacing: 0.14em">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>ADD TIME
+            </a>
+            <a href="Shop.dc.html" style="height: 56px; flex: 1; border: 1px solid #3a3a40; color: #f2f0ea; display: flex; align-items: center; justify-content: center; font: 800 15px/1 Inter, sans-serif; letter-spacing: 0.14em">ORDER FOOD</a>
+          </div>
+        </section>
+
+        <section aria-label="Featured" style="flex: 1; position: relative; overflow: hidden; background: #17171a">
+          <div data-picture-slot style="position: absolute; inset: 0; width: 100%; height: 100%; background: #1d1d22; color: #55545a; display: flex; align-items: flex-start; justify-content: flex-end; padding: 16px; box-sizing: border-box; font: 700 12px/1 Inter, sans-serif; letter-spacing: 0.14em">CAFÉ BANNER ART</div>
+          <div aria-hidden="true" style="position: absolute; inset: 0; background: linear-gradient(90deg, rgba(11,11,12,0.92) 0%, rgba(11,11,12,0.6) 55%, rgba(11,11,12,0) 100%)"></div>
+          <div style="position: absolute; left: 36px; top: 36px; bottom: 36px; width: 660px; display: flex; flex-direction: column; gap: 14px">
+            <div style="align-self: flex-start; background: #ff5c2b; color: #0b0b0c; font: 800 12px/1 Inter, sans-serif; letter-spacing: 0.16em; padding: 7px 10px">FEATURED TONIGHT</div>
+            <h2 style="margin: 0; font-family: Archivo, sans-serif; font-weight: 900; font-stretch: 110%; font-size: 52px; line-height: 0.95">MIDNIGHT PACK</h2>
+            <p style="margin: 0; font-size: 19px; line-height: 1.4; color: #d6d4cc">Play 12 AM to 6 AM for ₹199. Starts at midnight on this PC.</p>
+            <a href="AddTime.dc.html" style="margin-top: auto; align-self: flex-start; height: 52px; padding: 0 22px; background: #f2f0ea; color: #0b0b0c; display: flex; align-items: center; gap: 10px; font: 800 14px/1 Inter, sans-serif; letter-spacing: 0.14em">ADD TO MY SESSION
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M5 12h14"></path><path d="M13 6l6 6-6 6"></path></svg>
+            </a>
+          </div>
+        </section>
+      </div>
+
+      <section aria-label="Continue playing" style="display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; justify-content: space-between; align-items: baseline">
+          <h2 style="margin: 0; font-family: Archivo, sans-serif; font-weight: 900; font-stretch: 112%; font-size: 24px; line-height: 1">CONTINUE PLAYING</h2>
+          <a href="Games.dc.html" style="font: 800 13px/1 Inter, sans-serif; letter-spacing: 0.14em">ALL GAMES →</a>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px">
+          <sc-for list="{{recent}}" as="g" hint-placeholder-count="3">
+            <div style="background: #111113; border: 1px solid #232327">
+              <dc-import name="Poster" game="{{g.name}}" genre="{{g.genre}}" h="{{ 160 }}" hint-size="100%,160px"></dc-import>
+              <div style="height: 64px; display: flex; align-items: center; justify-content: space-between; padding: 0 12px 0 18px">
+                <div style="display: flex; flex-direction: column; gap: 6px">
+                  <div style="font: 700 16px/1 Inter, sans-serif">{{g.name}}</div>
+                  <div style="font: 600 14px/1 Inter, sans-serif; color: #9b9a94">{{g.when}}</div>
+                </div>
+                <button aria-label="Play {{g.name}}" style="height: 44px; padding: 0 18px; background: #d8ff3c; color: #0b0b0c; border: 0; display: flex; align-items: center; gap: 8px; font: 800 14px/1 Inter, sans-serif; letter-spacing: 0.14em; cursor: pointer">
+                  <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l14 8-14 8z" fill="#0b0b0c"></path></svg>PLAY
+                </button>
+              </div>
+            </div>
+          </sc-for>
+        </div>
+      </section>
+
+      <section aria-label="Top games" style="display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; justify-content: space-between; align-items: baseline">
+          <h2 style="margin: 0; font-family: Archivo, sans-serif; font-weight: 900; font-stretch: 112%; font-size: 24px; line-height: 1">TOP AT PLAYTIME THIS WEEK</h2>
+          <span style="font: 700 13px/1 Inter, sans-serif; letter-spacing: 0.14em; color: #9b9a94">BY HOURS PLAYED</span>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px">
+          <sc-for list="{{top}}" as="g" hint-placeholder-count="6">
+            <div style="position: relative">
+              <dc-import name="Poster" game="{{g.name}}" genre="{{g.genre}}" h="{{ 234 }}" hint-size="100%,234px"></dc-import>
+              <div style="position: absolute; right: 0; top: 0; background: #0b0b0c; color: #d8ff3c; font-family: Archivo, sans-serif; font-weight: 900; font-size: 20px; padding: 8px 10px; line-height: 1">{{g.rank}}</div>
+            </div>
+          </sc-for>
+        </div>
+      </section>
+    </main>
+
+    <aside style="flex: 1; display: flex; flex-direction: column; gap: 32px; min-width: 0">
+      <section aria-label="Latest news" style="display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; justify-content: space-between; align-items: baseline">
+          <h2 style="margin: 0; font-family: Archivo, sans-serif; font-weight: 900; font-stretch: 112%; font-size: 24px; line-height: 1">LATEST NEWS</h2>
+          <a href="News.dc.html" style="font: 800 13px/1 Inter, sans-serif; letter-spacing: 0.14em">ALL NEWS →</a>
+        </div>
+        <sc-for list="{{news}}" as="n" hint-placeholder-count="3">
+          <a href="News.dc.html" style="display: flex; gap: 16px; background: #111113; border: 1px solid #232327; padding: 12px; color: #f2f0ea">
+            <span aria-hidden="true" style="width: 72px; height: 72px; flex: none; background: {{n.bg}}; color: #0b0b0c; display: flex; align-items: flex-end; padding: 8px; box-sizing: border-box; font: 800 11px/1 Inter, sans-serif; letter-spacing: 0.12em">{{n.tag}}</span>
+            <span style="display: flex; flex-direction: column; gap: 8px; justify-content: center">
+              <span style="font: 700 17px/1.25 Inter, sans-serif">{{n.title}}</span>
+              <span style="font: 600 13px/1 Inter, sans-serif; letter-spacing: 0.08em; color: #9b9a94">{{n.when}}</span>
+            </span>
+            <sc-if value="{{n.unread}}" hint-placeholder-val="{{ false }}"><span aria-label="Unread" style="margin-left: auto; width: 10px; height: 10px; background: #ff5c2b; flex: none"></span></sc-if>
+          </a>
+        </sc-for>
+      </section>
+
+      <section aria-label="Challenges in progress" style="display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; justify-content: space-between; align-items: baseline">
+          <h2 style="margin: 0; font-family: Archivo, sans-serif; font-weight: 900; font-stretch: 112%; font-size: 24px; line-height: 1">CHALLENGES</h2>
+          <a href="Awards.dc.html" style="font: 800 13px/1 Inter, sans-serif; letter-spacing: 0.14em">AWARDS →</a>
+        </div>
+        <sc-for list="{{challenges}}" as="ch" hint-placeholder-count="2">
+          <div style="background: #111113; border: 1px solid #232327; padding: 18px; display: flex; flex-direction: column; gap: 12px">
+            <div style="display: flex; justify-content: space-between; gap: 12px">
+              <span style="font: 700 17px/1.25 Inter, sans-serif">{{ch.title}}</span>
+              <span style="font: 800 13px/1 Inter, sans-serif; letter-spacing: 0.1em; color: #d8ff3c; white-space: nowrap">{{ch.reward}}</span>
+            </div>
+            <div style="display: flex; align-items: center; gap: 12px">
+              <div style="flex: 1; height: 8px; background: #232327; position: relative"><div style="position: absolute; left: 0; top: 0; bottom: 0; width: {{ch.pct}}; background: #d8ff3c"></div></div>
+              <span style="font: 700 14px/1 Inter, sans-serif; color: #b5b3ac; font-variant-numeric: tabular-nums">{{ch.count}}</span>
+            </div>
+          </div>
+        </sc-for>
+      </section>
+
+      <section aria-label="Apps" style="display: flex; flex-direction: column; gap: 14px">
+        <h2 style="margin: 0; font-family: Archivo, sans-serif; font-weight: 900; font-stretch: 112%; font-size: 24px; line-height: 1">APPS</h2>
+        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+          <sc-for list="{{apps}}" as="a" hint-placeholder-count="6">
+            <button style="height: 64px; background: #111113; border: 1px solid #232327; color: #f2f0ea; display: flex; align-items: center; gap: 12px; padding: 0 14px; font: 700 15px/1 Inter, sans-serif; cursor: pointer; text-align: left">
+              <span aria-hidden="true" style="width: 32px; height: 32px; background: {{a.bg}}; color: #0b0b0c; display: flex; align-items: center; justify-content: center; font-family: Archivo, sans-serif; font-weight: 900; font-size: 16px; flex: none">{{a.l}}</span>{{a.name}}
+            </button>
+          </sc-for>
+        </div>
+      </section>
+    </aside>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1920,"height":1080}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      recent: [
+        { name: 'Valorant', genre: 'Shooter', when: 'Today · 48 min' },
+        { name: 'GTA V', genre: 'Open world', when: 'Yesterday · 2 h 10 min' },
+        { name: 'EA FC 25', genre: 'Sports', when: 'Sat · 1 h 30 min' }
+      ],
+      top: [
+        { name: 'Valorant', genre: 'Shooter', rank: '01' },
+        { name: 'Counter-Strike 2', genre: 'Shooter', rank: '02' },
+        { name: 'GTA V', genre: 'Open world', rank: '03' },
+        { name: 'Fortnite', genre: 'Battle royale', rank: '04' },
+        { name: 'Forza Horizon 5', genre: 'Racing', rank: '05' },
+        { name: 'Tekken 8', genre: 'Fighting', rank: '06' }
+      ],
+      news: [
+        { title: 'Valorant 5v5 Cup: 4 team slots left', when: 'TOURNAMENT · 1 H AGO', tag: 'CUP', bg: '#ff5c2b', unread: true },
+        { title: 'New RTX 4070 rigs on PCs 11–20', when: 'CAFÉ · 2 H AGO', tag: 'NEW', bg: '#d8ff3c', unread: true },
+        { title: 'Momos are back on the menu', when: 'FOOD · YESTERDAY', tag: 'FOOD', bg: '#f2f0ea', unread: false }
+      ],
+      challenges: [
+        { title: 'Win 5 Valorant matches', reward: '+200 PTS', pct: '60%', count: '3 / 5' },
+        { title: 'Play 10 hours this month', reward: '+300 PTS', pct: '75%', count: '7.5 / 10 h' }
+      ],
+      apps: [
+        { name: 'Discord', l: 'D', bg: '#9b8cff' },
+        { name: 'Steam', l: 'S', bg: '#7fb2ff' },
+        { name: 'Epic', l: 'E', bg: '#f2f0ea' },
+        { name: 'Spotify', l: 'S', bg: '#5fe08a' },
+        { name: 'Chrome', l: 'C', bg: '#ffcf4a' },
+        { name: 'OBS', l: 'O', bg: '#c9c7c0' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

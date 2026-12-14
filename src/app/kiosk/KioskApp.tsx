@@ -10,7 +10,6 @@ import {
   MessageSquare,
   Music,
   Tv,
-  CreditCard,
   Flame,
   Gamepad2,
   Gift,
@@ -26,10 +25,10 @@ import {
   Search,
   ShoppingBag,
   Square,
-  Wallet,
   Wifi,
   WifiOff,
   X,
+  ArrowRight,
 } from "lucide-react";
 import {
   formatClock,
@@ -58,7 +57,6 @@ import { timePacks } from "@/lib/kioskShopLook";
 import { ShopTab, type Cart, type ShopApi, type ShopMenu, type ShopOrder } from "./ShopTab";
 import {
   ChatButton,
-  NewsCards,
   NewsPage,
   ReplyToast,
   useKioskChat,
@@ -614,7 +612,7 @@ export default function KioskApp() {
         <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
           <Gamepad2 size={40} color={LIME} />
           <h1 className="text-2xl font-bold">BookMyGame kiosk</h1>
-          <p className="max-w-md text-sm text-[#f2f0ea]/50">
+          <p className="max-w-md text-sm text-[#9b9a94]">
             This screen runs inside the BookMyGame lock app on a café&apos;s gaming PC.
           </p>
         </div>
@@ -625,7 +623,7 @@ export default function KioskApp() {
   if (!host) {
     return (
       <Shell>
-        <div className="flex h-full items-center justify-center text-sm text-[#f2f0ea]/40">
+        <div className="flex h-full items-center justify-center text-sm text-[#9b9a94]">
           Starting…
         </div>
       </Shell>
@@ -652,6 +650,7 @@ export default function KioskApp() {
         />
       ) : (
         <SessionView
+          now={now}
           host={host}
           kiosk={kiosk}
           stationName={stationName}
@@ -676,7 +675,7 @@ export default function KioskApp() {
 function Shell({ children }: { children?: React.ReactNode }) {
   return (
     <div
-      className="fixed inset-0 select-none overflow-hidden bg-[#0b0b0c] text-[#f2f0ea]"
+      className="k-root fixed inset-0 select-none overflow-hidden bg-[#0b0b0c] text-[#f2f0ea]"
       onContextMenu={(event) => event.preventDefault()}
       style={{
         backgroundImage:
@@ -694,7 +693,12 @@ function Shell({ children }: { children?: React.ReactNode }) {
 .k-marquee{animation:k-marquee 90s linear infinite}
 @keyframes k-hero-pan{from{transform:scale(1.08)}to{transform:scale(1)}}
 .k-hero-pan{animation:k-hero-pan 9s ease-out both}
-button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #d8ff3c;outline-offset:2px}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #f2f0ea;outline-offset:3px}
+.k-root{font-family:var(--font-geist-sans),Inter,system-ui,sans-serif}
+.k-display{font-family:var(--font-kiosk-display),Archivo,sans-serif;font-weight:900}
+.k-h2{font-stretch:112%}
+.k-label{font-size:.78rem;font-weight:800;letter-spacing:.16em;text-transform:uppercase;line-height:1}
+.k-root h1{font-family:var(--font-kiosk-display),Archivo,sans-serif;font-weight:900}
 @keyframes k-drift{from{transform:translate(0,-50%)}to{transform:translate(-12%,-50%)}}
 .k-drift{animation:k-drift 24s ease-in-out infinite alternate}
 .k-range{-webkit-appearance:none;appearance:none;height:6px;outline:none;cursor:pointer}
@@ -742,154 +746,224 @@ function LockedView({
     hour12: true,
   });
 
+  const date = new Date(now).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
+  const label = stationLabel(stationName);
+  // "PC 07" in two colours: the word, then the number in lime.
+  const split = label.match(/^(.*?)(\d+)$/);
+  const packs = timePacks(host.prices).slice(0, 3);
+  const post = news.find((item) => item.kind === "post") ?? null;
+  const today = todayInIndiaIso();
+  const cup =
+    news
+      .filter((item) => item.kind === "tournament" && (!item.date || item.date >= today))
+      .sort((a, b) => (a.date ?? "9999").localeCompare(b.date ?? "9999"))[0] ?? null;
+  const art = makeGameArt(tiles);
+
   return (
-    <div className="relative flex h-full flex-col overflow-hidden px-[4vw] py-[4vh]">
+    <div className="relative flex h-full flex-col gap-[3.5vh] overflow-hidden px-[3.75vw] pb-[5vh] pt-[4.5vh]">
       {wall.length >= 4 && (
-        // The PC's games drifting past behind everything, dimmed: what you get once you pay.
-        <div className="pointer-events-none absolute inset-0 overflow-hidden opacity-[0.16]" aria-hidden>
-          <div className="absolute -inset-x-[20%] -top-[10%] flex -rotate-6 flex-col gap-5">
-            {[0, 1, 2].map((row) => {
-              const line = [...wall.slice(row * 2), ...wall.slice(0, row * 2)];
-              return (
-                <div key={row} className="k-marquee flex w-max gap-5" style={{ animationDuration: `${90 + row * 25}s`, animationDirection: row % 2 ? "reverse" : "normal" }}>
-                  {[...line, ...line].map((t, i) => (
-                    <div key={`${t.id}-${i}`} className="relative aspect-[2/3] w-40 shrink-0 overflow-hidden xl:w-48">
-                      {t.cover ? <img src={t.cover} alt="" className="h-full w-full object-cover" /> : <Poster tile={t} />}
-                    </div>
-                  ))}
-                </div>
-              );
-            })}
+        // The PC's games behind everything on the right, tilted and dimmed: what you get once you pay.
+        <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
+          <div className="absolute -top-[28%] left-[42%] grid w-[90vw] -rotate-[10deg] grid-cols-6 gap-4 opacity-60">
+            {[...wall, ...wall, ...wall].slice(0, 24).map((t, i) => (
+              <div key={`${t.id}-${i}`} className="relative aspect-[2/3] overflow-hidden">
+                {t.cover ? <img src={t.cover} alt="" className="h-full w-full object-cover" /> : <Poster tile={t} />}
+              </div>
+            ))}
           </div>
-          <div className="absolute inset-0 bg-gradient-to-r from-[#0b0b0c] via-[#0b0b0c]/70 to-[#0b0b0c]/30" />
+          <div
+            className="absolute inset-0"
+            style={{ background: "linear-gradient(90deg, #0b0b0c 0%, #0b0b0c 46%, rgba(11,11,12,0.80) 64%, rgba(11,11,12,0.88) 100%)" }}
+          />
         </div>
       )}
+
       <header className="relative flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <span className="text-lg font-black tracking-[0.2em]" style={{ color: LIME }}>
-            BOOKMYGAME
+        <div className="flex items-center gap-4">
+          <span className="flex h-12 w-12 items-center justify-center" style={{ background: LIME }}>
+            <Play size={20} fill="#0b0b0c" color="#0b0b0c" />
           </span>
-          {cafeName && <span className="text-sm text-[#f2f0ea]/40">· {cafeName}</span>}
+          <div className="flex flex-col gap-1.5">
+            <span className="k-display text-[1.3rem] leading-none" style={{ fontStretch: "125%" }}>
+              BOOKMYGAME
+            </span>
+            {cafeName && <span className="k-label text-[#9b9a94]">{cafeName}</span>}
+          </div>
         </div>
-        <div className="flex items-center gap-4 text-sm text-[#f2f0ea]/50">
-          <span className="flex items-center gap-1.5">
-            {host.connected ? <Wifi size={14} color={LIME} /> : <WifiOff size={14} color={ORANGE} />}
-            {host.connected ? "Online" : "Offline"}
-          </span>
-          <span className="font-mono text-base text-[#f2f0ea]/70">{time}</span>
+        <div className="flex items-center gap-8">
+          <div className="flex flex-col items-end gap-1.5">
+            <span className="k-display text-[1.9rem] font-extrabold leading-none tabular-nums">{time.toUpperCase()}</span>
+            <span className="k-label flex items-center gap-2 text-[#9b9a94]">
+              {host.connected ? <Wifi size={13} color={LIME} /> : <WifiOff size={13} color={ORANGE} />}
+              {date} · IST
+            </span>
+          </div>
+          <div className="flex gap-2">
+            <SmallButton onClick={() => send({ type: "restart" })} icon={<RotateCcw size={16} />}>
+              Restart
+            </SmallButton>
+            <SmallButton onClick={() => send({ type: "shutDown" })} icon={<Power size={16} />}>
+              Shut down
+            </SmallButton>
+          </div>
         </div>
       </header>
 
-      <main className="relative grid flex-1 grid-cols-1 items-center gap-[4vw] lg:grid-cols-[1.3fr_1fr]">
-        <section>
-          <p className="text-sm font-semibold uppercase tracking-[0.3em] text-[#f2f0ea]/40">
-            This PC is locked
+      <main className="relative flex min-h-0 flex-1 items-center justify-between gap-[3.3vw]">
+        <section className="flex min-w-0 max-w-[49vw] flex-col gap-[3.3vh]">
+          <p className="k-label flex items-center gap-3 text-[0.9rem]" style={{ color: LIME }}>
+            <span className="inline-block h-3 w-3" style={{ background: LIME }} />
+            This PC is free · Ready to play
           </p>
-          <h1
-            className="mt-2 font-black leading-[0.9] tracking-tight"
-            style={{ fontSize: "clamp(64px, 11vw, 220px)" }}
-          >
-            {stationLabel(stationName)}
+          <h1 className="k-display leading-[0.8] tracking-[-0.045em]" style={{ fontSize: "clamp(120px, 15.6vw, 300px)", fontStretch: "100%" }}>
+            {split ? (
+              <>
+                {split[1].trim()}
+                <span className="ml-[0.08em]" style={{ color: LIME }}>{split[2]}</span>
+              </>
+            ) : (
+              label
+            )}
           </h1>
-          <p className="mt-6 max-w-xl text-lg text-[#f2f0ea]/60">
-            Scan the code with your phone to pay and start playing. The screen unlocks by itself as
-            soon as your payment goes through.
-          </p>
-
-          {host.prices.length > 0 && (
-            <div className="mt-8 flex max-w-xl flex-wrap gap-3">
-              {timePacks(host.prices).map((pack) => (
-                <div
-                  key={pack.label}
-                  className="relative min-w-[8.5rem] flex-1 border px-5 pb-4 pt-5"
-                  style={{
-                    borderColor: pack.bestValue ? "rgba(216,255,60,0.55)" : "rgba(242,240,234,0.1)",
-                    background: pack.bestValue ? "rgba(216,255,60,0.06)" : "rgba(242,240,234,0.03)",
-                  }}
-                >
-                  {pack.bestValue && (
-                    <span className="absolute -top-2.5 left-4 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-[#0b0b0c]" style={{ background: LIME }}>
-                      Best value
-                    </span>
-                  )}
-                  <div className="flex items-baseline gap-1.5">
-                    <span className="font-mono text-3xl font-black leading-none" style={{ color: pack.bestValue ? LIME : "#f2f0ea" }}>
-                      {pack.amount ?? pack.label}
-                    </span>
-                    {pack.unit && <span className="text-xs font-bold tracking-[0.2em] text-[#f2f0ea]/50">{pack.unit}</span>}
-                  </div>
-                  <div className="mt-2 font-mono text-lg font-bold text-[#f2f0ea]/85">{pack.price}</div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {news.length > 0 && (
-            <div className="mt-8 max-w-xl">
-              <NewsCards items={news} max={2} compact art={makeGameArt(tiles)} />
-            </div>
-          )}
+          <ol className="grid grid-cols-3 gap-3">
+            {[
+              { n: "01", title: "SCAN", text: "Open any UPI app or your phone camera." },
+              { n: "02", title: "PAY", text: "UPI or your BookMyGame wallet." },
+              { n: "03", title: "PLAY", text: "This screen unlocks by itself." },
+            ].map((step) => (
+              <li key={step.n} className="flex flex-col gap-2.5 border border-[#232327] bg-[#111113]/90 px-[1.3rem] pb-6 pt-[1.3rem]">
+                <span className="k-label text-[0.85rem]" style={{ color: LIME }}>{step.n}</span>
+                <span className="k-display text-[2rem] leading-none" style={{ fontStretch: "112%" }}>{step.title}</span>
+                <span className="text-base leading-snug text-[#b5b3ac]">{step.text}</span>
+              </li>
+            ))}
+          </ol>
         </section>
 
-        <section className="flex flex-col items-center gap-5">
-          <div className="border border-[#f2f0ea]/10 bg-[#111113]/90 p-6 text-center shadow-[0_30px_80px_rgba(0,0,0,0.6)] backdrop-blur">
-            <div className="bg-white p-4">
+        <section aria-label="Start a session" className="flex w-[31vw] min-w-[22rem] shrink-0 flex-col gap-5 border border-[#26262a] bg-[#111113] p-7 shadow-[0_30px_80px_rgba(0,0,0,0.6)]">
+          <div className="flex items-end justify-between gap-3">
+            <div className="flex flex-col gap-2">
+              <span className="k-label text-[#9b9a94]">Scan · Pay · Play</span>
+              <h2 className="k-display text-[1.75rem] leading-none" style={{ fontStretch: "110%" }}>START ON {label}</h2>
+            </div>
+            <span className="text-sm font-semibold text-[#9b9a94]">UPI · Wallet</span>
+          </div>
+          <div className="flex items-center gap-6">
+            <div className="shrink-0 bg-[#f2f0ea] p-2">
               {host.scanUrl ? (
-                <QRCodeSVG value={host.scanUrl} size={240} level="M" />
+                <QRCodeSVG value={host.scanUrl} size={200} level="M" bgColor="#f2f0ea" className="h-[min(200px,19vh)] w-[min(200px,19vh)]" />
               ) : (
-                <div className="flex h-[240px] w-[240px] items-center justify-center px-6 text-sm text-black/60">
-                  {host.connected
-                    ? "Getting a code…"
-                    : "No internet right now. Please pay at the counter."}
+                <div className="flex h-[min(200px,19vh)] w-[min(200px,19vh)] items-center justify-center px-5 text-center text-sm text-black/60">
+                  {host.connected ? "Getting a code…" : "No internet right now. Please pay at the counter."}
                 </div>
               )}
             </div>
-            <p className="mt-4 text-sm font-bold uppercase tracking-[0.25em]" style={{ color: LIME }}>
-              Scan to play
+            <p className="text-[1.05rem] leading-relaxed text-[#d6d4cc]">
+              Scan with any UPI app. Your time starts the moment payment goes through.
             </p>
-            {/* What happens next, so nobody stands there wondering. */}
-            <ol className="mt-4 grid grid-cols-3 gap-2 border-t border-[#f2f0ea]/10 pt-4 text-left">
-              {[
-                { n: "1", title: "Scan", text: "with your phone camera" },
-                { n: "2", title: "Pay", text: "UPI or your wallet" },
-                { n: "3", title: "Play", text: "this screen unlocks" },
-              ].map((step) => (
-                <li key={step.n} className="flex flex-col gap-1">
-                  <span className="flex h-6 w-6 items-center justify-center font-mono text-xs font-black text-[#0b0b0c]" style={{ background: LIME }}>
-                    {step.n}
-                  </span>
-                  <span className="text-sm font-bold">{step.title}</span>
-                  <span className="text-[11px] leading-tight text-[#f2f0ea]/45">{step.text}</span>
-                </li>
-              ))}
-            </ol>
           </div>
-
+          {packs.length > 0 && (
+            <div className="flex flex-col gap-2">
+              {packs.map((pack) => (
+                <div
+                  key={pack.label}
+                  className="flex h-[3.5rem] items-center gap-4 px-5"
+                  style={{
+                    background: pack.bestValue ? "rgba(216,255,60,0.07)" : "#161618",
+                    border: pack.bestValue ? `2px solid ${LIME}` : "1px solid #232327",
+                  }}
+                >
+                  <span className="k-display w-[6.5rem] text-[1.3rem]" style={{ fontStretch: "110%" }}>
+                    {pack.amount ? `${pack.amount} ${pack.unit?.startsWith("H") ? "H" : (pack.unit ?? "")}` : pack.label.toUpperCase()}
+                  </span>
+                  <span className="flex-1 text-[0.9rem] font-semibold text-[#9b9a94]">{pack.perHour ? `₹${pack.perHour} / hour` : ""}</span>
+                  {pack.bestValue && (
+                    <span className="k-label px-2.5 py-1.5 text-[0.7rem] text-[#0b0b0c]" style={{ background: LIME }}>
+                      Best value
+                    </span>
+                  )}
+                  <span className="k-display min-w-[4.5rem] text-right text-[1.5rem]">{pack.price}</span>
+                </div>
+              ))}
+            </div>
+          )}
           {host.canPayHere && (
             <button
               type="button"
               onClick={() => send({ type: "payNow" })}
-              className="flex w-full max-w-[290px] items-center justify-center gap-2 px-5 py-4 text-base font-bold text-[#0b0b0c] transition-transform active:scale-[0.98]"
-              style={{ background: LIME }}
+              className="k-display flex h-[4rem] items-center justify-between px-6 text-[1.3rem] tracking-[0.04em] text-[#0b0b0c] transition-[transform,filter] hover:brightness-105 active:scale-[0.98]"
+              style={{ background: LIME, fontStretch: "112%" }}
             >
-              <CreditCard size={18} />
-              Pay on this PC
+              PAY ON THIS PC
+              <ArrowRight size={26} strokeWidth={2.6} />
             </button>
           )}
         </section>
       </main>
 
-      <footer className="relative flex items-center justify-between text-xs text-[#f2f0ea]/30">
-        <span>Need help? Ask at the counter.</span>
-        <div className="flex gap-2">
-          <SmallButton onClick={() => send({ type: "restart" })} icon={<RotateCcw size={13} />}>
-            Restart
-          </SmallButton>
-          <SmallButton onClick={() => send({ type: "shutDown" })} icon={<Power size={13} />}>
-            Shut down
-          </SmallButton>
-        </div>
-      </footer>
+      {(post || cup) && (
+        <footer className="relative flex h-[8.2rem] gap-4">
+          {post && (
+            <article className="flex min-w-0 flex-1 border border-[#232327] bg-[#111113]/90">
+              <LockPostPicture item={post} art={art} />
+              <div className="flex min-w-0 flex-col justify-center gap-2.5 px-7 py-5">
+                <span className="k-label text-[#9b9a94]">Café news</span>
+                <span className="k-display truncate text-[1.5rem] font-extrabold leading-tight">{post.title}</span>
+                {post.body && <span className="truncate text-base text-[#b5b3ac]">{post.body}</span>}
+              </div>
+            </article>
+          )}
+          {cup && (
+            <article className="flex w-[40vw] shrink-0 items-center gap-7 px-7 text-[#0b0b0c]" style={{ background: ORANGE }}>
+              <LockDateTile date={cup.date ?? null} />
+              <div className="flex min-w-0 flex-1 flex-col gap-2.5">
+                <span className="k-label">Next tournament{cup.time ? ` · ${cup.time}` : ""}</span>
+                <span className="k-display truncate text-[1.75rem] uppercase leading-none" style={{ fontStretch: "110%" }}>{cup.title}</span>
+                <span className="flex gap-6 truncate text-base font-bold">
+                  {cup.prize && <span>Prize {cup.prize}</span>}
+                  {cup.game && <span>{cup.game}</span>}
+                </span>
+              </div>
+            </article>
+          )}
+        </footer>
+      )}
+    </div>
+  );
+}
+
+/** A post's picture on the lock screen, or a lime stripe when it has none. */
+function LockPostPicture({ item, art }: { item: KioskNewsItem; art: ReturnType<typeof makeGameArt> }) {
+  const found = item.imageUrl ? null : (art(item.game ?? "") ?? art(`${item.title} ${item.body ?? ""}`));
+  const picture = item.imageUrl ?? found?.hero ?? found?.cover ?? null;
+  return (
+    <div aria-hidden className="relative w-[8.2rem] shrink-0 overflow-hidden bg-[#1a1a1d]">
+      {picture ? (
+        <img src={picture} alt="" className="h-full w-full object-cover" />
+      ) : (
+        <>
+          <div className="absolute -left-8 top-8 h-14 w-52 -rotate-[24deg]" style={{ background: LIME }} />
+          <Megaphone size={34} className="absolute bottom-4 left-4" color="#f2f0ea" />
+        </>
+      )}
+    </div>
+  );
+}
+
+/** SAT / 19 / DEC in a black square on the orange card. */
+function LockDateTile({ date }: { date: string | null }) {
+  const d = date ? new Date(`${date}T12:00:00+05:30`) : null;
+  return (
+    <div className="flex h-24 w-24 shrink-0 flex-col items-center justify-center gap-1 bg-[#0b0b0c]" style={{ color: ORANGE }}>
+      {d ? (
+        <>
+          <span className="k-label">{d.toLocaleDateString("en-IN", { weekday: "short", timeZone: "Asia/Kolkata" })}</span>
+          <span className="k-display text-[2.6rem] leading-[0.9]">{d.toLocaleDateString("en-IN", { day: "numeric", timeZone: "Asia/Kolkata" })}</span>
+          <span className="k-label">{d.toLocaleDateString("en-IN", { month: "short", timeZone: "Asia/Kolkata" })}</span>
+        </>
+      ) : (
+        <Trophy size={36} />
+      )}
     </div>
   );
 }
@@ -907,7 +981,7 @@ function SmallButton({
     <button
       type="button"
       onClick={onClick}
-      className="flex items-center gap-1.5 border border-[#f2f0ea]/10 px-3 py-2 text-[#f2f0ea]/50 transition-colors hover:text-[#f2f0ea]"
+      className="k-label flex h-[3.05rem] items-center gap-2.5 border border-[#2a2a2e] px-5 text-[0.82rem] text-[#f2f0ea] transition-colors hover:bg-[#1c1c20]"
     >
       {icon}
       {children}
@@ -922,6 +996,7 @@ function SmallButton({
 type SessionTab = "home" | "library" | "shop" | "news" | "rewards" | "settings";
 
 function SessionView({
+  now,
   host,
   kiosk,
   stationName,
@@ -938,6 +1013,7 @@ function SessionView({
   news,
   send,
 }: {
+  now: number;
   host: KioskHostState;
   kiosk: KioskState | null;
   stationName: string;
@@ -1015,111 +1091,108 @@ function SessionView({
       {/* Top bar */}
       {/* Fits on one line from 1024px wide (small café monitors are 1366x768):
           nothing wraps, and less important bits drop out as it narrows. */}
-      <header className="relative z-10 mx-[2vw] mt-[2vh] flex items-center justify-between gap-3 whitespace-nowrap border border-[#f2f0ea]/10 bg-[#0e0e10]/80 px-3 py-2 shadow-[0_12px_40px_rgba(0,0,0,0.45)] backdrop-blur-xl xl:gap-4 xl:px-4">
-        <div className="flex min-w-0 items-center gap-3 xl:gap-5">
-          <span className="flex shrink-0 items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center text-base font-black text-[#0b0b0c]" style={{ background: LIME }}>
-              B
-            </span>
-            <span className="hidden text-sm font-black tracking-[0.18em] 2xl:inline" style={{ color: LIME }}>
-              BOOKMYGAME
-            </span>
+      <header className="relative z-10 flex h-[5.2rem] shrink-0 items-center gap-[1.7vw] whitespace-nowrap border-b border-[#1f1f23] bg-[#0b0b0c] px-[1.7vw]">
+        <button type="button" onClick={() => setTab("home")} aria-label="Home" className="flex shrink-0 items-center gap-3.5">
+          <span className="flex h-10 w-10 items-center justify-center" style={{ background: LIME }}>
+            <Play size={17} fill="#0b0b0c" color="#0b0b0c" />
           </span>
-          <span className="h-6 w-px shrink-0 bg-[#f2f0ea]/10" />
-          <nav className="flex items-center gap-0.5 text-sm xl:gap-1">
-            <TabButton active={tab === "home"} onClick={() => setTab("home")} icon={<LayoutGrid size={14} />} compact label="Home" />
-            <TabButton active={tab === "library"} onClick={() => setTab("library")} icon={<Library size={14} />} compact label="Games" />
-            <TabButton active={tab === "shop"} onClick={() => setTab("shop")} icon={<ShoppingBag size={14} />} compact label="Shop">
-              {cartCount > 0 && (
-                <span
-                  className="ml-1 min-w-5 rounded-full px-1.5 text-center text-[11px] font-black text-[#0b0b0c]"
-                  style={{ background: LIME }}
-                >
-                  {cartCount}
+          <span className="hidden flex-col gap-1.5 text-left 2xl:flex">
+            <span className="k-display text-base leading-none" style={{ fontStretch: "125%" }}>BOOKMYGAME</span>
+            <span className="k-label text-[0.7rem]" style={{ color: LIME }}>{stationLabel(stationName)}</span>
+          </span>
+        </button>
+
+        <nav className="flex h-full min-w-0 items-stretch">
+          <TopTab active={tab === "home"} onClick={() => setTab("home")} icon={<LayoutGrid size={20} />} label="Home" />
+          <TopTab active={tab === "library"} onClick={() => setTab("library")} icon={<Library size={20} />} label="Games" />
+          <TopTab active={tab === "shop"} onClick={() => setTab("shop")} icon={<ShoppingBag size={20} />} label="Shop">
+            {cartCount > 0 && <span className="px-1.5 py-1 text-xs font-extrabold leading-none text-[#0b0b0c]" style={{ background: LIME }}>{cartCount}</span>}
+          </TopTab>
+          {news.length > 0 && (
+            <TopTab active={tab === "news"} onClick={openNews} icon={<Megaphone size={20} />} label="News">
+              {unreadNews > 0 && tab !== "news" && (
+                <span aria-label={`${unreadNews} unread`} className="px-1.5 py-1 text-xs font-extrabold leading-none text-[#0b0b0c]" style={{ background: ORANGE }}>
+                  {unreadNews}
                 </span>
               )}
-            </TabButton>
-            {news.length > 0 && (
-              <TabButton active={tab === "news"} onClick={openNews} icon={<Megaphone size={14} />} compact label="News">
-                {unreadNews > 0 && tab !== "news" && (
-                  <span className="ml-1 min-w-5 rounded-full px-1.5 text-center text-[11px] font-black text-[#0b0b0c]" style={{ background: ORANGE }}>
-                    {unreadNews}
-                  </span>
-                )}
-              </TabButton>
+            </TopTab>
+          )}
+          <TopTab active={tab === "rewards"} onClick={() => setTab("rewards")} icon={<Trophy size={20} />} label="Awards">
+            {points !== null && (
+              <span className="hidden border px-1.5 py-1 text-xs font-extrabold leading-none tracking-[0.06em] xl:inline" style={{ borderColor: LIME, color: LIME }}>
+                {points.toLocaleString("en-IN")}
+              </span>
             )}
-            <TabButton active={tab === "rewards"} onClick={() => setTab("rewards")} icon={<Trophy size={14} />} compact label="Awards">
-              {points !== null && <span className="ml-1 font-mono" style={{ color: LIME }}>{points}</span>}
-            </TabButton>
-          </nav>
-        </div>
+          </TopTab>
+        </nav>
 
-        <div className="flex shrink-0 items-center gap-2 text-sm xl:gap-3">
+        <div className="ml-auto flex shrink-0 items-center gap-3">
           <button
             type="button"
             onClick={() => setTab("settings")}
             aria-label="Settings"
             title="Screen, sound and mouse"
-            className="flex h-9 items-center justify-center gap-2 border px-2.5 font-semibold"
-            style={{
-              borderColor: tab === "settings" ? LIME : "rgba(242,240,234,0.12)",
-              color: tab === "settings" ? LIME : "rgba(242,240,234,0.7)",
-            }}
+            className="flex h-[3.05rem] w-[3.05rem] items-center justify-center border transition-colors hover:bg-[#1c1c20]"
+            style={{ borderColor: tab === "settings" ? LIME : "#2a2a2e", color: tab === "settings" ? LIME : "#9b9a94" }}
           >
-            <SlidersHorizontal size={15} />
-            <span className="hidden 2xl:inline">Settings</span>
+            <SlidersHorizontal size={21} />
           </button>
           <ChatButton unread={chat.unread} onClick={() => setChatOpen(true)} />
-          {/* One clock: time left, with how long you have played beside it.
-              Tapping it is the quickest way to more time. */}
+
+          {/* One clock: time left. Tapping it is the quickest way to more time. */}
           <button
             type="button"
             onClick={openAddTime}
-            title="Add time"
-            className="group flex items-center gap-2 border px-3 py-1.5 transition-colors hover:border-[#d8ff3c]/50"
-            style={{
-              borderColor: lowTime ? ORANGE : "rgba(242,240,234,0.12)",
-              color: lowTime ? ORANGE : "#f2f0ea",
-            }}
+            aria-label={`Time left ${host.openEnded ? "on your plan" : secondsLeft !== null ? formatTimeLeft(secondsLeft) : "unknown"}. Add time`}
+            className="ml-1 flex h-[3.55rem] items-center gap-3.5 pl-4 pr-[1.05rem] text-[#0b0b0c] transition-[filter] hover:brightness-105"
+            style={{ background: lowTime ? ORANGE : LIME }}
           >
-            <Clock size={14} />
-            <span className="font-mono font-semibold">
-              {host.openEnded ? "Plan" : secondsLeft !== null ? formatTimeLeft(secondsLeft) + " left" : "—"}
-            </span>
-            {secondsPlayed !== null && (
-              <span className="hidden border-l border-[#f2f0ea]/15 pl-2 font-mono text-xs text-[#f2f0ea]/45 xl:inline">
-                played {formatClock(secondsPlayed)}
+            <Clock size={22} strokeWidth={2.4} />
+            <span className="flex flex-col items-start gap-1">
+              <span className="k-display text-[1.65rem] leading-[0.9] tabular-nums tracking-[-0.01em]">
+                {host.openEnded ? "PLAN" : secondsLeft !== null ? formatClock(secondsLeft) : "—"}
               </span>
-            )}
-            <Plus size={13} className="opacity-50 transition-opacity group-hover:opacity-100" />
+              <span className="k-label text-[0.65rem]">{lowTime ? "Running out" : secondsPlayed !== null ? `Left · played ${formatClock(secondsPlayed)}` : "Time left"}</span>
+            </span>
+            <span className="ml-1 flex h-7 w-7 items-center justify-center bg-[#0b0b0c]" style={{ color: lowTime ? ORANGE : LIME }}>
+              <Plus size={16} strokeWidth={3} />
+            </span>
           </button>
 
           {customer && (
-            <span className="flex items-center gap-1.5 border border-[#f2f0ea]/12 px-3 py-1.5">
-              <Wallet size={14} color={LIME} />
-              <span className="font-semibold">₹{customer.walletBalance.toLocaleString("en-IN")}</span>
-            </span>
+            <button
+              type="button"
+              onClick={() => setTab("shop")}
+              aria-label={`Wallet balance ₹${customer.walletBalance}`}
+              className="hidden h-[3.55rem] flex-col justify-center gap-1.5 border border-[#2a2a2e] px-[1.05rem] text-left transition-colors hover:bg-[#1c1c20] lg:flex"
+            >
+              <span className="k-label text-[0.65rem]" style={{ color: ORANGE }}>Wallet</span>
+              <span className="k-display text-[1.3rem] leading-none">₹{customer.walletBalance.toLocaleString("en-IN")}</span>
+            </button>
           )}
 
-          <span className="flex items-center gap-2 pl-1">
+          <span className="flex items-center gap-3 pl-1">
             <span
-              className="flex h-9 w-9 items-center justify-center rounded-full text-sm font-bold text-[#0b0b0c]"
-              style={{ background: ORANGE }}
+              aria-hidden
+              className="k-display flex h-12 w-12 items-center justify-center border-2 bg-[#1c1c20] text-[1.05rem]"
+              style={{ borderColor: LIME }}
             >
               {customer?.initials || stationName.slice(0, 2).toUpperCase()}
             </span>
-            <span className="hidden text-sm font-semibold xl:inline">
-              {customer?.firstName ?? stationLabel(stationName)}
+            <span className="hidden flex-col gap-1.5 xl:flex">
+              <span className="text-base font-bold leading-none">{customer?.firstName ?? stationLabel(stationName)}</span>
+              <span className="k-label text-[0.65rem] text-[#9b9a94]">{stationLabel(stationName)}</span>
             </span>
           </span>
         </div>
       </header>
 
-      <main className="flex-1 overflow-y-auto px-[2vw] pb-[3vh] pt-[3vh]">
+      <main className="flex-1 overflow-y-auto px-[2.5vw] pb-[4vh] pt-[3.5vh]">
         {/* Keyed by tab: each screen slides in when opened. */}
         <div key={tab} className="k-up">
         {tab === "home" ? (
           <HomeTab
+            now={now}
             host={host}
             kiosk={kiosk}
             stationName={stationName}
@@ -1131,6 +1204,7 @@ function SessionView({
             onShowLibrary={() => setTab("library")}
             onShowShop={() => setTab("shop")}
             onShowRewards={() => setTab("rewards")}
+            onShowNews={openNews}
             onAddTime={openAddTime}
             points={points}
             news={news}
@@ -1172,7 +1246,14 @@ function SessionView({
       </main>
 
       {addTimeOpen && (
-        <AddTimeSheet api={timeApi} onClose={closeAddTime} onOtherWay={() => send({ type: "addTime" })} />
+        <AddTimeSheet
+          api={timeApi}
+          onClose={closeAddTime}
+          onOtherWay={() => send({ type: "addTime" })}
+          secondsLeft={host.openEnded ? null : secondsLeft}
+          now={now}
+          station={stationLabel(stationName)}
+        />
       )}
 
       {chatOpen && (
@@ -1202,20 +1283,18 @@ function SessionView({
   );
 }
 
-function TabButton({
+/** A tab in the top bar: tall, caps, a lime bar under the one that is open. */
+function TopTab({
   active,
   onClick,
   icon,
   label,
-  compact = false,
   children,
 }: {
   active: boolean;
   onClick: () => void;
   icon: React.ReactNode;
   label: string;
-  /** In the top bar: below 1280px only the active tab keeps its label. */
-  compact?: boolean;
   children?: React.ReactNode;
 }) {
   return (
@@ -1223,22 +1302,20 @@ function TabButton({
       type="button"
       onClick={onClick}
       aria-label={label}
-      title={label}
-      className={`relative flex shrink-0 items-center gap-1.5 whitespace-nowrap px-2.5 py-2 font-semibold transition-colors xl:px-3 ${
-        active ? "bg-[#f2f0ea]/[0.07] text-[#f2f0ea]" : "text-[#f2f0ea]/50 hover:bg-[#f2f0ea]/[0.04] hover:text-[#f2f0ea]"
-      }`}
+      aria-current={active ? "page" : undefined}
+      className="relative flex shrink-0 items-center gap-2.5 px-[1.1vw] text-[0.88rem] font-extrabold uppercase tracking-[0.14em] transition-colors hover:text-[#f2f0ea]"
+      style={{ color: active ? "#f2f0ea" : "#9b9a94" }}
     >
-      <span style={active ? { color: LIME } : undefined} className="flex">
-        {icon}
-      </span>
-      <span className={compact && !active ? "hidden xl:inline" : ""}>{label}</span>
+      {icon}
+      <span className={active ? "" : "hidden xl:inline"}>{label}</span>
       {children}
-      {active && <span className="absolute inset-x-2 -bottom-2 h-0.5" style={{ background: LIME }} />}
+      {active && <span className="absolute inset-x-[1.1vw] bottom-0 h-1" style={{ background: LIME }} />}
     </button>
   );
 }
 
 function HomeTab({
+  now,
   host,
   kiosk,
   stationName,
@@ -1250,6 +1327,7 @@ function HomeTab({
   onShowLibrary,
   onShowShop,
   onShowRewards,
+  onShowNews,
   onAddTime,
   points,
   news,
@@ -1266,7 +1344,9 @@ function HomeTab({
   onShowLibrary: () => void;
   onShowShop: () => void;
   onShowRewards: () => void;
+  onShowNews: () => void;
   onAddTime: () => void;
+  now: number;
   /** Spendable loyalty points, or null when the café has none or the customer is unknown. */
   points: number | null;
   news: KioskNewsItem[];
@@ -1290,130 +1370,235 @@ function HomeTab({
   const runningTile = running ? tiles.find((t) => t.name === running) ?? null : null;
   const hero = runningTile ?? spotlight[spot % Math.max(1, spotlight.length)] ?? null;
 
-  return (
-    <>
-      <section className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_22rem] xl:grid-cols-[1fr_24rem]">
-        <HeroBanner
-          tile={hero}
-          isRunning={!!runningTile}
-          greeting={customer ? `Hi ${customer.firstName}` : stationLabel(stationName)}
-          spotlight={runningTile ? [] : spotlight}
-          spot={spot % Math.max(1, spotlight.length)}
-          onPick={setSpot}
-          onPlay={() => (runningTile ? send({ type: "returnToGame" }) : hero && onLaunch(hero))}
-          onShowLibrary={onShowLibrary}
-        />
+  const games = filterTiles(tiles, "games", "");
+  // Continue playing: the most played here; then more games, not repeated.
+  const continuing = popular.slice(0, 3);
+  const more = games.filter((t) => !continuing.some((c) => c.id === t.id)).slice(0, 6);
+  const art = makeGameArt(tiles);
+  const endsAt =
+    !host.openEnded && secondsLeft !== null
+      ? new Date(now + secondsLeft * 1000).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" }).toUpperCase()
+      : null;
+  const hour = Number(new Date(now).toLocaleString("en-IN", { hour: "numeric", hour12: false, timeZone: "Asia/Kolkata" }));
+  const hello = hour < 5 ? "Hi" : hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
 
-        <div className="flex flex-col gap-4">
-          <div
-            className="relative overflow-hidden border bg-gradient-to-br from-[#16180e] to-[#111113] p-5"
-            style={{ borderColor: lowTime ? "rgba(255,92,43,0.6)" : "rgba(242,240,234,0.1)" }}
+  return (
+    <div className="grid grid-cols-1 gap-[1.7vw] xl:grid-cols-[minmax(0,1fr)_minmax(0,0.5fr)]">
+      <div className="flex min-w-0 flex-col gap-8">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(20rem,26rem)_minmax(0,1fr)]">
+          <section
+            aria-label="Your session"
+            className="flex min-h-[17.6rem] flex-col border bg-[#111113] p-7"
+            style={{ borderColor: lowTime ? ORANGE : "#232327" }}
           >
-            <span className="absolute inset-x-0 top-0 h-0.5" style={{ background: lowTime ? ORANGE : LIME }} />
-            <p className="flex items-center gap-2 text-xs uppercase tracking-[0.25em] text-[#f2f0ea]/40">
-              <span className={`h-1.5 w-1.5 rounded-full ${lowTime ? "animate-pulse" : ""}`} style={{ background: lowTime ? ORANGE : LIME }} />
-              Time left
-            </p>
-            <p className="mt-1 font-mono text-5xl font-black leading-none" style={{ color: lowTime ? ORANGE : "#f2f0ea" }}>
-              {host.openEnded ? "Plan" : secondsLeft !== null ? formatClock(secondsLeft) : "—"}
-            </p>
-            {lowTime && <p className="mt-2 text-sm font-semibold" style={{ color: ORANGE }}>Running low. Add time so you are not cut off.</p>}
-            {customer?.plan && (
-              <p className="mt-2 text-sm text-[#f2f0ea]/50">
-                {customer.plan.name}
-                {customer.plan.hoursRemaining !== null ? ` · ${customer.plan.hoursRemaining}h left on plan` : " · unlimited"}
-              </p>
-            )}
-            <div className="mt-4 flex gap-2">
+            <div className="flex items-start justify-between gap-3">
+              <span className="k-label text-[#9b9a94]">
+                {customer ? `${hello}, ${customer.firstName}` : stationLabel(stationName)} · Time left
+              </span>
+              <button
+                type="button"
+                onClick={() => send({ type: "endSession" })}
+                title="End my session"
+                className="k-label -mt-1 flex items-center gap-1.5 text-[0.68rem] text-[#9b9a94] hover:text-[#f2f0ea]"
+              >
+                <Square size={11} />
+                End
+              </button>
+            </div>
+            <span
+              className="k-display mt-4 text-[clamp(3.5rem,5.2vw,6.25rem)] leading-[0.86] tracking-[-0.03em] tabular-nums"
+              style={{ color: lowTime ? ORANGE : LIME }}
+            >
+              {host.openEnded ? "PLAN" : secondsLeft !== null ? formatClock(secondsLeft) : "—"}
+            </span>
+            <span className="mt-3.5 text-base font-semibold text-[#b5b3ac]">
+              {lowTime
+                ? "Running low. Add time so you are not cut off."
+                : customer?.plan
+                  ? `${customer.plan.name}${customer.plan.hoursRemaining !== null ? ` · ${customer.plan.hoursRemaining}h left on plan` : " · unlimited"}`
+                  : `${stationLabel(stationName)}${endsAt ? ` · ends ${endsAt}` : ""}`}
+            </span>
+            <div className="mt-auto flex gap-2.5 pt-6">
               <button
                 type="button"
                 onClick={onAddTime}
-                className="flex flex-1 items-center justify-center gap-1.5 px-4 py-3 font-bold text-[#0b0b0c]"
-                style={{ background: LIME }}
+                className="k-label flex h-[3.3rem] flex-1 items-center justify-center gap-2 text-[0.88rem] text-[#0b0b0c] transition-[filter,transform] hover:brightness-105 active:scale-[0.98]"
+                style={{ background: lowTime ? ORANGE : LIME }}
               >
-                <Plus size={16} />
+                <Plus size={18} strokeWidth={3} />
                 Add time
               </button>
               <button
                 type="button"
-                onClick={() => send({ type: "endSession" })}
-                className="flex items-center justify-center gap-1.5 border border-[#f2f0ea]/15 px-4 py-3 font-semibold text-[#f2f0ea]/70 hover:text-[#f2f0ea]"
+                onClick={onShowShop}
+                className="k-label flex h-[3.3rem] flex-1 items-center justify-center border border-[#3a3a40] text-[0.88rem] transition-colors hover:bg-[#1c1c20]"
               >
-                <Square size={14} />
-                End
+                Order food
               </button>
             </div>
-          </div>
+          </section>
 
-          <div className="grid grid-cols-2 gap-4">
-            <QuickCard
-              icon={<ShoppingBag size={18} color={LIME} />}
-              title="Shop"
-              detail="Snacks, drinks and more time"
-              onClick={onShowShop}
-            />
-            {points !== null ? (
-              <QuickCard
-                icon={<Gift size={18} color={LIME} />}
-                title={`${points} points`}
-                detail="See rewards"
-                onClick={onShowRewards}
-              />
-            ) : (
-              <QuickCard
-                icon={<Library size={18} color={LIME} />}
-                title="All games"
-                detail={`${filterTiles(tiles, "games", "").length} on this PC`}
-                onClick={onShowLibrary}
-              />
-            )}
-          </div>
-
-          {news[0] && <NewsCards items={news} max={1} compact art={makeGameArt(tiles)} />}
+          <HeroBanner
+            tile={hero}
+            isRunning={!!runningTile}
+            greeting={customer ? `Hi ${customer.firstName}` : stationLabel(stationName)}
+            spotlight={runningTile ? [] : spotlight}
+            spot={spot % Math.max(1, spotlight.length)}
+            onPick={setSpot}
+            onPlay={() => (runningTile ? send({ type: "returnToGame" }) : hero && onLaunch(hero))}
+            onShowLibrary={onShowLibrary}
+          />
         </div>
-      </section>
 
-      {featured.length > 0 && (
-        <section className="mt-8">
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.25em] text-[#f2f0ea]/40">
-              {popular.length > 0 ? (
-                <>
-                  <Flame size={14} color={ORANGE} />
-                  Popular on this PC
-                </>
-              ) : (
-                "Games"
-              )}
-            </h2>
-            <button type="button" onClick={onShowLibrary} className="text-sm font-semibold hover:underline" style={{ color: LIME }}>
-              All {filterTiles(tiles, "games", "").length} games →
+        {continuing.length > 0 && (
+          <section aria-label="Continue playing" className="flex flex-col gap-3.5">
+            <SectionHead title="Continue playing" action="All games" onAction={onShowLibrary} />
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+              {continuing.map((tile) => {
+                const isRunning = tile.name === running;
+                return (
+                  <div key={tile.id} className="border border-[#232327] bg-[#111113]">
+                    <button type="button" onClick={() => onLaunch(tile)} aria-label={tile.name} className="relative block h-[9.4rem] w-full overflow-hidden">
+                      {tile.hero || tile.cover ? (
+                        <img src={tile.hero ?? tile.cover ?? ""} alt="" className="h-full w-full object-cover transition-transform duration-500 hover:scale-105" />
+                      ) : (
+                        <Poster tile={tile} />
+                      )}
+                    </button>
+                    <div className="flex h-16 items-center justify-between gap-3 pl-[1.05rem] pr-3">
+                      <div className="flex min-w-0 flex-col gap-1.5">
+                        <span className="truncate font-bold leading-none">{tile.name}</span>
+                        <span className="text-sm font-semibold leading-none text-[#9b9a94]">
+                          {isRunning ? "Running now" : `Played ${tile.plays} times here`}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => onLaunch(tile)}
+                        aria-label={`${isRunning ? "Back to" : "Play"} ${tile.name}`}
+                        className="k-label flex h-11 shrink-0 items-center gap-2 px-[1.05rem] text-[0.82rem] text-[#0b0b0c] transition-[filter] hover:brightness-105"
+                        style={{ background: LIME }}
+                      >
+                        <Play size={14} fill="#0b0b0c" />
+                        {isRunning ? "Back" : "Play"}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {more.length > 0 && (
+          <section aria-label="More games" className="flex flex-col gap-3.5">
+            <SectionHead
+              title={continuing.length > 0 ? "More on this PC" : "Games on this PC"}
+              action={`All ${games.length}`}
+              onAction={onShowLibrary}
+            />
+            <TileGrid tiles={more} running={running} onLaunch={onLaunch} columns="grid-cols-3 md:grid-cols-4 lg:grid-cols-6" />
+          </section>
+        )}
+
+        {tiles.length === 0 && (
+          <p className="border border-dashed border-[#2a2a2e] p-10 text-center text-[#9b9a94]">
+            No games are set up for this PC yet. Please ask at the counter.
+          </p>
+        )}
+      </div>
+
+      <aside className="flex min-w-0 flex-col gap-8">
+        {news.length > 0 && (
+          <section aria-label="Latest news" className="flex flex-col gap-3.5">
+            <SectionHead title="Latest news" action="All news" onAction={onShowNews} />
+            {news.slice(0, 3).map((item) => {
+              const found = item.imageUrl ? null : (art(item.game ?? "") ?? art(`${item.title} ${item.body ?? ""}`));
+              const picture = item.imageUrl ?? found?.hero ?? found?.cover ?? null;
+              const cup = item.kind === "tournament";
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={onShowNews}
+                  className="flex items-center gap-4 border border-[#232327] bg-[#111113] p-3 text-left transition-colors hover:border-[#3a3a40]"
+                >
+                  <span
+                    aria-hidden
+                    className="relative flex h-[4.25rem] w-[4.25rem] shrink-0 items-end overflow-hidden p-2 text-[0.65rem] font-extrabold tracking-[0.12em] text-[#0b0b0c]"
+                    style={{ background: cup ? ORANGE : LIME }}
+                  >
+                    {picture && <img src={picture} alt="" className="absolute inset-0 h-full w-full object-cover" />}
+                    <span className={`relative ${picture ? "bg-[#0b0b0c] px-1 py-0.5" : ""}`} style={picture ? { color: cup ? ORANGE : LIME } : undefined}>
+                      {cup ? "CUP" : "NEWS"}
+                    </span>
+                  </span>
+                  <span className="flex min-w-0 flex-col gap-2">
+                    <span className="line-clamp-2 text-[1.05rem] font-bold leading-tight">{item.title}</span>
+                    <span className="truncate text-sm font-semibold text-[#9b9a94]">
+                      {cup
+                        ? [
+                            item.date
+                              ? new Date(`${item.date}T12:00:00+05:30`).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kolkata" })
+                              : null,
+                            item.time,
+                            item.prize ? `Prize ${item.prize}` : null,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")
+                        : item.body}
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+          </section>
+        )}
+
+        {points !== null && (
+          <section aria-label="Awards" className="flex flex-col gap-3.5">
+            <SectionHead title="Awards" action="Rewards" onAction={onShowRewards} />
+            <button
+              type="button"
+              onClick={onShowRewards}
+              className="flex items-center justify-between gap-4 border border-[#232327] bg-[#111113] p-[1.05rem] text-left transition-colors hover:border-[#3a3a40]"
+            >
+              <span className="flex flex-col gap-2">
+                <span className="k-label text-[#9b9a94]">Your points</span>
+                <span className="k-display text-[2rem] leading-none" style={{ color: LIME }}>{points.toLocaleString("en-IN")}</span>
+              </span>
+              <span className="flex items-center gap-2 text-sm font-bold text-[#b5b3ac]">
+                <Gift size={18} color={LIME} />
+                Spend on drinks and time
+              </span>
             </button>
-          </div>
-          <TileGrid tiles={featured} running={running} onLaunch={onLaunch} columns="grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6" />
-        </section>
-      )}
+          </section>
+        )}
 
-      {news.length > 1 && (
-        <section className="mt-8">
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-[0.25em] text-[#f2f0ea]/40">
-            News from {kiosk?.cafeName ?? "the café"}
-          </h2>
-          <NewsCards items={news.slice(1)} max={3} art={makeGameArt(tiles)} />
-        </section>
-      )}
+        {apps.length > 0 && (
+          <section aria-label="Apps" className="flex flex-col gap-3.5">
+            <SectionHead title="Apps" />
+            <AppRow tiles={apps} onLaunch={onLaunch} compact />
+          </section>
+        )}
+      </aside>
+    </div>
+  );
+}
 
-      {apps.length > 0 && (
-        <section className="mt-8">
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-[0.25em] text-[#f2f0ea]/40">Apps</h2>
-          <AppRow tiles={apps} onLaunch={onLaunch} />
-        </section>
+/** A section heading in the display face, with a lime link at the right. */
+function SectionHead({ title, action, onAction }: { title: string; action?: string; onAction?: () => void }) {
+  return (
+    <div className="flex items-baseline justify-between gap-4">
+      <h2 className="k-display text-[1.4rem] uppercase leading-none" style={{ fontStretch: "112%" }}>
+        {title}
+      </h2>
+      {action && onAction && (
+        <button type="button" onClick={onAction} className="k-label shrink-0 text-[0.78rem] hover:text-[#f2f0ea]" style={{ color: LIME }}>
+          {action} →
+        </button>
       )}
-
-      {tiles.length === 0 && (
-        <p className="mt-10 text-center text-[#f2f0ea]/40">No games are set up for this PC yet. Please ask at the counter.</p>
-      )}
-    </>
+    </div>
   );
 }
 
@@ -1440,7 +1625,7 @@ function HeroBanner({
   const hue = hueFor(tile?.name ?? greeting);
   const genre = tile ? genreOf(tile.name) : null;
   return (
-    <div className="relative flex min-h-[26rem] flex-col justify-end overflow-hidden border border-[#f2f0ea]/10 xl:min-h-[30rem]">
+    <div className="relative flex min-h-[17.6rem] flex-col justify-end overflow-hidden bg-[#17171a]">
       {/* The backdrop crossfades with the game: keyed so it animates in afresh. */}
       <div
         key={`bg-${tile?.id ?? "none"}`}
@@ -1457,7 +1642,7 @@ function HeroBanner({
       </div>
 
       {tile?.cover && (
-        <div key={`art-${tile.id}`} className="k-zoom absolute bottom-8 right-8 top-8 hidden aspect-[2/3] md:block">
+        <div key={`art-${tile.id}`} className="k-zoom absolute bottom-6 right-6 top-6 hidden aspect-[2/3] md:block">
           <div className="absolute -inset-3 opacity-60 blur-2xl" style={{ background: `hsl(${hue} 80% 50% / 0.35)` }} />
           <div className="relative h-full w-full overflow-hidden border border-white/15 shadow-[0_30px_80px_rgba(0,0,0,0.7)]">
             {tile.cover ? <img src={tile.cover} alt="" className="h-full w-full object-cover" /> : <Poster tile={tile} large />}
@@ -1466,23 +1651,22 @@ function HeroBanner({
           <span className="absolute -bottom-1.5 -right-1.5 h-6 w-6 border-b-4 border-r-4" style={{ borderColor: LIME }} />
         </div>
       )}
-      <div className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/45 to-transparent" />
-      <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/70 to-transparent" />
+      <div className="absolute inset-0" style={{ background: "linear-gradient(90deg, rgba(11,11,12,0.92) 0%, rgba(11,11,12,0.6) 55%, rgba(11,11,12,0) 100%)" }} />
 
-      <div key={`text-${tile?.id ?? "none"}`} className="k-up relative p-8 md:max-w-[62%] xl:p-10">
-        <p className="text-sm font-semibold uppercase tracking-[0.25em]" style={{ color: LIME }}>
-          {greeting}
-          <span className="text-[#f2f0ea]/45"> · {isRunning ? "Now playing" : tile ? "Most played here" : "Welcome"}</span>
-        </p>
+      <div key={`text-${tile?.id ?? "none"}`} className="k-up relative flex flex-1 flex-col p-[2.1rem] md:max-w-[64%]">
+        <span className="k-label self-start px-2.5 py-1.5 text-[0.7rem] text-[#0b0b0c]" style={{ background: isRunning ? LIME : ORANGE }}>
+          {isRunning ? "Now playing" : tile ? "Most played here" : `${greeting} · Welcome`}
+        </span>
         <h1
-          className={`mt-3 text-balance font-black uppercase leading-[0.92] tracking-tight ${
-            (tile?.name.length ?? 0) > 22 ? "text-4xl xl:text-5xl" : (tile?.name.length ?? 0) > 12 ? "text-5xl xl:text-6xl" : "text-5xl xl:text-7xl"
+          className={`mt-3.5 text-balance uppercase leading-[0.95] ${
+            (tile?.name.length ?? 0) > 22 ? "text-[1.9rem]" : (tile?.name.length ?? 0) > 12 ? "text-[2.4rem]" : "text-[3rem]"
           }`}
+          style={{ fontStretch: "110%" }}
         >
           {tile ? tile.name : "Ready when you are"}
         </h1>
         {tile && (genre || tile.plays >= 2) && (
-          <div className="mt-4 flex flex-wrap items-center gap-2 text-xs font-bold uppercase tracking-wider">
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-bold uppercase tracking-wider">
             {genre && <span className="border border-white/20 bg-black/30 px-2.5 py-1 text-white/75">{genre}</span>}
             {tile.plays >= 2 && (
               <span className="flex items-center gap-1.5 border border-white/10 bg-black/30 px-2.5 py-1 text-white/60">
@@ -1492,48 +1676,36 @@ function HeroBanner({
             )}
           </div>
         )}
-        <div className="mt-7 flex flex-wrap items-center gap-3">
+        <div className="mt-auto flex flex-wrap items-center gap-2.5 pt-5">
           {tile && (
             <button
               type="button"
               onClick={onPlay}
-              className="flex items-center gap-2.5 px-8 py-4 text-lg font-black text-[#0b0b0c] shadow-[0_10px_40px_rgba(216,255,60,0.25)] transition-transform hover:scale-[1.03] active:scale-[0.98]"
-              style={{ background: LIME }}
+              className="k-label flex h-[3.05rem] items-center gap-2.5 px-[1.3rem] text-[0.82rem] text-[#0b0b0c] transition-[filter,transform] hover:brightness-105 active:scale-[0.98]"
+              style={{ background: "#f2f0ea" }}
             >
-              <Play size={19} fill="#0b0b0c" />
+              <Play size={15} fill="#0b0b0c" />
               {isRunning ? "Back to game" : "Play now"}
             </button>
           )}
           <button
             type="button"
             onClick={onShowLibrary}
-            className="border border-white/25 bg-black/30 px-6 py-4 font-semibold backdrop-blur transition-colors hover:border-white/60"
+            className="k-label flex h-[3.05rem] items-center border border-white/25 bg-black/30 px-[1.3rem] text-[0.82rem] transition-colors hover:border-white/60"
           >
-            Browse all games
+            All games
           </button>
         </div>
       </div>
 
       {spotlight.length > 1 && (
-        // Up next: small covers, the current one lit with a bar that fills until it turns over.
-        <div className="relative flex gap-3 px-8 pb-7 xl:px-10">
+        // Which game is showing, as bars; the lit one fills until it turns over.
+        <div className="absolute right-6 top-6 z-10 flex gap-1.5 md:right-auto md:left-[2.1rem] md:top-auto md:bottom-3">
           {spotlight.map((t, i) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => onPick(i)}
-              aria-label={t.name}
-              className="group relative w-[4.5rem] shrink-0 xl:w-20"
-            >
-              <div
-                className="relative aspect-[2/3] overflow-hidden border-2 transition-all"
-                style={{ borderColor: i === spot ? LIME : "transparent", opacity: i === spot ? 1 : 0.55, transform: i === spot ? "translateY(-4px)" : undefined }}
-              >
-                <ThumbArt tile={t} />
-              </div>
-              <div className="mt-1.5 h-0.5 w-full bg-white/15">
-                {i === spot && <div key={`p-${spot}-${t.id}`} className="k-progress h-full" style={{ background: LIME }} />}
-              </div>
+            <button key={t.id} type="button" onClick={() => onPick(i)} aria-label={t.name} className="h-3 w-8 py-1">
+              <span className="block h-1 w-full bg-white/20">
+                {i === spot && <span key={`p-${spot}-${t.id}`} className="k-progress block h-full" style={{ background: LIME }} />}
+              </span>
             </button>
           ))}
         </div>
@@ -1573,35 +1745,6 @@ function TitleArt({ name, hue }: { name: string; hue: number }) {
         {initialOf(name)}
       </div>
     </div>
-  );
-}
-
-/** A cover, or a small version of the poster, for thumbnails. */
-function ThumbArt({ tile }: { tile: LibraryTile }) {
-  if (tile.cover) return <img src={tile.cover} alt="" className="h-full w-full object-cover" />;
-  const hue = hueFor(tile.name);
-  return (
-    <div
-      className="flex h-full w-full items-end p-1"
-      style={{ background: `linear-gradient(160deg, hsl(${hue} 55% 30%), hsl(${(hue + 40) % 360} 45% 10%))` }}
-    >
-      <span className="text-2xl font-black leading-none text-white/85">{initialOf(tile.name)}</span>
-    </div>
-  );
-}
-
-function QuickCard({ icon, title, detail, onClick }: { icon: React.ReactNode; title: string; detail: string; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="group relative flex flex-col items-start gap-2 border border-[#f2f0ea]/10 bg-[#111113] p-4 text-left transition-all hover:-translate-y-0.5 hover:border-[#d8ff3c]/50 hover:bg-[#15160f]"
-    >
-      <span className="flex h-9 w-9 items-center justify-center bg-[#d8ff3c]/10">{icon}</span>
-      <span className="font-bold">{title}</span>
-      <span className="text-xs text-[#f2f0ea]/45">{detail}</span>
-      <span className="absolute right-3 top-3 text-[#f2f0ea]/25 transition-colors group-hover:text-[#d8ff3c]">→</span>
-    </button>
   );
 }
 
@@ -1648,83 +1791,97 @@ function LibraryTab({
   };
 
   return (
-    <section>
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h1 className="text-3xl font-black">Games &amp; apps</h1>
-          <p className="text-[#f2f0ea]/50">
-            {counts.games} games on this PC. Just start typing to search.
-          </p>
+    <section className="flex flex-col gap-6">
+      <div className="flex flex-wrap items-center gap-x-8 gap-y-4">
+        <h1 className="text-[clamp(2.2rem,2.7vw,3.25rem)] uppercase leading-none" style={{ fontStretch: "120%" }}>
+          {tab === "apps" && !query ? "Apps" : "Games"}
+        </h1>
+        <div role="tablist" aria-label="Library" className="flex border border-[#2a2a2e]">
+          {(["games", "apps", "all"] as const).map((key) => {
+            const on = !query && tab === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={on}
+                onClick={() => {
+                  setTab(key);
+                  setQuery("");
+                }}
+                className="k-label h-12 px-[1.3rem] text-[0.82rem] transition-colors"
+                style={on ? { background: "#f2f0ea", color: "#0b0b0c" } : { color: "#9b9a94" }}
+              >
+                {key} · {counts[key]}
+              </button>
+            );
+          })}
         </div>
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-1">
-          {(["games", "apps", "all"] as const).map((key) => (
-            <TabButton
-              key={key}
-              active={!query && tab === key}
-              onClick={() => {
-                setTab(key);
-                setQuery("");
-              }}
-              icon={key === "apps" ? <AppWindow size={14} /> : key === "games" ? <Gamepad2 size={14} /> : <LayoutGrid size={14} />}
-              label={key === "games" ? "Games" : key === "apps" ? "Apps" : "All"}
-            >
-              <span className="ml-1 text-[#f2f0ea]/35">{counts[key]}</span>
-            </TabButton>
-          ))}
-        </div>
-
-        <label className="flex w-full max-w-md items-center gap-2 border border-[#f2f0ea]/12 bg-[#111113] px-4 py-2.5 focus-within:border-[#d8ff3c]/60">
-          <Search size={16} className="text-[#f2f0ea]/40" />
+        <label className="relative ml-auto block w-full max-w-[33rem]">
+          <span className="sr-only">Search games</span>
+          <Search size={21} className="pointer-events-none absolute left-[1.05rem] top-1/2 -translate-y-1/2 text-[#9b9a94]" />
           <input
             ref={searchRef}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search games — try “cs” or “gta”"
-            className="flex-1 bg-transparent text-base outline-none placeholder:text-[#f2f0ea]/30"
+            placeholder="Search — try cs2 or gta"
+            className="h-[3.55rem] w-full border border-[#2a2a2e] bg-[#111113] pl-[3.3rem] pr-12 text-[1.05rem] font-semibold outline-none placeholder:text-[#8a8984] focus:border-[#d8ff3c]"
             spellCheck={false}
             autoComplete="off"
           />
           {query && (
-            <button type="button" onClick={() => setQuery("")} aria-label="Clear search">
-              <X size={16} className="text-[#f2f0ea]/50" />
+            <button type="button" onClick={() => setQuery("")} aria-label="Clear search" className="absolute right-3 top-1/2 -translate-y-1/2 p-1">
+              <X size={18} className="text-[#9b9a94]" />
             </button>
           )}
         </label>
       </div>
 
       {genres.length >= 2 && (
-        <div className="mt-4 flex flex-wrap gap-2">
+        <div role="group" aria-label="Genre" className="flex flex-wrap items-center gap-2">
           {[null, ...genres].map((g) => {
             const on = g === activeGenre;
             return (
               <button
                 key={g ?? "all"}
                 type="button"
+                aria-pressed={on}
                 onClick={() => setGenre(g)}
-                className="px-3.5 py-1.5 text-sm font-semibold transition-colors"
-                style={on ? { background: LIME, color: "#0b0b0c" } : { background: "rgba(242,240,234,0.05)", color: "rgba(242,240,234,0.65)" }}
+                className="k-label h-12 border px-[1.2rem] text-[0.82rem] transition-colors hover:border-[#55545a]"
+                style={on ? { background: LIME, color: "#0b0b0c", borderColor: LIME } : { color: "#d6d4cc", borderColor: "#2f2f34" }}
               >
-                {g ?? "Every genre"}
-                <span className="ml-1.5 font-mono text-xs opacity-60">
-                  {g ? listed.filter((t) => genreOf(t.name) === g).length : listed.length}
-                </span>
+                {g ?? "All"}
               </button>
             );
           })}
+          <span className="k-label ml-auto text-[0.82rem] text-[#9b9a94]">
+            {shown.length} {shown.length === 1 ? "title" : "titles"}
+          </span>
         </div>
       )}
 
-      <div className="mt-6">
-        {shown.length > 0 ? (
-          <TileGrid tiles={shown} running={running} onLaunch={onLaunch} />
-        ) : (
-          <p className="py-16 text-center text-[#f2f0ea]/40">
-            {query ? `Nothing called “${query}” on this PC. Ask at the counter if you need it.` : "Nothing here yet."}
-          </p>
-        )}
-      </div>
+      {shown.length > 0 ? (
+        <TileGrid tiles={shown} running={running} onLaunch={onLaunch} />
+      ) : (
+        <div className="flex min-h-[22rem] flex-col items-center justify-center gap-4 border border-dashed border-[#2f2f34] p-10 text-center">
+          <span className="k-display text-[2.3rem] uppercase leading-none" style={{ fontStretch: "115%" }}>
+            {query ? `Nothing for “${query}”` : "Nothing here yet"}
+          </span>
+          <span className="text-[1.05rem] text-[#b5b3ac]">
+            {query ? "Check the spelling, or ask the counter to install it." : "The café has not set up any titles here yet."}
+          </span>
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery("")}
+              className="k-label mt-2 h-[3.05rem] px-[1.3rem] text-[0.82rem] text-[#0b0b0c]"
+              style={{ background: LIME }}
+            >
+              Clear search
+            </button>
+          )}
+        </div>
+      )}
     </section>
   );
 }
@@ -1737,56 +1894,35 @@ function LibraryTab({
 function Poster({ tile, large = false }: { tile: LibraryTile; large?: boolean }) {
   const hue = hueFor(tile.name);
   const genre = genreOf(tile.name);
-  // Long single words ("BATTLEGROUNDS") get a smaller size rather than a break mid-word.
+  const length = tile.name.length;
+  const wide = length <= 9;
+  // Sized to the card: the longest word always fits on one line, never cut mid-word.
   const longest = Math.max(...tile.name.split(/\s+/).map((word) => word.length));
-  const nameSize = large
-    ? longest > 12 ? "text-2xl" : "text-4xl"
-    : longest > 10 ? "text-base xl:text-lg" : longest > 8 ? "text-lg xl:text-xl" : "text-xl xl:text-2xl";
+  const most = large ? 3.4 : length <= 5 ? 2.6 : length <= 9 ? 2.1 : length <= 14 ? 1.7 : 1.35;
+  const fontSize = `min(${most}rem, calc((100cqw - 1.9rem) / ${(longest * (wide ? 0.86 : 0.72)).toFixed(2)}))`;
   return (
-    <div
-      className="absolute inset-0 flex flex-col justify-between overflow-hidden"
-      style={{ background: `linear-gradient(160deg, hsl(${hue} 55% 26%), hsl(${(hue + 40) % 360} 45% 8%) 75%)` }}
-    >
-      <div className="pointer-events-none absolute -right-[20%] -top-[10%] aspect-square w-[90%] rounded-full" style={{ background: `hsl(${hue} 80% 60% / 0.22)`, filter: "blur(40px)" }} />
-      {/* A faint grid, and the name again in outline up the edge: a poster, not a gap. */}
+    <div className="absolute inset-0 overflow-hidden text-[#f2f0ea]" style={{ background: `hsl(${hue} 42% 15%)`, containerType: "inline-size" }}>
+      {/* A tilted band, an outlined square and fine diagonal lines: a poster, not a gap. */}
+      <div aria-hidden className="absolute -left-1/4 -top-[16%] h-[62%] w-[150%] -rotate-[16deg]" style={{ background: `hsl(${(hue + 18) % 360} 68% 40%)` }} />
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-0 opacity-[0.08]"
-        style={{
-          backgroundImage: "linear-gradient(#fff 1px, transparent 1px), linear-gradient(90deg, #fff 1px, transparent 1px)",
-          backgroundSize: large ? "40px 40px" : "22px 22px",
-          maskImage: "linear-gradient(to bottom, #000, transparent 70%)",
-          WebkitMaskImage: "linear-gradient(to bottom, #000, transparent 70%)",
-        }}
+        className="absolute -right-[8%] top-[30%] aspect-square w-[46%] rotate-[18deg]"
+        style={{ border: `${large ? 14 : 8}px solid hsl(${(hue + 180) % 360} 80% 60% / 0.55)` }}
       />
+      <div aria-hidden className="absolute inset-0" style={{ background: "repeating-linear-gradient(135deg, rgba(255,255,255,0.045) 0 2px, transparent 2px 14px)" }} />
+      <div aria-hidden className="absolute inset-x-0 bottom-0 h-[60%]" style={{ background: "linear-gradient(180deg, rgba(11,11,12,0) 0%, rgba(11,11,12,0.72) 100%)" }} />
+      {genre && (
+        <span className={`absolute left-3.5 top-3.5 bg-[#f2f0ea]/90 font-extrabold uppercase leading-none tracking-[0.16em] text-[#0b0b0c] ${large ? "px-2.5 py-1.5 text-xs" : "px-[7px] py-[5px] text-[10px]"}`}>
+          {genre}
+        </span>
+      )}
+      {tile.icon && <img src={tile.icon} alt="" className={`absolute right-3.5 top-3.5 ${large ? "h-14 w-14" : "h-9 w-9"} object-contain drop-shadow-lg`} />}
       <span
-        aria-hidden
-        className={`pointer-events-none absolute right-0 top-0 origin-top-right translate-x-[0.12em] select-none whitespace-nowrap font-black uppercase leading-none ${large ? "text-[9rem]" : "text-[4.5rem]"}`}
-        style={{
-          color: "transparent",
-          WebkitTextStroke: `2px hsl(${hue} 80% 75% / 0.2)`,
-          transform: "rotate(90deg) translateX(100%)",
-        }}
+        className="k-display absolute bottom-3.5 left-3.5 right-3.5 uppercase leading-[0.88] tracking-[-0.01em]"
+        style={{ fontStretch: wide ? "118%" : "100%", fontSize }}
       >
         {tile.name}
       </span>
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/70 to-transparent" />
-      <div className={`relative flex items-start justify-between ${large ? "p-6" : "p-3"}`}>
-        {genre ? (
-          <span className={`border border-white/20 bg-black/30 font-bold uppercase tracking-wider text-white/75 ${large ? "px-2.5 py-1 text-xs" : "px-1.5 py-0.5 text-[10px]"}`}>
-            {genre}
-          </span>
-        ) : (
-          <span />
-        )}
-        {tile.icon && <img src={tile.icon} alt="" className={`${large ? "h-16 w-16" : "h-10 w-10"} object-contain drop-shadow-lg`} />}
-      </div>
-      <div className={`relative ${large ? "p-6" : "p-3 pb-9"}`}>
-        <div className={`mb-2 h-1 ${large ? "w-14" : "w-8"}`} style={{ background: LIME }} />
-        <span className={`line-clamp-4 break-words font-black uppercase leading-[0.95] tracking-tight text-white ${nameSize}`}>
-          {tile.name}
-        </span>
-      </div>
     </div>
   );
 }
@@ -1816,7 +1952,7 @@ function TileGrid({
   columns?: string;
 }) {
   return (
-    <div className={`grid gap-4 ${columns}`}>
+    <div className={`grid gap-x-5 gap-y-6 ${columns}`}>
       {tiles.map((tile, index) => {
         const isRunning = tile.name === running;
         return (
@@ -1824,8 +1960,9 @@ function TileGrid({
             key={tile.id}
             type="button"
             onClick={() => onLaunch(tile)}
-            className="k-up group relative flex aspect-[2/3] flex-col justify-end overflow-hidden border bg-[#17171a] text-left transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-1.5 hover:border-[#d8ff3c]/70 hover:shadow-[0_18px_50px_rgba(0,0,0,0.7)]"
-            style={{ borderColor: isRunning ? LIME : "rgba(242,240,234,0.1)", animationDelay: `${Math.min(index, 14) * 35}ms` }}
+            aria-label={`${isRunning ? "Back to" : "Launch"} ${tile.name}`}
+            className="k-up group relative flex aspect-[2/3] flex-col justify-end overflow-hidden bg-[#17171a] text-left outline-offset-4 transition-[transform,box-shadow] duration-200 hover:-translate-y-1 hover:shadow-[0_18px_50px_rgba(0,0,0,0.7)]"
+            style={{ outline: isRunning ? `2px solid ${LIME}` : undefined, animationDelay: `${Math.min(index, 14) * 35}ms` }}
           >
             {tile.cover ? (
               // Data URLs from the PC, or an https link the café set in its dashboard.
@@ -1841,29 +1978,26 @@ function TileGrid({
             {tile.cover && <div className="absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-black/95 via-black/60 to-transparent" />}
 
             {isRunning && (
-              <span
-                className="absolute left-2 top-2 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-[#0b0b0c]"
-                style={{ background: LIME }}
-              >
+              <span className="k-label absolute left-3 top-3 px-2 py-1.5 text-[0.65rem] text-[#0b0b0c]" style={{ background: LIME }}>
                 Playing
               </span>
             )}
 
-            <div className="relative p-3">
-              {tile.cover && (
-                <>
-                  <div className="truncate text-sm font-bold">{tile.name}</div>
-                  {genreOf(tile.name) && <div className="truncate text-xs text-[#f2f0ea]/55">{genreOf(tile.name)}</div>}
-                </>
-              )}
-              <div
-                className="mt-1 flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider opacity-0 transition-opacity group-hover:opacity-100"
-                style={{ color: LIME }}
-              >
-                <Play size={11} fill={LIME} />
-                {isRunning ? "Back to game" : "Play"}
+            {tile.cover && (
+              <div className="relative p-3.5 transition-opacity group-hover:opacity-0 group-focus-visible:opacity-0">
+                <div className="truncate font-bold">{tile.name}</div>
+                {genreOf(tile.name) && <div className="truncate text-sm font-semibold text-[#b5b3ac]">{genreOf(tile.name)}</div>}
               </div>
-            </div>
+            )}
+
+            {/* Hover or focus: a lime Launch bar across the foot of the cover. */}
+            <span
+              className="k-display absolute inset-x-0 bottom-0 flex h-[3.3rem] translate-y-full items-center justify-center gap-2.5 text-[1.15rem] tracking-[0.04em] text-[#0b0b0c] transition-transform duration-150 group-hover:translate-y-0 group-focus-visible:translate-y-0"
+              style={{ background: LIME }}
+            >
+              <Play size={17} fill="#0b0b0c" />
+              {isRunning ? "BACK" : "LAUNCH"}
+            </span>
           </button>
         );
       })}
@@ -1871,7 +2005,31 @@ function TileGrid({
   );
 }
 
-function AppRow({ tiles, onLaunch }: { tiles: LibraryTile[]; onLaunch: (tile: LibraryTile) => void }) {
+function AppRow({ tiles, onLaunch, compact = false }: { tiles: LibraryTile[]; onLaunch: (tile: LibraryTile) => void; compact?: boolean }) {
+  if (compact) {
+    // In Home's side column: small square tiles, three across.
+    return (
+      <div className="grid grid-cols-2 gap-2 2xl:grid-cols-3">
+        {tiles.map((tile) => {
+          const Icon = appIconFor(tile.name);
+          const hue = hueFor(tile.name);
+          return (
+            <button
+              key={tile.id}
+              type="button"
+              onClick={() => onLaunch(tile)}
+              className="flex h-16 items-center gap-3 border border-[#232327] bg-[#111113] px-3.5 text-left text-[0.9rem] font-bold transition-colors hover:border-[#3a3a40]"
+            >
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center" style={{ background: `hsl(${hue} 60% 30%)` }}>
+                {tile.icon ? <img src={tile.icon} alt="" className="h-6 w-6 object-contain" /> : <Icon size={17} className="text-white/90" />}
+              </span>
+              <span className="line-clamp-2 leading-tight">{tile.name}</span>
+            </button>
+          );
+        })}
+      </div>
+    );
+  }
   return (
     <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5 2xl:grid-cols-6">
       {tiles.map((tile, index) => {
@@ -1882,7 +2040,7 @@ function AppRow({ tiles, onLaunch }: { tiles: LibraryTile[]; onLaunch: (tile: Li
             key={tile.id}
             type="button"
             onClick={() => onLaunch(tile)}
-            className="k-up group flex items-center gap-4 border border-[#f2f0ea]/10 bg-[#111113] p-4 text-left transition-all hover:-translate-y-0.5 hover:border-[#d8ff3c]/50"
+            className="k-up group flex items-center gap-4 border border-[#232327] bg-[#111113] p-4 text-left transition-all hover:-translate-y-0.5 hover:border-[#d8ff3c]/50"
             style={{ animationDelay: `${index * 40}ms` }}
           >
             <span
@@ -1893,7 +2051,7 @@ function AppRow({ tiles, onLaunch }: { tiles: LibraryTile[]; onLaunch: (tile: Li
             </span>
             <span className="min-w-0 flex-1">
               <span className="line-clamp-2 font-bold leading-tight">{tile.name}</span>
-              <span className="block text-xs text-[#f2f0ea]/40">Opens on this PC</span>
+              <span className="block text-xs text-[#9b9a94]">Opens on this PC</span>
             </span>
             <Play size={14} className="shrink-0 text-[#f2f0ea]/25 transition-colors group-hover:text-[#d8ff3c]" />
           </button>

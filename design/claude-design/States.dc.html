@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Empty, loading and alert states</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&amp;family=Inter:wght@400..800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#d8ff3c;text-decoration:none}a:hover{color:#f2f0ea}
+</style>
+</helmet>
+<div style="width: 1920px; height: 1080px; overflow: hidden; background: #0b0b0c; color: #f2f0ea; font-family: Inter, sans-serif; box-sizing: border-box; padding: 48px; display: flex; flex-direction: column; gap: 28px">
+  <div style="display: flex; align-items: baseline; gap: 24px; height: 56px">
+    <h1 style="margin: 0; font-family: Archivo, sans-serif; font-weight: 900; font-stretch: 120%; font-size: 48px; line-height: 1">STATES</h1>
+    <span style="font: 600 17px/1 Inter, sans-serif; color: #9b9a94">Every empty or waiting moment still tells the customer what to do next.</span>
+  </div>
+
+  <div style="flex: 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 24px">
+
+    <section style="background: #111113; border: 1px solid #232327; display: flex; flex-direction: column">
+      <div style="padding: 14px 18px; border-bottom: 1px solid #232327; font: 800 12px/1 Inter, sans-serif; letter-spacing: 0.16em; color: #9b9a94">EMPTY · NEWS</div>
+      <div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; text-align: center">
+        <div aria-hidden="true" style="width: 88px; height: 88px; border: 2px dashed #3a3a40; display: flex; align-items: center; justify-content: center">
+          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#8a8984" stroke-width="1.8"><rect x="3" y="4" width="18" height="16"></rect><path d="M7 8h10M7 12h10M7 16h6"></path></svg>
+        </div>
+        <div style="font-family: Archivo, sans-serif; font-weight: 900; font-stretch: 110%; font-size: 26px">NO NEWS YET</div>
+        <div style="font-size: 16px; line-height: 1.45; color: #b5b3ac; max-width: 320px">Tournaments and offers from the café show up here.</div>
+        <a href="Games.dc.html" style="height: 48px; padding: 0 18px; border: 1px solid #3a3a40; color: #f2f0ea; display: flex; align-items: center; font: 800 13px/1 Inter, sans-serif; letter-spacing: 0.14em">BACK TO GAMES</a>
+      </div>
+    </section>
+
+    <section style="background: #111113; border: 1px solid #232327; display: flex; flex-direction: column">
+      <div style="padding: 14px 18px; border-bottom: 1px solid #232327; font: 800 12px/1 Inter, sans-serif; letter-spacing: 0.16em; color: #9b9a94">EMPTY · ORDERS</div>
+      <div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; text-align: center">
+        <div aria-hidden="true" style="width: 88px; height: 88px; border: 2px dashed #3a3a40; display: flex; align-items: center; justify-content: center">
+          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#8a8984" stroke-width="1.8"><path d="M4 7h16l-1 13H5z"></path><path d="M9 7a3 3 0 0 1 6 0"></path></svg>
+        </div>
+        <div style="font-family: Archivo, sans-serif; font-weight: 900; font-stretch: 110%; font-size: 26px">NO ORDERS YET</div>
+        <div style="font-size: 16px; line-height: 1.45; color: #b5b3ac; max-width: 320px">Food comes to PC 07 in 10–15 minutes. Pay from your wallet or your bill.</div>
+        <a href="Shop.dc.html" style="height: 48px; padding: 0 18px; background: #d8ff3c; color: #0b0b0c; display: flex; align-items: center; font: 800 13px/1 Inter, sans-serif; letter-spacing: 0.14em">SEE THE MENU</a>
+      </div>
+    </section>
+
+    <section aria-label="Loading games" style="background: #111113; border: 1px solid #232327; display: flex; flex-direction: column">
+      <div style="padding: 14px 18px; border-bottom: 1px solid #232327; font: 800 12px/1 Inter, sans-serif; letter-spacing: 0.16em; color: #9b9a94">LOADING · GAMES GRID</div>
+      <div style="flex: 1; padding: 20px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 12px">
+        <sc-for list="{{skel}}" as="s" hint-placeholder-count="6">
+          <div style="background: #1a1a1d; position: relative; overflow: hidden">
+            <div style="position: absolute; inset: 0; background: linear-gradient(110deg, rgba(255,255,255,0) 30%, rgba(255,255,255,{{s.a}}) 50%, rgba(255,255,255,0) 70%)"></div>
+            <div style="position: absolute; left: 10px; right: 30%; bottom: 14px; height: 12px; background: #26262a"></div>
+            <div style="position: absolute; left: 10px; right: 55%; bottom: 34px; height: 12px; background: #26262a"></div>
+          </div>
+        </sc-for>
+      </div>
+      <div style="padding: 0 20px 18px; font: 600 14px/1.4 Inter, sans-serif; color: #9b9a94">Square skeletons in the exact grid, a 1.2 s light sweep. Search and filters stay usable.</div>
+    </section>
+
+    <section style="background: #111113; border: 1px solid #232327; display: flex; flex-direction: column">
+      <div style="padding: 14px 18px; border-bottom: 1px solid #232327; font: 800 12px/1 Inter, sans-serif; letter-spacing: 0.16em; color: #9b9a94">NO COVER ART · GENERATED POSTER</div>
+      <div style="flex: 1; padding: 20px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px">
+        <div style="display: flex; flex-direction: column; gap: 10px">
+          <div data-picture-slot style="width: 100%; height: 270px; background: #1d1d22; color: #6b6a70; display: flex; align-items: center; justify-content: center; font: 700 12px/1.4 Inter, sans-serif; letter-spacing: 0.14em; text-align: center">REAL<br>COVER ART</div>
+          <span style="font: 700 13px/1 Inter, sans-serif; color: #9b9a94">With art</span>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 10px">
+          <dc-import name="Poster" game="Hollow Drift" genre="Indie" h="{{ 270 }}" hint-size="100%,270px"></dc-import>
+          <span style="font: 700 13px/1 Inter, sans-serif; color: #9b9a94">Colour from the name</span>
+        </div>
+      </div>
+    </section>
+
+    <section style="background: #111113; border: 1px solid #232327; display: flex; flex-direction: column">
+      <div style="padding: 14px 18px; border-bottom: 1px solid #232327; font: 800 12px/1 Inter, sans-serif; letter-spacing: 0.16em; color: #9b9a94">LAUNCHING A GAME</div>
+      <div style="flex: 1; padding: 20px; display: flex; gap: 18px; align-items: center">
+        <div style="width: 190px; position: relative; flex: none">
+          <dc-import name="Poster" game="Valorant" genre="Shooter" h="{{ 280 }}" hint-size="100%,280px"></dc-import>
+          <div style="position: absolute; inset: 0; background: rgba(11,11,12,0.6); display: flex; flex-direction: column; justify-content: flex-end; padding: 14px; gap: 8px">
+            <span style="font: 800 12px/1 Inter, sans-serif; letter-spacing: 0.16em; color: #d8ff3c">LAUNCHING · 40%</span>
+            <span style="height: 6px; background: #2a2a2e; position: relative; display: block"><span style="position: absolute; left: 0; top: 0; bottom: 0; width: 40%; background: #d8ff3c"></span></span>
+          </div>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 10px; font-size: 15px; line-height: 1.45; color: #b5b3ac">
+          <span>The click starts the game right away. The poster just dims and shows progress.</span>
+          <span>Nothing else on screen is blocked.</span>
+        </div>
+      </div>
+    </section>
+
+    <section style="background: #111113; border: 1px solid #232327; display: flex; flex-direction: column">
+      <div style="padding: 14px 18px; border-bottom: 1px solid #232327; font: 800 12px/1 Inter, sans-serif; letter-spacing: 0.16em; color: #9b9a94">ALERT · 10 MIN LEFT (IN-GAME TOAST)</div>
+      <div style="flex: 1; padding: 20px; display: flex; flex-direction: column; justify-content: center; gap: 16px">
+        <div role="status" style="background: #ff5c2b; color: #0b0b0c; padding: 18px 18px 18px 20px; display: flex; align-items: center; gap: 16px">
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#0b0b0c" stroke-width="2.4" aria-hidden="true"><circle cx="12" cy="13" r="8"></circle><path d="M12 9v4l3 2"></path></svg>
+          <span style="flex: 1; display: flex; flex-direction: column; gap: 6px">
+            <span style="font-family: Archivo, sans-serif; font-weight: 900; font-size: 24px; line-height: 1">10 MIN LEFT</span>
+            <span style="font: 700 14px/1 Inter, sans-serif">Your game keeps running</span>
+          </span>
+          <a href="AddTime.dc.html" style="height: 44px; padding: 0 14px; background: #0b0b0c; color: #ff5c2b; display: flex; align-items: center; font: 800 13px/1 Inter, sans-serif; letter-spacing: 0.14em">ADD TIME</a>
+        </div>
+        <div style="font-size: 15px; line-height: 1.45; color: #b5b3ac">Slides in at top right over the game at 10, 5 and 1 min. Gone after 6 s. Never steals focus.</div>
+      </div>
+    </section>
+
+    <section style="background: #111113; border: 1px solid #232327; display: flex; flex-direction: column">
+      <div style="padding: 14px 18px; border-bottom: 1px solid #232327; font: 800 12px/1 Inter, sans-serif; letter-spacing: 0.16em; color: #9b9a94">SESSION ENDING · LAST MINUTE</div>
+      <div style="flex: 1; margin: 20px; background: #0b0b0c; border: 2px solid #ff5c2b; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; padding: 20px">
+        <div style="font: 800 12px/1 Inter, sans-serif; letter-spacing: 0.16em; color: #ff5c2b">PC 07 LOCKS IN</div>
+        <div style="font-family: Archivo, sans-serif; font-weight: 900; font-size: 88px; line-height: 0.9; color: #ff5c2b; font-variant-numeric: tabular-nums">0:59</div>
+        <div style="font-size: 15px; color: #d6d4cc">Save your game now</div>
+        <a href="AddTime.dc.html" style="height: 48px; padding: 0 18px; background: #d8ff3c; color: #0b0b0c; display: flex; align-items: center; font: 800 13px/1 Inter, sans-serif; letter-spacing: 0.14em">ADD 1 HOUR · ₹60</a>
+      </div>
+    </section>
+
+    <section style="background: #111113; border: 1px solid #232327; display: flex; flex-direction: column">
+      <div style="padding: 14px 18px; border-bottom: 1px solid #232327; font: 800 12px/1 Inter, sans-serif; letter-spacing: 0.16em; color: #9b9a94">OFFLINE · CAFÉ SERVER</div>
+      <div style="flex: 1; padding: 20px; display: flex; flex-direction: column; justify-content: center; gap: 16px">
+        <div role="status" style="border: 1px solid #3a3a40; background: #17171b; padding: 18px 20px; display: flex; flex-direction: column; gap: 10px">
+          <span style="display: flex; align-items: center; gap: 10px; font: 800 13px/1 Inter, sans-serif; letter-spacing: 0.14em; color: #ff5c2b"><span style="width: 10px; height: 10px; background: #ff5c2b"></span>CAN’T REACH THE COUNTER</span>
+          <span style="font: 600 16px/1.45 Inter, sans-serif; color: #d6d4cc">Your games still work and your time is safe. Shop and chat come back when we reconnect.</span>
+          <span style="font: 700 13px/1 Inter, sans-serif; letter-spacing: 0.1em; color: #9b9a94">TRYING AGAIN IN 5 S</span>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1920,"height":1080}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { skel: [0.07, 0.05, 0.03, 0.05, 0.03, 0.02].map((a) => ({ a })) };
+  }
+}
+</script>
+</body>
+</html>

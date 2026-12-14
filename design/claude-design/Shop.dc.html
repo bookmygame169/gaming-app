@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Shop</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&amp;family=Inter:wght@400..800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#d8ff3c;text-decoration:none}a:hover{color:#f2f0ea}
+</style>
+</helmet>
+<div style="width: 1920px; height: 1080px; overflow: hidden; background: #0b0b0c; color: #f2f0ea; font-family: Inter, sans-serif; display: flex; flex-direction: column">
+  <dc-import name="TopBar" active="shop" time="1:42:18" hint-size="100%,88px"></dc-import>
+
+  <div style="flex: 1; box-sizing: border-box; padding: 36px 48px 40px; display: flex; gap: 32px; min-height: 0">
+    <main style="width: 1296px; display: flex; flex-direction: column; gap: 24px">
+      <div style="display: flex; align-items: center; gap: 28px; height: 64px">
+        <h1 style="margin: 0; font-family: Archivo, sans-serif; font-weight: 900; font-stretch: 120%; font-size: 52px; line-height: 1">SHOP</h1>
+        <div style="display: flex; align-items: center; gap: 10px; font: 700 14px/1 Inter, sans-serif; letter-spacing: 0.12em; color: #b5b3ac">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#d8ff3c" stroke-width="2" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"></path><circle cx="7" cy="18" r="2"></circle><circle cx="17" cy="18" r="2"></circle></svg>
+          DELIVERED TO PC 07 · 10–15 MIN
+        </div>
+      </div>
+      <div role="group" aria-label="Category" style="display: flex; gap: 8px; height: 48px">
+        <button aria-pressed="true" style="height: 48px; padding: 0 20px; background: #d8ff3c; color: #0b0b0c; border: 1px solid #d8ff3c; font: 800 14px/1 Inter, sans-serif; letter-spacing: 0.12em; cursor: pointer">POPULAR</button>
+        <button aria-pressed="false" style="height: 48px; padding: 0 20px; background: transparent; color: #d6d4cc; border: 1px solid #2f2f34; font: 800 14px/1 Inter, sans-serif; letter-spacing: 0.12em; cursor: pointer">SNACKS</button>
+        <button aria-pressed="false" style="height: 48px; padding: 0 20px; background: transparent; color: #d6d4cc; border: 1px solid #2f2f34; font: 800 14px/1 Inter, sans-serif; letter-spacing: 0.12em; cursor: pointer">MEALS</button>
+        <button aria-pressed="false" style="height: 48px; padding: 0 20px; background: transparent; color: #d6d4cc; border: 1px solid #2f2f34; font: 800 14px/1 Inter, sans-serif; letter-spacing: 0.12em; cursor: pointer">HOT DRINKS</button>
+        <button aria-pressed="false" style="height: 48px; padding: 0 20px; background: transparent; color: #d6d4cc; border: 1px solid #2f2f34; font: 800 14px/1 Inter, sans-serif; letter-spacing: 0.12em; cursor: pointer">COLD DRINKS</button>
+        <button aria-pressed="false" style="height: 48px; padding: 0 20px; background: transparent; color: #d6d4cc; border: 1px solid #2f2f34; font: 800 14px/1 Inter, sans-serif; letter-spacing: 0.12em; cursor: pointer">COMBOS</button>
+      </div>
+
+      <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px">
+        <article style="background: #111113; border: 1px solid #232327; display: flex; flex-direction: column">
+          <div data-picture-slot style="width: 100%; height: 170px; background: #1d1d22; color: #6b6a70; display: flex; align-items: center; justify-content: center; font: 700 12px/1 Inter, sans-serif; letter-spacing: 0.14em">PHOTO</div>
+          <div style="padding: 16px 16px 16px 18px; display: flex; flex-direction: column; gap: 8px">
+            <div style="font: 800 19px/1.1 Inter, sans-serif">Masala Maggi</div>
+            <div style="font-size: 14px; color: #9b9a94">Veggies, extra masala</div>
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 8px">
+              <span style="font-family: Archivo, sans-serif; font-weight: 900; font-size: 26px">₹80</span>
+              <span style="height: 44px; display: flex; align-items: center; border: 1px solid #d8ff3c"><button aria-label="Remove one" style="width: 40px; height: 42px; background: transparent; border: 0; color: #d8ff3c; font: 800 20px/1 Inter, sans-serif; cursor: pointer">−</button><span style="width: 28px; text-align: center; font: 800 16px/1 Inter, sans-serif">1</span><button aria-label="Add one" style="width: 40px; height: 42px; background: #d8ff3c; border: 0; color: #0b0b0c; font: 800 20px/1 Inter, sans-serif; cursor: pointer">+</button></span>
+            </div>
+          </div>
+        </article>
+        <article style="background: #111113; border: 1px solid #232327; display: flex; flex-direction: column">
+          <div data-picture-slot style="width: 100%; height: 170px; background: #1d1d22; color: #6b6a70; display: flex; align-items: center; justify-content: center; font: 700 12px/1 Inter, sans-serif; letter-spacing: 0.14em">PHOTO</div>
+          <div style="padding: 16px 16px 16px 18px; display: flex; flex-direction: column; gap: 8px">
+            <div style="font: 800 19px/1.1 Inter, sans-serif">Veg Cheese Sandwich</div>
+            <div style="font-size: 14px; color: #9b9a94">Grilled, with green chutney</div>
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 8px">
+              <span style="font-family: Archivo, sans-serif; font-weight: 900; font-size: 26px">₹90</span>
+              <button style="height: 44px; padding: 0 18px; background: transparent; border: 1px solid #3a3a40; color: #f2f0ea; font: 800 14px/1 Inter, sans-serif; letter-spacing: 0.14em; cursor: pointer">+ ADD</button>
+            </div>
+          </div>
+        </article>
+        <article style="background: #111113; border: 1px solid #232327; display: flex; flex-direction: column">
+          <div data-picture-slot style="width: 100%; height: 170px; background: #1d1d22; color: #6b6a70; display: flex; align-items: center; justify-content: center; font: 700 12px/1 Inter, sans-serif; letter-spacing: 0.14em">PHOTO</div>
+          <div style="padding: 16px 16px 16px 18px; display: flex; flex-direction: column; gap: 8px">
+            <div style="font: 800 19px/1.1 Inter, sans-serif">Peri Peri Fries</div>
+            <div style="font-size: 14px; color: #9b9a94">Large, with dip</div>
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 8px">
+              <span style="font-family: Archivo, sans-serif; font-weight: 900; font-size: 26px">₹100</span>
+              <span style="height: 44px; display: flex; align-items: center; border: 1px solid #d8ff3c"><button aria-label="Remove one" style="width: 40px; height: 42px; background: transparent; border: 0; color: #d8ff3c; font: 800 20px/1 Inter, sans-serif; cursor: pointer">−</button><span style="width: 28px; text-align: center; font: 800 16px/1 Inter, sans-serif">1</span><button aria-label="Add one" style="width: 40px; height: 42px; background: #d8ff3c; border: 0; color: #0b0b0c; font: 800 20px/1 Inter, sans-serif; cursor: pointer">+</button></span>
+            </div>
+          </div>
+        </article>
+        <article style="background: #111113; border: 1px solid #232327; display: flex; flex-direction: column">
+          <div data-picture-slot style="width: 100%; height: 170px; background: #1d1d22; color: #6b6a70; display: flex; align-items: center; justify-content: center; font: 700 12px/1 Inter, sans-serif; letter-spacing: 0.14em">PHOTO</div>
+          <div style="padding: 16px 16px 16px 18px; display: flex; flex-direction: column; gap: 8px">
+            <div style="font: 800 19px/1.1 Inter, sans-serif">Chicken Momos</div>
+            <div style="font-size: 14px; color: #9b9a94">6 pcs, red chutney</div>
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 8px">
+              <span style="font-family: Archivo, sans-serif; font-weight: 900; font-size: 26px">₹120</span>
+              <button style="height: 44px; padding: 0 18px; background: transparent; border: 1px solid #3a3a40; color: #f2f0ea; font: 800 14px/1 Inter, sans-serif; letter-spacing: 0.14em; cursor: pointer">+ ADD</button>
+            </div>
+          </div>
+        </article>
+        <article style="background: #111113; border: 1px solid #232327; display: flex; flex-direction: column">
+          <div data-picture-slot style="width: 100%; height: 170px; background: #1d1d22; color: #6b6a70; display: flex; align-items: center; justify-content: center; font: 700 12px/1 Inter, sans-serif; letter-spacing: 0.14em">PHOTO</div>
+          <div style="padding: 16px 16px 16px 18px; display: flex; flex-direction: column; gap: 8px">
+            <div style="font: 800 19px/1.1 Inter, sans-serif">Cold Coffee</div>
+            <div style="font-size: 14px; color: #9b9a94">With ice cream</div>
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 8px">
+              <span style="font-family: Archivo, sans-serif; font-weight: 900; font-size: 26px">₹90</span>
+              <span style="height: 44px; display: flex; align-items: center; border: 1px solid #d8ff3c"><button aria-label="Remove one" style="width: 40px; height: 42px; background: transparent; border: 0; color: #d8ff3c; font: 800 20px/1 Inter, sans-serif; cursor: pointer">−</button><span style="width: 28px; text-align: center; font: 800 16px/1 Inter, sans-serif">2</span><button aria-label="Add one" style="width: 40px; height: 42px; background: #d8ff3c; border: 0; color: #0b0b0c; font: 800 20px/1 Inter, sans-serif; cursor: pointer">+</button></span>
+            </div>
+          </div>
+        </article>
+        <article style="background: #111113; border: 1px solid #232327; display: flex; flex-direction: column">
+          <div data-picture-slot style="width: 100%; height: 170px; background: #1d1d22; color: #6b6a70; display: flex; align-items: center; justify-content: center; font: 700 12px/1 Inter, sans-serif; letter-spacing: 0.14em">PHOTO</div>
+          <div style="padding: 16px 16px 16px 18px; display: flex; flex-direction: column; gap: 8px">
+            <div style="font: 800 19px/1.1 Inter, sans-serif">Masala Chai</div>
+            <div style="font-size: 14px; color: #9b9a94">Kulhad, fresh</div>
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 8px">
+              <span style="font-family: Archivo, sans-serif; font-weight: 900; font-size: 26px">₹30</span>
+              <button style="height: 44px; padding: 0 18px; background: transparent; border: 1px solid #3a3a40; color: #f2f0ea; font: 800 14px/1 Inter, sans-serif; letter-spacing: 0.14em; cursor: pointer">+ ADD</button>
+            </div>
+          </div>
+        </article>
+        <article style="background: #111113; border: 1px solid #232327; display: flex; flex-direction: column">
+          <div data-picture-slot style="width: 100%; height: 170px; background: #1d1d22; color: #6b6a70; display: flex; align-items: center; justify-content: center; font: 700 12px/1 Inter, sans-serif; letter-spacing: 0.14em">PHOTO</div>
+          <div style="padding: 16px 16px 16px 18px; display: flex; flex-direction: column; gap: 8px">
+            <div style="font: 800 19px/1.1 Inter, sans-serif">Energy Drink</div>
+            <div style="font-size: 14px; color: #9b9a94">250 ml can, chilled</div>
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 8px">
+              <span style="font-family: Archivo, sans-serif; font-weight: 900; font-size: 26px">₹125</span>
+              <button style="height: 44px; padding: 0 18px; background: transparent; border: 1px solid #3a3a40; color: #f2f0ea; font: 800 14px/1 Inter, sans-serif; letter-spacing: 0.14em; cursor: pointer">+ ADD</button>
+            </div>
+          </div>
+        </article>
+        <article style="background: #111113; border: 1px solid #232327; display: flex; flex-direction: column; opacity: 0.55">
+          <div data-picture-slot style="width: 100%; height: 170px; background: #1d1d22; color: #6b6a70; display: flex; align-items: center; justify-content: center; font: 700 12px/1 Inter, sans-serif; letter-spacing: 0.14em">PHOTO</div>
+          <div style="padding: 16px 16px 16px 18px; display: flex; flex-direction: column; gap: 8px">
+            <div style="font: 800 19px/1.1 Inter, sans-serif">Choco Lava Cake</div>
+            <div style="font-size: 14px; color: #9b9a94">Warm, single</div>
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 8px">
+              <span style="font-family: Archivo, sans-serif; font-weight: 900; font-size: 26px">₹110</span>
+              <span style="height: 44px; display: flex; align-items: center; padding: 0 14px; border: 1px solid #2f2f34; color: #b5b3ac; font: 800 13px/1 Inter, sans-serif; letter-spacing: 0.14em">SOLD OUT</span>
+            </div>
+          </div>
+        </article>
+      </div>
+    </main>
+
+    <aside style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+      <section aria-label="Order 214" style="background: #111113; border: 1px solid #232327; border-left: 4px solid #d8ff3c; padding: 20px 22px; display: flex; flex-direction: column; gap: 16px">
+        <div style="display: flex; justify-content: space-between; align-items: center">
+          <span style="font: 800 13px/1 Inter, sans-serif; letter-spacing: 0.16em; color: #9b9a94">ORDER #214</span>
+          <span style="font-family: Archivo, sans-serif; font-weight: 900; font-size: 20px; color: #d8ff3c">ON THE WAY · 4 MIN</span>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px">
+          <sc-for list="{{track}}" as="t" hint-placeholder-count="4">
+            <div style="display: flex; flex-direction: column; gap: 8px">
+              <div style="height: 6px; background: {{t.bar}}"></div>
+              <div style="font: 800 11px/1 Inter, sans-serif; letter-spacing: 0.12em; color: {{t.fg}}">{{t.label}}</div>
+            </div>
+          </sc-for>
+        </div>
+        <div style="font-size: 15px; color: #b5b3ac">Masala Chai ×2, Veg Cheese Sandwich · paid from wallet</div>
+      </section>
+
+      <section aria-label="Order 215" style="background: #111113; border: 1px solid #232327; padding: 16px 16px 16px 22px; display: flex; align-items: center; gap: 16px">
+        <div style="display: flex; flex-direction: column; gap: 7px; flex: 1">
+          <span style="font: 800 13px/1 Inter, sans-serif; letter-spacing: 0.16em; color: #9b9a94">ORDER #215 · SENT</span>
+          <span style="font-size: 15px; color: #d6d4cc">Waiting for the counter to accept</span>
+        </div>
+        <button style="height: 44px; padding: 0 16px; background: transparent; border: 1px solid #ff5c2b; color: #ff5c2b; font: 800 13px/1 Inter, sans-serif; letter-spacing: 0.14em; cursor: pointer">CANCEL</button>
+      </section>
+
+      <section aria-label="Cart" style="flex: 1; background: #111113; border: 1px solid #232327; padding: 22px; display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; justify-content: space-between; align-items: baseline">
+          <h2 style="margin: 0; font-family: Archivo, sans-serif; font-weight: 900; font-stretch: 112%; font-size: 24px; line-height: 1">YOUR CART</h2>
+          <span style="font: 700 13px/1 Inter, sans-serif; letter-spacing: 0.14em; color: #9b9a94">4 ITEMS</span>
+        </div>
+        <div style="display: flex; flex-direction: column">
+          <sc-for list="{{cart}}" as="c" hint-placeholder-count="3">
+            <div style="height: 48px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #1f1f23">
+              <span style="font: 800 15px/1 Inter, sans-serif; color: #d8ff3c; width: 28px">{{c.q}}×</span>
+              <span style="font: 600 16px/1 Inter, sans-serif; flex: 1">{{c.name}}</span>
+              <span style="font: 800 16px/1 Inter, sans-serif">{{c.price}}</span>
+            </div>
+          </sc-for>
+        </div>
+        <div style="height: 52px; display: flex; align-items: center; gap: 12px; padding: 0 14px; border: 1px dashed #d8ff3c; background: rgba(216,255,60,0.05)">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#d8ff3c" stroke-width="2" aria-hidden="true"><path d="M3 9V5h18v4a3 3 0 0 0 0 6v4H3v-4a3 3 0 0 0 0-6z"></path></svg>
+          <span style="font: 800 14px/1 Inter, sans-serif; letter-spacing: 0.12em; flex: 1">PLAY10 · 10% OFF</span>
+          <button style="background: transparent; border: 0; color: #9b9a94; font: 700 13px/1 Inter, sans-serif; letter-spacing: 0.12em; cursor: pointer; padding: 10px 0">REMOVE</button>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 10px; font: 600 16px/1 Inter, sans-serif; color: #b5b3ac">
+          <div style="display: flex; justify-content: space-between"><span>Subtotal</span><span>₹360</span></div>
+          <div style="display: flex; justify-content: space-between; color: #d8ff3c"><span>Coupon</span><span>−₹36</span></div>
+          <div style="display: flex; justify-content: space-between; align-items: baseline; color: #f2f0ea; margin-top: 4px"><span style="font: 800 14px/1 Inter, sans-serif; letter-spacing: 0.14em">TOTAL</span><span style="font-family: Archivo, sans-serif; font-weight: 900; font-size: 34px">₹324</span></div>
+        </div>
+        <div role="radiogroup" aria-label="Pay with" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid #2f2f34; margin-top: auto">
+          <button role="radio" aria-checked="true" style="height: 52px; background: #f2f0ea; color: #0b0b0c; border: 0; font: 800 13px/1 Inter, sans-serif; letter-spacing: 0.12em; cursor: pointer">WALLET · ₹340</button>
+          <button role="radio" aria-checked="false" style="height: 52px; background: transparent; color: #b5b3ac; border: 0; font: 800 13px/1 Inter, sans-serif; letter-spacing: 0.12em; cursor: pointer">ADD TO BILL</button>
+        </div>
+        <button style="height: 64px; background: #d8ff3c; color: #0b0b0c; border: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 22px; font-family: Archivo, sans-serif; font-weight: 900; font-stretch: 110%; font-size: 21px; cursor: pointer">PLACE ORDER · ₹324
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0b0b0c" stroke-width="2.6" aria-hidden="true"><path d="M5 12h14"></path><path d="M13 6l6 6-6 6"></path></svg>
+        </button>
+      </section>
+    </aside>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1920,"height":1080}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const steps = ['SENT', 'ACCEPTED', 'ON THE WAY', 'DELIVERED'];
+    const at = 2;
+    return {
+      track: steps.map((label, i) => ({ label, bar: i <= at ? '#d8ff3c' : '#2a2a2e', fg: i === at ? '#d8ff3c' : i < at ? '#d6d4cc' : '#8a8984' })),
+      cart: [
+        { q: 1, name: 'Masala Maggi', price: '₹80' },
+        { q: 1, name: 'Peri Peri Fries', price: '₹100' },
+        { q: 2, name: 'Cold Coffee', price: '₹180' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

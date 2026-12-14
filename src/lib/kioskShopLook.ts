@@ -50,6 +50,8 @@ export type TimePack = {
   amount: string | null;
   unit: string | null;
   bestValue: boolean;
+  /** Rupees an hour, when the label is a length of time and the price a number. */
+  perHour: number | null;
 };
 
 function hoursOf(label: string): number | null {
@@ -87,6 +89,7 @@ export function timePacks(prices: { label: string; price: string }[]): TimePack[
       amount: match ? match[1] : null,
       unit: match && match[2] ? match[2].trim().toUpperCase() : null,
       bestValue: best !== null && bestCount === 1 && rates[i] === best,
+      perHour: rates[i] === null ? null : Math.round(rates[i] as number),
     };
   });
 }
