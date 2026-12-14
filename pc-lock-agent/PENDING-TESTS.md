@@ -3,7 +3,7 @@
 Everything below is written and pushed but not yet proven. Kept here so it does
 not get lost between working sessions.
 
-Last updated: 2026-08-14
+Last updated: 2026-12-14
 
 ---
 
@@ -132,9 +132,44 @@ Last updated: 2026-08-14
 - [ ] **Installed-game detection** — whether a game the café owns is correctly
       shown, and one it does not is correctly hidden.
 
+### Web kiosk, added December 2026
+
+Each built and checked in the browser demo (`/kiosk?demo=session`), never on a
+café PC with a real booking.
+
+- [ ] **Add time from the wallet** - on a PC with a booking and a wallet that
+      covers a pack, open Add time (top-bar clock, Home, Shop or Help) and pay
+      from the wallet. The time left should jump at once, the wallet should go
+      down by the price, and the dashboard booking should show the new end
+      time. Tap pay twice quickly: only one charge. Try a pack the wallet does
+      not cover: it should offer UPI / the counter instead, and Shop should
+      not mark it Instant.
+- [ ] **Settings on Windows** - as the customer account, try each one-tap
+      setup (Competitive, Late night, Café default) and check the PC really
+      changes: mouse acceleration off for Competitive, the screen dims and
+      warms for Late night. The setup should show On afterwards. End the
+      session and check everything is back to the café's settings.
+- [ ] **Help chat both ways** - tap a request on the PC; it should appear on
+      the counter screen. Open it there: the PC should show "Staff have seen
+      it". Reply: the PC should show the reply and the quick answers. Leave
+      one unopened for 3 minutes: the "wave at the counter" hint should show.
+- [ ] **Game covers** - after "Find covers for all" in the dashboard, the PC
+      should show the covers on Home, Games and the lock screen, and Steam
+      games should get wide art behind the Home banner. A game with no cover
+      (Valorant) should show the title card, not an empty box.
+- [ ] **Shop photos** - add a photo to an item in Inventory; the PC's Shop
+      should show it. Remove it: the icon comes back.
+- [ ] **News** - post a tournament with a date and prize in the dashboard; the
+      PC should show the date block, "Tomorrow" / "In N days" and the prize.
+
 ---
 
 ## Needs an action, not a Windows PC
+
+- [ ] **Add covers and photos in the dashboard** - "Find covers for all" on the
+      PC games (upload Valorant's cover by hand, it is not on Steam) and photos
+      for the food and drinks in Inventory. The kiosk looks much better with
+      them, and is designed to work without.
 
 - [ ] **Set up the other stations.** The café has 4 PCs and 3 PS5s. Only `pc-01`
       has ever reported in, so 6 of 7 machines have no lock on them.
