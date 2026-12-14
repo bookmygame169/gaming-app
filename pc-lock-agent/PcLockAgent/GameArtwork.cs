@@ -87,6 +87,32 @@ internal static class GameArtwork
             }
         }
 
+        // Newer Steam keeps much of a game's art one level further down, in a
+        // folder named by a hash: librarycache\730\<hash>\header.jpg. Missing
+        // it is how a Steam game ended up wearing steam.exe's logo.
+        try
+        {
+            var folder = Path.Combine(cache, appId);
+            if (Directory.Exists(folder))
+            {
+                foreach (var pattern in new[] { "header*.jpg", "library_hero*.jpg", "library_600x900*.jpg", "logo*.png" })
+                {
+                    foreach (var path in Directory.EnumerateFiles(folder, pattern, SearchOption.AllDirectories))
+                    {
+                        if (TryLoad(path) is { } image)
+                        {
+                            AgentLog.Info($"Using Steam artwork for '{game.Name}': {path}");
+                            return image;
+                        }
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            AgentLog.Warn($"Could not look for Steam artwork for '{game.Name}': {ex.Message}");
+        }
+
         AgentLog.Info($"No Steam artwork cached for '{game.Name}' (app {appId}).");
         return null;
     }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type SyntheticEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { QRCodeSVG } from "qrcode.react";
 import {
@@ -1460,7 +1460,7 @@ function HomeTab({
                   <div key={tile.id} className="border border-[#232327] bg-[#111113]">
                     <button type="button" onClick={() => onLaunch(tile)} aria-label={tile.name} className="relative block h-[9.4rem] w-full overflow-hidden">
                       {tile.hero || tile.cover ? (
-                        <img src={tile.hero ?? tile.cover ?? ""} alt="" className="h-full w-full object-cover transition-transform duration-500 hover:scale-105" />
+                        <img src={tile.hero ?? tile.cover ?? ""} alt="" onError={hideBrokenImage} className="h-full w-full object-cover transition-transform duration-500 hover:scale-105" />
                       ) : (
                         <Poster tile={tile} />
                       )}
@@ -1633,9 +1633,9 @@ function HeroBanner({
         style={{ background: `radial-gradient(120% 90% at 80% 20%, hsl(${hue} 60% 24%), hsl(${(hue + 50) % 360} 45% 8%) 60%, #0b0b0c)` }}
       >
         {tile?.hero ? (
-          <img src={tile.hero} alt="" className="k-hero-pan absolute inset-0 h-full w-full object-cover opacity-80" />
+          <img src={tile.hero} alt="" onError={hideBrokenImage} className="k-hero-pan absolute inset-0 h-full w-full object-cover opacity-80" />
         ) : tile?.cover ? (
-          <img src={tile.cover} alt="" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-35 blur-2xl" />
+          <img src={tile.cover} alt="" onError={hideBrokenImage} className="absolute inset-0 h-full w-full scale-110 object-cover opacity-35 blur-2xl" />
         ) : (
           tile && <TitleArt name={tile.name} hue={hue} />
         )}
@@ -1645,7 +1645,7 @@ function HeroBanner({
         <div key={`art-${tile.id}`} className="k-zoom absolute bottom-6 right-6 top-6 hidden aspect-[2/3] md:block">
           <div className="absolute -inset-3 opacity-60 blur-2xl" style={{ background: `hsl(${hue} 80% 50% / 0.35)` }} />
           <div className="relative h-full w-full overflow-hidden border border-white/15 shadow-[0_30px_80px_rgba(0,0,0,0.7)]">
-            {tile.cover ? <img src={tile.cover} alt="" className="h-full w-full object-cover" /> : <Poster tile={tile} large />}
+            {tile.cover ? <img src={tile.cover} alt="" onError={hideBrokenImage} className="h-full w-full object-cover" /> : <Poster tile={tile} large />}
           </div>
           <span className="absolute -left-1.5 -top-1.5 h-6 w-6 border-l-4 border-t-4" style={{ borderColor: LIME }} />
           <span className="absolute -bottom-1.5 -right-1.5 h-6 w-6 border-b-4 border-r-4" style={{ borderColor: LIME }} />
@@ -1916,7 +1916,7 @@ function Poster({ tile, large = false }: { tile: LibraryTile; large?: boolean })
           {genre}
         </span>
       )}
-      {tile.icon && <img src={tile.icon} alt="" className={`absolute right-3.5 top-3.5 ${large ? "h-14 w-14" : "h-9 w-9"} object-contain drop-shadow-lg`} />}
+      {tile.icon && <img src={tile.icon} alt="" onError={hideBrokenImage} className={`absolute right-3.5 top-3.5 ${large ? "h-14 w-14" : "h-9 w-9"} object-contain drop-shadow-lg`} />}
       <span
         className="k-display absolute bottom-3.5 left-3.5 right-3.5 uppercase leading-[0.88] tracking-[-0.01em]"
         style={{ fontStretch: wide ? "118%" : "100%", fontSize }}
@@ -1965,12 +1965,18 @@ function TileGrid({
             style={{ outline: isRunning ? `2px solid ${LIME}` : undefined, animationDelay: `${Math.min(index, 14) * 35}ms` }}
           >
             {tile.cover ? (
-              // Data URLs from the PC, or an https link the café set in its dashboard.
-              <img
-                src={tile.cover}
-                alt=""
-                className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-              />
+              // Data URLs from the PC, or an https link the café set in its
+              // dashboard. The poster sits underneath, so a link that has gone
+              // dead shows the poster rather than an empty box.
+              <>
+                <Poster tile={tile} />
+                <img
+                  src={tile.cover}
+                  alt=""
+                  onError={hideBrokenImage}
+                  className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                />
+              </>
             ) : (
               <Poster tile={tile} />
             )}
@@ -2021,7 +2027,7 @@ function AppRow({ tiles, onLaunch, compact = false }: { tiles: LibraryTile[]; on
               className="flex h-16 items-center gap-3 border border-[#232327] bg-[#111113] px-3.5 text-left text-[0.9rem] font-bold transition-colors hover:border-[#3a3a40]"
             >
               <span className="flex h-8 w-8 shrink-0 items-center justify-center" style={{ background: `hsl(${hue} 60% 30%)` }}>
-                {tile.icon ? <img src={tile.icon} alt="" className="h-6 w-6 object-contain" /> : <Icon size={17} className="text-white/90" />}
+                {tile.icon ? <img src={tile.icon} alt="" onError={hideBrokenImage} className="h-6 w-6 object-contain" /> : <Icon size={17} className="text-white/90" />}
               </span>
               <span className="line-clamp-2 leading-tight">{tile.name}</span>
             </button>
@@ -2047,7 +2053,7 @@ function AppRow({ tiles, onLaunch, compact = false }: { tiles: LibraryTile[]; on
               className="flex h-12 w-12 shrink-0 items-center justify-center transition-transform group-hover:scale-105"
               style={{ background: `linear-gradient(145deg, hsl(${hue} 60% 30%), hsl(${(hue + 40) % 360} 50% 14%))` }}
             >
-              {tile.icon ? <img src={tile.icon} alt="" className="h-8 w-8 object-contain" /> : <Icon size={22} className="text-white/90" />}
+              {tile.icon ? <img src={tile.icon} alt="" onError={hideBrokenImage} className="h-8 w-8 object-contain" /> : <Icon size={22} className="text-white/90" />}
             </span>
             <span className="min-w-0 flex-1">
               <span className="line-clamp-2 font-bold leading-tight">{tile.name}</span>
@@ -2070,4 +2076,9 @@ function appIconFor(name: string): typeof AppWindow {
   if (/(youtube|netflix|video|vlc|prime)/.test(n)) return Tv;
   if (/(steam|epic|launcher|battle\.net|riot|ubisoft|ea app)/.test(n)) return Gamepad2;
   return AppWindow;
+}
+
+/** A picture that fails to load hides, leaving the poster under it, not a broken-image mark. */
+function hideBrokenImage(event: SyntheticEvent<HTMLImageElement>) {
+  event.currentTarget.style.visibility = "hidden";
 }

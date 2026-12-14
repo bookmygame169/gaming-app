@@ -46,6 +46,9 @@ internal sealed class AgentShell : ApplicationContext
     private bool _brokerConnected;
     private string? _scanUrl;
     private string? _kioskMediaSignature;
+
+    /// <summary>When tiles without a picture were last looked at again.</summary>
+    private DateTime _kioskMediaRetryUtc = DateTime.MinValue;
     private readonly PcSettings? _pcSettings;
     private DateTimeOffset? _sessionStartedUtc;
 
@@ -313,12 +316,47 @@ internal sealed class AgentShell : ApplicationContext
     private void PushKioskMediaIfChanged(IReadOnlyList<GameEntry> menu)
     {
         var signature = string.Join("\n", menu.Select(item => item.Name));
+
+        // Same menu: look again only for tiles still missing a picture, every
+        // few minutes. Steam fetches a game's art the first time its library
+        // is opened, so a tile that had none at start-up often has some later.
         if (signature == _kioskMediaSignature)
         {
-            return;
+            if (DateTime.UtcNow - _kioskMediaRetryUtc < TimeSpan.FromMinutes(5))
+            {
+                return;
+            }
+
+            _kioskMediaRetryUtc = DateTime.UtcNow;
+            var missing = _kioskIcons.Where(pair => pair.Value is null).Select(pair => pair.Key).ToList();
+            if (missing.Count == 0)
+            {
+                return;
+            }
+
+            foreach (var key in missing)
+            {
+                _kioskIcons.Remove(key);
+            }
+
+            var before = missing.Count;
+            var found = 0;
+            foreach (var item in menu)
+            {
+                if (missing.Contains("icon:" + item.Name) && KioskPicture(item, cover: false) is not null) found++;
+                if (missing.Contains("cover:" + item.Name) && KioskPicture(item, cover: true) is not null) found++;
+            }
+
+            if (found == 0)
+            {
+                return;
+            }
+
+            AgentLog.Info($"Web kiosk: found {found} of {before} missing pictures on a second look.");
         }
 
         _kioskMediaSignature = signature;
+        _kioskMediaRetryUtc = DateTime.UtcNow;
 
         var media = new KioskMediaMessage();
         foreach (var item in menu)
@@ -365,7 +403,20 @@ internal sealed class AgentShell : ApplicationContext
                     Math.Max(1, (int)(image.Width * scale)),
                     Math.Max(1, (int)(image.Height * scale)));
 
-                using var small = new Bitmap(image, size);
+                // Drawn with bicubic smoothing: the plain Bitmap(image, size)
+                // copy is nearest-neighbour, which turns a 256 px icon into a
+                // jagged 160 px one.
+                using var small = new Bitmap(size.Width, size.Height);
+                using (var graphics = Graphics.FromImage(small))
+                {
+                    graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                    graphics.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
+                    graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.HighQuality;
+                    graphics.CompositingQuality = System.Drawing.Drawing2D.CompositingQuality.HighQuality;
+                    graphics.Clear(Color.Transparent);
+                    graphics.DrawImage(image, new Rectangle(Point.Empty, size));
+                }
+
                 using var stream = new MemoryStream();
 
                 // Covers are photos: JPEG is a fraction of the size. Icons keep

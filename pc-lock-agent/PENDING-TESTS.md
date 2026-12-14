@@ -3,13 +3,26 @@
 Everything below is written and pushed but not yet proven. Kept here so it does
 not get lost between working sessions.
 
-Last updated: 2026-12-14
+Last updated: 2026-12-15
 
 ---
 
 ## Needs a Windows PC
 
 ### Never run at all
+
+- [ ] **Game icons and moved games** - added 2026-12-15. Compiles, never run
+      on Windows. On one PC, restart the agent and check the log and kiosk:
+      - Steam games show their own art, never the Steam logo (look for
+        "Using Steam artwork" lines, including ones from a hashed subfolder);
+      - a Steam game added while the agent runs gets its picture within about
+        5 minutes ("found N of M missing pictures on a second look");
+      - icons look smooth, not jagged;
+      - change one game's path in the dashboard to the wrong drive letter
+        (C: instead of D:): it stays on the menu and the log says "found it
+        at ...", and it launches;
+      - the log shows "watching for 'cs2', from the known games" (or similar)
+        for well-known games the café list names differently.
 
 - [ ] **Web kiosk (`"webKiosk": true`)** - phase 1 of the new screens, added
       2026-12-14. Compiles, never run on Windows. Turn it on in

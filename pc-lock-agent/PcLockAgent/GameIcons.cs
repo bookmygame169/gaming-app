@@ -66,6 +66,44 @@ internal static class GameIcons
         return FromFile(path) ?? FromShell(path);
     }
 
+    /// <summary>
+    /// Launchers that start other games. Their icon is their own logo, never
+    /// the game's.
+    /// </summary>
+    private static readonly HashSet<string> Launchers = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "steam", "epicgameslauncher", "riotclientservices", "battle.net", "battlenet launcher",
+        "ealauncher", "eadesktop", "origin", "upc", "ubisoftconnect", "goggalaxy", "galaxyclient",
+        "rockstarlauncher", "xboxapp", "explorer",
+    };
+
+    /// <summary>
+    /// Whether this tile starts a game through a launcher whose icon would be
+    /// the launcher's, not the game's: steam.exe -applaunch 730, or Epic,
+    /// Riot or Battle.net handing off. A launcher's own tile ("Steam") keeps
+    /// its icon, because there the logo is the right picture.
+    /// </summary>
+    public static bool IsLauncherFor(GameEntry game)
+    {
+        if (string.IsNullOrWhiteSpace(game.ExePath) || IsShortcut(game.ExePath))
+        {
+            return false;
+        }
+
+        var exe = Path.GetFileNameWithoutExtension(game.ExePath);
+        if (!Launchers.Contains(exe))
+        {
+            return false;
+        }
+
+        // The launcher's own tile: its name is the launcher's name.
+        var name = new string(game.Name.Where(char.IsLetterOrDigit).ToArray());
+        var bare = new string(exe.Where(char.IsLetterOrDigit).ToArray());
+        return !name.StartsWith(bare, StringComparison.OrdinalIgnoreCase)
+               && !bare.StartsWith(name, StringComparison.OrdinalIgnoreCase)
+               && !string.IsNullOrWhiteSpace(game.Arguments);
+    }
+
     private static bool IsShortcut(string path) =>
         path.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase)
         || path.EndsWith(".url", StringComparison.OrdinalIgnoreCase);

@@ -4,7 +4,7 @@
  */
 
 import type { KioskGame, KioskMedia } from "./kioskBridge";
-import { steamHeroFor } from "./gameCovers";
+import { normalizeGameName, steamHeroFor } from "./gameCovers";
 
 export type LibraryTab = "all" | "games" | "apps";
 
@@ -44,6 +44,29 @@ export function matchesSearch(name: string, query: string): boolean {
   return q.length >= 2 && !q.includes(" ") && initials.startsWith(q);
 }
 
+/**
+ * The owner's cover for a game, matched loosely: the dashboard and the PC
+ * often spell a game differently ("EA SPORTS FC™ 25" on the PC's shortcut,
+ * "EA Sports FC 25" in the dashboard; "PUBG: BATTLEGROUNDS" and "PUBG
+ * Battlegrounds"). An exact match wins; otherwise one name may extend the
+ * other by whole words ("Grand Theft Auto V" covers "Grand Theft Auto V
+ * Enhanced"), but only when exactly one cover fits, since a wrong cover is
+ * worse than none.
+ */
+export function ownerCoverFor(name: string, ownerCovers: Record<string, string>): string | null {
+  const exact = ownerCovers[name.trim().toLowerCase()];
+  if (exact) return exact;
+  const wanted = normalizeGameName(name);
+  if (!wanted) return null;
+  const entries = Object.entries(ownerCovers).map(([key, url]) => [normalizeGameName(key), url] as const);
+  const same = entries.find(([key]) => key === wanted);
+  if (same) return same[1];
+  const extends_ = entries.filter(
+    ([key]) => key.length > 0 && (wanted.startsWith(`${key} `) || key.startsWith(`${wanted} `))
+  );
+  return extends_.length === 1 ? extends_[0][1] : null;
+}
+
 export function buildTiles(
   games: KioskGame[],
   media: KioskMedia | null,
@@ -52,7 +75,7 @@ export function buildTiles(
   return games
     .filter((game) => game.category !== "launcher")
     .map((game) => {
-      const cover = ownerCovers[game.name.trim().toLowerCase()] ?? media?.covers[game.name] ?? null;
+      const cover = ownerCoverFor(game.name, ownerCovers) ?? media?.covers[game.name] ?? null;
       return {
         id: game.id,
         name: game.name,

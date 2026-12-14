@@ -451,12 +451,23 @@ internal static class GameDiscovery
         var match = catalogue.FirstOrDefault(
             entry => string.Equals(Normalise(entry.Name), key, StringComparison.Ordinal));
 
-        if (match is null || string.IsNullOrWhiteSpace(match.ProcessName))
+        var processName = match?.ProcessName;
+        var from = "the café's list";
+
+        // The café's list names it differently, or not at all: the games most
+        // cafés run are known here, so the agent still knows what to watch.
+        if (string.IsNullOrWhiteSpace(processName))
+        {
+            processName = KnownGames.ProcessFor(item.Name);
+            from = "the known games";
+        }
+
+        if (string.IsNullOrWhiteSpace(processName))
         {
             return item;
         }
 
-        AgentLog.Info($"'{item.Name}': watching for '{match.ProcessName}', from the café's list.");
+        AgentLog.Info($"'{item.Name}': watching for '{processName}', from {from}.");
 
         return new GameEntry
         {
@@ -467,8 +478,130 @@ internal static class GameDiscovery
             IconPath = item.IconPath,
             IconSourcePath = item.IconSourcePath,
             Category = item.Category,
-            ProcessName = match.ProcessName,
+            ProcessName = processName,
         };
+    }
+
+    /// <summary>
+    /// A game whose configured path is gone, found where it moved to.
+    /// </summary>
+    /// <remarks>
+    /// The café's list on the website holds one path per game for every PC,
+    /// but PCs differ: Valorant on C: on one machine and D: on the next, a
+    /// Steam library on another drive, a game reinstalled into Program Files
+    /// (x86). A path that does not exist used to drop the game from the menu
+    /// without a word. This looks in the obvious other places first.
+    /// </remarks>
+    internal static GameEntry FindMovedGame(GameEntry game)
+    {
+        var path = game.ExePath;
+        if (string.IsNullOrWhiteSpace(path)
+            || LooksLikeShortcut(path)
+            || IsProtocolLaunch(path)
+            || !Path.IsPathFullyQualified(path)
+            || File.Exists(path))
+        {
+            return game;
+        }
+
+        foreach (var candidate in MovedPathCandidates(path))
+        {
+            if (!File.Exists(candidate))
+            {
+                continue;
+            }
+
+            AgentLog.Info($"'{game.Name}' is not at {path}; found it at {candidate}.");
+
+            var moved = game.WithResolvedExePath(candidate);
+            var oldFolder = Path.GetDirectoryName(path);
+            var newFolder = Path.GetDirectoryName(candidate);
+
+            // The working folder moved with the game.
+            if (!string.IsNullOrWhiteSpace(game.WorkingDirectory)
+                && moved.WorkingDirectory is null
+                && oldFolder is not null
+                && newFolder is not null
+                && game.WorkingDirectory.StartsWith(oldFolder, StringComparison.OrdinalIgnoreCase))
+            {
+                var relocated = newFolder + game.WorkingDirectory[oldFolder.Length..];
+                if (Directory.Exists(relocated))
+                {
+                    return new GameEntry
+                    {
+                        Name = moved.Name,
+                        ExePath = moved.ExePath,
+                        IconPath = moved.IconPath,
+                        ProcessName = moved.ProcessName,
+                        Arguments = moved.Arguments,
+                        Category = moved.Category,
+                        IconSourcePath = moved.IconSourcePath,
+                        WorkingDirectory = relocated,
+                    };
+                }
+            }
+
+            return moved;
+        }
+
+        AgentLog.Warn($"'{game.Name}' is not installed at {path}, and was not found on any other drive.");
+        return game;
+    }
+
+    /// <summary>Where a game at this path may have ended up on this PC.</summary>
+    internal static IEnumerable<string> MovedPathCandidates(string path)
+    {
+        var root = Path.GetPathRoot(path) ?? string.Empty;
+        var rest = path[root.Length..];
+
+        var drives = new List<string>();
+        try
+        {
+            drives.AddRange(DriveInfo.GetDrives()
+                .Where(drive => drive.DriveType == DriveType.Fixed && drive.IsReady)
+                .Select(drive => drive.RootDirectory.FullName));
+        }
+        catch (Exception ex)
+        {
+            AgentLog.Warn($"Could not list the drives: {ex.Message}");
+        }
+
+        // The same folders on each other drive, with and without (x86).
+        foreach (var variant in ProgramFilesVariants(rest))
+        {
+            foreach (var drive in drives)
+            {
+                yield return Path.Combine(drive, variant);
+            }
+        }
+
+        // A Steam game: the same game folder in any of this PC's libraries.
+        const string common = @"steamapps\common\";
+        var at = path.IndexOf(common, StringComparison.OrdinalIgnoreCase);
+        if (at >= 0)
+        {
+            var inLibrary = path[(at + common.Length)..];
+            foreach (var library in SteamLibraries())
+            {
+                yield return Path.Combine(library, "steamapps", "common", inLibrary);
+            }
+        }
+    }
+
+    private static IEnumerable<string> ProgramFilesVariants(string rest)
+    {
+        yield return rest;
+
+        const string x86 = @"Program Files (x86)\";
+        const string plain = @"Program Files\";
+        if (rest.StartsWith(x86, StringComparison.OrdinalIgnoreCase))
+        {
+            yield return plain + rest[x86.Length..];
+        }
+        else if (rest.StartsWith(plain, StringComparison.OrdinalIgnoreCase))
+        {
+            yield return x86 + rest[plain.Length..];
+        }
     }
 
     /// <summary>
@@ -490,7 +623,11 @@ internal static class GameDiscovery
     /// </remarks>
     public static AgentConfig KeepMenuItemsOnly(AgentConfig config)
     {
-        var kept = config.Games.Where(IsMenuItem).ToList();
+        var kept = config.Games
+            .Select(FindMovedGame)
+            .Select(game => WithCatalogueDetails(game, []))
+            .Where(IsMenuItem)
+            .ToList();
         var dropped = config.Games.Count - kept.Count;
 
         if (dropped > 0)

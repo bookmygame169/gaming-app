@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseHostMessage, type KioskGame } from "./kioskBridge";
-import { buildTiles, filterTiles, genreOf, makeGameArt, matchesSearch, popularTiles, gameAliases } from "./kioskLibrary";
+import { buildTiles, filterTiles, ownerCoverFor, genreOf, makeGameArt, matchesSearch, popularTiles, gameAliases } from "./kioskLibrary";
 
 const game = (name: string, plays = 0, category = "game"): KioskGame => ({ id: name, name, category, plays });
 
@@ -116,5 +116,33 @@ describe("game names in text", () => {
     expect(art("Friday night CS2 scrims")?.hero).toBe("h.jpg");
     expect(art("Four PS5s with FC 25 and Tekken 8")).toBeNull();
     expect(art("Happy hours: 20% off")).toBeNull();
+  });
+});
+
+describe("ownerCoverFor", () => {
+  const covers = {
+    "ea sports fc 25": "fc25.jpg",
+    "pubg battlegrounds": "pubg.jpg",
+    "grand theft auto v": "gta.jpg",
+    "counter-strike 2": "cs2.jpg",
+  };
+
+  it("matches the exact name", () => {
+    expect(ownerCoverFor("Counter-Strike 2", covers)).toBe("cs2.jpg");
+  });
+
+  it("ignores trademark signs, case and punctuation", () => {
+    expect(ownerCoverFor("EA SPORTS FC™ 25", covers)).toBe("fc25.jpg");
+    expect(ownerCoverFor("PUBG: BATTLEGROUNDS", covers)).toBe("pubg.jpg");
+  });
+
+  it("lets one name extend the other by whole words", () => {
+    expect(ownerCoverFor("Grand Theft Auto V Enhanced", covers)).toBe("gta.jpg");
+  });
+
+  it("does not guess between several or from part of a word", () => {
+    expect(ownerCoverFor("Counter-Strike 20", covers)).toBeNull();
+    expect(ownerCoverFor("EA SPORTS FC", { "ea sports fc 24": "a", "ea sports fc 25": "b" })).toBeNull();
+    expect(ownerCoverFor("Valorant", covers)).toBeNull();
   });
 });

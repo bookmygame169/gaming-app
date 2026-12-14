@@ -1246,6 +1246,15 @@ internal sealed class GameMenuForm : Form
                 }
             }
 
+            // A game started through a launcher (steam.exe -applaunch 730) would
+            // otherwise wear the launcher's logo. No picture is better: the
+            // kiosk then draws the game's own poster instead of five identical
+            // Steam logos.
+            if (GameIcons.IsLauncherFor(game))
+            {
+                return null;
+            }
+
             return GameIcons.Extract(game.ExePath);
         }
         catch (Exception ex)
