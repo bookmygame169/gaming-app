@@ -74,6 +74,18 @@ export type KioskSettings = {
   mouseSpeed: number | null;
   /** Windows' "Enhance pointer precision" (mouse acceleration). */
   pointerPrecision: boolean | null;
+  /** The default microphone, 0-100, or null when there is none. */
+  micVolume: number | null;
+  micMuted: boolean;
+  /** Screen brightness 50-100 and night light 0-100; null when the screen will not take them. */
+  brightness: number | null;
+  nightLight: number | null;
+  /** Left-handed: primary and secondary buttons swapped. */
+  swapButtons: boolean;
+  /** Windows' double-click time, 200-900 ms (lower is faster). */
+  doubleClickMs: number | null;
+  /** Lines one wheel notch scrolls, 1-20. */
+  scrollLines: number | null;
 };
 
 export type HostMessage = KioskHello | KioskHostState | KioskMedia | KioskSettings;
@@ -92,7 +104,14 @@ export type PageMessage =
   | { type: "setVolume"; value: number }
   | { type: "setMute"; flag: boolean }
   | { type: "setMouseSpeed"; value: number }
-  | { type: "setPointerPrecision"; flag: boolean };
+  | { type: "setPointerPrecision"; flag: boolean }
+  | { type: "setMicVolume"; value: number }
+  | { type: "setMicMute"; flag: boolean }
+  | { type: "setBrightness"; value: number }
+  | { type: "setNightLight"; value: number }
+  | { type: "setSwapButtons"; flag: boolean }
+  | { type: "setDoubleClick"; value: number }
+  | { type: "setScrollLines"; value: number };
 
 type WebViewBridge = {
   postMessage(message: unknown): void;
@@ -180,6 +199,10 @@ export function parseHostMessage(raw: unknown): HostMessage | null {
     const outputs = Array.isArray(message.outputs) ? message.outputs : [];
     const volume = numberOrNull(message.volume);
     const speed = numberOrNull(message.mouseSpeed);
+    const inRange = (value: unknown, min: number, max: number) => {
+      const n = numberOrNull(value);
+      return n === null ? null : Math.min(max, Math.max(min, Math.round(n)));
+    };
     return {
       type: "settings",
       outputs: outputs
@@ -190,6 +213,13 @@ export function parseHostMessage(raw: unknown): HostMessage | null {
       muted: message.muted === true,
       mouseSpeed: speed === null ? null : Math.min(20, Math.max(1, Math.round(speed))),
       pointerPrecision: typeof message.pointerPrecision === "boolean" ? message.pointerPrecision : null,
+      micVolume: inRange(message.micVolume, 0, 100),
+      micMuted: message.micMuted === true,
+      brightness: inRange(message.brightness, 50, 100),
+      nightLight: inRange(message.nightLight, 0, 100),
+      swapButtons: message.swapButtons === true,
+      doubleClickMs: inRange(message.doubleClickMs, 200, 900),
+      scrollLines: inRange(message.scrollLines, 1, 20),
     };
   }
 

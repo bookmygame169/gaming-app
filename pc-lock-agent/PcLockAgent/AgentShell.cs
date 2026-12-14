@@ -444,6 +444,8 @@ internal sealed class AgentShell : ApplicationContext
                 break;
 
             case "setOutput" or "setVolume" or "setMute" or "setMouseSpeed" or "setPointerPrecision"
+                or "setMicVolume" or "setMicMute" or "setBrightness" or "setNightLight"
+                or "setSwapButtons" or "setDoubleClick" or "setScrollLines"
                 when inSession && _pcSettings is not null:
                 _pcSettings.Apply(request);
                 (sender as WebKiosk)?.PostMessage(_pcSettings.Read());

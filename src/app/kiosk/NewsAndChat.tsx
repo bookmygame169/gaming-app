@@ -34,12 +34,35 @@ export function useKioskNews(api: FeedApi, enabled: boolean): KioskNewsItem[] {
   return items;
 }
 
-export function NewsCards({ items, max = 3, compact = false }: { items: KioskNewsItem[]; max?: number; compact?: boolean }) {
+export function NewsCards({
+  items,
+  max = 3,
+  compact = false,
+  onOpen,
+  newIds,
+}: {
+  items: KioskNewsItem[];
+  max?: number;
+  compact?: boolean;
+  /** Makes each card open the item in full. */
+  onOpen?: (item: KioskNewsItem) => void;
+  /** Items that arrived since the customer last looked: marked "New". */
+  newIds?: ReadonlySet<string>;
+}) {
   if (items.length === 0) return null;
   return (
     <div className={`grid gap-3 ${compact ? "grid-cols-1" : "grid-cols-1 md:grid-cols-2 xl:grid-cols-3"}`}>
       {items.slice(0, max).map((item) => (
-        <article key={item.id} className="flex overflow-hidden border border-[#f2f0ea]/10 bg-[#111113]">
+        <article
+          key={item.id}
+          onClick={onOpen ? () => onOpen(item) : undefined}
+          className={`relative flex overflow-hidden border border-[#f2f0ea]/10 bg-[#111113] ${onOpen ? "cursor-pointer transition-all hover:-translate-y-0.5 hover:border-[#d8ff3c]/50" : ""}`}
+        >
+          {newIds?.has(item.id) && (
+            <span className="absolute right-2 top-2 px-1.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-[#0b0b0c]" style={{ background: ORANGE }}>
+              New
+            </span>
+          )}
           {item.imageUrl && !compact && (
             // A link the café set in its dashboard; https only.
             <img src={item.imageUrl} alt="" className="h-auto w-32 shrink-0 object-cover" />
@@ -73,7 +96,18 @@ export function NewsCards({ items, max = 3, compact = false }: { items: KioskNew
 }
 
 /** Everything the café has posted: the newest (or pinned) one large, tournaments, then the rest. */
-export function NewsPage({ items, cafeName }: { items: KioskNewsItem[]; cafeName: string | null }) {
+export function NewsPage({
+  items,
+  cafeName,
+  newIds,
+}: {
+  items: KioskNewsItem[];
+  cafeName: string | null;
+  newIds?: ReadonlySet<string>;
+}) {
+  const [openId, setOpenId] = useState<string | null>(null);
+  const openIndex = openId ? items.findIndex((item) => item.id === openId) : -1;
+  const open = (item: KioskNewsItem) => setOpenId(item.id);
   if (items.length === 0) {
     return <p className="py-20 text-center text-[#f2f0ea]/40">Nothing new from the café right now.</p>;
   }
@@ -88,7 +122,8 @@ export function NewsPage({ items, cafeName }: { items: KioskNewsItem[]; cafeName
       </div>
 
       <article
-        className={`grid overflow-hidden border border-[#f2f0ea]/10 ${lead.imageUrl ? "bg-[#111113] md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]" : ""}`}
+        onClick={() => open(lead)}
+        className={`relative grid cursor-pointer overflow-hidden border border-[#f2f0ea]/10 transition-colors hover:border-[#d8ff3c]/40 ${lead.imageUrl ? "bg-[#111113] md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]" : ""}`}
         style={lead.imageUrl ? undefined : { background: lead.kind === "tournament" ? "linear-gradient(110deg, #3a1608, #111113 60%)" : "linear-gradient(110deg, #23290b, #111113 60%)" }}
       >
         {lead.imageUrl && (
@@ -106,20 +141,112 @@ export function NewsPage({ items, cafeName }: { items: KioskNewsItem[]; cafeName
           {lead.body && <p className="mt-3 whitespace-pre-line text-[#f2f0ea]/65">{lead.body}</p>}
           {lead.kind === "tournament" && <p className="mt-4 text-sm text-[#f2f0ea]/45">Ask at the counter to sign up.</p>}
         </div>
+        {newIds?.has(lead.id) && (
+          <span className="absolute right-3 top-3 px-2 py-0.5 text-xs font-black uppercase tracking-wider text-[#0b0b0c]" style={{ background: ORANGE }}>
+            New
+          </span>
+        )}
       </article>
 
       {tournaments.length > 0 && (
         <section>
           <h2 className="mb-3 text-sm font-semibold uppercase tracking-[0.25em] text-[#f2f0ea]/40">Tournaments</h2>
-          <NewsCards items={tournaments} max={tournaments.length} />
+          <NewsCards items={tournaments} max={tournaments.length} onOpen={open} newIds={newIds} />
         </section>
       )}
       {posts.length > 0 && (
         <section>
           <h2 className="mb-3 text-sm font-semibold uppercase tracking-[0.25em] text-[#f2f0ea]/40">Earlier</h2>
-          <NewsCards items={posts} max={posts.length} />
+          <NewsCards items={posts} max={posts.length} onOpen={open} newIds={newIds} />
         </section>
       )}
+
+      {openIndex >= 0 && (
+        <NewsDetail
+          item={items[openIndex]}
+          position={`${openIndex + 1} / ${items.length}`}
+          onPrev={openIndex > 0 ? () => setOpenId(items[openIndex - 1].id) : null}
+          onNext={openIndex < items.length - 1 ? () => setOpenId(items[openIndex + 1].id) : null}
+          onClose={() => setOpenId(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+/** One item in full, over the page; arrows step through the rest. */
+function NewsDetail({
+  item,
+  position,
+  onPrev,
+  onNext,
+  onClose,
+}: {
+  item: KioskNewsItem;
+  position: string;
+  onPrev: (() => void) | null;
+  onNext: (() => void) | null;
+  onClose: () => void;
+}) {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+      if (event.key === "ArrowLeft") onPrev?.();
+      if (event.key === "ArrowRight") onNext?.();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose, onPrev, onNext]);
+
+  const tournament = item.kind === "tournament";
+  return (
+    <div className="k-fade fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-[4vw] backdrop-blur-sm" onClick={onClose}>
+      <div
+        key={item.id}
+        className="k-up grid w-full max-w-5xl overflow-hidden border border-[#f2f0ea]/15 bg-[#111113] shadow-2xl md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
+        onClick={(event) => event.stopPropagation()}
+      >
+        {item.imageUrl ? (
+          <img src={item.imageUrl} alt="" className="h-full max-h-[60vh] w-full object-cover" />
+        ) : (
+          <div
+            className="flex min-h-56 items-center justify-center"
+            style={{ background: tournament ? "radial-gradient(circle, #4a1c0a, #140906 70%)" : "radial-gradient(circle, #2c3410, #0f1106 70%)" }}
+          >
+            {tournament ? <Trophy size={88} color={ORANGE} strokeWidth={1.4} /> : <Megaphone size={88} color={LIME} strokeWidth={1.4} />}
+          </div>
+        )}
+        <div className="flex flex-col p-8">
+          <div className="flex items-start justify-between gap-4">
+            <Label item={item} />
+            <button type="button" onClick={onClose} aria-label="Close" className="flex h-9 w-9 items-center justify-center border border-[#f2f0ea]/15 text-[#f2f0ea]/60 hover:text-[#f2f0ea]">
+              <X size={16} />
+            </button>
+          </div>
+          <h2 className="mt-3 text-3xl font-black leading-tight xl:text-4xl">{item.title}</h2>
+          {item.when && (
+            <p className="mt-3 flex items-center gap-2 text-[#f2f0ea]/75">
+              <CalendarDays size={15} /> {item.when}
+            </p>
+          )}
+          {item.body && <p className="mt-4 whitespace-pre-line leading-relaxed text-[#f2f0ea]/65">{item.body}</p>}
+          {tournament && <p className="mt-4 text-sm text-[#f2f0ea]/45">Ask at the counter to sign up.</p>}
+          <div className="mt-auto flex items-center justify-between gap-3 pt-8">
+            <button type="button" onClick={onClose} className="px-6 py-3 font-black text-[#0b0b0c]" style={{ background: LIME }}>
+              Got it
+            </button>
+            <div className="flex items-center gap-2 text-sm text-[#f2f0ea]/50">
+              <button type="button" disabled={!onPrev} onClick={() => onPrev?.()} aria-label="Previous" className="flex h-9 w-9 items-center justify-center border border-[#f2f0ea]/15 disabled:opacity-25">
+                ‹
+              </button>
+              <span className="font-mono">{position}</span>
+              <button type="button" disabled={!onNext} onClick={() => onNext?.()} aria-label="Next" className="flex h-9 w-9 items-center justify-center border border-[#f2f0ea]/15 disabled:opacity-25">
+                ›
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

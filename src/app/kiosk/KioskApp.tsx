@@ -529,6 +529,7 @@ export default function KioskApp() {
           now={now}
           news={news}
           send={send}
+          tiles={buildTiles(host.games, media, kiosk?.covers ?? {})}
         />
       ) : (
         <SessionView
@@ -564,7 +565,21 @@ function Shell({ children }: { children?: React.ReactNode }) {
     >
       {/* Everything is sized in rem: grow it with the screen so a 1920px
           monitor is not a sea of small print. 14px at 1366, about 17px at 1920. */}
-      <style>{`html{font-size:clamp(14px,0.9vw,19px)}`}</style>
+      <style>{`html{font-size:clamp(14px,0.9vw,19px)}
+@keyframes k-up{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes k-fade{from{opacity:0}to{opacity:1}}
+@keyframes k-zoom{from{opacity:0;transform:scale(1.05) translateX(12px)}to{opacity:1;transform:none}}
+@keyframes k-progress{from{width:0}to{width:100%}}
+@keyframes k-marquee{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.k-marquee{animation:k-marquee 90s linear infinite}
+.k-range{-webkit-appearance:none;appearance:none;height:6px;outline:none;cursor:pointer}
+.k-range::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;background:#f2f0ea;border:3px solid #0b0b0c;box-shadow:0 0 0 2px #d8ff3c}
+.k-range::-moz-range-thumb{width:14px;height:14px;background:#f2f0ea;border:3px solid #0b0b0c;box-shadow:0 0 0 2px #d8ff3c}
+.k-up{animation:k-up .45s cubic-bezier(.2,.7,.2,1) both}
+.k-fade{animation:k-fade .7s ease both}
+.k-zoom{animation:k-zoom .6s cubic-bezier(.2,.7,.2,1) both}
+.k-progress{animation:k-progress 8s linear both}
+@media (prefers-reduced-motion:reduce){.k-up,.k-fade,.k-zoom,.k-marquee{animation:none}}`}</style>
       {children}
     </div>
   );
@@ -585,6 +600,7 @@ function LockedView({
   now,
   news,
   send,
+  tiles,
 }: {
   host: KioskHostState;
   cafeName: string | null;
@@ -592,7 +608,9 @@ function LockedView({
   now: number;
   news: KioskNewsItem[];
   send: (message: PageMessage) => void;
+  tiles: LibraryTile[];
 }) {
+  const wall = filterTiles(tiles, "games", "").slice(0, 12);
   const time = new Date(now).toLocaleTimeString("en-IN", {
     hour: "2-digit",
     minute: "2-digit",
@@ -600,8 +618,28 @@ function LockedView({
   });
 
   return (
-    <div className="flex h-full flex-col px-[4vw] py-[4vh]">
-      <header className="flex items-center justify-between">
+    <div className="relative flex h-full flex-col overflow-hidden px-[4vw] py-[4vh]">
+      {wall.length >= 4 && (
+        // The PC's games drifting past behind everything, dimmed: what you get once you pay.
+        <div className="pointer-events-none absolute inset-0 overflow-hidden opacity-[0.16]" aria-hidden>
+          <div className="absolute -inset-x-[20%] -top-[10%] flex -rotate-6 flex-col gap-5">
+            {[0, 1, 2].map((row) => {
+              const line = [...wall.slice(row * 2), ...wall.slice(0, row * 2)];
+              return (
+                <div key={row} className="k-marquee flex w-max gap-5" style={{ animationDuration: `${90 + row * 25}s`, animationDirection: row % 2 ? "reverse" : "normal" }}>
+                  {[...line, ...line].map((t, i) => (
+                    <div key={`${t.id}-${i}`} className="relative aspect-[2/3] w-40 shrink-0 overflow-hidden xl:w-48">
+                      {t.cover ? <img src={t.cover} alt="" className="h-full w-full object-cover" /> : <Poster tile={t} />}
+                    </div>
+                  ))}
+                </div>
+              );
+            })}
+          </div>
+          <div className="absolute inset-0 bg-gradient-to-r from-[#0b0b0c] via-[#0b0b0c]/70 to-[#0b0b0c]/30" />
+        </div>
+      )}
+      <header className="relative flex items-center justify-between">
         <div className="flex items-center gap-3">
           <span className="text-lg font-black tracking-[0.2em]" style={{ color: LIME }}>
             BOOKMYGAME
@@ -617,7 +655,7 @@ function LockedView({
         </div>
       </header>
 
-      <main className="grid flex-1 grid-cols-1 items-center gap-[4vw] lg:grid-cols-[1.3fr_1fr]">
+      <main className="relative grid flex-1 grid-cols-1 items-center gap-[4vw] lg:grid-cols-[1.3fr_1fr]">
         <section>
           <p className="text-sm font-semibold uppercase tracking-[0.3em] text-[#f2f0ea]/40">
             This PC is locked
@@ -655,7 +693,7 @@ function LockedView({
         </section>
 
         <section className="flex flex-col items-center gap-5">
-          <div className="border border-[#f2f0ea]/10 bg-[#111113] p-6 text-center">
+          <div className="border border-[#f2f0ea]/10 bg-[#111113]/90 p-6 text-center shadow-[0_30px_80px_rgba(0,0,0,0.6)] backdrop-blur">
             <div className="bg-white p-4">
               {host.scanUrl ? (
                 <QRCodeSVG value={host.scanUrl} size={240} level="M" />
@@ -686,7 +724,7 @@ function LockedView({
         </section>
       </main>
 
-      <footer className="flex items-center justify-between text-xs text-[#f2f0ea]/30">
+      <footer className="relative flex items-center justify-between text-xs text-[#f2f0ea]/30">
         <span>Need help? Ask at the counter.</span>
         <div className="flex gap-2">
           <SmallButton onClick={() => send({ type: "restart" })} icon={<RotateCcw size={13} />}>
@@ -764,9 +802,12 @@ function SessionView({
   const [tab, setTab] = useState<SessionTab>("home");
   // News seen in this session: the count on the tab is what came in since.
   const [seenNews, setSeenNews] = useState<ReadonlySet<string>>(() => new Set());
+  // What was new when the page was opened, so it stays marked while it is read.
+  const [freshNews, setFreshNews] = useState<ReadonlySet<string>>(() => new Set());
   const unreadNews = news.filter((item) => !seenNews.has(item.id)).length;
   const openNews = () => {
     setTab("news");
+    setFreshNews(new Set(news.filter((item) => !seenNews.has(item.id)).map((item) => item.id)));
     setSeenNews(new Set(news.map((item) => item.id)));
   };
   const [starting, setStarting] = useState<string | null>(null);
@@ -812,11 +853,17 @@ function SessionView({
       {/* Top bar */}
       {/* Fits on one line from 1024px wide (small café monitors are 1366x768):
           nothing wraps, and less important bits drop out as it narrows. */}
-      <header className="mx-[2vw] mt-[2vh] flex items-center justify-between gap-3 whitespace-nowrap border border-[#f2f0ea]/10 bg-[#111113]/80 px-4 py-3 backdrop-blur xl:gap-4 xl:px-5">
-        <div className="flex min-w-0 items-center gap-3 xl:gap-6">
-          <span className="shrink-0 text-sm font-black tracking-[0.15em] xl:text-base xl:tracking-[0.2em]" style={{ color: LIME }}>
-            BOOKMYGAME
+      <header className="relative z-10 mx-[2vw] mt-[2vh] flex items-center justify-between gap-3 whitespace-nowrap border border-[#f2f0ea]/10 bg-[#0e0e10]/80 px-3 py-2 shadow-[0_12px_40px_rgba(0,0,0,0.45)] backdrop-blur-xl xl:gap-4 xl:px-4">
+        <div className="flex min-w-0 items-center gap-3 xl:gap-5">
+          <span className="flex shrink-0 items-center gap-2">
+            <span className="flex h-8 w-8 items-center justify-center text-base font-black text-[#0b0b0c]" style={{ background: LIME }}>
+              B
+            </span>
+            <span className="hidden text-sm font-black tracking-[0.18em] 2xl:inline" style={{ color: LIME }}>
+              BOOKMYGAME
+            </span>
           </span>
+          <span className="h-6 w-px shrink-0 bg-[#f2f0ea]/10" />
           <nav className="flex items-center gap-0.5 text-sm xl:gap-1">
             <TabButton active={tab === "home"} onClick={() => setTab("home")} icon={<LayoutGrid size={14} />} compact label="Home" />
             <TabButton active={tab === "library"} onClick={() => setTab("library")} icon={<Library size={14} />} compact label="Games" />
@@ -901,6 +948,8 @@ function SessionView({
       </header>
 
       <main className="flex-1 overflow-y-auto px-[2vw] pb-[3vh] pt-[3vh]">
+        {/* Keyed by tab: each screen slides in when opened. */}
+        <div key={tab} className="k-up">
         {tab === "home" ? (
           <HomeTab
             host={host}
@@ -933,7 +982,7 @@ function SessionView({
             }}
           />
         ) : tab === "news" ? (
-          <NewsPage items={news} cafeName={kiosk?.cafeName ?? null} />
+          <NewsPage items={news} cafeName={kiosk?.cafeName ?? null} newIds={freshNews} />
         ) : tab === "rewards" ? (
           <AwardsTab
             api={awardsApi}
@@ -946,6 +995,7 @@ function SessionView({
         ) : (
           <SettingsTab settings={settings} change={changeSetting} />
         )}
+        </div>
 
         <p className="mt-10 text-center text-xs text-[#f2f0ea]/30">
           Press Win+D any time to come back to this screen.
@@ -998,13 +1048,16 @@ function TabButton({
       onClick={onClick}
       aria-label={label}
       title={label}
-      className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap px-2.5 py-1.5 font-semibold transition-colors xl:px-3 ${
-        active ? "bg-[#f2f0ea]/[0.08] text-[#f2f0ea]" : "text-[#f2f0ea]/50 hover:text-[#f2f0ea]"
+      className={`relative flex shrink-0 items-center gap-1.5 whitespace-nowrap px-2.5 py-2 font-semibold transition-colors xl:px-3 ${
+        active ? "bg-[#f2f0ea]/[0.07] text-[#f2f0ea]" : "text-[#f2f0ea]/50 hover:bg-[#f2f0ea]/[0.04] hover:text-[#f2f0ea]"
       }`}
     >
-      {icon}
+      <span style={active ? { color: LIME } : undefined} className="flex">
+        {icon}
+      </span>
       <span className={compact && !active ? "hidden xl:inline" : ""}>{label}</span>
       {children}
+      {active && <span className="absolute inset-x-2 -bottom-2 h-0.5" style={{ background: LIME }} />}
     </button>
   );
 }
@@ -1074,8 +1127,15 @@ function HomeTab({
         />
 
         <div className="flex flex-col gap-4">
-          <div className="border bg-[#111113] p-5" style={{ borderColor: lowTime ? "rgba(255,92,43,0.6)" : "rgba(242,240,234,0.1)" }}>
-            <p className="text-xs uppercase tracking-[0.25em] text-[#f2f0ea]/40">Time left</p>
+          <div
+            className="relative overflow-hidden border bg-gradient-to-br from-[#16180e] to-[#111113] p-5"
+            style={{ borderColor: lowTime ? "rgba(255,92,43,0.6)" : "rgba(242,240,234,0.1)" }}
+          >
+            <span className="absolute inset-x-0 top-0 h-0.5" style={{ background: lowTime ? ORANGE : LIME }} />
+            <p className="flex items-center gap-2 text-xs uppercase tracking-[0.25em] text-[#f2f0ea]/40">
+              <span className={`h-1.5 w-1.5 rounded-full ${lowTime ? "animate-pulse" : ""}`} style={{ background: lowTime ? ORANGE : LIME }} />
+              Time left
+            </p>
             <p className="mt-1 font-mono text-5xl font-black leading-none" style={{ color: lowTime ? ORANGE : "#f2f0ea" }}>
               {host.openEnded ? "Plan" : secondsLeft !== null ? formatClock(secondsLeft) : "—"}
             </p>
@@ -1152,7 +1212,7 @@ function HomeTab({
               All {filterTiles(tiles, "games", "").length} games →
             </button>
           </div>
-          <TileGrid tiles={featured} running={running} onLaunch={onLaunch} />
+          <TileGrid tiles={featured} running={running} onLaunch={onLaunch} columns="grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6" />
         </section>
       )}
 
@@ -1200,79 +1260,111 @@ function HeroBanner({
   onShowLibrary: () => void;
 }) {
   const hue = hueFor(tile?.name ?? greeting);
+  const genre = tile ? genreOf(tile.name) : null;
   return (
-    <div
-      className="relative flex min-h-[22rem] flex-col justify-end overflow-hidden border border-[#f2f0ea]/10"
-      style={{ background: `linear-gradient(135deg, hsl(${hue} 50% 18%), hsl(${(hue + 50) % 360} 45% 7%))` }}
-    >
-      {tile?.cover ? (
-        // Portrait art, blown up and blurred behind, sharp on the right.
-        <>
-          <img src={tile.cover} alt="" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-40 blur-2xl" />
-          <img
-            src={tile.cover}
-            alt=""
-            className="absolute bottom-0 right-6 top-6 hidden aspect-[2/3] h-[calc(100%-3rem)] border border-white/10 object-cover shadow-2xl md:block"
-          />
-        </>
-      ) : (
-        tile && (
-          <div className="absolute bottom-6 right-6 top-6 hidden aspect-[2/3] overflow-hidden border border-white/10 shadow-2xl md:block">
-            <Poster tile={tile} large />
-          </div>
-        )
-      )}
-      <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/40 to-transparent" />
+    <div className="relative flex min-h-[26rem] flex-col justify-end overflow-hidden border border-[#f2f0ea]/10 xl:min-h-[30rem]">
+      {/* The backdrop crossfades with the game: keyed so it animates in afresh. */}
+      <div
+        key={`bg-${tile?.id ?? "none"}`}
+        className="k-fade absolute inset-0"
+        style={{ background: `radial-gradient(120% 90% at 80% 20%, hsl(${hue} 60% 24%), hsl(${(hue + 50) % 360} 45% 8%) 60%, #0b0b0c)` }}
+      >
+        {tile?.cover && <img src={tile.cover} alt="" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-35 blur-2xl" />}
+        <div className="absolute inset-0 opacity-[0.05]" style={{ backgroundImage: "repeating-linear-gradient(135deg, #fff 0 1px, transparent 1px 18px)" }} />
+      </div>
 
-      <div className="relative p-7 md:max-w-[60%]">
+      {tile && (
+        <div key={`art-${tile.id}`} className="k-zoom absolute bottom-8 right-8 top-8 hidden aspect-[2/3] md:block">
+          <div className="absolute -inset-3 opacity-60 blur-2xl" style={{ background: `hsl(${hue} 80% 50% / 0.35)` }} />
+          <div className="relative h-full w-full overflow-hidden border border-white/15 shadow-[0_30px_80px_rgba(0,0,0,0.7)]">
+            {tile.cover ? <img src={tile.cover} alt="" className="h-full w-full object-cover" /> : <Poster tile={tile} large />}
+          </div>
+          <span className="absolute -left-1.5 -top-1.5 h-6 w-6 border-l-4 border-t-4" style={{ borderColor: LIME }} />
+          <span className="absolute -bottom-1.5 -right-1.5 h-6 w-6 border-b-4 border-r-4" style={{ borderColor: LIME }} />
+        </div>
+      )}
+      <div className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/45 to-transparent" />
+      <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/70 to-transparent" />
+
+      <div key={`text-${tile?.id ?? "none"}`} className="k-up relative p-8 md:max-w-[62%] xl:p-10">
         <p className="text-sm font-semibold uppercase tracking-[0.25em]" style={{ color: LIME }}>
           {greeting}
-          <span className="text-[#f2f0ea]/40"> · {isRunning ? "Now playing" : tile ? "Most played here" : "Welcome"}</span>
+          <span className="text-[#f2f0ea]/45"> · {isRunning ? "Now playing" : tile ? "Most played here" : "Welcome"}</span>
         </p>
-        {tile && genreOf(tile.name) && (
-          <span className="mt-3 inline-block border border-white/20 bg-black/30 px-2.5 py-1 text-xs font-bold uppercase tracking-wider text-white/70">
-            {genreOf(tile.name)}
-          </span>
-        )}
-        <h1 className="mt-3 text-5xl font-black uppercase leading-[0.95] tracking-tight xl:text-6xl">
+        <h1 className="mt-3 text-5xl font-black uppercase leading-[0.92] tracking-tight xl:text-7xl">
           {tile ? tile.name : "Ready when you are"}
         </h1>
-        <div className="mt-6 flex flex-wrap items-center gap-3">
+        {tile && (genre || tile.plays >= 2) && (
+          <div className="mt-4 flex flex-wrap items-center gap-2 text-xs font-bold uppercase tracking-wider">
+            {genre && <span className="border border-white/20 bg-black/30 px-2.5 py-1 text-white/75">{genre}</span>}
+            {tile.plays >= 2 && (
+              <span className="flex items-center gap-1.5 border border-white/10 bg-black/30 px-2.5 py-1 text-white/60">
+                <Flame size={12} color={ORANGE} />
+                Played {tile.plays} times on this PC
+              </span>
+            )}
+          </div>
+        )}
+        <div className="mt-7 flex flex-wrap items-center gap-3">
           {tile && (
             <button
               type="button"
               onClick={onPlay}
-              className="flex items-center gap-2 px-7 py-3.5 text-lg font-black text-[#0b0b0c] transition-transform hover:scale-[1.03]"
+              className="flex items-center gap-2.5 px-8 py-4 text-lg font-black text-[#0b0b0c] shadow-[0_10px_40px_rgba(216,255,60,0.25)] transition-transform hover:scale-[1.03] active:scale-[0.98]"
               style={{ background: LIME }}
             >
-              <Play size={18} fill="#0b0b0c" />
+              <Play size={19} fill="#0b0b0c" />
               {isRunning ? "Back to game" : "Play now"}
             </button>
           )}
           <button
             type="button"
             onClick={onShowLibrary}
-            className="border border-white/25 bg-black/30 px-5 py-3.5 font-semibold backdrop-blur hover:border-white/50"
+            className="border border-white/25 bg-black/30 px-6 py-4 font-semibold backdrop-blur transition-colors hover:border-white/60"
           >
             Browse all games
           </button>
         </div>
-
-        {spotlight.length > 1 && (
-          <div className="mt-6 flex gap-2">
-            {spotlight.map((t, i) => (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => onPick(i)}
-                aria-label={t.name}
-                className="h-1.5 transition-all"
-                style={{ width: i === spot ? "2.5rem" : "1rem", background: i === spot ? LIME : "rgba(242,240,234,0.25)" }}
-              />
-            ))}
-          </div>
-        )}
       </div>
+
+      {spotlight.length > 1 && (
+        // Up next: small covers, the current one lit with a bar that fills until it turns over.
+        <div className="relative flex gap-3 px-8 pb-7 xl:px-10">
+          {spotlight.map((t, i) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => onPick(i)}
+              aria-label={t.name}
+              className="group relative w-14 shrink-0 xl:w-16"
+            >
+              <div
+                className="relative aspect-[2/3] overflow-hidden border-2 transition-all"
+                style={{ borderColor: i === spot ? LIME : "transparent", opacity: i === spot ? 1 : 0.55, transform: i === spot ? "translateY(-4px)" : undefined }}
+              >
+                <ThumbArt tile={t} />
+              </div>
+              <div className="mt-1.5 h-0.5 w-full bg-white/15">
+                {i === spot && <div key={`p-${spot}-${t.id}`} className="k-progress h-full" style={{ background: LIME }} />}
+              </div>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** A cover, or a small version of the poster, for thumbnails. */
+function ThumbArt({ tile }: { tile: LibraryTile }) {
+  if (tile.cover) return <img src={tile.cover} alt="" className="h-full w-full object-cover" />;
+  const hue = hueFor(tile.name);
+  return (
+    <div
+      className="flex h-full w-full items-end p-1"
+      style={{ background: `linear-gradient(160deg, hsl(${hue} 55% 30%), hsl(${(hue + 40) % 360} 45% 10%))` }}
+    >
+      <span className="line-clamp-3 break-words text-[8px] font-black uppercase leading-tight text-white/90">{tile.name}</span>
     </div>
   );
 }
@@ -1282,11 +1374,12 @@ function QuickCard({ icon, title, detail, onClick }: { icon: React.ReactNode; ti
     <button
       type="button"
       onClick={onClick}
-      className="flex flex-col items-start gap-2 border border-[#f2f0ea]/10 bg-[#111113] p-4 text-left transition-colors hover:border-[#d8ff3c]/50"
+      className="group relative flex flex-col items-start gap-2 border border-[#f2f0ea]/10 bg-[#111113] p-4 text-left transition-all hover:-translate-y-0.5 hover:border-[#d8ff3c]/50 hover:bg-[#15160f]"
     >
-      {icon}
+      <span className="flex h-9 w-9 items-center justify-center bg-[#d8ff3c]/10">{icon}</span>
       <span className="font-bold">{title}</span>
       <span className="text-xs text-[#f2f0ea]/45">{detail}</span>
+      <span className="absolute right-3 top-3 text-[#f2f0ea]/25 transition-colors group-hover:text-[#d8ff3c]">→</span>
     </button>
   );
 }
@@ -1434,22 +1527,25 @@ function TileGrid({
   tiles,
   running,
   onLaunch,
+  columns = "grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7",
 }: {
   tiles: LibraryTile[];
   running: string | null;
   onLaunch: (tile: LibraryTile) => void;
+  /** Home's row is fixed at six so it never ends in a gap. */
+  columns?: string;
 }) {
   return (
-    <div className="grid grid-cols-3 gap-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7">
-      {tiles.map((tile) => {
+    <div className={`grid gap-4 ${columns}`}>
+      {tiles.map((tile, index) => {
         const isRunning = tile.name === running;
         return (
           <button
             key={tile.id}
             type="button"
             onClick={() => onLaunch(tile)}
-            className="group relative flex aspect-[2/3] flex-col justify-end overflow-hidden border bg-[#17171a] text-left transition-all duration-150 hover:-translate-y-1 hover:shadow-[0_12px_40px_rgba(0,0,0,0.6)]"
-            style={{ borderColor: isRunning ? LIME : "rgba(242,240,234,0.1)" }}
+            className="k-up group relative flex aspect-[2/3] flex-col justify-end overflow-hidden border bg-[#17171a] text-left transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-1.5 hover:border-[#d8ff3c]/70 hover:shadow-[0_18px_50px_rgba(0,0,0,0.7)]"
+            style={{ borderColor: isRunning ? LIME : "rgba(242,240,234,0.1)", animationDelay: `${Math.min(index, 14) * 35}ms` }}
           >
             {tile.cover ? (
               // Data URLs from the PC, or an https link the café set in its dashboard.

@@ -88,11 +88,24 @@ internal static class AudioDevices
         ListOutputs().FirstOrDefault(output => output.IsDefault);
 
     /// <summary>The default output's volume, 0-100, and whether it is muted. Null if there is none.</summary>
-    public static (int Percent, bool Muted)? GetVolume()
+    public static (int Percent, bool Muted)? GetVolume() => GetLevel(EDataFlow.Render, "volume");
+
+    /// <summary>The default microphone's level, 0-100, and whether it is muted. Null if there is none.</summary>
+    public static (int Percent, bool Muted)? GetMicVolume() => GetLevel(EDataFlow.Capture, "microphone level");
+
+    public static bool SetVolume(int percent) => SetLevel(EDataFlow.Render, percent, "volume");
+
+    public static bool SetMicVolume(int percent) => SetLevel(EDataFlow.Capture, percent, "microphone level");
+
+    public static bool SetMute(bool muted) => SetMuted(EDataFlow.Render, muted, "sound");
+
+    public static bool SetMicMute(bool muted) => SetMuted(EDataFlow.Capture, muted, "the microphone");
+
+    private static (int Percent, bool Muted)? GetLevel(EDataFlow flow, string what)
     {
         try
         {
-            var volume = DefaultEndpointVolume();
+            var volume = DefaultEndpointVolume(flow);
             if (volume is null)
             {
                 return null;
@@ -104,16 +117,16 @@ internal static class AudioDevices
         }
         catch (Exception ex)
         {
-            AgentLog.Warn($"Could not read the volume: {ex.Message}");
+            AgentLog.Warn($"Could not read the {what}: {ex.Message}");
             return null;
         }
     }
 
-    public static bool SetVolume(int percent)
+    private static bool SetLevel(EDataFlow flow, int percent, string what)
     {
         try
         {
-            var volume = DefaultEndpointVolume();
+            var volume = DefaultEndpointVolume(flow);
             if (volume is null)
             {
                 return false;
@@ -125,16 +138,16 @@ internal static class AudioDevices
         }
         catch (Exception ex)
         {
-            AgentLog.Warn($"Could not set the volume: {ex.Message}");
+            AgentLog.Warn($"Could not set the {what}: {ex.Message}");
             return false;
         }
     }
 
-    public static bool SetMute(bool muted)
+    private static bool SetMuted(EDataFlow flow, bool muted, string what)
     {
         try
         {
-            var volume = DefaultEndpointVolume();
+            var volume = DefaultEndpointVolume(flow);
             if (volume is null)
             {
                 return false;
@@ -146,15 +159,16 @@ internal static class AudioDevices
         }
         catch (Exception ex)
         {
-            AgentLog.Warn($"Could not {(muted ? "mute" : "unmute")}: {ex.Message}");
+            AgentLog.Warn($"Could not {(muted ? "mute" : "unmute")} {what}: {ex.Message}");
             return false;
         }
     }
 
-    private static IAudioEndpointVolume? DefaultEndpointVolume()
+    private static IAudioEndpointVolume? DefaultEndpointVolume(EDataFlow flow)
     {
         var enumerator = (IMMDeviceEnumerator)new MMDeviceEnumeratorComObject();
-        if (enumerator.GetDefaultAudioEndpoint(EDataFlow.Render, ERole.Multimedia, out var device) != 0
+        // E_NOTFOUND when there is no such device (no microphone): not an error.
+        if (enumerator.GetDefaultAudioEndpoint(flow, ERole.Multimedia, out var device) != 0
             || device is null)
         {
             return null;
@@ -223,6 +237,7 @@ internal static class AudioDevices
     private enum EDataFlow
     {
         Render = 0,
+        Capture = 1,
     }
 
     private enum ERole

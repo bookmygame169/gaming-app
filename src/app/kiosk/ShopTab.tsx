@@ -1,8 +1,45 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, Clock, Minus, Plus, ShoppingBag, Tag, X } from "lucide-react";
+import {
+  Candy,
+  Check,
+  Clock,
+  Coffee,
+  Croissant,
+  CupSoda,
+  GlassWater,
+  IceCreamCone,
+  Minus,
+  Pizza,
+  Plus,
+  Popcorn,
+  Sandwich,
+  ShoppingBag,
+  Soup,
+  Tag,
+  UtensilsCrossed,
+  X,
+  Zap,
+} from "lucide-react";
 import type { KioskPrice } from "@/lib/kioskBridge";
+import { itemArt, timePacks, type ItemArt } from "@/lib/kioskShopLook";
+
+const ART: Record<ItemArt, { icon: typeof Coffee; hue: number }> = {
+  coffee: { icon: Coffee, hue: 28 },
+  energy: { icon: Zap, hue: 210 },
+  soda: { icon: CupSoda, hue: 0 },
+  water: { icon: GlassWater, hue: 195 },
+  noodles: { icon: Soup, hue: 42 },
+  sandwich: { icon: Sandwich, hue: 35 },
+  pizza: { icon: Pizza, hue: 15 },
+  fries: { icon: UtensilsCrossed, hue: 48 },
+  chips: { icon: Popcorn, hue: 52 },
+  sweet: { icon: Candy, hue: 330 },
+  icecream: { icon: IceCreamCone, hue: 300 },
+  bakery: { icon: Croissant, hue: 30 },
+  food: { icon: UtensilsCrossed, hue: 80 },
+};
 
 const LIME = "#d8ff3c";
 const ORANGE = "#ff5c2b";
@@ -164,26 +201,48 @@ export function ShopTab({
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_380px]">
       <section>
+        <div className="mb-6">
+          <h1 className="text-3xl font-black">Shop</h1>
+          <p className="text-[#f2f0ea]/50">More time on this PC, and food brought to your seat.</p>
+        </div>
+
         {gameTime && gameTime.prices.length > 0 && (
-          <div className="mb-8">
+          <div className="mb-10">
             <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.25em] text-[#f2f0ea]/40">
               <Clock size={14} /> More game time
             </h2>
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
-              {gameTime.prices.map((row) => (
+            <div className={`grid grid-cols-2 gap-4 md:grid-cols-3 ${gameTime.prices.length === 3 ? "" : "xl:grid-cols-4"}`}>
+              {timePacks(gameTime.prices).map((pack) => (
                 <button
-                  key={row.label}
+                  key={pack.label}
                   type="button"
                   onClick={gameTime.onBuy}
-                  className="group flex flex-col items-start border border-[#f2f0ea]/10 bg-gradient-to-br from-[#1a1c10] to-[#111113] p-5 text-left transition-colors hover:border-[#d8ff3c]/60"
+                  className="group relative flex flex-col overflow-hidden border text-left transition-all hover:-translate-y-1 hover:shadow-[0_18px_50px_rgba(0,0,0,0.6)]"
+                  style={{ borderColor: pack.bestValue ? "rgba(216,255,60,0.55)" : "rgba(242,240,234,0.1)" }}
                 >
-                  <span className="font-mono text-3xl font-black uppercase leading-none" style={{ color: LIME }}>
-                    {row.label}
-                  </span>
-                  <span className="mt-3 text-xl font-bold">{row.price}</span>
-                  <span className="mt-3 text-xs font-semibold uppercase tracking-wider text-[#f2f0ea]/45 group-hover:text-[#f2f0ea]">
-                    Add to this session →
-                  </span>
+                  <div className="relative flex h-36 items-center justify-center overflow-hidden bg-[radial-gradient(circle_at_50%_60%,rgba(216,255,60,0.18),transparent_65%)] bg-[#121309]">
+                    <div className="absolute h-28 w-28 rounded-full border-[6px] border-[#d8ff3c]/15 transition-transform duration-500 group-hover:rotate-90" style={{ borderTopColor: LIME }} />
+                    <div className="relative text-center">
+                      <div className="font-mono text-5xl font-black leading-none" style={{ color: LIME }}>
+                        {pack.amount ?? <Clock size={40} />}
+                      </div>
+                      {pack.unit && <div className="mt-1 text-[11px] font-bold tracking-[0.3em] text-[#f2f0ea]/60">{pack.unit}</div>}
+                    </div>
+                    {pack.bestValue && (
+                      <span className="absolute left-0 top-3 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-[#0b0b0c]" style={{ background: LIME }}>
+                        Best value
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center justify-between gap-3 bg-[#111113] p-4">
+                    <div>
+                      <div className="text-sm font-semibold text-[#f2f0ea]/70">{pack.label}</div>
+                      <div className="font-mono text-2xl font-black">{pack.price}</div>
+                    </div>
+                    <span className="flex h-10 w-10 items-center justify-center text-[#0b0b0c] transition-transform group-hover:scale-110" style={{ background: LIME }}>
+                      <Plus size={18} />
+                    </span>
+                  </div>
                 </button>
               ))}
             </div>
@@ -210,6 +269,9 @@ export function ShopTab({
               }
             >
               {name}
+              <span className="ml-1.5 font-mono text-xs opacity-60">
+                {name === "All" ? menu.items.length : menu.items.filter((item) => item.category === name).length}
+              </span>
             </button>
           ))}
         </div>
@@ -217,39 +279,54 @@ export function ShopTab({
         {menu.items.length === 0 ? (
           <p className="py-16 text-center text-[#f2f0ea]/40">Nothing on the menu right now. Ask at the counter.</p>
         ) : (
-          <div className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
-            {shown.map((item) => {
+          <div className="mt-5 grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
+            {shown.map((item, index) => {
               const qty = cart[item.id] ?? 0;
+              const art = ART[itemArt(item.name, item.category)];
+              const Icon = art.icon;
               return (
                 <div
                   key={item.id}
-                  className="flex flex-col justify-between border bg-[#111113] p-4"
-                  style={{ borderColor: qty > 0 ? "rgba(216,255,60,0.5)" : "rgba(242,240,234,0.1)" }}
+                  className="k-up group flex flex-col overflow-hidden border bg-[#111113] transition-all hover:-translate-y-0.5"
+                  style={{ borderColor: qty > 0 ? "rgba(216,255,60,0.6)" : "rgba(242,240,234,0.1)", animationDelay: `${Math.min(index, 12) * 30}ms` }}
                 >
-                  <div>
-                    <div className="text-xs uppercase tracking-wider text-[#f2f0ea]/35">{item.category}</div>
-                    <div className="mt-1 text-lg font-bold leading-tight">{item.name}</div>
+                  <div
+                    className="relative flex h-28 items-center justify-center overflow-hidden"
+                    style={{ background: `radial-gradient(circle at 50% 70%, hsl(${art.hue} 70% 45% / 0.35), hsl(${art.hue} 40% 10%) 75%)` }}
+                  >
+                    <Icon size={52} strokeWidth={1.6} className="text-white/85 drop-shadow-[0_8px_20px_rgba(0,0,0,0.5)] transition-transform duration-300 group-hover:scale-110" />
                     {item.lowStock && (
-                      <div className="mt-1 text-[11px] font-bold uppercase tracking-wider" style={{ color: ORANGE }}>
+                      <span className="absolute left-2 top-2 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-[#0b0b0c]" style={{ background: ORANGE }}>
                         Few left
-                      </div>
+                      </span>
+                    )}
+                    {qty > 0 && (
+                      <span className="absolute right-2 top-2 flex h-6 min-w-6 items-center justify-center px-1.5 font-mono text-xs font-black text-[#0b0b0c]" style={{ background: LIME }}>
+                        ×{qty}
+                      </span>
                     )}
                   </div>
-                  <div className="mt-4 flex items-center justify-between">
-                    <span className="font-mono text-xl font-black">₹{item.price}</span>
-                    {qty === 0 ? (
-                      <button
-                        type="button"
-                        disabled={!menu.canOrder}
-                        onClick={() => change(item.id, 1)}
-                        className="flex items-center gap-1 px-3 py-2 text-sm font-bold text-[#0b0b0c] disabled:opacity-30"
-                        style={{ background: LIME }}
-                      >
-                        <Plus size={14} /> Add
-                      </button>
-                    ) : (
-                      <Stepper qty={qty} onMinus={() => change(item.id, -1)} onPlus={() => change(item.id, 1)} />
-                    )}
+                  <div className="flex flex-1 flex-col justify-between p-4">
+                    <div>
+                      <div className="text-[11px] uppercase tracking-wider text-[#f2f0ea]/35">{item.category}</div>
+                      <div className="mt-0.5 text-lg font-bold leading-tight">{item.name}</div>
+                    </div>
+                    <div className="mt-4 flex items-center justify-between">
+                      <span className="font-mono text-xl font-black">₹{item.price}</span>
+                      {qty === 0 ? (
+                        <button
+                          type="button"
+                          disabled={!menu.canOrder}
+                          onClick={() => change(item.id, 1)}
+                          className="flex items-center gap-1 px-3 py-2 text-sm font-bold text-[#0b0b0c] transition-transform active:scale-95 disabled:opacity-30"
+                          style={{ background: LIME }}
+                        >
+                          <Plus size={14} /> Add
+                        </button>
+                      ) : (
+                        <Stepper qty={qty} onMinus={() => change(item.id, -1)} onPlus={() => change(item.id, 1)} />
+                      )}
+                    </div>
                   </div>
                 </div>
               );
@@ -258,7 +335,7 @@ export function ShopTab({
         )}
       </section>
 
-      <aside className="space-y-4">
+      <aside className="space-y-4 lg:sticky lg:top-0 lg:self-start">
         {gameTime?.walletBalance != null && (
           <div className="flex items-center justify-between border border-[#f2f0ea]/10 bg-[#111113] p-5">
             <div>
@@ -278,9 +355,12 @@ export function ShopTab({
               Ordering from this PC needs a booking on it. Please order at the counter.
             </p>
           ) : lines.length === 0 ? (
-            <p className="mt-4 text-sm text-[#f2f0ea]/40">
-              {sentMessage ?? "Add something from the menu. Staff bring it to your PC."}
-            </p>
+            <div className="mt-4 flex flex-col items-center gap-2 border border-dashed border-[#f2f0ea]/10 px-4 py-8 text-center">
+              {sentMessage ? <Check size={28} color={LIME} /> : <ShoppingBag size={28} className="text-[#f2f0ea]/20" />}
+              <p className="text-sm" style={{ color: sentMessage ? LIME : "rgba(242,240,234,0.45)" }}>
+                {sentMessage ?? "Your order is empty. Add something and staff bring it to your PC."}
+              </p>
+            </div>
           ) : (
             <>
               <ul className="mt-4 space-y-3">

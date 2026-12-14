@@ -108,6 +108,12 @@ describe("settings messages from the agent", () => {
         muted: true,
         mouseSpeed: 0,
         pointerPrecision: "yes",
+        micVolume: 55.4,
+        brightness: 10,
+        nightLight: null,
+        swapButtons: true,
+        doubleClickMs: 5000,
+        scrollLines: "3",
       })
     ).toEqual({
       type: "settings",
@@ -116,6 +122,13 @@ describe("settings messages from the agent", () => {
       muted: true,
       mouseSpeed: 1,
       pointerPrecision: null,
+      micVolume: 55,
+      micMuted: false,
+      brightness: 50,
+      nightLight: null,
+      swapButtons: true,
+      doubleClickMs: 900,
+      scrollLines: null,
     });
   });
 });
