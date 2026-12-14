@@ -317,6 +317,8 @@ export function SettingsTab({
             </div>
           )}
 
+          <TestSound muted={settings.muted} />
+
           {settings.volume !== null && (
             <Slider
               label="Volume"
@@ -545,5 +547,58 @@ function ResetLink({ onClick, label = "Back to normal" }: { onClick: () => void;
       <RotateCcw size={12} />
       {label}
     </button>
+  );
+}
+
+/**
+ * Plays a short chime through whatever this PC is set to play sound on, so
+ * a customer can check the headset after switching to it. Made in the page
+ * (Web Audio), so it needs nothing from the lock agent.
+ */
+function TestSound({ muted }: { muted: boolean }) {
+  const [playing, setPlaying] = useState(false);
+  const play = () => {
+    if (playing) return;
+    try {
+      const AudioContextClass =
+        window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AudioContextClass) return;
+      const ctx = new AudioContextClass();
+      // Three rising notes, about a second in all.
+      [523.25, 659.25, 783.99].forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const start = ctx.currentTime + i * 0.18;
+        osc.type = "sine";
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.exponentialRampToValueAtTime(0.25, start + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.5);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + 0.55);
+      });
+      setPlaying(true);
+      window.setTimeout(() => {
+        setPlaying(false);
+        void ctx.close();
+      }, 1100);
+    } catch {
+      // No sound to play is not worth an error on screen.
+    }
+  };
+  return (
+    <div className="mt-3 flex items-center gap-3">
+      <button
+        type="button"
+        onClick={play}
+        className="flex items-center gap-2 border px-3.5 py-2 text-sm font-semibold transition-colors hover:border-[#d8ff3c]/60"
+        style={{ borderColor: playing ? LIME : "rgba(242,240,234,0.15)", color: playing ? LIME : "rgba(242,240,234,0.8)" }}
+      >
+        <Volume2 size={15} className={playing ? "animate-pulse" : ""} />
+        {playing ? "Playing…" : "Play a test sound"}
+      </button>
+      <span className="text-xs text-[#f2f0ea]/40">{muted ? "Sound is muted: unmute to hear it." : "Hear it? You are set."}</span>
+    </div>
   );
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseHostMessage, type KioskGame } from "./kioskBridge";
-import { buildTiles, filterTiles, genreOf, makeGameArt, matchesSearch, popularTiles } from "./kioskLibrary";
+import { buildTiles, filterTiles, genreOf, makeGameArt, matchesSearch, popularTiles, gameAliases } from "./kioskLibrary";
 
 const game = (name: string, plays = 0, category = "game"): KioskGame => ({ id: name, name, category, plays });
 
@@ -96,5 +96,25 @@ describe("game art for news", () => {
     // On this PC, but no art for it.
     expect(art("Valorant")).toBeNull();
     expect(art("Tekken 8")).toBeNull();
+  });
+});
+
+describe("game names in text", () => {
+  it("knows the short names players write", () => {
+    expect(gameAliases("Counter-Strike 2")).toContain("cs2");
+    expect(gameAliases("Grand Theft Auto V")).toContain("gtav");
+    expect(gameAliases("EA SPORTS FC 24")).toContain("fc24");
+    expect(gameAliases("Valorant")).toEqual(["valorant"]);
+  });
+
+  it("finds a game's art from a post that mentions it, and not a different edition", () => {
+    const tiles = [
+      { id: "1", name: "Counter-Strike 2", isApp: false, cover: "c.jpg", hero: "h.jpg" },
+      { id: "2", name: "EA SPORTS FC 24", isApp: false, cover: "fc.jpg", hero: null },
+    ] as unknown as Parameters<typeof makeGameArt>[0];
+    const art = makeGameArt(tiles);
+    expect(art("Friday night CS2 scrims")?.hero).toBe("h.jpg");
+    expect(art("Four PS5s with FC 25 and Tekken 8")).toBeNull();
+    expect(art("Happy hours: 20% off")).toBeNull();
   });
 });

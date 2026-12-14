@@ -135,13 +135,42 @@ export function genreOf(name: string): string | null {
 }
 
 /** The cover and banner of the game a tournament or post names, if this PC has art for it. */
+const ROMAN = new Set(["i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x"]);
+
+/**
+ * The short names players write for a game: "Counter-Strike 2" is also
+ * "cs2", "Grand Theft Auto V" "gtav", "EA SPORTS FC 24" "fc24". Joined, no
+ * spaces, the way gameKey writes them.
+ */
+export function gameAliases(name: string): string[] {
+  const words = normalizeForSearch(name.replace(/[-_:]/g, " ")).split(" ").filter(Boolean);
+  const out = new Set<string>();
+  if (words.length > 0) out.add(words.join(""));
+  const last = words[words.length - 1];
+  if (words.length >= 3 && last && (/^\d+$/.test(last) || ROMAN.has(last))) {
+    // Initials and the number: "cs2", "gtav".
+    out.add(words.slice(0, -1).map((w) => w[0]).join("") + last);
+    // The last word and the number: "fc24".
+    out.add(words[words.length - 2] + last);
+  }
+  return [...out].filter((alias) => alias.length >= 3);
+}
+
 export function makeGameArt(tiles: LibraryTile[]) {
-  return (game: string): { cover: string | null; hero: string | null } | null => {
-    // Spaces and punctuation out, so "Counter-Strike 2" and "counter strike 2" meet.
-    const key = (name: string) => normalizeForSearch(name.replace(/[-_:]/g, " ")).replace(/ /g, "");
-    const wanted = key(game);
+  // Spaces and punctuation out, so "Counter-Strike 2" and "counter strike 2" meet.
+  const key = (name: string) => normalizeForSearch(name.replace(/[-_:]/g, " ")).replace(/ /g, "");
+  const withArt = tiles.filter((t) => !t.isApp && (t.cover || t.hero));
+  const art = (tile: LibraryTile) => ({ cover: tile.cover, hero: tile.hero });
+  /**
+   * A game's name, or any text that mentions one ("Friday night CS2
+   * scrims"): the art of that game when this PC has it.
+   */
+  return (text: string): { cover: string | null; hero: string | null } | null => {
+    const wanted = key(text);
     if (!wanted) return null;
-    const tile = tiles.find((t) => !t.isApp && key(t.name) === wanted);
-    return tile && (tile.cover || tile.hero) ? { cover: tile.cover, hero: tile.hero } : null;
+    const exact = withArt.find((t) => key(t.name) === wanted);
+    if (exact) return art(exact);
+    const named = withArt.find((t) => gameAliases(t.name).some((alias) => wanted.includes(alias)));
+    return named ? art(named) : null;
   };
 }

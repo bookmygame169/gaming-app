@@ -295,7 +295,8 @@ const DEMO_NEWS: KioskNewsItem[] = [
     kind: "post",
     title: "Friday night CS2 scrims",
     body: "Bring your team, we keep the server warm from 9 pm.",
-    imageUrl: "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/730/library_hero.jpg",
+    // No picture of its own: the kiosk finds CS2 in the title and uses its art.
+    imageUrl: null,
     pinned: false,
     when: null,
     createdAt: "2026-12-11T08:00:00Z",
@@ -846,6 +847,22 @@ function LockedView({
             <p className="mt-4 text-sm font-bold uppercase tracking-[0.25em]" style={{ color: LIME }}>
               Scan to play
             </p>
+            {/* What happens next, so nobody stands there wondering. */}
+            <ol className="mt-4 grid grid-cols-3 gap-2 border-t border-[#f2f0ea]/10 pt-4 text-left">
+              {[
+                { n: "1", title: "Scan", text: "with your phone camera" },
+                { n: "2", title: "Pay", text: "UPI or your wallet" },
+                { n: "3", title: "Play", text: "this screen unlocks" },
+              ].map((step) => (
+                <li key={step.n} className="flex flex-col gap-1">
+                  <span className="flex h-6 w-6 items-center justify-center font-mono text-xs font-black text-[#0b0b0c]" style={{ background: LIME }}>
+                    {step.n}
+                  </span>
+                  <span className="text-sm font-bold">{step.title}</span>
+                  <span className="text-[11px] leading-tight text-[#f2f0ea]/45">{step.text}</span>
+                </li>
+              ))}
+            </ol>
           </div>
 
           {host.canPayHere && (
@@ -1731,12 +1748,27 @@ function Poster({ tile, large = false }: { tile: LibraryTile; large?: boolean })
       style={{ background: `linear-gradient(160deg, hsl(${hue} 55% 26%), hsl(${(hue + 40) % 360} 45% 8%) 75%)` }}
     >
       <div className="pointer-events-none absolute -right-[20%] -top-[10%] aspect-square w-[90%] rounded-full" style={{ background: `hsl(${hue} 80% 60% / 0.22)`, filter: "blur(40px)" }} />
+      {/* A faint grid, and the name again in outline up the edge: a poster, not a gap. */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 opacity-[0.08]"
+        style={{
+          backgroundImage: "linear-gradient(#fff 1px, transparent 1px), linear-gradient(90deg, #fff 1px, transparent 1px)",
+          backgroundSize: large ? "40px 40px" : "22px 22px",
+          maskImage: "linear-gradient(to bottom, #000, transparent 70%)",
+          WebkitMaskImage: "linear-gradient(to bottom, #000, transparent 70%)",
+        }}
+      />
       <span
         aria-hidden
-        className={`pointer-events-none absolute -right-[6%] top-[8%] select-none font-black uppercase leading-none ${large ? "text-[22rem]" : "text-[11rem]"}`}
-        style={{ color: "transparent", WebkitTextStroke: `2px hsl(${hue} 80% 75% / 0.16)` }}
+        className={`pointer-events-none absolute right-0 top-0 origin-top-right translate-x-[0.12em] select-none whitespace-nowrap font-black uppercase leading-none ${large ? "text-[9rem]" : "text-[4.5rem]"}`}
+        style={{
+          color: "transparent",
+          WebkitTextStroke: `2px hsl(${hue} 80% 75% / 0.2)`,
+          transform: "rotate(90deg) translateX(100%)",
+        }}
       >
-        {initialOf(tile.name)}
+        {tile.name}
       </span>
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/70 to-transparent" />
       <div className={`relative flex items-start justify-between ${large ? "p-6" : "p-3"}`}>

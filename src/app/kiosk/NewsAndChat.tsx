@@ -37,6 +37,17 @@ export function useKioskNews(api: FeedApi, enabled: boolean): KioskNewsItem[] {
 /** Art for a tournament's game, when this PC has a cover for it. */
 export type GameArt = (game: string) => { cover: string | null; hero: string | null } | null;
 
+/**
+ * A post's picture: the café's own, else the art of a game it mentions
+ * (when this PC has that game's art), else none.
+ */
+function postPicture(item: KioskNewsItem, art: GameArt | undefined): string | null {
+  if (item.imageUrl) return item.imageUrl;
+  if (!art) return null;
+  const found = art(item.game ?? "") ?? art(`${item.title} ${item.body ?? ""}`);
+  return found?.hero ?? found?.cover ?? null;
+}
+
 /** "Sun 20 Dec · 6:00 PM", or what the café wrote when it cannot be read. */
 function whenText(item: KioskNewsItem): string | null {
   const parts = eventDayParts(item.date);
@@ -139,7 +150,20 @@ function TournamentCard({
 }
 
 /** A post: its picture, or a designed panel when it has none. */
-function PostCard({ item, onOpen, isNew, compact }: { item: KioskNewsItem; onOpen?: () => void; isNew: boolean; compact: boolean }) {
+function PostCard({
+  item,
+  onOpen,
+  isNew,
+  compact,
+  art,
+}: {
+  item: KioskNewsItem;
+  onOpen?: () => void;
+  isNew: boolean;
+  compact: boolean;
+  art?: GameArt;
+}) {
+  const picture = postPicture(item, art);
   return (
     <article
       onClick={onOpen}
@@ -147,9 +171,9 @@ function PostCard({ item, onOpen, isNew, compact }: { item: KioskNewsItem; onOpe
     >
       {isNew && <NewBadge />}
       {!compact &&
-        (item.imageUrl ? (
-          // A link the café set in its dashboard; https only.
-          <img src={item.imageUrl} alt="" className="w-32 shrink-0 object-cover" />
+        (picture ? (
+          // The café's link (https only), or the art of the game it mentions.
+          <img src={picture} alt="" className="w-32 shrink-0 object-cover" />
         ) : (
           <div className="flex w-20 shrink-0 items-center justify-center border-r border-[#f2f0ea]/[0.07] bg-[radial-gradient(circle,#2c3410,#111113_75%)]">
             {item.pinned ? <Pin size={24} color={LIME} /> : <Megaphone size={24} color={LIME} />}
@@ -194,7 +218,7 @@ export function NewsCards({
         item.kind === "tournament" ? (
           <TournamentCard key={item.id} item={item} today={today} art={art} onOpen={onOpen ? () => onOpen(item) : undefined} isNew={newIds?.has(item.id) ?? false} />
         ) : (
-          <PostCard key={item.id} item={item} onOpen={onOpen ? () => onOpen(item) : undefined} isNew={newIds?.has(item.id) ?? false} compact={compact} />
+          <PostCard key={item.id} item={item} onOpen={onOpen ? () => onOpen(item) : undefined} isNew={newIds?.has(item.id) ?? false} compact={compact} art={art} />
         )
       )}
     </div>
@@ -252,10 +276,10 @@ export function NewsPage({
               className="group relative flex min-h-[22rem] cursor-pointer flex-col justify-end overflow-hidden border border-[#f2f0ea]/10 transition-colors hover:border-[#d8ff3c]/40"
               style={{ background: "radial-gradient(120% 120% at 100% 0%, #2c3410, #111113 60%)" }}
             >
-              {lead.imageUrl ? (
+              {postPicture(lead, art) ? (
                 <>
-                  {/* A link the café set in its dashboard; https only. */}
-                  <img src={lead.imageUrl} alt="" className="absolute inset-0 h-full w-full object-cover opacity-60 transition-transform duration-700 group-hover:scale-105" />
+                  {/* The café's link (https only), or the art of the game it mentions. */}
+                  <img src={postPicture(lead, art)!} alt="" className="absolute inset-0 h-full w-full object-cover opacity-60 transition-transform duration-700 group-hover:scale-105" />
                   <div className="absolute inset-0 bg-gradient-to-t from-black via-black/60 to-transparent" />
                 </>
               ) : (
@@ -275,7 +299,7 @@ export function NewsPage({
             {rest.length > 0 && (
               <section>
                 <h2 className="mb-3 text-sm font-semibold uppercase tracking-[0.25em] text-[#f2f0ea]/40">More from the café</h2>
-                <NewsCards items={rest} max={rest.length} onOpen={open} newIds={newIds} />
+                <NewsCards items={rest} max={rest.length} onOpen={open} newIds={newIds} art={art} />
               </section>
             )}
           </div>
@@ -300,6 +324,7 @@ export function NewsPage({
         <NewsDetail
           item={items[openIndex]}
           position={`${openIndex + 1} / ${items.length}`}
+          art={art}
           onPrev={openIndex > 0 ? () => setOpenId(items[openIndex - 1].id) : null}
           onNext={openIndex < items.length - 1 ? () => setOpenId(items[openIndex + 1].id) : null}
           onClose={() => setOpenId(null)}
@@ -316,13 +341,16 @@ function NewsDetail({
   onPrev,
   onNext,
   onClose,
+  art,
 }: {
   item: KioskNewsItem;
   position: string;
   onPrev: (() => void) | null;
   onNext: (() => void) | null;
   onClose: () => void;
+  art?: GameArt;
 }) {
+  const picture = postPicture(item, art);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
@@ -341,8 +369,8 @@ function NewsDetail({
         className="k-up grid w-full max-w-5xl overflow-hidden border border-[#f2f0ea]/15 bg-[#111113] shadow-2xl md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
         onClick={(event) => event.stopPropagation()}
       >
-        {item.imageUrl ? (
-          <img src={item.imageUrl} alt="" className="h-full max-h-[60vh] w-full object-cover" />
+        {picture ? (
+          <img src={picture} alt="" className="h-full max-h-[60vh] w-full object-cover" />
         ) : (
           <div
             className="flex min-h-56 items-center justify-center"

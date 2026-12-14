@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   Check,
   CheckCheck,
+  ChevronDown,
   ChevronRight,
   Clock,
   GlassWater,
@@ -31,6 +32,33 @@ const REQUESTS = [
   { icon: Wifi, label: "Internet is slow", text: "Internet is slow" },
   { icon: GlassWater, label: "Water, please", text: "Can I get some water?" },
 ] as const;
+
+/**
+ * Fixes worth trying before waiting for staff. Each says what to do, and
+ * which request to send if it does not work. "settings" opens Settings.
+ */
+const QUICK_FIXES = [
+  {
+    title: "No sound in my headset",
+    steps: "Open Settings, pick your headset under Sound, then play the test sound. Check the headset's own volume wheel and mute switch too.",
+    action: "settings" as const,
+  },
+  {
+    title: "A game froze or won't open",
+    steps: "Press Win+D to come back here, then start the game again from Games. If it still will not open, send \"Game won't start\" above.",
+    action: null,
+  },
+  {
+    title: "Controller not responding",
+    steps: "Unplug it, wait five seconds and plug it back in. A wireless one may need charging or its button held to pair. Still nothing? Send \"Controller or headset\".",
+    action: null,
+  },
+  {
+    title: "Mouse too fast or too slow",
+    steps: "Settings has a Competitive setup that turns off mouse acceleration, and a slider for speed.",
+    action: "settings" as const,
+  },
+];
 
 /** One-tap answers once staff have replied. */
 const QUICK_REPLIES = ["Thanks!", "Still not working", "On my way to the counter"];
@@ -74,6 +102,7 @@ export function HelpCenter({
   const [error, setError] = useState<string | null>(null);
   const [justSent, setJustSent] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const [openFix, setOpenFix] = useState<number | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
 
@@ -227,6 +256,41 @@ export function HelpCenter({
                   <ChevronRight size={16} className="text-[#f2f0ea]/30 transition-transform group-hover:translate-x-0.5 group-hover:text-[#d8ff3c]" />
                 </button>
               ))}
+            </div>
+
+            <h3 className="mt-8 text-xs font-bold uppercase tracking-[0.18em] text-[#f2f0ea]/45">Quick fixes</h3>
+            <div className="mt-3 divide-y divide-[#f2f0ea]/[0.07] border border-[#f2f0ea]/10">
+              {QUICK_FIXES.map((fix, index) => {
+                const open = openFix === index;
+                return (
+                  <div key={fix.title}>
+                    <button
+                      type="button"
+                      aria-expanded={open}
+                      onClick={() => setOpenFix(open ? null : index)}
+                      className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-sm font-bold hover:bg-[#f2f0ea]/[0.03]"
+                    >
+                      {fix.title}
+                      <ChevronDown size={16} className={`shrink-0 text-[#f2f0ea]/40 transition-transform ${open ? "rotate-180" : ""}`} />
+                    </button>
+                    {open && (
+                      <div className="k-up px-4 pb-4 text-sm leading-relaxed text-[#f2f0ea]/65">
+                        {fix.steps}
+                        {fix.action === "settings" && (
+                          <button
+                            type="button"
+                            onClick={() => goTo(onOpenSettings)}
+                            className="mt-2 flex items-center gap-1 text-sm font-bold"
+                            style={{ color: LIME }}
+                          >
+                            Open Settings <ChevronRight size={14} />
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
 
