@@ -233,6 +233,11 @@ export function ShopTab({
                         Best value
                       </span>
                     )}
+                    {gameTime.walletBalance != null && rupeesOf(pack.price) !== null && (rupeesOf(pack.price) ?? Infinity) <= gameTime.walletBalance && (
+                      <span className="absolute right-3 top-3 flex items-center gap-1 border border-[#d8ff3c]/40 bg-black/50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider" style={{ color: LIME }}>
+                        <Zap size={10} fill={LIME} /> Instant
+                      </span>
+                    )}
                   </div>
                   <div className="flex items-center justify-between gap-3 bg-[#111113] p-4">
                     <div>
@@ -246,8 +251,9 @@ export function ShopTab({
                 </button>
               ))}
             </div>
-            <p className="mt-2 text-xs text-[#f2f0ea]/40">
-              Paid from your wallet, it is added instantly. By UPI or at the counter, once the café confirms it.
+            <p className="mt-2 flex items-start gap-1.5 text-xs text-[#f2f0ea]/40">
+              <Zap size={12} className="mt-px shrink-0" color={LIME} fill={LIME} />
+              <span>Instant means your wallet covers it: the time is added the moment you pay. By UPI or at the counter, once the café confirms it.</span>
             </p>
           </div>
         )}
@@ -516,4 +522,11 @@ function OrderStatus({ status }: { status: string }) {
       {shown.label}
     </span>
   );
+}
+
+/** "₹1,250" → 1250; null when the label has no number. */
+function rupeesOf(price: string): number | null {
+  const digits = price.replace(/[^0-9.]/g, "");
+  const value = Number(digits);
+  return digits && Number.isFinite(value) ? value : null;
 }
