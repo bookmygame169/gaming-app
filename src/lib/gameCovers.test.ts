@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bestCoverMatch, isNotAGame, normalizeGameName, steamTallCover } from "./gameCovers";
+import { bestCoverMatch, isNotAGame, normalizeGameName, steamHeroFor, steamTallCover } from "./gameCovers";
 
 const c = (appId: number, name: string) => ({ appId, name, cover: steamTallCover(appId) });
 
@@ -30,5 +30,13 @@ describe("game covers", () => {
     expect(steamTallCover(730)).toBe(
       "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/730/library_600x900.jpg"
     );
+  });
+
+  it("finds the wide banner only for a Steam cover", () => {
+    expect(steamHeroFor(steamTallCover(730))).toBe(
+      "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/730/library_hero.jpg"
+    );
+    expect(steamHeroFor("https://example.com/cover.jpg")).toBeNull();
+    expect(steamHeroFor(null)).toBeNull();
   });
 });

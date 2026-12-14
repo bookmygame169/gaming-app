@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseHostMessage, type KioskGame } from "./kioskBridge";
-import { buildTiles, filterTiles, genreOf, matchesSearch, popularTiles } from "./kioskLibrary";
+import { buildTiles, filterTiles, genreOf, makeGameArt, matchesSearch, popularTiles } from "./kioskLibrary";
 
 const game = (name: string, plays = 0, category = "game"): KioskGame => ({ id: name, name, category, plays });
 
@@ -76,5 +76,25 @@ describe("genreOf", () => {
     expect(genreOf("Notepad")).toBeNull();
     expect(genreOf("Fifteen Puzzle")).toBeNull();
     expect(genreOf("Affinity")).toBeNull();
+  });
+});
+
+describe("game art for news", () => {
+  it("finds a tournament's game by name, ignoring case and punctuation", () => {
+    const tiles = buildTiles(
+      [
+        { id: "cs2", name: "Counter-Strike 2", category: "game", plays: 0 },
+        { id: "val", name: "VALORANT", category: "game", plays: 0 },
+      ],
+      null,
+      { "counter-strike 2": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/730/library_600x900.jpg" }
+    );
+    const art = makeGameArt(tiles);
+    expect(art("counter strike 2")?.hero).toBe(
+      "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/730/library_hero.jpg"
+    );
+    // On this PC, but no art for it.
+    expect(art("Valorant")).toBeNull();
+    expect(art("Tekken 8")).toBeNull();
   });
 });

@@ -86,6 +86,10 @@ export async function POST(request: NextRequest) {
             pinned: true,
             when: [row.tournament_date, row.tournament_time].filter(Boolean).join(" "),
             createdAt: row.created_at as string,
+            date: (row.tournament_date as string | null) ?? null,
+            time: (row.tournament_time as string | null) ?? null,
+            game: (row.game as string | null) ?? null,
+            prize: prize > 0 ? `${row.prize_currency || "₹"}${prize.toLocaleString("en-IN")}` : null,
           };
         }),
       ];

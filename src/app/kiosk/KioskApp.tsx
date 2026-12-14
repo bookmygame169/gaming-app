@@ -43,6 +43,7 @@ import {
 import type { KioskState } from "@/lib/kioskState";
 import {
   buildTiles,
+  makeGameArt,
   genreOf,
   filterTiles,
   popularTiles,
@@ -59,7 +60,7 @@ import {
   useKioskNews,
   type FeedApi,
 } from "./NewsAndChat";
-import type { KioskMessage, KioskNewsItem } from "@/lib/kioskNews";
+import { todayInIndiaIso, type KioskMessage, type KioskNewsItem } from "@/lib/kioskNews";
 import { applyDemoSetting, DEMO_SETTINGS, SettingsTab, type SettingMessage } from "./SettingsTab";
 import { useRewardsView, type RewardsApi } from "./RewardsTab";
 import { AwardsTab, useAwardsView, type AwardsApi } from "./AwardsTab";
@@ -67,6 +68,7 @@ import { AddTimeSheet, type TimeApi } from "./AddTimeSheet";
 import { HelpCenter } from "./HelpCenter";
 import { badgesFor, challengeProgress, leaderboard, levelFor, playerStats, type PlayRow } from "@/lib/kioskAwards";
 import { buildRewardList, earnRuleText } from "@/lib/kioskRewards";
+import { steamTallCover } from "@/lib/gameCovers";
 
 const LIME = "#d8ff3c";
 const ORANGE = "#ff5c2b";
@@ -122,7 +124,19 @@ const DEMO_KIOSK: KioskState = {
     walletBalance: 340,
     plan: { name: "Gold 20-hour pack", hoursRemaining: 12.5 },
   },
-  covers: {},
+  covers: Object.fromEntries(
+    (
+      [
+        ["counter-strike 2", 730],
+        ["grand theft auto v", 271590],
+        ["ea sports fc 24", 2195250],
+        ["rocket league", 252950],
+        ["apex legends", 1172470],
+        ["pubg: battlegrounds", 578080],
+        ["dota 2", 570],
+      ] as const
+    ).map(([name, appId]) => [name, steamTallCover(appId)])
+  ),
 };
 
 const DEMO_SHOP_ITEMS = [
@@ -203,6 +217,11 @@ function makeDemoShopApi(): ShopApi {
   };
 }
 
+/** A day this many days from today, as tournament days are stored. */
+function demoDay(offset: number): string {
+  return todayInIndiaIso(Date.now() + offset * 86_400_000);
+}
+
 const DEMO_NEWS: KioskNewsItem[] = [
   {
     id: "n1",
@@ -217,12 +236,30 @@ const DEMO_NEWS: KioskNewsItem[] = [
   {
     id: "t1",
     kind: "tournament",
-    title: "Valorant 5v5 Cup",
-    body: "VALORANT · Prize ₹10,000 · Teams of five, sign up at the counter",
+    title: "Counter-Strike 2 5v5 Cup",
+    body: "Counter-Strike 2 · Prize ₹10,000 · Teams of five, best of three.",
     imageUrl: null,
     pinned: true,
-    when: "2026-12-20 6:00 PM",
+    when: `${demoDay(6)} 6:00 PM`,
     createdAt: "2026-12-10T08:00:00Z",
+    date: demoDay(6),
+    time: "6:00 PM",
+    game: "Counter-Strike 2",
+    prize: "₹10,000",
+  },
+  {
+    id: "t2",
+    kind: "tournament",
+    title: "FC 24 Weekend League",
+    body: "EA SPORTS FC 24 · Prize ₹3,000 · Solo, knockout.",
+    imageUrl: null,
+    pinned: true,
+    when: `${demoDay(1)} 4:00 PM`,
+    createdAt: "2026-12-11T08:00:00Z",
+    date: demoDay(1),
+    time: "4:00 PM",
+    game: "EA SPORTS FC 24",
+    prize: "₹3,000",
   },
   {
     id: "n2",
@@ -233,6 +270,16 @@ const DEMO_NEWS: KioskNewsItem[] = [
     pinned: false,
     when: null,
     createdAt: "2026-12-12T08:00:00Z",
+  },
+  {
+    id: "n3",
+    kind: "post",
+    title: "Friday night CS2 scrims",
+    body: "Bring your team, we keep the server warm from 9 pm.",
+    imageUrl: "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/730/library_hero.jpg",
+    pinned: false,
+    when: null,
+    createdAt: "2026-12-11T08:00:00Z",
   },
 ];
 
@@ -339,6 +386,7 @@ function makeDemoFeedApi(): FeedApi {
 export default function KioskApp() {
   const params = useSearchParams();
   const demo = params.get("demo");
+  const demoNoCovers = params.get("covers") === "0";
   const [hasBridge, setHasBridge] = useState<boolean | null>(null);
   const [hello, setHello] = useState<KioskHello | null>(null);
   const [host, setHost] = useState<KioskHostState | null>(null);
@@ -358,7 +406,8 @@ export default function KioskApp() {
     if (!bridge) {
       if (demo) {
         setHost(demoHostState(demo));
-        setKiosk(DEMO_KIOSK);
+        // ?covers=0 shows a café that has not set any covers yet.
+        setKiosk(demoNoCovers ? { ...DEMO_KIOSK, covers: {} } : DEMO_KIOSK);
         setHostAt(Date.now());
       }
       return;
@@ -382,7 +431,7 @@ export default function KioskApp() {
     bridge.addEventListener("message", onMessage);
     bridge.postMessage({ type: "ready" } satisfies PageMessage);
     return () => bridge.removeEventListener("message", onMessage);
-  }, [demo]);
+  }, [demo, demoNoCovers]);
 
   // A one-second tick so the clocks move between the agent's updates.
   useEffect(() => {
@@ -623,6 +672,8 @@ function Shell({ children }: { children?: React.ReactNode }) {
 @keyframes k-progress{from{width:0}to{width:100%}}
 @keyframes k-marquee{from{transform:translateX(0)}to{transform:translateX(-50%)}}
 .k-marquee{animation:k-marquee 90s linear infinite}
+@keyframes k-hero-pan{from{transform:scale(1.08)}to{transform:scale(1)}}
+.k-hero-pan{animation:k-hero-pan 9s ease-out both}
 .k-range{-webkit-appearance:none;appearance:none;height:6px;outline:none;cursor:pointer}
 .k-range::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;background:#f2f0ea;border:3px solid #0b0b0c;box-shadow:0 0 0 2px #d8ff3c}
 .k-range::-moz-range-thumb{width:14px;height:14px;background:#f2f0ea;border:3px solid #0b0b0c;box-shadow:0 0 0 2px #d8ff3c}
@@ -630,7 +681,7 @@ function Shell({ children }: { children?: React.ReactNode }) {
 .k-fade{animation:k-fade .7s ease both}
 .k-zoom{animation:k-zoom .6s cubic-bezier(.2,.7,.2,1) both}
 .k-progress{animation:k-progress 8s linear both}
-@media (prefers-reduced-motion:reduce){.k-up,.k-fade,.k-zoom,.k-marquee{animation:none}}`}</style>
+@media (prefers-reduced-motion:reduce){.k-up,.k-fade,.k-zoom,.k-marquee,.k-hero-pan{animation:none}}`}</style>
       {children}
     </div>
   );
@@ -738,7 +789,7 @@ function LockedView({
 
           {news.length > 0 && (
             <div className="mt-8 max-w-xl">
-              <NewsCards items={news} max={2} compact />
+              <NewsCards items={news} max={2} compact art={makeGameArt(tiles)} />
             </div>
           )}
         </section>
@@ -881,6 +932,7 @@ function SessionView({
     () => buildTiles(host.games, media, kiosk?.covers ?? {}),
     [host.games, media, kiosk?.covers]
   );
+  const gameArt = useMemo(() => makeGameArt(tiles), [tiles]);
 
   // "Starting…" stays until the agent says the game is running, or 20s pass
   // (a launcher can take that long, or the customer may have backed out).
@@ -1040,7 +1092,7 @@ function SessionView({
             }}
           />
         ) : tab === "news" ? (
-          <NewsPage items={news} cafeName={kiosk?.cafeName ?? null} newIds={freshNews} />
+          <NewsPage items={news} cafeName={kiosk?.cafeName ?? null} newIds={freshNews} art={gameArt} />
         ) : tab === "rewards" ? (
           <AwardsTab
             api={awardsApi}
@@ -1258,7 +1310,7 @@ function HomeTab({
             )}
           </div>
 
-          {news[0] && <NewsCards items={news} max={1} compact />}
+          {news[0] && <NewsCards items={news} max={1} compact art={makeGameArt(tiles)} />}
         </div>
       </section>
 
@@ -1288,7 +1340,7 @@ function HomeTab({
           <h2 className="mb-3 text-sm font-semibold uppercase tracking-[0.25em] text-[#f2f0ea]/40">
             News from {kiosk?.cafeName ?? "the café"}
           </h2>
-          <NewsCards items={news.slice(1)} max={3} />
+          <NewsCards items={news.slice(1)} max={3} art={makeGameArt(tiles)} />
         </section>
       )}
 
@@ -1336,8 +1388,11 @@ function HeroBanner({
         className="k-fade absolute inset-0"
         style={{ background: `radial-gradient(120% 90% at 80% 20%, hsl(${hue} 60% 24%), hsl(${(hue + 50) % 360} 45% 8%) 60%, #0b0b0c)` }}
       >
-        {tile?.cover && <img src={tile.cover} alt="" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-35 blur-2xl" />}
-        <div className="absolute inset-0 opacity-[0.05]" style={{ backgroundImage: "repeating-linear-gradient(135deg, #fff 0 1px, transparent 1px 18px)" }} />
+        {tile?.hero ? (
+          <img src={tile.hero} alt="" className="k-hero-pan absolute inset-0 h-full w-full object-cover opacity-80" />
+        ) : (
+          tile?.cover && <img src={tile.cover} alt="" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-35 blur-2xl" />
+        )}
       </div>
 
       {tile && (
@@ -1358,7 +1413,11 @@ function HeroBanner({
           {greeting}
           <span className="text-[#f2f0ea]/45"> · {isRunning ? "Now playing" : tile ? "Most played here" : "Welcome"}</span>
         </p>
-        <h1 className="mt-3 text-5xl font-black uppercase leading-[0.92] tracking-tight xl:text-7xl">
+        <h1
+          className={`mt-3 text-balance font-black uppercase leading-[0.92] tracking-tight ${
+            (tile?.name.length ?? 0) > 22 ? "text-4xl xl:text-5xl" : (tile?.name.length ?? 0) > 12 ? "text-5xl xl:text-6xl" : "text-5xl xl:text-7xl"
+          }`}
+        >
           {tile ? tile.name : "Ready when you are"}
         </h1>
         {tile && (genre || tile.plays >= 2) && (
@@ -1403,7 +1462,7 @@ function HeroBanner({
               type="button"
               onClick={() => onPick(i)}
               aria-label={t.name}
-              className="group relative w-14 shrink-0 xl:w-16"
+              className="group relative w-[4.5rem] shrink-0 xl:w-20"
             >
               <div
                 className="relative aspect-[2/3] overflow-hidden border-2 transition-all"
@@ -1431,7 +1490,7 @@ function ThumbArt({ tile }: { tile: LibraryTile }) {
       className="flex h-full w-full items-end p-1"
       style={{ background: `linear-gradient(160deg, hsl(${hue} 55% 30%), hsl(${(hue + 40) % 360} 45% 10%))` }}
     >
-      <span className="line-clamp-3 break-words text-[8px] font-black uppercase leading-tight text-white/90">{tile.name}</span>
+      <span className="text-2xl font-black leading-none text-white/85">{initialOf(tile.name)}</span>
     </div>
   );
 }
@@ -1593,11 +1652,15 @@ function Poster({ tile, large = false }: { tile: LibraryTile; large?: boolean })
       className="absolute inset-0 flex flex-col justify-between overflow-hidden"
       style={{ background: `linear-gradient(160deg, hsl(${hue} 55% 26%), hsl(${(hue + 40) % 360} 45% 8%) 75%)` }}
     >
-      <div
-        className="pointer-events-none absolute inset-0 opacity-[0.07]"
-        style={{ backgroundImage: "repeating-linear-gradient(135deg, #fff 0 2px, transparent 2px 14px)" }}
-      />
-      <div className="pointer-events-none absolute -right-[20%] -top-[10%] aspect-square w-[90%] rounded-full" style={{ background: `hsl(${hue} 80% 60% / 0.18)`, filter: "blur(40px)" }} />
+      <div className="pointer-events-none absolute -right-[20%] -top-[10%] aspect-square w-[90%] rounded-full" style={{ background: `hsl(${hue} 80% 60% / 0.22)`, filter: "blur(40px)" }} />
+      <span
+        aria-hidden
+        className={`pointer-events-none absolute -right-[6%] top-[8%] select-none font-black uppercase leading-none ${large ? "text-[22rem]" : "text-[11rem]"}`}
+        style={{ color: "transparent", WebkitTextStroke: `2px hsl(${hue} 80% 75% / 0.16)` }}
+      >
+        {initialOf(tile.name)}
+      </span>
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/70 to-transparent" />
       <div className={`relative flex items-start justify-between ${large ? "p-6" : "p-3"}`}>
         {genre ? (
           <span className={`border border-white/20 bg-black/30 font-bold uppercase tracking-wider text-white/75 ${large ? "px-2.5 py-1 text-xs" : "px-1.5 py-0.5 text-[10px]"}`}>
@@ -1616,6 +1679,11 @@ function Poster({ tile, large = false }: { tile: LibraryTile; large?: boolean })
       </div>
     </div>
   );
+}
+
+/** The first letter or digit of a name, for the big mark on a poster. */
+function initialOf(name: string): string {
+  return /[a-z0-9]/i.exec(name)?.[0]?.toUpperCase() ?? "?";
 }
 
 /** A colour of its own for each name, so tiles without art still look different. */

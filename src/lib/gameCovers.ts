@@ -41,3 +41,14 @@ export function bestCoverMatch(gameName: string, candidates: CoverCandidate[]): 
   if (exact) return exact;
   return candidates.find((c) => normalizeGameName(c.name).startsWith(`${wanted} `)) ?? null;
 }
+
+const STEAM_TALL = /^https:\/\/shared\.akamai\.steamstatic\.com\/store_item_assets\/steam\/apps\/(\d+)\/library_600x900\.jpg$/;
+
+/**
+ * The wide banner art for a cover picked from Steam, for the kiosk's Home
+ * banner. Null for any other cover: an upload or a link has no wide version.
+ */
+export function steamHeroFor(cover: string | null | undefined): string | null {
+  const match = cover ? STEAM_TALL.exec(cover) : null;
+  return match ? `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${match[1]}/library_hero.jpg` : null;
+}

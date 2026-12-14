@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  nextBadge,
   badgesFor,
   challengeProgress,
   hourOf,
@@ -52,6 +53,8 @@ describe("player stats and badges", () => {
     expect(get("streak").earned).toBe(true);
     expect(get("night-owl")).toMatchObject({ earned: false, progress: "1 / 3 nights" });
     expect(get("ten-hours")).toMatchObject({ earned: false, progress: "9 / 10 hours" });
+    expect(get("ten-hours")?.fraction).toBeCloseTo(0.95, 1);
+    expect(nextBadge(badges)?.id).toBe("ten-hours");
   });
 
   it("reads start times as typed", () => {

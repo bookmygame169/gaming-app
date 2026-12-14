@@ -105,7 +105,20 @@ export function playerStats(rows: PlayRow[], today: string): PlayerStats {
 // Badges
 // ---------------------------------------------------------------------------
 
-export type Badge = { id: string; name: string; detail: string; earned: boolean; progress: string | null };
+export type Badge = {
+  id: string;
+  name: string;
+  detail: string;
+  earned: boolean;
+  progress: string | null;
+  /** How far along, 0 to 1. */
+  fraction: number;
+};
+
+/** The locked badge closest to being earned, for an "almost there" nudge. */
+export function nextBadge(badges: Badge[]): Badge | null {
+  return badges.filter((b) => !b.earned).sort((a, b) => b.fraction - a.fraction)[0] ?? null;
+}
 
 export function badgesFor(rows: PlayRow[], stats: PlayerStats): Badge[] {
   const hours = stats.minutes / 60;
@@ -120,6 +133,7 @@ export function badgesFor(rows: PlayRow[], stats: PlayerStats): Badge[] {
     detail,
     earned: have >= need,
     progress: have >= need ? null : `${Math.floor(have)} / ${need} ${unit}`,
+    fraction: Math.max(0, Math.min(1, have / need)),
   });
 
   return [

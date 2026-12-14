@@ -4,6 +4,7 @@
  */
 
 import type { KioskGame, KioskMedia } from "./kioskBridge";
+import { steamHeroFor } from "./gameCovers";
 
 export type LibraryTab = "all" | "games" | "apps";
 
@@ -14,6 +15,8 @@ export type LibraryTile = {
   plays: number;
   /** A tall cover: the owner's from the dashboard first, else Steam's from the PC. */
   cover: string | null;
+  /** Wide banner art, when the cover came from Steam. */
+  hero: string | null;
   icon: string | null;
 };
 
@@ -48,15 +51,18 @@ export function buildTiles(
 ): LibraryTile[] {
   return games
     .filter((game) => game.category !== "launcher")
-    .map((game) => ({
-      id: game.id,
-      name: game.name,
-      isApp: game.category === "app",
-      plays: game.plays,
-      cover:
-        ownerCovers[game.name.trim().toLowerCase()] ?? media?.covers[game.name] ?? null,
-      icon: media?.icons[game.name] ?? null,
-    }));
+    .map((game) => {
+      const cover = ownerCovers[game.name.trim().toLowerCase()] ?? media?.covers[game.name] ?? null;
+      return {
+        id: game.id,
+        name: game.name,
+        isApp: game.category === "app",
+        plays: game.plays,
+        cover,
+        hero: steamHeroFor(cover),
+        icon: media?.icons[game.name] ?? null,
+      };
+    });
 }
 
 /** The tiles for a tab and search, most played first, then by name. */
@@ -126,4 +132,16 @@ export function genreOf(name: string): string | null {
     if (n.startsWith(key) || n.includes(` ${key}`)) return genre;
   }
   return null;
+}
+
+/** The cover and banner of the game a tournament or post names, if this PC has art for it. */
+export function makeGameArt(tiles: LibraryTile[]) {
+  return (game: string): { cover: string | null; hero: string | null } | null => {
+    // Spaces and punctuation out, so "Counter-Strike 2" and "counter strike 2" meet.
+    const key = (name: string) => normalizeForSearch(name.replace(/[-_:]/g, " ")).replace(/ /g, "");
+    const wanted = key(game);
+    if (!wanted) return null;
+    const tile = tiles.find((t) => !t.isApp && key(t.name) === wanted);
+    return tile && (tile.cover || tile.hero) ? { cover: tile.cover, hero: tile.hero } : null;
+  };
 }

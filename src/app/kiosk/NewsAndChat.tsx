@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CalendarDays, Megaphone, MessageCircle, Pin, Trophy, X } from "lucide-react";
-import { type KioskMessage, type KioskNewsItem } from "@/lib/kioskNews";
+import { daysUntilLabel, eventDayParts, todayInIndiaIso, type KioskMessage, type KioskNewsItem } from "@/lib/kioskNews";
 
 const LIME = "#d8ff3c";
 const ORANGE = "#ff5c2b";
@@ -34,12 +34,145 @@ export function useKioskNews(api: FeedApi, enabled: boolean): KioskNewsItem[] {
   return items;
 }
 
+/** Art for a tournament's game, when this PC has a cover for it. */
+export type GameArt = (game: string) => { cover: string | null; hero: string | null } | null;
+
+/** "Sun 20 Dec · 6:00 PM", or what the café wrote when it cannot be read. */
+function whenText(item: KioskNewsItem): string | null {
+  const parts = eventDayParts(item.date);
+  if (!parts) return item.when;
+  return [`${parts.weekday} ${parts.day} ${parts.month}`, item.time].filter(Boolean).join(" · ");
+}
+
+/** The tournament's own description, without the game and prize already shown as chips. */
+function tournamentNote(item: KioskNewsItem): string | null {
+  if (item.date === undefined) return item.body;
+  return (
+    (item.body ?? "")
+      .split(" · ")
+      .filter((part) => part !== item.game && !(item.prize && part.includes(item.prize)))
+      .join(" · ") || null
+  );
+}
+
+function NewBadge({ large = false }: { large?: boolean }) {
+  return (
+    <span
+      className={`absolute right-3 top-3 z-10 font-black uppercase tracking-wider text-[#0b0b0c] ${large ? "px-2 py-0.5 text-xs" : "px-1.5 py-0.5 text-[10px]"}`}
+      style={{ background: ORANGE }}
+    >
+      New
+    </span>
+  );
+}
+
+/** A tournament: date block, name, game and prize, and how long until it starts. */
+function TournamentCard({
+  item,
+  today,
+  art,
+  onOpen,
+  isNew,
+  large = false,
+}: {
+  item: KioskNewsItem;
+  today: string;
+  art: GameArt | undefined;
+  onOpen?: () => void;
+  isNew: boolean;
+  large?: boolean;
+}) {
+  const parts = eventDayParts(item.date);
+  const countdown = daysUntilLabel(item.date, today);
+  const picture = item.game && art ? art(item.game) : null;
+  const backdrop = picture?.hero ?? picture?.cover ?? null;
+  const note = tournamentNote(item);
+  return (
+    <article
+      onClick={onOpen}
+      className={`group relative flex overflow-hidden border border-[#ff5c2b]/25 bg-[#120c0a] ${onOpen ? "cursor-pointer transition-all hover:-translate-y-0.5 hover:border-[#ff5c2b]/70" : ""}`}
+    >
+      {backdrop && (
+        <>
+          <img src={backdrop} alt="" className="absolute inset-0 h-full w-full object-cover opacity-55 transition-transform duration-500 group-hover:scale-105" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#120c0a] via-[#120c0a]/80 to-[#120c0a]/10" />
+        </>
+      )}
+      {isNew && <NewBadge />}
+      <div
+        className={`relative flex shrink-0 flex-col items-center justify-center border-r border-[#ff5c2b]/25 bg-[#ff5c2b]/10 ${large ? "w-28" : "w-20"}`}
+      >
+        {parts ? (
+          <>
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#ff5c2b]">{parts.weekday}</span>
+            <span className={`font-black leading-none ${large ? "text-5xl" : "text-4xl"}`}>{parts.day}</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-[#f2f0ea]/60">{parts.month}</span>
+          </>
+        ) : (
+          <Trophy size={28} color={ORANGE} />
+        )}
+      </div>
+      <div className={`relative min-w-0 flex-1 ${large ? "p-6" : "p-4"}`}>
+        <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider" style={{ color: ORANGE }}>
+          <Trophy size={12} /> Tournament
+          {countdown && <span className="bg-[#ff5c2b] px-1.5 py-0.5 text-[10px] text-[#0b0b0c]">{countdown}</span>}
+        </div>
+        <h3 className={`mt-1.5 font-black leading-tight ${large ? "text-2xl" : "text-lg"}`}>{item.title}</h3>
+        <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
+          {item.game && <span className="border border-white/15 bg-black/30 px-2 py-0.5 font-semibold text-white/80">{item.game}</span>}
+          {item.prize && (
+            <span className="border border-[#d8ff3c]/40 bg-[#d8ff3c]/10 px-2 py-0.5 font-bold" style={{ color: LIME }}>
+              Prize {item.prize}
+            </span>
+          )}
+          {item.time && parts && (
+            <span className="flex items-center gap-1 text-white/60">
+              <CalendarDays size={12} /> {item.time}
+            </span>
+          )}
+          {!parts && item.when && <span className="text-white/60">{item.when}</span>}
+        </div>
+        {note && <p className={`mt-2 text-sm text-[#f2f0ea]/55 ${large ? "line-clamp-3" : "line-clamp-2"}`}>{note}</p>}
+      </div>
+    </article>
+  );
+}
+
+/** A post: its picture, or a designed panel when it has none. */
+function PostCard({ item, onOpen, isNew, compact }: { item: KioskNewsItem; onOpen?: () => void; isNew: boolean; compact: boolean }) {
+  return (
+    <article
+      onClick={onOpen}
+      className={`group relative flex overflow-hidden border border-[#f2f0ea]/10 bg-[#111113] ${onOpen ? "cursor-pointer transition-all hover:-translate-y-0.5 hover:border-[#d8ff3c]/50" : ""}`}
+    >
+      {isNew && <NewBadge />}
+      {!compact &&
+        (item.imageUrl ? (
+          // A link the café set in its dashboard; https only.
+          <img src={item.imageUrl} alt="" className="w-32 shrink-0 object-cover" />
+        ) : (
+          <div className="flex w-20 shrink-0 items-center justify-center border-r border-[#f2f0ea]/[0.07] bg-[radial-gradient(circle,#2c3410,#111113_75%)]">
+            {item.pinned ? <Pin size={24} color={LIME} /> : <Megaphone size={24} color={LIME} />}
+          </div>
+        ))}
+      <div className="min-w-0 flex-1 p-4">
+        <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider" style={{ color: LIME }}>
+          From the café
+        </div>
+        <h3 className="mt-1 text-lg font-bold leading-snug">{item.title}</h3>
+        {item.body && <p className={`mt-1 text-sm text-[#f2f0ea]/55 ${compact ? "line-clamp-2" : "line-clamp-3"}`}>{item.body}</p>}
+      </div>
+    </article>
+  );
+}
+
 export function NewsCards({
   items,
   max = 3,
   compact = false,
   onOpen,
   newIds,
+  art,
 }: {
   items: KioskNewsItem[];
   max?: number;
@@ -48,118 +181,120 @@ export function NewsCards({
   onOpen?: (item: KioskNewsItem) => void;
   /** Items that arrived since the customer last looked: marked "New". */
   newIds?: ReadonlySet<string>;
+  art?: GameArt;
 }) {
   if (items.length === 0) return null;
+  const shown = items.slice(0, max);
+  const today = todayInIndiaIso();
+  // As many columns as cards, up to three, so a short list never leaves a gap.
+  const columns = compact ? "grid-cols-1" : shown.length >= 3 ? "md:grid-cols-2 xl:grid-cols-3" : shown.length === 2 ? "md:grid-cols-2" : "";
   return (
-    <div className={`grid gap-3 ${compact ? "grid-cols-1" : "grid-cols-1 md:grid-cols-2 xl:grid-cols-3"}`}>
-      {items.slice(0, max).map((item) => (
-        <article
-          key={item.id}
-          onClick={onOpen ? () => onOpen(item) : undefined}
-          className={`relative flex overflow-hidden border border-[#f2f0ea]/10 bg-[#111113] ${onOpen ? "cursor-pointer transition-all hover:-translate-y-0.5 hover:border-[#d8ff3c]/50" : ""}`}
-        >
-          {newIds?.has(item.id) && (
-            <span className="absolute right-2 top-2 px-1.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-[#0b0b0c]" style={{ background: ORANGE }}>
-              New
-            </span>
-          )}
-          {item.imageUrl && !compact && (
-            // A link the café set in its dashboard; https only.
-            <img src={item.imageUrl} alt="" className="h-auto w-32 shrink-0 object-cover" />
-          )}
-          <div className="min-w-0 p-4">
-            <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider" style={{ color: item.kind === "tournament" ? ORANGE : LIME }}>
-              {item.kind === "tournament" ? (
-                <>
-                  <Trophy size={12} /> Tournament
-                </>
-              ) : item.pinned ? (
-                <>
-                  <Pin size={12} /> From the café
-                </>
-              ) : (
-                "From the café"
-              )}
-            </div>
-            <h3 className="mt-1 text-lg font-bold leading-snug">{item.title}</h3>
-            {item.when && (
-              <p className="mt-1 flex items-center gap-1.5 text-sm text-[#f2f0ea]/70">
-                <CalendarDays size={13} /> {item.when}
-              </p>
-            )}
-            {item.body && <p className={`mt-1 text-sm text-[#f2f0ea]/55 ${compact ? "line-clamp-2" : "line-clamp-3"}`}>{item.body}</p>}
-          </div>
-        </article>
-      ))}
+    <div className={`grid grid-cols-1 gap-3 ${columns}`}>
+      {shown.map((item) =>
+        item.kind === "tournament" ? (
+          <TournamentCard key={item.id} item={item} today={today} art={art} onOpen={onOpen ? () => onOpen(item) : undefined} isNew={newIds?.has(item.id) ?? false} />
+        ) : (
+          <PostCard key={item.id} item={item} onOpen={onOpen ? () => onOpen(item) : undefined} isNew={newIds?.has(item.id) ?? false} compact={compact} />
+        )
+      )}
     </div>
   );
 }
 
-/** Everything the café has posted: the newest (or pinned) one large, tournaments, then the rest. */
+/** Everything the café has posted: the top post large, what is coming up beside it, then the rest. */
 export function NewsPage({
   items,
   cafeName,
   newIds,
+  art,
 }: {
   items: KioskNewsItem[];
   cafeName: string | null;
   newIds?: ReadonlySet<string>;
+  art?: GameArt;
 }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const openIndex = openId ? items.findIndex((item) => item.id === openId) : -1;
   const open = (item: KioskNewsItem) => setOpenId(item.id);
   if (items.length === 0) {
-    return <p className="py-20 text-center text-[#f2f0ea]/40">Nothing new from the café right now.</p>;
+    return (
+      <div className="flex flex-col items-center py-24 text-center">
+        <span className="flex h-16 w-16 items-center justify-center border border-[#f2f0ea]/10">
+          <Megaphone size={28} className="text-[#f2f0ea]/30" />
+        </span>
+        <p className="mt-4 text-lg font-bold">Nothing new right now</p>
+        <p className="mt-1 text-[#f2f0ea]/45">Offers and tournaments from {cafeName ?? "the café"} show up here.</p>
+      </div>
+    );
   }
-  const [lead, ...rest] = items;
-  const tournaments = rest.filter((item) => item.kind === "tournament");
-  const posts = rest.filter((item) => item.kind !== "tournament");
+  const today = todayInIndiaIso();
+  const tournaments = items.filter((item) => item.kind === "tournament");
+  const posts = items.filter((item) => item.kind !== "tournament");
+  const [lead, ...rest] = posts;
+  const sideBySide = tournaments.length > 0 && posts.length > 0;
   return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="text-3xl font-black">News</h1>
-        <p className="text-[#f2f0ea]/50">Offers, events and updates from {cafeName ?? "the café"}.</p>
+    <div className="space-y-6">
+      <div className="flex items-end justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-black">News</h1>
+          <p className="text-[#f2f0ea]/50">Offers, events and updates from {cafeName ?? "the café"}.</p>
+        </div>
+        <p className="text-sm text-[#f2f0ea]/40">
+          {posts.length} update{posts.length === 1 ? "" : "s"} · {tournaments.length} tournament{tournaments.length === 1 ? "" : "s"}
+        </p>
       </div>
 
-      <article
-        onClick={() => open(lead)}
-        className={`relative grid cursor-pointer overflow-hidden border border-[#f2f0ea]/10 transition-colors hover:border-[#d8ff3c]/40 ${lead.imageUrl ? "bg-[#111113] md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]" : ""}`}
-        style={lead.imageUrl ? undefined : { background: lead.kind === "tournament" ? "linear-gradient(110deg, #3a1608, #111113 60%)" : "linear-gradient(110deg, #23290b, #111113 60%)" }}
-      >
-        {lead.imageUrl && (
-          // A link the café set in its dashboard; https only.
-          <img src={lead.imageUrl} alt="" className="h-full max-h-80 w-full object-cover" />
-        )}
-        <div className="p-7 md:p-9">
-          <Label item={lead} />
-          <h2 className="mt-2 max-w-4xl text-3xl font-black leading-tight xl:text-4xl">{lead.title}</h2>
-          {lead.when && (
-            <p className="mt-2 flex items-center gap-2 text-[#f2f0ea]/75">
-              <CalendarDays size={15} /> {lead.when}
-            </p>
-          )}
-          {lead.body && <p className="mt-3 whitespace-pre-line text-[#f2f0ea]/65">{lead.body}</p>}
-          {lead.kind === "tournament" && <p className="mt-4 text-sm text-[#f2f0ea]/45">Ask at the counter to sign up.</p>}
-        </div>
-        {newIds?.has(lead.id) && (
-          <span className="absolute right-3 top-3 px-2 py-0.5 text-xs font-black uppercase tracking-wider text-[#0b0b0c]" style={{ background: ORANGE }}>
-            New
-          </span>
-        )}
-      </article>
+      <div className={`grid gap-6 ${sideBySide ? "xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]" : ""}`}>
+        {lead && (
+          <div className="space-y-6">
+            <article
+              onClick={() => open(lead)}
+              className="group relative flex min-h-[22rem] cursor-pointer flex-col justify-end overflow-hidden border border-[#f2f0ea]/10 transition-colors hover:border-[#d8ff3c]/40"
+              style={{ background: "radial-gradient(120% 120% at 100% 0%, #2c3410, #111113 60%)" }}
+            >
+              {lead.imageUrl ? (
+                <>
+                  {/* A link the café set in its dashboard; https only. */}
+                  <img src={lead.imageUrl} alt="" className="absolute inset-0 h-full w-full object-cover opacity-60 transition-transform duration-700 group-hover:scale-105" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black via-black/60 to-transparent" />
+                </>
+              ) : (
+                <div aria-hidden className="absolute -right-24 -top-24 h-80 w-80 rounded-full bg-[#d8ff3c]/10 blur-3xl" />
+              )}
+              {newIds?.has(lead.id) && <NewBadge large />}
+              <div className="relative p-8">
+                <Label item={lead} />
+                <h2 className="mt-2 max-w-3xl text-balance text-4xl font-black leading-tight xl:text-5xl">{lead.title}</h2>
+                {lead.body && <p className="mt-3 max-w-2xl whitespace-pre-line text-lg text-[#f2f0ea]/70">{lead.body}</p>}
+                <p className="mt-5 text-sm font-bold" style={{ color: LIME }}>
+                  Read more →
+                </p>
+              </div>
+            </article>
 
-      {tournaments.length > 0 && (
-        <section>
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-[0.25em] text-[#f2f0ea]/40">Tournaments</h2>
-          <NewsCards items={tournaments} max={tournaments.length} onOpen={open} newIds={newIds} />
-        </section>
-      )}
-      {posts.length > 0 && (
-        <section>
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-[0.25em] text-[#f2f0ea]/40">Earlier</h2>
-          <NewsCards items={posts} max={posts.length} onOpen={open} newIds={newIds} />
-        </section>
-      )}
+            {rest.length > 0 && (
+              <section>
+                <h2 className="mb-3 text-sm font-semibold uppercase tracking-[0.25em] text-[#f2f0ea]/40">More from the café</h2>
+                <NewsCards items={rest} max={rest.length} onOpen={open} newIds={newIds} />
+              </section>
+            )}
+          </div>
+        )}
+
+        {tournaments.length > 0 && (
+          <section>
+            <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.25em] text-[#f2f0ea]/40">
+              <Trophy size={14} color={ORANGE} /> Coming up
+            </h2>
+            <div className={`grid gap-3 ${sideBySide ? "" : "md:grid-cols-2"}`}>
+              {tournaments.map((item) => (
+                <TournamentCard key={item.id} item={item} today={today} art={art} onOpen={() => open(item)} isNew={newIds?.has(item.id) ?? false} large />
+              ))}
+            </div>
+            <p className="mt-3 text-sm text-[#f2f0ea]/40">Sign up at the counter. Ask staff about teams and rules.</p>
+          </section>
+        )}
+      </div>
 
       {openIndex >= 0 && (
         <NewsDetail
@@ -224,12 +359,24 @@ function NewsDetail({
             </button>
           </div>
           <h2 className="mt-3 text-3xl font-black leading-tight xl:text-4xl">{item.title}</h2>
-          {item.when && (
+          {whenText(item) && (
             <p className="mt-3 flex items-center gap-2 text-[#f2f0ea]/75">
-              <CalendarDays size={15} /> {item.when}
+              <CalendarDays size={15} /> {whenText(item)}
             </p>
           )}
-          {item.body && <p className="mt-4 whitespace-pre-line leading-relaxed text-[#f2f0ea]/65">{item.body}</p>}
+          {(item.game || item.prize) && (
+            <div className="mt-3 flex flex-wrap gap-2 text-sm">
+              {item.game && <span className="border border-white/15 px-2.5 py-1 font-semibold text-white/80">{item.game}</span>}
+              {item.prize && (
+                <span className="border border-[#d8ff3c]/40 bg-[#d8ff3c]/10 px-2.5 py-1 font-bold" style={{ color: LIME }}>
+                  Prize {item.prize}
+                </span>
+              )}
+            </div>
+          )}
+          {(tournament ? tournamentNote(item) : item.body) && (
+            <p className="mt-4 whitespace-pre-line leading-relaxed text-[#f2f0ea]/65">{tournament ? tournamentNote(item) : item.body}</p>
+          )}
           {tournament && <p className="mt-4 text-sm text-[#f2f0ea]/45">Ask at the counter to sign up.</p>}
           <div className="mt-auto flex items-center justify-between gap-3 pt-8">
             <button type="button" onClick={onClose} className="px-6 py-3 font-black text-[#0b0b0c]" style={{ background: LIME }}>

@@ -1,8 +1,24 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Award, Check, Crown, Flame, Gift, Lock, Target, Trophy } from "lucide-react";
-import type { KioskAwardsView } from "@/lib/kioskAwards";
+import {
+  Award,
+  CalendarCheck,
+  Check,
+  Clock,
+  Crown,
+  Flame,
+  Gamepad2,
+  Gift,
+  Heart,
+  Moon,
+  Sunrise,
+  Target,
+  Timer,
+  Trophy,
+  Zap,
+} from "lucide-react";
+import { nextBadge, type Badge, type KioskAwardsView } from "@/lib/kioskAwards";
 import { RewardsTab, type RewardsApi } from "./RewardsTab";
 import type { KioskRewardsView } from "@/lib/kioskRewards";
 
@@ -140,6 +156,7 @@ function ProfileCard({ view, points }: { view: Extract<KioskAwardsView, { identi
   const { level, stats } = view;
   const pct = Math.min(100, Math.round((level.into / Math.max(1, level.span)) * 100));
   const earned = view.badges.filter((b) => b.earned).length;
+  const next = nextBadge(view.badges);
   return (
     <div className="border border-[#f2f0ea]/10 bg-gradient-to-br from-[#1a1c10] via-[#111113] to-[#111113] p-6">
       <div className="flex flex-wrap items-center gap-6">
@@ -159,6 +176,18 @@ function ProfileCard({ view, points }: { view: Extract<KioskAwardsView, { identi
             {hours(level.span - level.into)} more hours to level {level.level + 1}
           </p>
         </div>
+        {next && (
+          <div className="flex min-w-[15rem] items-center gap-3 border border-[#ff5c2b]/30 bg-[#ff5c2b]/[0.07] p-4">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center bg-[#ff5c2b]/15">
+              <BadgeIcon id={next.id} size={22} color={ORANGE} />
+            </span>
+            <div className="min-w-0">
+              <p className="text-[11px] font-bold uppercase tracking-wider" style={{ color: ORANGE }}>Almost there</p>
+              <p className="font-bold">{next.name}</p>
+              <p className="font-mono text-xs text-[#f2f0ea]/55">{next.progress}</p>
+            </div>
+          </div>
+        )}
       </div>
       <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="Hours played" value={hours(stats.minutes)} />
@@ -183,34 +212,82 @@ function Stat({ label, value, icon, accent }: { label: string; value: string; ic
   );
 }
 
+const BADGE_ICONS: Record<string, typeof Trophy> = {
+  first: Gamepad2,
+  regular: CalendarCheck,
+  "ten-hours": Clock,
+  "fifty-hours": Zap,
+  "hundred-hours": Crown,
+  marathon: Timer,
+  "night-owl": Moon,
+  "early-bird": Sunrise,
+  weekender: Award,
+  streak: Flame,
+  loyal: Heart,
+};
+
+function BadgeIcon({ id, size, color }: { id: string; size: number; color?: string }) {
+  const Icon = BADGE_ICONS[id] ?? Trophy;
+  return <Icon size={size} color={color} />;
+}
+
 function Badges({ view }: { view: Extract<KioskAwardsView, { identified: true }> }) {
-  const sorted = [...view.badges].sort((a, b) => Number(b.earned) - Number(a.earned));
+  const earned = view.badges.filter((b) => b.earned);
+  const locked = view.badges.filter((b) => !b.earned).sort((a, b) => b.fraction - a.fraction);
   return (
-    <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
-      {sorted.map((badge, index) => (
-        <div
-          key={badge.id}
-          className="k-up flex items-start gap-3 border p-4"
-          style={{
-            animationDelay: `${index * 40}ms`,
-            borderColor: badge.earned ? "rgba(216,255,60,0.45)" : "rgba(242,240,234,0.08)",
-            background: badge.earned ? "rgba(216,255,60,0.05)" : "#111113",
-          }}
-        >
-          <div
-            className="flex h-11 w-11 shrink-0 items-center justify-center"
-            style={badge.earned ? { background: LIME, color: "#0b0b0c" } : { background: "rgba(242,240,234,0.06)", color: "rgba(242,240,234,0.3)" }}
-          >
-            {badge.earned ? <Trophy size={20} /> : <Lock size={16} />}
-          </div>
-          <div className="min-w-0">
-            <p className="font-bold" style={{ color: badge.earned ? "#f2f0ea" : "rgba(242,240,234,0.6)" }}>{badge.name}</p>
-            <p className="text-xs text-[#f2f0ea]/45">{badge.detail}</p>
-            {badge.progress && <p className="mt-1 font-mono text-xs text-[#f2f0ea]/60">{badge.progress}</p>}
-          </div>
-        </div>
-      ))}
+    <div className="space-y-6">
+      <BadgeGroup title={`Earned · ${earned.length}`} badges={earned} offset={0} />
+      <BadgeGroup title={`Still to unlock · ${locked.length}`} badges={locked} offset={earned.length} />
     </div>
+  );
+}
+
+function BadgeGroup({ title, badges, offset }: { title: string; badges: Badge[]; offset: number }) {
+  if (badges.length === 0) return null;
+  return (
+    <section>
+      <h3 className="mb-3 text-sm font-semibold uppercase tracking-[0.25em] text-[#f2f0ea]/40">{title}</h3>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-6">
+        {badges.map((badge, index) => (
+          <div
+            key={badge.id}
+            className="k-up relative flex flex-col items-center overflow-hidden border px-4 pb-4 pt-5 text-center"
+            style={{
+              animationDelay: `${(offset + index) * 40}ms`,
+              borderColor: badge.earned ? "rgba(216,255,60,0.45)" : "rgba(242,240,234,0.08)",
+              background: badge.earned ? "radial-gradient(120% 80% at 50% 0%, rgba(216,255,60,0.14), #111113 70%)" : "#111113",
+            }}
+          >
+            <span
+              className="flex h-14 w-14 items-center justify-center"
+              style={
+                badge.earned
+                  ? { background: LIME, color: "#0b0b0c", boxShadow: "0 0 30px rgba(216,255,60,0.35)" }
+                  : { background: "rgba(242,240,234,0.05)", color: "rgba(242,240,234,0.35)", border: "1px dashed rgba(242,240,234,0.15)" }
+              }
+            >
+              <BadgeIcon id={badge.id} size={24} />
+            </span>
+            <p className="mt-3 font-bold" style={{ color: badge.earned ? "#f2f0ea" : "rgba(242,240,234,0.7)" }}>{badge.name}</p>
+            <p className="mt-0.5 text-xs leading-snug text-[#f2f0ea]/45">{badge.detail}</p>
+            {badge.earned ? (
+              <p className="mt-3 flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider" style={{ color: LIME }}>
+                <Check size={12} strokeWidth={3} /> Earned
+              </p>
+            ) : (
+              <div className="mt-3 w-full">
+                <div className="h-1.5 w-full bg-[#f2f0ea]/10">
+                  <div className="h-1.5" style={{ width: `${Math.round(badge.fraction * 100)}%` }}>
+                    <div className="k-progress h-full" style={{ background: badge.fraction >= 0.75 ? ORANGE : "rgba(242,240,234,0.45)", animationDuration: "1.1s" }} />
+                  </div>
+                </div>
+                <p className="mt-1.5 font-mono text-[11px] text-[#f2f0ea]/55">{badge.progress}</p>
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 
