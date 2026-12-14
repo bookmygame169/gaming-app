@@ -1,0 +1,384 @@
+using System.Text.Json;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+
+namespace PcLockAgent;
+
+/// <summary>
+/// The website's kiosk page (/kiosk), drawn over one of the agent's own screens.
+/// </summary>
+/// <remarks>
+/// Only what the customer sees changes. The form underneath - the lock screen
+/// or the game menu - keeps its window behaviour, its TopMost, its refusal to
+/// close and everything the keyboard lock does. This control simply fills it.
+/// <para>
+/// It shows itself only once the page has actually loaded. Until then, or if
+/// it ever fails (no internet at boot, the WebView2 runtime missing, the page
+/// crashing), it stays hidden and the built-in screen underneath is what the
+/// customer sees. So the web kiosk can make the screen look different, but it
+/// can never be the reason a PC is open.
+/// </para>
+/// <para>
+/// The page cannot act on its own. It sends requests ("launch this game",
+/// "pay now") that the agent checks against its own state before doing
+/// anything, exactly as if the matching built-in button had been pressed.
+/// Messages are defined in src/lib/kioskBridge.ts on the website.
+/// </para>
+/// </remarks>
+internal sealed class WebKiosk : IDisposable
+{
+    private static readonly TimeSpan RetryAfter = TimeSpan.FromSeconds(30);
+
+    private readonly Form _host;
+    private readonly AgentConfig _config;
+    private readonly string _name;
+    private readonly string? _origin;
+    private readonly string? _kioskUrl;
+    private readonly System.Windows.Forms.Timer _retryTimer;
+
+    private WebView2? _view;
+    private bool _loaded;
+    private bool _disposed;
+    private string? _lastStateJson;
+
+    /// <summary>A request from the page. Raised on the UI thread.</summary>
+    public event EventHandler<KioskRequest>? Requested;
+
+    public WebKiosk(Form host, AgentConfig config, string name)
+    {
+        _host = host;
+        _config = config;
+        _name = name;
+
+        if (Uri.TryCreate(config.Heartbeat.Url, UriKind.Absolute, out var heartbeat)
+            && heartbeat.Scheme == Uri.UriSchemeHttps)
+        {
+            _origin = heartbeat.GetLeftPart(UriPartial.Authority);
+            _kioskUrl = $"{_origin}/kiosk";
+        }
+
+        _retryTimer = new System.Windows.Forms.Timer { Interval = (int)RetryAfter.TotalMilliseconds };
+        _retryTimer.Tick += (_, _) =>
+        {
+            _retryTimer.Stop();
+            Reload();
+        };
+    }
+
+    /// <summary>
+    /// Hides the page without unloading it, for while a game is in front and
+    /// the menu under it has gone invisible. False shows it again if loaded.
+    /// </summary>
+    public void SetSuppressed(bool suppressed)
+    {
+        _suppressed = suppressed;
+        if (_view is not null && !_view.IsDisposed)
+        {
+            _view.Visible = _loaded && !suppressed;
+            if (_view.Visible)
+            {
+                _view.BringToFront();
+            }
+        }
+    }
+
+    private bool _suppressed;
+
+    /// <summary>Whether the page is up and covering the built-in screen.</summary>
+    public bool IsShowing => _loaded && _view is { Visible: true };
+
+    /// <summary>
+    /// Builds the control and starts loading the page. Call once the host
+    /// form has a handle. Does nothing on a PC that is not enrolled.
+    /// </summary>
+    public async void Start()
+    {
+        if (_kioskUrl is null || _disposed || _view is not null)
+        {
+            if (_kioskUrl is null)
+            {
+                AgentLog.Warn($"Web kiosk ({_name}): this PC is not enrolled over https, so the built-in screen stays.");
+            }
+
+            return;
+        }
+
+        try
+        {
+            var dataFolder = Path.Combine(AgentPaths.DataFolder, "kiosk-webview");
+            Directory.CreateDirectory(dataFolder);
+
+            var environment = await CoreWebView2Environment.CreateAsync(null, dataFolder);
+
+            _view = new WebView2
+            {
+                Dock = DockStyle.Fill,
+                Visible = false,
+                DefaultBackgroundColor = Color.FromArgb(11, 11, 12),
+            };
+
+            _host.Controls.Add(_view);
+            await _view.EnsureCoreWebView2Async(environment);
+
+            var core = _view.CoreWebView2;
+            var settings = core.Settings;
+
+            // Nothing that would let a customer step outside the page.
+            settings.AreDevToolsEnabled = false;
+            settings.AreDefaultContextMenusEnabled = false;
+            settings.AreBrowserAcceleratorKeysEnabled = false;
+            settings.IsStatusBarEnabled = false;
+            settings.IsZoomControlEnabled = false;
+            settings.IsGeneralAutofillEnabled = false;
+            settings.IsPasswordAutosaveEnabled = false;
+            settings.AreDefaultScriptDialogsEnabled = false;
+
+            core.NavigationStarting += OnNavigationStarting;
+            core.NewWindowRequested += (_, e) => e.Handled = true;
+            core.NavigationCompleted += OnNavigationCompleted;
+            core.WebMessageReceived += OnWebMessageReceived;
+            core.ProcessFailed += OnProcessFailed;
+
+            core.Navigate(_kioskUrl);
+        }
+        catch (WebView2RuntimeNotFoundException)
+        {
+            AgentLog.Warn(
+                $"Web kiosk ({_name}): the Microsoft Edge WebView2 runtime is not installed. " +
+                "Using the built-in screen. Install it from https://go.microsoft.com/fwlink/p/?LinkId=2124703.");
+            StepAside();
+        }
+        catch (Exception ex)
+        {
+            AgentLog.Warn($"Web kiosk ({_name}) could not start: {ex.Message}. Using the built-in screen.");
+            StepAside();
+        }
+    }
+
+    /// <summary>
+    /// Sends the latest state to the page. Safe from any thread; kept and sent
+    /// again once the page (re)loads, so it always starts from the truth.
+    /// </summary>
+    public void PostState(KioskStateMessage state)
+    {
+        var json = JsonSerializer.Serialize(state, JsonOptions);
+
+        if (_host.IsDisposed)
+        {
+            return;
+        }
+
+        if (_host.InvokeRequired)
+        {
+            _host.BeginInvoke(new Action(() => PostStateJson(json)));
+            return;
+        }
+
+        PostStateJson(json);
+    }
+
+    private void PostStateJson(string json)
+    {
+        _lastStateJson = json;
+
+        if (_loaded && IsOurPage())
+        {
+            _view!.CoreWebView2.PostWebMessageAsJson(json);
+        }
+    }
+
+    // -----------------------------------------------------------------------
+
+    private void OnNavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
+    {
+        // The kiosk page and nothing else. A link, a redirect or a typed address
+        // that went anywhere else would put a browser on a locked PC.
+        if (!IsKioskAddress(e.Uri))
+        {
+            AgentLog.Warn($"Web kiosk ({_name}): blocked navigation to {e.Uri}.");
+            e.Cancel = true;
+        }
+    }
+
+    private void OnNavigationCompleted(object? sender, CoreWebView2NavigationCompletedEventArgs e)
+    {
+        if (!e.IsSuccess || !IsOurPage())
+        {
+            AgentLog.Warn(
+                $"Web kiosk ({_name}) did not load ({e.WebErrorStatus}). " +
+                $"Using the built-in screen; trying again in {RetryAfter.TotalSeconds:0}s.");
+            StepAside();
+            _retryTimer.Start();
+            return;
+        }
+
+        // Shown only when the page says it is ready (see "ready" below), so a
+        // half-drawn page is never what covers the built-in screen.
+    }
+
+    private void OnProcessFailed(object? sender, CoreWebView2ProcessFailedEventArgs e)
+    {
+        AgentLog.Warn($"Web kiosk ({_name}) browser process failed ({e.ProcessFailedKind}). Using the built-in screen.");
+        StepAside();
+        _retryTimer.Start();
+    }
+
+    private void OnWebMessageReceived(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
+    {
+        // Only the kiosk page may talk to the agent.
+        if (!IsKioskAddress(e.Source))
+        {
+            return;
+        }
+
+        string type;
+        string? id = null;
+
+        try
+        {
+            using var document = JsonDocument.Parse(e.WebMessageAsJson);
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object
+                || !root.TryGetProperty("type", out var typeElement)
+                || typeElement.ValueKind != JsonValueKind.String)
+            {
+                return;
+            }
+
+            type = typeElement.GetString() ?? string.Empty;
+            if (root.TryGetProperty("id", out var idElement) && idElement.ValueKind == JsonValueKind.String)
+            {
+                id = idElement.GetString();
+            }
+        }
+        catch (JsonException)
+        {
+            return;
+        }
+
+        if (type == "ready")
+        {
+            SendHello();
+            if (_lastStateJson is not null)
+            {
+                _view!.CoreWebView2.PostWebMessageAsJson(_lastStateJson);
+            }
+
+            _loaded = true;
+            _view!.Visible = !_suppressed;
+            _view.BringToFront();
+            AgentLog.Info($"Web kiosk ({_name}) is showing.");
+            return;
+        }
+
+        Requested?.Invoke(this, new KioskRequest(type, id));
+    }
+
+    private void SendHello()
+    {
+        if (!IsOurPage())
+        {
+            return;
+        }
+
+        // The station's own token, so the page can ask the website who is
+        // playing. Only ever posted to our own page, checked just above.
+        var hello = JsonSerializer.Serialize(new
+        {
+            type = "hello",
+            cafeId = _config.Heartbeat.CafeId ?? string.Empty,
+            stationName = _config.StationId,
+            token = _config.Heartbeat.Token ?? string.Empty,
+            agentVersion = AgentVersion.Current,
+        });
+
+        _view!.CoreWebView2.PostWebMessageAsJson(hello);
+    }
+
+    private void StepAside()
+    {
+        _loaded = false;
+        if (_view is not null && !_view.IsDisposed)
+        {
+            _view.Visible = false;
+        }
+    }
+
+    private void Reload()
+    {
+        if (_disposed || _view?.CoreWebView2 is null || _kioskUrl is null)
+        {
+            return;
+        }
+
+        try
+        {
+            _view.CoreWebView2.Navigate(_kioskUrl);
+        }
+        catch (Exception ex)
+        {
+            AgentLog.Warn($"Web kiosk ({_name}) could not reload: {ex.Message}");
+            _retryTimer.Start();
+        }
+    }
+
+    private bool IsOurPage() =>
+        _view?.CoreWebView2 is { } core && IsKioskAddress(core.Source);
+
+    private bool IsKioskAddress(string? address)
+    {
+        if (_origin is null || !Uri.TryCreate(address, UriKind.Absolute, out var uri))
+        {
+            return false;
+        }
+
+        return string.Equals(uri.GetLeftPart(UriPartial.Authority), _origin, StringComparison.OrdinalIgnoreCase)
+            && (uri.AbsolutePath == "/kiosk" || uri.AbsolutePath.StartsWith("/kiosk/", StringComparison.Ordinal));
+    }
+
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+    };
+
+    public void Dispose()
+    {
+        _disposed = true;
+        _retryTimer.Stop();
+        _retryTimer.Dispose();
+        _view?.Dispose();
+    }
+}
+
+/// <summary>Something the kiosk page asked for: "launch" (with a game id), "payNow", ...</summary>
+internal sealed record KioskRequest(string Type, string? Id);
+
+/// <summary>What the page needs to draw. Serialised in camelCase; see kioskBridge.ts.</summary>
+internal sealed class KioskStateMessage
+{
+    public string Type { get; init; } = "state";
+    public bool Locked { get; init; }
+    public bool Connected { get; init; }
+    public int? SecondsLeft { get; init; }
+    public int? SecondsPlayed { get; init; }
+    public bool OpenEnded { get; init; }
+    public string? ScanUrl { get; init; }
+    public bool CanPayHere { get; init; } = true;
+    public string? RunningGame { get; init; }
+    public List<KioskGameMessage> Games { get; init; } = [];
+    public List<KioskPriceMessage> Prices { get; init; } = [];
+}
+
+internal sealed class KioskGameMessage
+{
+    public string Id { get; init; } = string.Empty;
+    public string Name { get; init; } = string.Empty;
+    public string Category { get; init; } = "game";
+    public string? Icon { get; init; }
+}
+
+internal sealed class KioskPriceMessage
+{
+    public string Label { get; init; } = string.Empty;
+    public string Price { get; init; } = string.Empty;
+}

@@ -60,7 +60,7 @@ export default function MobileTabBar() {
 
   // Owner and admin have their own navigation, and self-excluding here is how
   // the Navbar does it too — the root layout renders everything unconditionally.
-  if (pathname.startsWith("/owner") || pathname.startsWith("/admin")) {
+  if (pathname.startsWith("/owner") || pathname.startsWith("/admin") || pathname.startsWith("/kiosk")) {
     return null;
   }
 

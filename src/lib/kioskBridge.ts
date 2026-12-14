@@ -1,0 +1,180 @@
+/**
+ * The messages between the kiosk page and the lock agent that hosts it.
+ *
+ * The page runs inside a WebView2 control in PcLockAgent (WebKiosk.cs). The
+ * agent stays in charge of everything that matters - whether the PC is locked,
+ * the countdown, launching games, the keyboard lock - and tells the page what
+ * to draw. The page asks the agent to act; it never decides anything itself.
+ *
+ * Change a message here and change WebKiosk.cs with it.
+ */
+
+export type KioskGame = {
+  id: string;
+  name: string;
+  /** "game", "app" or "launcher". */
+  category: string;
+  /** A small PNG of the game's icon, as a data: URL, when the agent has one. */
+  icon?: string | null;
+  /** Cover art from the dashboard, when the café set one. */
+  art?: string | null;
+};
+
+export type KioskPrice = { label: string; price: string };
+
+/** Sent once after the page says it is ready, and again if the agent is re-enrolled. */
+export type KioskHello = {
+  type: "hello";
+  cafeId: string;
+  stationName: string;
+  /** This station's own token, for /api/stations/kiosk-state. Kept in memory only. */
+  token: string;
+  agentVersion: string;
+};
+
+/** Sent whenever anything on screen should change, and every few seconds during a session. */
+export type KioskHostState = {
+  type: "state";
+  locked: boolean;
+  /** Whether the agent can reach the broker, so commands will arrive. */
+  connected: boolean;
+  /** Seconds of paid time left; null when locked. */
+  secondsLeft: number | null;
+  /** Seconds since this session started; null when locked. */
+  secondsPlayed: number | null;
+  /** An unlimited plan: the deadline is a backstop, not time being spent. */
+  openEnded: boolean;
+  /** The address the lock screen's QR should point at; null while there is none. */
+  scanUrl: string | null;
+  /** Whether "Pay on this PC" is offered. */
+  canPayHere: boolean;
+  games: KioskGame[];
+  prices: KioskPrice[];
+  /** The game being played, if any. */
+  runningGame: string | null;
+};
+
+export type HostMessage = KioskHello | KioskHostState;
+
+export type PageMessage =
+  | { type: "ready" }
+  | { type: "launch"; id: string }
+  | { type: "payNow" }
+  | { type: "addTime" }
+  | { type: "endSession" }
+  | { type: "restart" }
+  | { type: "shutDown" }
+  | { type: "returnToGame" };
+
+type WebViewBridge = {
+  postMessage(message: unknown): void;
+  addEventListener(type: "message", listener: (event: { data: unknown }) => void): void;
+  removeEventListener(type: "message", listener: (event: { data: unknown }) => void): void;
+};
+
+/** The WebView2 bridge, or null in an ordinary browser. */
+export function getHostBridge(): WebViewBridge | null {
+  if (typeof window === "undefined") return null;
+  const chrome = (window as unknown as { chrome?: { webview?: WebViewBridge } }).chrome;
+  return chrome?.webview ?? null;
+}
+
+export function sendToHost(message: PageMessage): boolean {
+  const bridge = getHostBridge();
+  if (!bridge) return false;
+  bridge.postMessage(message);
+  return true;
+}
+
+function isString(value: unknown): value is string {
+  return typeof value === "string";
+}
+
+function numberOrNull(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+/**
+ * Checks a message from the agent and fills in safe defaults.
+ *
+ * Only ever reached through window.chrome.webview, which nothing but the
+ * hosting agent can post to - but a newer or older agent may send more or less
+ * than this page expects, and the screen must not break over it.
+ */
+export function parseHostMessage(raw: unknown): HostMessage | null {
+  const value = typeof raw === "string" ? safeJson(raw) : raw;
+  if (!value || typeof value !== "object") return null;
+  const message = value as Record<string, unknown>;
+
+  if (message.type === "hello") {
+    if (!isString(message.cafeId) || !isString(message.stationName) || !isString(message.token)) {
+      return null;
+    }
+    return {
+      type: "hello",
+      cafeId: message.cafeId,
+      stationName: message.stationName,
+      token: message.token,
+      agentVersion: isString(message.agentVersion) ? message.agentVersion : "",
+    };
+  }
+
+  if (message.type === "state") {
+    const games = Array.isArray(message.games) ? message.games : [];
+    const prices = Array.isArray(message.prices) ? message.prices : [];
+    return {
+      type: "state",
+      locked: message.locked !== false,
+      connected: message.connected === true,
+      secondsLeft: numberOrNull(message.secondsLeft),
+      secondsPlayed: numberOrNull(message.secondsPlayed),
+      openEnded: message.openEnded === true,
+      scanUrl: isString(message.scanUrl) && /^https:\/\//.test(message.scanUrl) ? message.scanUrl : null,
+      canPayHere: message.canPayHere !== false,
+      runningGame: isString(message.runningGame) ? message.runningGame : null,
+      games: games
+        .filter((g): g is Record<string, unknown> => !!g && typeof g === "object")
+        .filter((g) => isString(g.id) && isString(g.name))
+        .map((g) => ({
+          id: g.id as string,
+          name: g.name as string,
+          category: isString(g.category) ? g.category : "game",
+          icon: isString(g.icon) && g.icon.startsWith("data:image/") ? g.icon : null,
+          art: isString(g.art) && /^https:\/\//.test(g.art) ? g.art : null,
+        })),
+      prices: prices
+        .filter((p): p is Record<string, unknown> => !!p && typeof p === "object")
+        .filter((p) => isString(p.label) && isString(p.price))
+        .map((p) => ({ label: p.label as string, price: p.price as string })),
+    };
+  }
+
+  return null;
+}
+
+function safeJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+/** 3725 → "1:02:05", 125 → "02:05". */
+export function formatClock(totalSeconds: number): string {
+  const seconds = Math.max(0, Math.floor(totalSeconds));
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = seconds % 60;
+  const mm = String(m).padStart(2, "0");
+  const ss = String(s).padStart(2, "0");
+  return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+}
+
+/** 3725 → "1h 02m", 125 → "2m", 0 → "0m". */
+export function formatTimeLeft(totalSeconds: number): string {
+  const minutes = Math.max(0, Math.floor(totalSeconds / 60));
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return h > 0 ? `${h}h ${String(m).padStart(2, "0")}m` : `${m}m`;
+}

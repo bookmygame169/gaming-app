@@ -1,0 +1,90 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
+import {
+  readStationIdentity,
+  requireKnownStation,
+  requireStationToken,
+} from "@/lib/stationAgentAuth";
+import { findLiveBookingForStation } from "@/lib/stationLiveSession";
+import { getWalletBalance } from "@/lib/wallet";
+import { buildKioskCustomer, type KioskState } from "@/lib/kioskState";
+
+export const dynamic = "force-dynamic";
+
+/**
+ * POST /api/stations/kiosk-state
+ *
+ * What the kiosk screen on a gaming PC shows about the session in progress:
+ * the café's name, and for the customer sitting there, a first name, their
+ * wallet balance at this café and any membership hours.
+ *
+ * Asked by the kiosk page running inside the lock agent, with that station's
+ * own token. The agent stays the authority on whether the PC is locked and how
+ * long is left - this only puts a name and a balance beside it.
+ */
+export async function POST(request: NextRequest) {
+  try {
+    const body = await request.json().catch(() => ({}));
+    const identity = readStationIdentity(body);
+    const unauthorized = requireStationToken(request, identity?.cafeId, identity?.stationName);
+    if (unauthorized) return unauthorized;
+
+    if (!identity) {
+      return NextResponse.json({ error: "cafeId and stationName are required" }, { status: 400 });
+    }
+
+    const supabase = getSupabaseAdmin();
+
+    const unknown = await requireKnownStation(supabase, identity);
+    if (unknown) return unknown;
+
+    const [{ data: cafe }, booking, { data: subscription }] = await Promise.all([
+      supabase.from("cafes").select("name").eq("id", identity.cafeId).maybeSingle(),
+      findLiveBookingForStation(supabase, identity.cafeId, identity.stationName),
+      supabase
+        .from("subscriptions")
+        .select("hours_remaining, is_unlimited, membership_plans(name)")
+        .eq("cafe_id", identity.cafeId)
+        .eq("assigned_console_station", identity.stationName)
+        .eq("timer_active", true)
+        .limit(1)
+        .maybeSingle(),
+    ]);
+
+    let customer = null;
+    if (booking || subscription) {
+      const walletBalance = booking?.customerPhone
+        ? await getWalletBalance(supabase, identity.cafeId, booking.customerPhone)
+        : 0;
+
+      const planRow = subscription
+        ? (Array.isArray(subscription.membership_plans)
+            ? subscription.membership_plans[0]
+            : subscription.membership_plans) as { name?: string | null } | null
+        : null;
+
+      customer = buildKioskCustomer({
+        customerName: booking?.customerName ?? null,
+        walletBalance,
+        plan: subscription
+          ? {
+              name: planRow?.name ?? null,
+              hoursRemaining: Number(subscription.hours_remaining) || 0,
+              unlimited: subscription.is_unlimited === true,
+            }
+          : null,
+      });
+    }
+
+    const state: KioskState = {
+      cafeName: (cafe?.name as string | undefined) ?? null,
+      stationName: identity.stationName,
+      customer,
+    };
+
+    return NextResponse.json(state, { headers: { "Cache-Control": "no-store" } });
+  } catch (err) {
+    console.error("Unexpected error loading kiosk state:", err);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
+}

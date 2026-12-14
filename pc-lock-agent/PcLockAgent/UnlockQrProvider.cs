@@ -44,6 +44,13 @@ internal sealed class UnlockQrProvider : IDisposable
     /// <summary>Raised with a new code image, or null when there is none to show.</summary>
     public event EventHandler<Image?>? CodeChanged;
 
+    /// <summary>
+    /// The address the code points at, or null when there is none. Raised from
+    /// a background thread, like <see cref="CodeChanged"/>. The web kiosk draws
+    /// its own code from this.
+    /// </summary>
+    public event EventHandler<string?>? UrlChanged;
+
     public UnlockQrProvider(AgentConfig config)
     {
         _config = config;
@@ -85,6 +92,7 @@ internal sealed class UnlockQrProvider : IDisposable
         _running = false;
         _timer?.Stop();
         CodeChanged?.Invoke(this, null);
+        UrlChanged?.Invoke(this, null);
     }
 
     private void OnTick(object? sender, EventArgs e) => _ = RefreshAsync();
@@ -141,6 +149,7 @@ internal sealed class UnlockQrProvider : IDisposable
             if (_running)
             {
                 CodeChanged?.Invoke(this, image);
+                UrlChanged?.Invoke(this, url);
             }
             else
             {

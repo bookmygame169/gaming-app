@@ -35,13 +35,15 @@ export default function Navbar() {
   const isLoginPage = pathname === "/login";
   const isOwnerPage = pathname?.startsWith("/owner");
   const isAdminPage = pathname?.startsWith("/admin");
+  // The kiosk fills a gaming PC's screen inside the lock app; it has its own bar.
+  const isKioskPage = pathname?.startsWith("/kiosk");
 
   useEffect(() => {
     let cancelled = false;
 
     const load = async () => {
       // The header is hidden on the owner and admin consoles; nothing to load.
-      if (isOwnerPage || isAdminPage) return;
+      if (isOwnerPage || isAdminPage || isKioskPage) return;
 
       if (!user) {
         setUserRole(null);
@@ -100,7 +102,7 @@ export default function Navbar() {
     return () => {
       cancelled = true;
     };
-  }, [user, isOwnerPage, isAdminPage]);
+  }, [user, isOwnerPage, isAdminPage, isKioskPage]);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -130,7 +132,7 @@ export default function Navbar() {
   // call order, so navigating from a normal page to /owner rendered this
   // component with fewer hooks than the render before it. That is not a lint
   // preference; it is the condition React throws on.
-  if (isOwnerPage || isAdminPage) {
+  if (isOwnerPage || isAdminPage || isKioskPage) {
     return null;
   }
 

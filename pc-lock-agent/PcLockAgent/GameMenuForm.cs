@@ -192,6 +192,43 @@ internal sealed class GameMenuForm : Form
     public string? CurrentGameName => _currentGameName;
 
     /// <summary>
+    /// Raised with true when the menu goes invisible for a game, and false when
+    /// it comes back. The web kiosk hides itself in between.
+    /// </summary>
+    public event EventHandler<bool>? PlayingOverlayChanged;
+
+    /// <summary>
+    /// Set when the web kiosk draws this menu. Coming back from a game then
+    /// takes the window fully out of see-through mode, not just to full opacity:
+    /// a web view does not reliably draw inside a see-through window. Off, the
+    /// menu behaves exactly as it always has.
+    /// </summary>
+    public bool ClearLayeringOnRestore { get; set; }
+
+    /// <summary>The games and apps on this menu, in menu order, for the web kiosk.</summary>
+    public IReadOnlyList<GameEntry> MenuItems => _config.Games.Where(GameDiscovery.IsMenuItem).ToList();
+
+    /// <summary>The picture a tile would show, for the web kiosk. Null when there is none.</summary>
+    internal static Image? LoadIconFor(GameEntry game) => LoadTileImage(game);
+
+    /// <summary>
+    /// Starts a menu item picked on the web kiosk, exactly as a tap on its tile
+    /// would. Only items actually on this menu can be started.
+    /// </summary>
+    public bool LaunchByName(string name)
+    {
+        var item = MenuItems.FirstOrDefault(entry => string.Equals(entry.Name, name, StringComparison.Ordinal));
+        if (item is null)
+        {
+            AgentLog.Warn($"Web kiosk asked to launch '{name}', which is not on this menu.");
+            return false;
+        }
+
+        LaunchGame(item);
+        return true;
+    }
+
+    /// <summary>
     /// Brings the running game back to the foreground after a popup stole focus.
     /// </summary>
     public bool TryRestoreGameForeground()
@@ -1900,6 +1937,7 @@ internal sealed class GameMenuForm : Form
         }
 
         _playingHiddenOverlay = true;
+        PlayingOverlayChanged?.Invoke(this, true);
         Opacity = 0;
         WindowClickThrough.SetEnabled(this, true);
         _taskbar?.SetActive(false);
@@ -2029,6 +2067,13 @@ internal sealed class GameMenuForm : Form
         _playingHiddenOverlay = false;
         Opacity = 1;
         WindowClickThrough.SetEnabled(this, false);
+
+        if (ClearLayeringOnRestore)
+        {
+            AllowTransparency = false;
+        }
+
+        PlayingOverlayChanged?.Invoke(this, false);
     }
 
     /// <summary>

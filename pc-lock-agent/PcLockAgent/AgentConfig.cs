@@ -148,6 +148,20 @@ internal sealed class AgentConfig
     public bool ShowLaunchers { get; init; }
 
     /// <summary>
+    /// Draw the lock screen and game menu with the website's kiosk page
+    /// (/kiosk) instead of the built-in screens. Off by default.
+    /// </summary>
+    /// <remarks>
+    /// The built-in screens stay underneath either way and keep doing all the
+    /// locking; the page only replaces what they look like. If the page cannot
+    /// load - no internet at boot, no WebView2 runtime - it steps aside and the
+    /// built-in screen shows, so turning this on can never leave a PC unlocked.
+    /// Set "webKiosk": true in appsettings.Local.json to try it on one PC.
+    /// </remarks>
+    [JsonPropertyName("webKiosk")]
+    public bool WebKiosk { get; init; }
+
+    /// <summary>
     /// Salted hash of the password that closes the agent, or null for none.
     /// </summary>
     /// <remarks>
@@ -182,6 +196,7 @@ internal sealed class AgentConfig
         AllowBrowsing = AllowBrowsing,
         ShowInstalledGames = ShowInstalledGames,
         ShowLaunchers = ShowLaunchers,
+        WebKiosk = WebKiosk,
         EnrollUrl = EnrollUrl,
         IsEnrolled = IsEnrolled,
         Heartbeat = Heartbeat,
@@ -198,6 +213,7 @@ internal sealed class AgentConfig
         AllowBrowsing = AllowBrowsing,
         ShowInstalledGames = ShowInstalledGames,
         ShowLaunchers = ShowLaunchers,
+        WebKiosk = WebKiosk,
         EnrollUrl = EnrollUrl,
         IsEnrolled = IsEnrolled,
         Heartbeat = Heartbeat,
@@ -279,6 +295,9 @@ internal sealed class AgentConfig
         /// </remarks>
         [JsonPropertyName("exitPasswordHash")]
         public string? ExitPasswordHash { get; init; }
+
+        [JsonPropertyName("webKiosk")]
+        public bool? WebKiosk { get; init; }
 
         internal sealed class HeartbeatOverride
         {
@@ -448,6 +467,8 @@ internal sealed class AgentConfig
                 AllowBrowsing = config.AllowBrowsing,
                 ShowInstalledGames = config.ShowInstalledGames,
                 ShowLaunchers = config.ShowLaunchers,
+                // The local file can switch the web kiosk on for one PC to try it.
+                WebKiosk = overrides.WebKiosk ?? config.WebKiosk,
                 // The local file is where a machine's own password lives, so it
                 // takes precedence; the shipped file has none.
                 ExitPasswordHash = overrides.ExitPasswordHash ?? config.ExitPasswordHash,

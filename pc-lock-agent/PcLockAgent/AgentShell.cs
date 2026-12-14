@@ -37,6 +37,16 @@ internal sealed class AgentShell : ApplicationContext
     private readonly System.Windows.Forms.Timer _foregroundWatchTimer;
     private readonly System.Windows.Forms.Timer _brokerCheckTimer;
 
+    // The website's kiosk page over the lock screen and the game menu, when
+    // "webKiosk" is on. Null otherwise, and every use below allows for that.
+    private readonly WebKiosk? _webLock;
+    private readonly WebKiosk? _webMenu;
+    private readonly System.Windows.Forms.Timer? _kioskStateTimer;
+    private readonly Dictionary<string, string?> _kioskIcons = new(StringComparer.Ordinal);
+    private bool _brokerConnected;
+    private string? _scanUrl;
+    private DateTimeOffset? _sessionStartedUtc;
+
     private bool _exiting;
     private bool _askingExitCode;
 
@@ -120,7 +130,35 @@ internal sealed class AgentShell : ApplicationContext
         _mqttService.LockRequested += (_, _) => ApplyLocked();
         _mqttService.WarnRequested += OnWarnRequested;
         _mqttService.RestartRequested += (_, _) => RestartForUpdate();
-        _mqttService.ConnectionChanged += (_, connected) => _lockedScreen.SetConnectionState(connected);
+        _mqttService.ConnectionChanged += (_, connected) =>
+        {
+            _brokerConnected = connected;
+            _lockedScreen.SetConnectionState(connected);
+            PushKioskState();
+        };
+
+        if (config.WebKiosk)
+        {
+            _webLock = new WebKiosk(_lockedScreen, config, "lock screen");
+            _webMenu = new WebKiosk(_gameMenu, config, "game menu");
+            _webLock.Requested += OnKioskRequest;
+            _webMenu.Requested += OnKioskRequest;
+
+            _gameMenu.ClearLayeringOnRestore = true;
+            _gameMenu.PlayingOverlayChanged += (_, hidden) => _webMenu.SetSuppressed(hidden);
+
+            // The page draws its own code from the address.
+            _unlockQr.UrlChanged += (_, url) =>
+            {
+                _scanUrl = url;
+                PushKioskState();
+            };
+
+            // The clocks on the page run on their own between these; this keeps
+            // them honest and picks up anything without an event of its own.
+            _kioskStateTimer = new System.Windows.Forms.Timer { Interval = 5000 };
+            _kioskStateTimer.Tick += (_, _) => PushKioskState();
+        }
 
         _gameMenu.GameStarted += (_, _) =>
         {
@@ -130,6 +168,7 @@ internal sealed class AgentShell : ApplicationContext
             // stay visible underneath, so the desktop is still hidden.
             _screenBlanker.SetTopMost(false);
             _foregroundWatchTimer.Start();
+            PushKioskState();
         };
         _gameMenu.GameExited += (_, _) => OnGameExited();
 
@@ -166,6 +205,8 @@ internal sealed class AgentShell : ApplicationContext
         if (_session.TryResume())
         {
             AgentLog.Info($"Restoring in-progress session with {_session.TimeRemaining.TotalMinutes:0.#} minutes left.");
+            // When it really began is not kept; the session clock restarts here.
+            _sessionStartedUtc = DateTimeOffset.UtcNow;
             EnterUnlockedState(_session.SessionId);
         }
         else
@@ -185,6 +226,163 @@ internal sealed class AgentShell : ApplicationContext
         }
 
         PrepareLockScreenWindows();
+        StartWebKiosk();
+    }
+
+    // -----------------------------------------------------------------------
+    // Web kiosk
+    // -----------------------------------------------------------------------
+
+    private void StartWebKiosk()
+    {
+        if (_webLock is null || _webMenu is null)
+        {
+            return;
+        }
+
+        AgentLog.Info("Web kiosk is on: loading the kiosk page over the built-in screens.");
+
+        // The menu has not been shown yet, and the page needs a window to live in.
+        _ = _gameMenu.Handle;
+
+        _webLock.Start();
+        _webMenu.Start();
+        _kioskStateTimer?.Start();
+        PushKioskState();
+    }
+
+    /// <summary>Tells both kiosk pages what to draw. Safe from any thread.</summary>
+    private void PushKioskState()
+    {
+        if (_webLock is null || _webMenu is null || _exiting)
+        {
+            return;
+        }
+
+        if (_lockedScreen.InvokeRequired)
+        {
+            _lockedScreen.BeginInvoke(new Action(PushKioskState));
+            return;
+        }
+
+        var locked = !_session.IsActive || _lockedScreen.Visible;
+        var played = _sessionStartedUtc is { } started && !locked
+            ? (int)Math.Max(0, (DateTimeOffset.UtcNow - started).TotalSeconds)
+            : (int?)null;
+
+        var state = new KioskStateMessage
+        {
+            Locked = locked,
+            Connected = _brokerConnected,
+            SecondsLeft = locked ? null : (int)_session.TimeRemaining.TotalSeconds,
+            SecondsPlayed = played,
+            OpenEnded = !locked && _session.OpenEnded,
+            ScanUrl = locked ? _scanUrl : null,
+            CanPayHere = true,
+            RunningGame = !locked && _gameMenu.IsGameRunning ? _gameMenu.CurrentGameName : null,
+            Games = _gameMenu.MenuItems
+                .Select(item => new KioskGameMessage
+                {
+                    Id = item.Name,
+                    Name = item.Name,
+                    Category = GameDiscovery.IsApp(item) ? "app" : "game",
+                    Icon = KioskIcon(item),
+                })
+                .ToList(),
+            Prices = _lockedScreen.PriceRows
+                .Select(row => new KioskPriceMessage { Label = row.Label, Price = row.Price })
+                .ToList(),
+        };
+
+        _webLock.PostState(state);
+        _webMenu.PostState(state);
+    }
+
+    /// <summary>A small PNG of a menu item's picture, as a data: address. Worked out once per item.</summary>
+    private string? KioskIcon(GameEntry item)
+    {
+        if (_kioskIcons.TryGetValue(item.Name, out var cached))
+        {
+            return cached;
+        }
+
+        string? dataUrl = null;
+
+        try
+        {
+            using var image = GameMenuForm.LoadIconFor(item);
+            if (image is not null)
+            {
+                // At most 160 across, keeping its shape: Steam art is wide.
+                var scale = Math.Min(1.0, 160.0 / Math.Max(image.Width, image.Height));
+                var size = new Size(
+                    Math.Max(1, (int)(image.Width * scale)),
+                    Math.Max(1, (int)(image.Height * scale)));
+
+                using var small = new Bitmap(image, size);
+                using var stream = new MemoryStream();
+                small.Save(stream, System.Drawing.Imaging.ImageFormat.Png);
+                dataUrl = "data:image/png;base64," + Convert.ToBase64String(stream.ToArray());
+            }
+        }
+        catch (Exception ex)
+        {
+            AgentLog.Warn($"Web kiosk: no picture for '{item.Name}': {ex.Message}");
+        }
+
+        _kioskIcons[item.Name] = dataUrl;
+        return dataUrl;
+    }
+
+    /// <summary>
+    /// Acts on a button pressed on the kiosk page, if that button makes sense
+    /// right now. The same rules as the built-in screens: paying and powering
+    /// off belong to the lock screen, games and time to a running session.
+    /// </summary>
+    private void OnKioskRequest(object? sender, KioskRequest request)
+    {
+        if (_exiting)
+        {
+            return;
+        }
+
+        var locked = _lockedScreen.Visible;
+        var inSession = !locked && _session.IsActive;
+
+        switch (request.Type)
+        {
+            case "payNow" when locked:
+                OpenPayNow();
+                break;
+
+            case "restart" when locked:
+                AskToRestart();
+                break;
+
+            case "shutDown" when locked:
+                AskToShutDown();
+                break;
+
+            case "addTime" when inSession:
+                OpenAddTime();
+                break;
+
+            case "endSession" when inSession:
+                AskToEndSession();
+                break;
+
+            case "launch" when inSession && !string.IsNullOrWhiteSpace(request.Id):
+                _gameMenu.LaunchByName(request.Id!);
+                break;
+
+            case "returnToGame" when inSession && _gameMenu.IsGameRunning:
+                OnReturnToGameClicked();
+                break;
+
+            default:
+                AgentLog.Info($"Web kiosk: ignored '{request.Type}' ({(locked ? "locked" : "in session")}).");
+                break;
+        }
     }
 
     // -----------------------------------------------------------------------
@@ -250,6 +448,7 @@ internal sealed class AgentShell : ApplicationContext
         BrowserAccess.ClearProfile();
 
         _session.Start(e.DurationSeconds, e.SessionId, e.OpenEnded);
+        _sessionStartedUtc = DateTimeOffset.UtcNow;
         _gameMenu.SetOpenEnded(e.OpenEnded);
         EnterUnlockedState(e.SessionId);
     }
@@ -276,6 +475,7 @@ internal sealed class AgentShell : ApplicationContext
         _lockedScreen.Hide();
 
         ReportState(locked: false, sessionId: sessionId);
+        PushKioskState();
     }
 
     /// <summary>
@@ -507,6 +707,8 @@ internal sealed class AgentShell : ApplicationContext
         _discoveryReport.ReportIfDue();
 
         ReportState(locked: true, sessionId: null);
+        _sessionStartedUtc = null;
+        PushKioskState();
     }
 
     /// <summary>
@@ -526,6 +728,7 @@ internal sealed class AgentShell : ApplicationContext
 
     private void OnGameExited()
     {
+        PushKioskState();
         _foregroundWatchTimer.Stop();
         _returnToGamePrompt.HidePrompt();
 
@@ -1003,6 +1206,7 @@ internal sealed class AgentShell : ApplicationContext
 
         _foregroundWatchTimer.Stop();
         _brokerCheckTimer.Stop();
+        _kioskStateTimer?.Stop();
         _returnToGamePrompt.HidePrompt();
         _gameMenu.TerminateRunningGame();
 
@@ -1023,6 +1227,9 @@ internal sealed class AgentShell : ApplicationContext
         _foregroundWatchTimer.Dispose();
         _brokerCheckTimer.Dispose();
         _screenBlanker.Dispose();
+        _kioskStateTimer?.Dispose();
+        _webLock?.Dispose();
+        _webMenu?.Dispose();
         _warningOverlay.Close();
         _returnToGamePrompt.Close();
         _gameMenu.Close();

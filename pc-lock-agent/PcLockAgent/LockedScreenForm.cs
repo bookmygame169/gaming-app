@@ -122,6 +122,9 @@ internal sealed class LockedScreenForm : Form
     /// </summary>
     public bool AllowClose { get; set; }
 
+    /// <summary>The prices this screen shows, for the web kiosk.</summary>
+    public IReadOnlyList<(string Label, string Price)> PriceRows => _priceRows;
+
     /// <summary>
     /// Refuses every close this agent did not ask for.
     /// </summary>

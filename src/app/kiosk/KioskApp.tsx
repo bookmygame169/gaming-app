@@ -1,0 +1,605 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { QRCodeSVG } from "qrcode.react";
+import {
+  Clock,
+  CreditCard,
+  Gamepad2,
+  LayoutGrid,
+  Plus,
+  Power,
+  RotateCcw,
+  Square,
+  Wallet,
+  Wifi,
+  WifiOff,
+} from "lucide-react";
+import {
+  formatClock,
+  formatTimeLeft,
+  getHostBridge,
+  parseHostMessage,
+  sendToHost,
+  type KioskGame,
+  type KioskHello,
+  type KioskHostState,
+  type PageMessage,
+} from "@/lib/kioskBridge";
+import type { KioskState } from "@/lib/kioskState";
+
+const LIME = "#d8ff3c";
+const ORANGE = "#ff5c2b";
+
+// ---------------------------------------------------------------------------
+// Sample data for ?demo=..., so the design can be checked in a normal browser.
+// ---------------------------------------------------------------------------
+
+const DEMO_GAMES: KioskGame[] = [
+  { id: "valorant", name: "VALORANT", category: "game" },
+  { id: "cs2", name: "Counter-Strike 2", category: "game" },
+  { id: "gta5", name: "Grand Theft Auto V", category: "game" },
+  { id: "fc24", name: "EA SPORTS FC 24", category: "game" },
+  { id: "rl", name: "Rocket League", category: "game" },
+  { id: "fortnite", name: "Fortnite", category: "game" },
+  { id: "steam", name: "Steam", category: "launcher" },
+  { id: "chrome", name: "Browse the internet", category: "app" },
+];
+
+function demoHostState(mode: string): KioskHostState {
+  const locked = mode !== "session";
+  return {
+    type: "state",
+    locked,
+    connected: true,
+    secondsLeft: locked ? null : 5025,
+    secondsPlayed: locked ? null : 2175,
+    openEnded: false,
+    scanUrl: locked ? "https://www.bookmygame.co.in/play/demo-code" : null,
+    canPayHere: true,
+    games: DEMO_GAMES,
+    prices: [
+      { label: "1 hour", price: "₹60" },
+      { label: "2 hours", price: "₹110" },
+      { label: "5 hours", price: "₹250" },
+    ],
+    runningGame: null,
+  };
+}
+
+const DEMO_KIOSK: KioskState = {
+  cafeName: "Demo Gaming Café",
+  stationName: "pc-07",
+  customer: {
+    firstName: "Aarav",
+    initials: "AM",
+    walletBalance: 340,
+    plan: { name: "Gold 20-hour pack", hoursRemaining: 12.5 },
+  },
+};
+
+// ---------------------------------------------------------------------------
+
+export default function KioskApp() {
+  const params = useSearchParams();
+  const demo = params.get("demo");
+  const [hasBridge, setHasBridge] = useState<boolean | null>(null);
+  const [hello, setHello] = useState<KioskHello | null>(null);
+  const [host, setHost] = useState<KioskHostState | null>(null);
+  const [kiosk, setKiosk] = useState<KioskState | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  /** When the agent's last state arrived, so the clocks can run on from it. */
+  const [hostAt, setHostAt] = useState(() => Date.now());
+
+  // Connect to the agent, or fall back to demo / explanation.
+  useEffect(() => {
+    const bridge = getHostBridge();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the bridge only exists in the browser, so this is read after mount
+    setHasBridge(!!bridge);
+
+    if (!bridge) {
+      if (demo) {
+        setHost(demoHostState(demo));
+        setKiosk(DEMO_KIOSK);
+        setHostAt(Date.now());
+      }
+      return;
+    }
+
+    const onMessage = (event: { data: unknown }) => {
+      const message = parseHostMessage(event.data);
+      if (!message) return;
+      if (message.type === "hello") {
+        setHello(message);
+      } else {
+        setHostAt(Date.now());
+        setHost(message);
+      }
+    };
+
+    bridge.addEventListener("message", onMessage);
+    bridge.postMessage({ type: "ready" } satisfies PageMessage);
+    return () => bridge.removeEventListener("message", onMessage);
+  }, [demo]);
+
+  // A one-second tick so the clocks move between the agent's updates.
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  // Who is playing: name, wallet and plan. Refreshed on unlock and every 30s.
+  const locked = host?.locked ?? true;
+  const loadKioskState = useCallback(async () => {
+    if (!hello) return;
+    try {
+      const response = await fetch("/api/stations/kiosk-state", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${hello.token}` },
+        body: JSON.stringify({ cafeId: hello.cafeId, stationName: hello.stationName }),
+        cache: "no-store",
+      });
+      if (!response.ok) return;
+      setKiosk((await response.json()) as KioskState);
+    } catch {
+      // Offline: keep showing what we had. The agent still controls the PC.
+    }
+  }, [hello]);
+
+  useEffect(() => {
+    if (!hello) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on unlock: state is set from the response; the rule cannot see past `await`
+    void loadKioskState();
+    const timer = window.setInterval(() => void loadKioskState(), 30_000);
+    return () => window.clearInterval(timer);
+  }, [hello, locked, loadKioskState]);
+
+  const send = useCallback(
+    (message: PageMessage) => {
+      if (!sendToHost(message) && demo) {
+        // In demo mode there is no agent; say what would have happened.
+        console.info("[kiosk demo] would send", message);
+      }
+    },
+    [demo]
+  );
+
+  if (hasBridge === null) return <Shell />;
+
+  if (!hasBridge && !demo) {
+    return (
+      <Shell>
+        <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
+          <Gamepad2 size={40} color={LIME} />
+          <h1 className="text-2xl font-bold">BookMyGame kiosk</h1>
+          <p className="max-w-md text-sm text-[#f2f0ea]/50">
+            This screen runs inside the BookMyGame lock app on a café&apos;s gaming PC.
+          </p>
+        </div>
+      </Shell>
+    );
+  }
+
+  if (!host) {
+    return (
+      <Shell>
+        <div className="flex h-full items-center justify-center text-sm text-[#f2f0ea]/40">
+          Starting…
+        </div>
+      </Shell>
+    );
+  }
+
+  // Clocks run on between the agent's updates, from when the last one came.
+  const drift = Math.max(0, Math.floor((now - hostAt) / 1000));
+  const secondsLeft = host.secondsLeft === null ? null : Math.max(0, host.secondsLeft - drift);
+  const secondsPlayed = host.secondsPlayed === null ? null : host.secondsPlayed + drift;
+  const stationName = kiosk?.stationName ?? hello?.stationName ?? DEMO_KIOSK.stationName;
+
+  return (
+    <Shell>
+      {host.locked ? (
+        <LockedView
+          host={host}
+          cafeName={kiosk?.cafeName ?? null}
+          stationName={stationName}
+          now={now}
+          send={send}
+        />
+      ) : (
+        <SessionView
+          host={host}
+          kiosk={kiosk}
+          stationName={stationName}
+          secondsLeft={secondsLeft}
+          secondsPlayed={secondsPlayed}
+          send={send}
+        />
+      )}
+    </Shell>
+  );
+}
+
+function Shell({ children }: { children?: React.ReactNode }) {
+  return (
+    <div
+      className="fixed inset-0 select-none overflow-hidden bg-[#0b0b0c] text-[#f2f0ea]"
+      onContextMenu={(event) => event.preventDefault()}
+      style={{
+        backgroundImage:
+          "radial-gradient(1200px 600px at 85% -10%, rgba(216,255,60,0.08), transparent 60%), radial-gradient(900px 500px at -10% 110%, rgba(255,92,43,0.08), transparent 60%)",
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
+function stationLabel(stationName: string): string {
+  return stationName.toUpperCase().replace(/-/g, " ");
+}
+
+// ---------------------------------------------------------------------------
+// Locked: which machine this is and how to get on it.
+// ---------------------------------------------------------------------------
+
+function LockedView({
+  host,
+  cafeName,
+  stationName,
+  now,
+  send,
+}: {
+  host: KioskHostState;
+  cafeName: string | null;
+  stationName: string;
+  now: number;
+  send: (message: PageMessage) => void;
+}) {
+  const time = new Date(now).toLocaleTimeString("en-IN", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  });
+
+  return (
+    <div className="flex h-full flex-col px-[4vw] py-[4vh]">
+      <header className="flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <span className="text-lg font-black tracking-[0.2em]" style={{ color: LIME }}>
+            BOOKMYGAME
+          </span>
+          {cafeName && <span className="text-sm text-[#f2f0ea]/40">· {cafeName}</span>}
+        </div>
+        <div className="flex items-center gap-4 text-sm text-[#f2f0ea]/50">
+          <span className="flex items-center gap-1.5">
+            {host.connected ? <Wifi size={14} color={LIME} /> : <WifiOff size={14} color={ORANGE} />}
+            {host.connected ? "Online" : "Offline"}
+          </span>
+          <span className="font-mono text-base text-[#f2f0ea]/70">{time}</span>
+        </div>
+      </header>
+
+      <main className="grid flex-1 grid-cols-1 items-center gap-[4vw] lg:grid-cols-[1.3fr_1fr]">
+        <section>
+          <p className="text-sm font-semibold uppercase tracking-[0.3em] text-[#f2f0ea]/40">
+            This PC is locked
+          </p>
+          <h1
+            className="mt-2 font-black leading-[0.9] tracking-tight"
+            style={{ fontSize: "clamp(64px, 11vw, 220px)" }}
+          >
+            {stationLabel(stationName)}
+          </h1>
+          <p className="mt-6 max-w-xl text-lg text-[#f2f0ea]/60">
+            Scan the code with your phone to pay and start playing. The screen unlocks by itself as
+            soon as your payment goes through.
+          </p>
+
+          {host.prices.length > 0 && (
+            <div className="mt-8 flex flex-wrap gap-3">
+              {host.prices.map((row) => (
+                <div
+                  key={row.label}
+                  className="border border-[#f2f0ea]/10 bg-[#f2f0ea]/[0.03] px-4 py-3"
+                >
+                  <div className="text-xs uppercase tracking-wider text-[#f2f0ea]/40">{row.label}</div>
+                  <div className="text-xl font-bold">{row.price}</div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="flex flex-col items-center gap-5">
+          <div className="border border-[#f2f0ea]/10 bg-[#111113] p-6 text-center">
+            <div className="bg-white p-4">
+              {host.scanUrl ? (
+                <QRCodeSVG value={host.scanUrl} size={240} level="M" />
+              ) : (
+                <div className="flex h-[240px] w-[240px] items-center justify-center px-6 text-sm text-black/60">
+                  {host.connected
+                    ? "Getting a code…"
+                    : "No internet right now. Please pay at the counter."}
+                </div>
+              )}
+            </div>
+            <p className="mt-4 text-sm font-bold uppercase tracking-[0.25em]" style={{ color: LIME }}>
+              Scan to play
+            </p>
+          </div>
+
+          {host.canPayHere && (
+            <button
+              type="button"
+              onClick={() => send({ type: "payNow" })}
+              className="flex w-full max-w-[290px] items-center justify-center gap-2 px-5 py-4 text-base font-bold text-[#0b0b0c] transition-transform active:scale-[0.98]"
+              style={{ background: LIME }}
+            >
+              <CreditCard size={18} />
+              Pay on this PC
+            </button>
+          )}
+        </section>
+      </main>
+
+      <footer className="flex items-center justify-between text-xs text-[#f2f0ea]/30">
+        <span>Need help? Ask at the counter.</span>
+        <div className="flex gap-2">
+          <SmallButton onClick={() => send({ type: "restart" })} icon={<RotateCcw size={13} />}>
+            Restart
+          </SmallButton>
+          <SmallButton onClick={() => send({ type: "shutDown" })} icon={<Power size={13} />}>
+            Shut down
+          </SmallButton>
+        </div>
+      </footer>
+    </div>
+  );
+}
+
+function SmallButton({
+  onClick,
+  icon,
+  children,
+}: {
+  onClick: () => void;
+  icon: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex items-center gap-1.5 border border-[#f2f0ea]/10 px-3 py-2 text-[#f2f0ea]/50 transition-colors hover:text-[#f2f0ea]"
+    >
+      {icon}
+      {children}
+    </button>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// In a session: who is playing, how long is left, and the games.
+// ---------------------------------------------------------------------------
+
+function SessionView({
+  host,
+  kiosk,
+  stationName,
+  secondsLeft,
+  secondsPlayed,
+  send,
+}: {
+  host: KioskHostState;
+  kiosk: KioskState | null;
+  stationName: string;
+  secondsLeft: number | null;
+  secondsPlayed: number | null;
+  send: (message: PageMessage) => void;
+}) {
+  const customer = kiosk?.customer ?? null;
+  const lowTime = !host.openEnded && secondsLeft !== null && secondsLeft <= 5 * 60;
+
+  const { games, apps } = useMemo(
+    () => ({
+      games: host.games.filter((g) => g.category === "game"),
+      apps: host.games.filter((g) => g.category !== "game"),
+    }),
+    [host.games]
+  );
+
+  return (
+    <div className="flex h-full flex-col">
+      {/* Top bar */}
+      <header className="mx-[2vw] mt-[2vh] flex items-center justify-between gap-4 border border-[#f2f0ea]/10 bg-[#111113]/80 px-5 py-3 backdrop-blur">
+        <div className="flex items-center gap-6">
+          <span className="text-base font-black tracking-[0.2em]" style={{ color: LIME }}>
+            BOOKMYGAME
+          </span>
+          <nav className="flex items-center gap-1 text-sm">
+            <span className="flex items-center gap-1.5 bg-[#f2f0ea]/[0.06] px-3 py-1.5 font-semibold">
+              <LayoutGrid size={14} />
+              Home
+            </span>
+          </nav>
+        </div>
+
+        <div className="flex items-center gap-3 text-sm">
+          {secondsPlayed !== null && (
+            <span className="flex items-center gap-2 text-[#f2f0ea]/50">
+              <span className="h-2 w-2 rounded-full" style={{ background: ORANGE }} />
+              SESSION
+              <span className="font-mono font-semibold text-[#f2f0ea]">{formatClock(secondsPlayed)}</span>
+            </span>
+          )}
+
+          <span
+            className="flex items-center gap-1.5 border px-3 py-1.5 font-mono font-semibold"
+            style={{
+              borderColor: lowTime ? ORANGE : "rgba(242,240,234,0.12)",
+              color: lowTime ? ORANGE : "#f2f0ea",
+            }}
+          >
+            <Clock size={14} />
+            {host.openEnded ? "Plan" : secondsLeft !== null ? formatTimeLeft(secondsLeft) + " left" : "—"}
+          </span>
+
+          {customer && (
+            <span className="flex items-center gap-1.5 border border-[#f2f0ea]/12 px-3 py-1.5">
+              <Wallet size={14} color={LIME} />
+              <span className="font-semibold">₹{customer.walletBalance.toLocaleString("en-IN")}</span>
+            </span>
+          )}
+
+          <span className="flex items-center gap-2 pl-1">
+            <span
+              className="flex h-9 w-9 items-center justify-center rounded-full text-sm font-bold text-[#0b0b0c]"
+              style={{ background: ORANGE }}
+            >
+              {customer?.initials || stationName.slice(0, 2).toUpperCase()}
+            </span>
+            <span className="hidden text-sm font-semibold xl:inline">
+              {customer?.firstName ?? stationLabel(stationName)}
+            </span>
+          </span>
+        </div>
+      </header>
+
+      <main className="flex-1 overflow-y-auto px-[2vw] pb-[3vh] pt-[3vh]">
+        {/* Welcome + time */}
+        <section className="grid grid-cols-1 gap-4 lg:grid-cols-[1.6fr_1fr]">
+          <div className="border border-[#f2f0ea]/10 bg-[#111113] p-6">
+            <p className="text-sm uppercase tracking-[0.25em] text-[#f2f0ea]/40">
+              {stationLabel(stationName)}
+              {kiosk?.cafeName ? ` · ${kiosk.cafeName}` : ""}
+            </p>
+            <h1 className="mt-2 text-4xl font-black">
+              {customer ? `Welcome, ${customer.firstName}` : "Welcome"}
+            </h1>
+            {host.runningGame ? (
+              <button
+                type="button"
+                onClick={() => send({ type: "returnToGame" })}
+                className="mt-5 flex items-center gap-2 px-5 py-3 font-bold text-[#0b0b0c]"
+                style={{ background: LIME }}
+              >
+                <Gamepad2 size={18} />
+                Back to {host.runningGame}
+              </button>
+            ) : (
+              <p className="mt-3 text-[#f2f0ea]/50">Pick a game below to start playing.</p>
+            )}
+          </div>
+
+          <div className="flex flex-col justify-between border border-[#f2f0ea]/10 bg-[#111113] p-6">
+            <div>
+              <p className="text-sm uppercase tracking-[0.25em] text-[#f2f0ea]/40">Time left</p>
+              <p
+                className="mt-1 font-mono text-5xl font-black"
+                style={{ color: lowTime ? ORANGE : "#f2f0ea" }}
+              >
+                {host.openEnded ? "Plan" : secondsLeft !== null ? formatClock(secondsLeft) : "—"}
+              </p>
+              {customer?.plan && (
+                <p className="mt-2 text-sm text-[#f2f0ea]/50">
+                  {customer.plan.name}
+                  {customer.plan.hoursRemaining !== null
+                    ? ` · ${customer.plan.hoursRemaining}h left on plan`
+                    : " · unlimited"}
+                </p>
+              )}
+            </div>
+            <div className="mt-5 flex gap-2">
+              <button
+                type="button"
+                onClick={() => send({ type: "addTime" })}
+                className="flex flex-1 items-center justify-center gap-1.5 px-4 py-3 font-bold text-[#0b0b0c]"
+                style={{ background: LIME }}
+              >
+                <Plus size={16} />
+                Add time
+              </button>
+              <button
+                type="button"
+                onClick={() => send({ type: "endSession" })}
+                className="flex items-center justify-center gap-1.5 border border-[#f2f0ea]/15 px-4 py-3 font-semibold text-[#f2f0ea]/70 hover:text-[#f2f0ea]"
+              >
+                <Square size={14} />
+                End session
+              </button>
+            </div>
+          </div>
+        </section>
+
+        {/* Games */}
+        <GameGrid title="Games" items={games} send={send} />
+        <GameGrid title="Apps" items={apps} send={send} />
+
+        {host.games.length === 0 && (
+          <p className="mt-10 text-center text-[#f2f0ea]/40">
+            No games are set up for this PC yet. Please ask at the counter.
+          </p>
+        )}
+
+        <p className="mt-10 text-center text-xs text-[#f2f0ea]/30">
+          Press Win+D any time to come back to this screen.
+        </p>
+      </main>
+    </div>
+  );
+}
+
+function GameGrid({
+  title,
+  items,
+  send,
+}: {
+  title: string;
+  items: KioskGame[];
+  send: (message: PageMessage) => void;
+}) {
+  if (items.length === 0) return null;
+
+  return (
+    <section className="mt-8">
+      <h2 className="mb-3 text-sm font-semibold uppercase tracking-[0.25em] text-[#f2f0ea]/40">{title}</h2>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 2xl:grid-cols-6">
+        {items.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => send({ type: "launch", id: item.id })}
+            className="group relative flex aspect-[4/5] flex-col justify-end overflow-hidden border border-[#f2f0ea]/10 bg-[#17171a] p-3 text-left transition-transform hover:-translate-y-0.5 hover:border-[#d8ff3c]/50"
+          >
+            {item.art ? (
+              // Cover art comes from the café's own dashboard settings.
+              <img src={item.art} alt="" className="absolute inset-0 h-full w-full object-cover" />
+            ) : (
+              <div className="absolute inset-0 flex items-center justify-center">
+                {item.icon ? (
+                  <img src={item.icon} alt="" className="h-16 w-16 object-contain opacity-90" />
+                ) : (
+                  <span className="text-5xl font-black text-[#f2f0ea]/10">
+                    {item.name.slice(0, 2).toUpperCase()}
+                  </span>
+                )}
+              </div>
+            )}
+            <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/90 to-transparent" />
+            <div className="relative">
+              <div className="truncate text-sm font-bold">{item.name}</div>
+              <div
+                className="mt-1 text-[11px] font-bold uppercase tracking-wider opacity-0 transition-opacity group-hover:opacity-100"
+                style={{ color: LIME }}
+              >
+                ▶ Launch
+              </div>
+            </div>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}

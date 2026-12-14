@@ -11,6 +11,23 @@ Last updated: 2026-08-14
 
 ### Never run at all
 
+- [ ] **Web kiosk (`"webKiosk": true`)** - phase 1 of the new screens, added
+      2026-12-14. Compiles, never run on Windows. Turn it on in
+      appsettings.Local.json on ONE PC, restart the agent, then check:
+      - the lock screen shows the new page (big station name, QR, prices) and
+        the QR opens the pay page on a phone;
+      - paying unlocks it and the new session screen shows name, wallet,
+        session clock and time left;
+      - tapping a game launches it; Win+D brings the page back; "Back to"
+        returns to the game;
+      - **after playing a game and coming back, the page still draws**
+        (the menu goes see-through during play - the riskiest part);
+      - Add time, End session, Pay on this PC, Restart and Shut down work;
+      - with the internet unplugged at boot, the OLD screens show instead,
+        and the page appears by itself within a minute of reconnecting;
+      - right-click, Ctrl+P, F12, Ctrl+N and Ctrl+L do nothing on the page.
+      If WebView2 is missing, agent.log says so and the old screens stay.
+
 - [ ] **`AllowDevExit = false` build** — now the default. With the escape chord
       gone, does the machine still behave, and is the admin account still
       reachable? The way out is Ctrl+Alt+Del → Sign out; Windows reserves that

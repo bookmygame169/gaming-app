@@ -32,6 +32,13 @@
       still draw a code it already holds if the next fetch fails.
     -->
     <PackageReference Include="QRCoder" Version="1.6.0" />
+
+    <!--
+      Draws the website's kiosk page (/kiosk) when "webKiosk" is on. Uses the
+      Edge WebView2 runtime that ships with Windows 10 and 11; its small native
+      loader is bundled by IncludeNativeLibrariesForSelfExtract in the publish.
+    -->
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2792.45" />
   </ItemGroup>
 
   <ItemGroup>
