@@ -13,7 +13,7 @@ export type UploadedImage = { url: string; path: string };
 export async function uploadCafeImage(
   cafeId: string,
   file: File,
-  purpose: "profile" | "gallery" | "cover"
+  purpose: "profile" | "gallery" | "cover" | "item"
 ): Promise<UploadedImage> {
   const form = new FormData();
   form.append("cafeId", cafeId);

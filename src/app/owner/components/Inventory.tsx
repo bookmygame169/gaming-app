@@ -13,6 +13,7 @@ import {
   GlassWater,
 } from "lucide-react";
 import InventoryAnalytics from "./InventoryAnalytics";
+import { ItemPhotoField } from "./ItemPhotoField";
 import {
   Chips,
   EmptyRow,
@@ -89,6 +90,7 @@ export default function Inventory({ cafeId }: InventoryProps) {
     cost_price: "",
     stock_quantity: "",
     is_available: true,
+    image_url: "",
   });
 
   const loadItems = useCallback(async () => {
@@ -181,7 +183,7 @@ export default function Inventory({ cafeId }: InventoryProps) {
 
   function openAddModal() {
     setEditingItem(null);
-    setFormData({ name: "", category: "snacks", price: "", cost_price: "", stock_quantity: "", is_available: true });
+    setFormData({ name: "", category: "snacks", price: "", cost_price: "", stock_quantity: "", is_available: true, image_url: "" });
     setError(null);
     setShowModal(true);
   }
@@ -195,6 +197,7 @@ export default function Inventory({ cafeId }: InventoryProps) {
       cost_price: item.cost_price?.toString() || "",
       stock_quantity: item.stock_quantity.toString(),
       is_available: item.is_available,
+      image_url: item.image_url ?? "",
     });
     setError(null);
     setShowModal(true);
@@ -216,6 +219,7 @@ export default function Inventory({ cafeId }: InventoryProps) {
         cost_price: costPrice,
         stock_quantity: stockQuantity,
         is_available: formData.is_available,
+        image_url: formData.image_url.trim(),
       };
 
       // Nothing reads the reply; ownerApi throws if the save was refused.
@@ -822,6 +826,13 @@ export default function Inventory({ cafeId }: InventoryProps) {
                   className="w-full px-4 py-2.5 bg-[#f2f0ea]/[0.06] border border-[#f2f0ea]/10 text-[#f2f0ea] placeholder-[#f2f0ea]/50 focus:outline-none focus:border-[#d8ff3c]"
                 />
               </div>
+
+              <ItemPhotoField
+                cafeId={cafeId}
+                value={formData.image_url}
+                onChange={(url) => setFormData({ ...formData, image_url: url })}
+                onError={setError}
+              />
 
               <div className="flex items-center gap-3">
                 <button

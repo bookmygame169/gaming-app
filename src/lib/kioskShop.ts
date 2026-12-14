@@ -12,6 +12,7 @@ export type StockRow = {
   price: number | string | null;
   stock_quantity: number | string | null;
   is_available: boolean | null;
+  image_url?: string | null;
 };
 
 export type PricedLine = {
@@ -120,4 +121,18 @@ export function spreadDiscount(lines: PricedLine[], discount: number): number[] 
     leftover -= take;
   }
   return gross.map((g, i) => g - off[i]);
+}
+
+/** The dashboard stores categories as keys; customers read words. */
+const CATEGORY_NAMES: Record<string, string> = {
+  snacks: "Snacks",
+  cold_drinks: "Cold drinks",
+  hot_drinks: "Hot drinks",
+  combo: "Combos",
+};
+
+export function shopCategoryName(category: string | null | undefined): string {
+  const key = (category ?? "").trim();
+  if (!key) return "Other";
+  return CATEGORY_NAMES[key.toLowerCase()] ?? key;
 }

@@ -4,6 +4,7 @@ import {
   requireOwnerCafeAccess,
   getOwnedCafeIdForRecord,
 } from "@/lib/ownerAuth";
+import { cleanCoverUrl } from "@/lib/kioskState";
 
 export const dynamic = "force-dynamic";
 
@@ -42,6 +43,7 @@ export async function POST(request: NextRequest) {
       : toNonNegativeNumber(body.cost_price);
     const stockQuantity = toNonNegativeInteger(body?.stock_quantity) ?? 0;
     const isAvailable = body?.is_available !== false;
+    const imageUrl = cleanCoverUrl(body?.image_url);
 
     if (!cafeId) {
       return NextResponse.json({ error: "cafeId is required" }, { status: 400 });
@@ -72,6 +74,7 @@ export async function POST(request: NextRequest) {
         cost_price: costPrice,
         stock_quantity: stockQuantity,
         is_available: isAvailable,
+        ...(imageUrl ? { image_url: imageUrl } : {}),
       })
       .select("*")
       .single();
@@ -148,6 +151,16 @@ export async function PUT(request: NextRequest) {
 
     if (body?.is_available !== undefined) {
       updates.is_available = Boolean(body.is_available);
+    }
+
+    if (body?.image_url !== undefined) {
+      // Empty clears it; anything else has to be an https link.
+      const raw = typeof body.image_url === "string" ? body.image_url.trim() : "";
+      const imageUrl = cleanCoverUrl(raw);
+      if (raw && !imageUrl) {
+        return NextResponse.json({ error: "The photo must be an https link." }, { status: 400 });
+      }
+      updates.image_url = imageUrl;
     }
 
     if (Object.keys(updates).length === 0) {

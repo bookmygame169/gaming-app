@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, Headphones, Mic, MicOff, Monitor, Moon, Mouse, RotateCcw, Sun, Volume2, VolumeX } from "lucide-react";
+import { Check, Crosshair, Headphones, Mic, MicOff, Monitor, Moon, Mouse, RotateCcw, Sun, Volume2, VolumeX } from "lucide-react";
 import type { KioskSettings, PageMessage } from "@/lib/kioskBridge";
 
 const LIME = "#d8ff3c";
@@ -54,6 +54,69 @@ const DISPLAY_PRESETS = [
   { name: "Evening", brightness: 85, nightLight: 40, swatch: "linear-gradient(135deg,#f2dcc0,#c8a37a)" },
   { name: "Late night", brightness: 65, nightLight: 80, swatch: "linear-gradient(135deg,#c79a6a,#6b4a2c)" },
 ];
+
+/**
+ * One tap sets several things at once. Each lists only what it changes, so
+ * "is it on?" compares just those values with what the PC reports.
+ */
+type Setup = {
+  id: string;
+  name: string;
+  detail: string;
+  icon: typeof Crosshair;
+  values: Partial<Pick<KioskSettings, "brightness" | "nightLight" | "mouseSpeed" | "pointerPrecision" | "swapButtons" | "doubleClickMs" | "scrollLines" | "volume">>;
+};
+
+export const SETUPS: Setup[] = [
+  {
+    id: "aim",
+    name: "Competitive",
+    detail: "No mouse acceleration, full brightness",
+    icon: Crosshair,
+    values: { pointerPrecision: false, mouseSpeed: 10, brightness: 100, nightLight: 0 },
+  },
+  {
+    id: "night",
+    name: "Late night",
+    detail: "Dimmer, warmer screen and quieter sound",
+    icon: Moon,
+    values: { brightness: 65, nightLight: 80, volume: 35 },
+  },
+  {
+    id: "default",
+    name: "Café default",
+    detail: "Everything back to how the café set it",
+    icon: RotateCcw,
+    values: { brightness: 100, nightLight: 0, mouseSpeed: 10, pointerPrecision: true, swapButtons: false, doubleClickMs: 500, scrollLines: 3 },
+  },
+];
+
+/** The messages that put a setup on this PC, skipping what it cannot change. */
+export function setupMessages(setup: Setup, settings: KioskSettings): SettingMessage[] {
+  const v = setup.values;
+  const out: SettingMessage[] = [];
+  if (v.brightness !== undefined && v.brightness !== null && settings.brightness !== null) out.push({ type: "setBrightness", value: v.brightness });
+  if (v.nightLight !== undefined && v.nightLight !== null && settings.brightness !== null) out.push({ type: "setNightLight", value: v.nightLight });
+  if (v.mouseSpeed !== undefined && v.mouseSpeed !== null && settings.mouseSpeed !== null) out.push({ type: "setMouseSpeed", value: v.mouseSpeed });
+  if (v.pointerPrecision !== undefined && v.pointerPrecision !== null && settings.pointerPrecision !== null) out.push({ type: "setPointerPrecision", flag: v.pointerPrecision });
+  if (v.swapButtons !== undefined) out.push({ type: "setSwapButtons", flag: v.swapButtons });
+  if (v.doubleClickMs !== undefined && v.doubleClickMs !== null && settings.doubleClickMs !== null) out.push({ type: "setDoubleClick", value: v.doubleClickMs });
+  if (v.scrollLines !== undefined && v.scrollLines !== null && settings.scrollLines !== null) out.push({ type: "setScrollLines", value: v.scrollLines });
+  if (v.volume !== undefined && v.volume !== null && settings.volume !== null) out.push({ type: "setVolume", value: v.volume });
+  return out;
+}
+
+/** True when every value the setup cares about (and the PC reports) matches. */
+export function setupIsOn(setup: Setup, settings: KioskSettings): boolean {
+  let compared = 0;
+  for (const [key, want] of Object.entries(setup.values)) {
+    const have = settings[key as keyof KioskSettings];
+    if (have === null || have === undefined) continue;
+    compared += 1;
+    if (key === "nightLight" ? (have ?? 0) !== want : have !== want) return false;
+  }
+  return compared > 0;
+}
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
@@ -122,6 +185,44 @@ export function SettingsTab({
         <h1 className="text-3xl font-black">Settings</h1>
         <p className="text-[#f2f0ea]/50">Set this PC up the way you play. Everything goes back to the café&apos;s settings when your session ends.</p>
       </div>
+
+      <section>
+        <h2 className="mb-3 text-sm font-semibold uppercase tracking-[0.25em] text-[#f2f0ea]/40">Quick setups</h2>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          {SETUPS.map((setup) => {
+            const on = setupIsOn(setup, settings);
+            const Icon = setup.icon;
+            return (
+              <button
+                key={setup.id}
+                type="button"
+                onClick={() => setupMessages(setup, settings).forEach(change)}
+                className="group flex items-center gap-4 border p-5 text-left transition-all hover:-translate-y-0.5 hover:border-[#d8ff3c]/50"
+                style={{
+                  borderColor: on ? "rgba(216,255,60,0.6)" : "rgba(242,240,234,0.1)",
+                  background: on ? "radial-gradient(120% 120% at 0% 0%, rgba(216,255,60,0.12), #111113 60%)" : "#111113",
+                }}
+              >
+                <span
+                  className="flex h-12 w-12 shrink-0 items-center justify-center transition-transform group-hover:scale-105"
+                  style={on ? { background: LIME, color: "#0b0b0c" } : { background: "rgba(216,255,60,0.1)", color: LIME }}
+                >
+                  <Icon size={22} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-lg font-bold">{setup.name}</span>
+                  <span className="block text-sm text-[#f2f0ea]/50">{setup.detail}</span>
+                </span>
+                {on && (
+                  <span className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider" style={{ color: LIME }}>
+                    <Check size={13} strokeWidth={3} /> On
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </section>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 xl:grid-cols-3">
         <Panel icon={<Monitor size={18} color={LIME} />} title="Display" subtitle="Brightness and night light">

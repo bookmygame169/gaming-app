@@ -44,7 +44,15 @@ const ART: Record<ItemArt, { icon: typeof Coffee; hue: number }> = {
 const LIME = "#d8ff3c";
 const ORANGE = "#ff5c2b";
 
-export type ShopItem = { id: string; name: string; category: string; price: number; lowStock: boolean };
+export type ShopItem = {
+  id: string;
+  name: string;
+  category: string;
+  price: number;
+  lowStock: boolean;
+  /** The café's photo of it, when it set one in the dashboard. */
+  imageUrl?: string | null;
+};
 export type ShopOrder = {
   id: string;
   items: { name: string; quantity: number }[];
@@ -297,10 +305,17 @@ export function ShopTab({
                   style={{ borderColor: qty > 0 ? "rgba(216,255,60,0.6)" : "rgba(242,240,234,0.1)", animationDelay: `${Math.min(index, 12) * 30}ms` }}
                 >
                   <div
-                    className="relative flex h-28 items-center justify-center overflow-hidden"
+                    className="relative flex h-32 items-center justify-center overflow-hidden"
                     style={{ background: `radial-gradient(circle at 50% 70%, hsl(${art.hue} 70% 45% / 0.35), hsl(${art.hue} 40% 10%) 75%)` }}
                   >
-                    <Icon size={52} strokeWidth={1.6} className="text-white/85 drop-shadow-[0_8px_20px_rgba(0,0,0,0.5)] transition-transform duration-300 group-hover:scale-110" />
+                    {item.imageUrl ? (
+                      <>
+                        <img src={item.imageUrl} alt="" className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
+                        <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/50 to-transparent" />
+                      </>
+                    ) : (
+                      <Icon size={52} strokeWidth={1.6} className="text-white/85 drop-shadow-[0_8px_20px_rgba(0,0,0,0.5)] transition-transform duration-300 group-hover:scale-110" />
+                    )}
                     {item.lowStock && (
                       <span className="absolute left-2 top-2 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-[#0b0b0c]" style={{ background: ORANGE }}>
                         Few left

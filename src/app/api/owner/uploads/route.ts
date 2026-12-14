@@ -43,7 +43,8 @@ const ALLOWED_TYPES: Record<string, string> = {
  * would otherwise write into another café's folder.
  */
 function buildPath(cafeId: string, purpose: string, extension: string): string {
-  const prefix = purpose === "gallery" ? "gallery" : purpose === "cover" ? "game-cover" : "profile";
+  const prefix =
+    purpose === "gallery" ? "gallery" : purpose === "cover" ? "game-cover" : purpose === "item" ? "shop-item" : "profile";
   const unique = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   return `${cafeId}/${prefix}-${unique}.${extension}`;
 }

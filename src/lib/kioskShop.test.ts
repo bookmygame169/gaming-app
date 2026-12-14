@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { couponDiscount, normalizeCart, priceCart, spreadDiscount, type StockRow } from "./kioskShop";
+import { type StockRow, couponDiscount, normalizeCart, priceCart, shopCategoryName, spreadDiscount } from "./kioskShop";
 
 const A = "11111111-1111-1111-1111-111111111111";
 const B = "22222222-2222-2222-2222-222222222222";
@@ -57,5 +57,14 @@ describe("coupons", () => {
     expect(totals.every((t) => t >= 0)).toBe(true);
     expect(spreadDiscount(lines, 0)).toEqual([120, 61]);
     expect(spreadDiscount(lines, 999)).toEqual([0, 0]);
+  });
+});
+
+describe("shop category names", () => {
+  it("turns the dashboard's keys into words", () => {
+    expect(shopCategoryName("cold_drinks")).toBe("Cold drinks");
+    expect(shopCategoryName("combo")).toBe("Combos");
+    expect(shopCategoryName("Desserts")).toBe("Desserts");
+    expect(shopCategoryName(null)).toBe("Other");
   });
 });

@@ -3,7 +3,8 @@ import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { readStationIdentity, requireKnownStation, requireStationToken } from "@/lib/stationAgentAuth";
 import { findLiveBookingForStation } from "@/lib/stationLiveSession";
 import { enforceRateLimit } from "@/lib/ratelimit";
-import { isSellable, normalizeCart, priceCart, rupees, type StockRow } from "@/lib/kioskShop";
+import { isSellable, normalizeCart, priceCart, rupees, shopCategoryName, type StockRow } from "@/lib/kioskShop";
+import { cleanCoverUrl } from "@/lib/kioskState";
 import { checkShopCoupon } from "@/lib/kioskShopCoupon";
 import { firstNameOf } from "@/lib/kioskState";
 
@@ -47,7 +48,7 @@ export async function POST(request: NextRequest) {
     const loadStock = async (): Promise<StockRow[]> => {
       const { data, error } = await supabase
         .from("inventory_items")
-        .select("id, name, category, price, stock_quantity, is_available")
+        .select("id, name, category, price, stock_quantity, is_available, image_url")
         .eq("cafe_id", identity.cafeId)
         .order("name", { ascending: true });
       if (error) throw new Error(error.message);
@@ -72,10 +73,11 @@ export async function POST(request: NextRequest) {
         items: stock.filter(isSellable).map((row) => ({
           id: row.id,
           name: row.name,
-          category: row.category?.trim() || "Other",
+          category: shopCategoryName(row.category),
           price: rupees(row.price),
           // Only "a few left" matters to a customer; the exact count is the café's.
           lowStock: Number(row.stock_quantity) <= 3,
+          imageUrl: cleanCoverUrl(row.image_url),
         })),
         orders,
       });

@@ -12,6 +12,8 @@ export interface InventoryItem {
   stock_quantity: number;
   is_available: boolean;
   created_at: string;
+  /** Optional https photo shown on the kiosk Shop. */
+  image_url?: string | null;
 }
 
 export interface BookingOrder {
