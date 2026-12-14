@@ -37,6 +37,15 @@ Last updated: 2026-08-14
         Counter-Strike 2, Esc clears it;
       - clicking a game shows "Starting…" until it runs; the running game's
         tile says Playing and clicking it goes back to the game.
+      Phase 3 (food and drinks, 2026-12-14) - needs a booking live on the PC:
+      - "Food & drinks" lists in-stock items from the dashboard's inventory;
+      - a coupon with a money discount applies; a game-time-only code says so;
+      - Order -> the dashboard shows it under ORDERS FROM PCS with a beep;
+      - Accept -> stock goes down and the items appear on that booking's
+        bill (with the discount already off); the PC shows "Confirmed";
+      - Reject and the PC's own Cancel change nothing on the bill or stock;
+      - with no booking on the PC (membership only), the shop says to order
+        at the counter.
 
 - [ ] **`AllowDevExit = false` build** — now the default. With the escape chord
       gone, does the machine still behave, and is the admin account still

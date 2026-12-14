@@ -1,0 +1,206 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
+import { readStationIdentity, requireKnownStation, requireStationToken } from "@/lib/stationAgentAuth";
+import { findLiveBookingForStation } from "@/lib/stationLiveSession";
+import { enforceRateLimit } from "@/lib/ratelimit";
+import { isSellable, normalizeCart, priceCart, rupees, type StockRow } from "@/lib/kioskShop";
+import { checkShopCoupon } from "@/lib/kioskShopCoupon";
+import { firstNameOf } from "@/lib/kioskState";
+
+export const dynamic = "force-dynamic";
+
+const NO_STORE = { "Cache-Control": "no-store" };
+
+function reply(body: unknown, status = 200) {
+  return NextResponse.json(body, { status, headers: NO_STORE });
+}
+
+/**
+ * POST /api/stations/kiosk-shop - the food and drink shop on a PC's kiosk.
+ *
+ * Body: { cafeId, stationName, action, ... } with the station's own token.
+ *   menu   - what is for sale, and this visit's orders.
+ *   quote  - { items, couponCode? } the price of a cart, worked out here.
+ *   order  - { items, couponCode?, requestId } asks staff for it.
+ *   cancel - { orderId } withdraws an order staff have not accepted yet.
+ *
+ * An order is only a request: staff accept it in the dashboard, and only then
+ * does it reach the bill and come out of stock. Orders belong to the booking
+ * live on this PC; with none (a membership-only session, say), the shop
+ * shows but sends people to the counter.
+ */
+export async function POST(request: NextRequest) {
+  try {
+    const body = await request.json().catch(() => ({}));
+    const identity = readStationIdentity(body);
+    const unauthorized = requireStationToken(request, identity?.cafeId, identity?.stationName);
+    if (unauthorized) return unauthorized;
+    if (!identity) return reply({ error: "cafeId and stationName are required" }, 400);
+
+    const supabase = getSupabaseAdmin();
+    const unknown = await requireKnownStation(supabase, identity);
+    if (unknown) return unknown;
+
+    const action = String(body?.action || "");
+    const booking = await findLiveBookingForStation(supabase, identity.cafeId, identity.stationName);
+
+    const loadStock = async (): Promise<StockRow[]> => {
+      const { data, error } = await supabase
+        .from("inventory_items")
+        .select("id, name, category, price, stock_quantity, is_available")
+        .eq("cafe_id", identity.cafeId)
+        .order("name", { ascending: true });
+      if (error) throw new Error(error.message);
+      return (data ?? []) as StockRow[];
+    };
+
+    if (action === "menu") {
+      const stock = await loadStock();
+      const orders = booking
+        ? (
+            await supabase
+              .from("kiosk_orders")
+              .select("id, items, total, discount, coupon_code, status, created_at")
+              .eq("booking_id", booking.id)
+              .order("created_at", { ascending: false })
+              .limit(10)
+          ).data ?? []
+        : [];
+
+      return reply({
+        canOrder: !!booking,
+        items: stock.filter(isSellable).map((row) => ({
+          id: row.id,
+          name: row.name,
+          category: row.category?.trim() || "Other",
+          price: rupees(row.price),
+          // Only "a few left" matters to a customer; the exact count is the café's.
+          lowStock: Number(row.stock_quantity) <= 3,
+        })),
+        orders,
+      });
+    }
+
+    if (action === "quote" || action === "order") {
+      if (!booking) {
+        return reply({ error: "Orders from this PC need a booking on it. Please order at the counter." }, 409);
+      }
+
+      const cart = normalizeCart(body?.items);
+      if (!cart) return reply({ error: "Your cart is empty." }, 400);
+
+      const priced = priceCart(cart, await loadStock());
+      if ("error" in priced) return reply({ error: priced.error }, 409);
+
+      const couponCode = typeof body?.couponCode === "string" ? body.couponCode.trim() : "";
+      let coupon: Awaited<ReturnType<typeof checkShopCoupon>> | null = null;
+      if (couponCode) {
+        // Codes can be guessed; this keeps a PC from being used to try them all.
+        const limited = await enforceRateLimit(request, null, 20, 10 * 60 * 1000);
+        if (limited) return limited;
+        coupon = await checkShopCoupon(supabase, {
+          cafeId: identity.cafeId,
+          bookingId: booking.id,
+          code: couponCode,
+          subtotal: priced.subtotal,
+          phone: booking.customerPhone,
+        });
+      }
+
+      const discount = coupon?.ok ? coupon.discount : 0;
+      const quote = {
+        lines: priced.lines,
+        subtotal: priced.subtotal,
+        discount,
+        total: priced.subtotal - discount,
+        coupon: coupon ? (coupon.ok ? { code: coupon.code, ok: true } : { code: coupon.code, ok: false, message: coupon.message }) : null,
+      };
+
+      if (action === "quote") return reply(quote);
+
+      // Ordering with a code that does not work would surprise the customer
+      // with a bigger bill than they meant to agree to.
+      if (coupon && !coupon.ok) return reply({ error: coupon.message, quote }, 409);
+
+      const requestId = String(body?.requestId || "").trim();
+      if (!/^[A-Za-z0-9_-]{8,80}$/.test(requestId)) return reply({ error: "requestId is required" }, 400);
+
+      const { data: existing } = await supabase
+        .from("kiosk_orders")
+        .select("id, status, total")
+        .eq("cafe_id", identity.cafeId)
+        .eq("request_id", requestId)
+        .maybeSingle();
+      if (existing) return reply({ order: existing });
+
+      // A cap on orders waiting at once, so a stuck button or a bored player
+      // cannot bury the counter in requests.
+      const { count: waiting } = await supabase
+        .from("kiosk_orders")
+        .select("id", { count: "exact", head: true })
+        .eq("booking_id", booking.id)
+        .eq("status", "pending");
+      if ((waiting ?? 0) >= 3) {
+        return reply({ error: "You have 3 orders waiting already. Staff will be with you shortly." }, 429);
+      }
+
+      const { data: order, error } = await supabase
+        .from("kiosk_orders")
+        .insert({
+          cafe_id: identity.cafeId,
+          booking_id: booking.id,
+          station_name: identity.stationName,
+          customer_name: firstNameOf(booking.customerName),
+          customer_phone: booking.customerPhone,
+          items: priced.lines,
+          subtotal: priced.subtotal,
+          discount,
+          total: quote.total,
+          coupon_id: coupon?.ok ? coupon.couponId : null,
+          coupon_code: coupon?.ok ? coupon.code : null,
+          request_id: requestId,
+        })
+        .select("id, status, total")
+        .single();
+
+      if (error) {
+        // Two taps racing on the same requestId: the other one won.
+        if (error.code === "23505") {
+          const { data: raced } = await supabase
+            .from("kiosk_orders")
+            .select("id, status, total")
+            .eq("cafe_id", identity.cafeId)
+            .eq("request_id", requestId)
+            .maybeSingle();
+          if (raced) return reply({ order: raced });
+        }
+        console.error("Could not save kiosk order:", error.message);
+        return reply({ error: "Could not send your order. Please ask at the counter." }, 500);
+      }
+
+      return reply({ order });
+    }
+
+    if (action === "cancel") {
+      if (!booking) return reply({ error: "No booking on this PC." }, 409);
+      const orderId = String(body?.orderId || "");
+      const { data, error } = await supabase
+        .from("kiosk_orders")
+        .update({ status: "cancelled", decided_at: new Date().toISOString() })
+        .eq("id", orderId)
+        .eq("booking_id", booking.id)
+        .eq("station_name", identity.stationName)
+        .eq("status", "pending")
+        .select("id, status")
+        .maybeSingle();
+      if (error) return reply({ error: "Could not cancel. Please ask at the counter." }, 500);
+      if (!data) return reply({ error: "Staff have already picked this order up." }, 409);
+      return reply({ order: data });
+    }
+
+    return reply({ error: "Unknown action" }, 400);
+  } catch (err) {
+    console.error("Kiosk shop error:", err);
+    return reply({ error: "Internal server error" }, 500);
+  }
+}

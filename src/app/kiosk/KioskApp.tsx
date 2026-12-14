@@ -16,6 +16,7 @@ import {
   Power,
   RotateCcw,
   Search,
+  ShoppingBag,
   Square,
   Wallet,
   Wifi,
@@ -42,6 +43,7 @@ import {
   type LibraryTab,
   type LibraryTile,
 } from "@/lib/kioskLibrary";
+import { ShopTab, type Cart, type ShopApi, type ShopMenu, type ShopOrder } from "./ShopTab";
 
 const LIME = "#d8ff3c";
 const ORANGE = "#ff5c2b";
@@ -99,6 +101,59 @@ const DEMO_KIOSK: KioskState = {
   },
   covers: {},
 };
+
+const DEMO_SHOP_ITEMS = [
+  { id: "d1", name: "Coke 300ml", category: "Drinks", price: 40, lowStock: false },
+  { id: "d2", name: "Red Bull", category: "Drinks", price: 125, lowStock: true },
+  { id: "d3", name: "Cold Coffee", category: "Drinks", price: 90, lowStock: false },
+  { id: "d4", name: "Masala Maggi", category: "Food", price: 70, lowStock: false },
+  { id: "d5", name: "Veg Sandwich", category: "Food", price: 90, lowStock: false },
+  { id: "d6", name: "French Fries", category: "Food", price: 100, lowStock: false },
+  { id: "d7", name: "Lays Magic Masala", category: "Snacks", price: 20, lowStock: false },
+  { id: "d8", name: "KitKat", category: "Snacks", price: 30, lowStock: false },
+];
+
+/** The shop without a server: SNACK10 takes 10% off. */
+function makeDemoShopApi(): ShopApi {
+  const orders: ShopOrder[] = [];
+  const price = (items: unknown) =>
+    (items as { id: string; quantity: number }[]).reduce(
+      (sum, line) => sum + (DEMO_SHOP_ITEMS.find((i) => i.id === line.id)?.price ?? 0) * line.quantity,
+      0
+    );
+  return async (action, body = {}) => {
+    if (action === "menu") return { canOrder: true, items: DEMO_SHOP_ITEMS, orders: [...orders] } satisfies ShopMenu;
+    const subtotal = price(body.items);
+    const code = typeof body.couponCode === "string" ? body.couponCode : "";
+    const ok = code === "SNACK10";
+    const discount = ok ? Math.round(subtotal / 10) : 0;
+    const quote = {
+      subtotal,
+      discount,
+      total: subtotal - discount,
+      coupon: code ? (ok ? { code, ok: true } : { code, ok: false, message: "Invalid coupon code" }) : null,
+    };
+    if (action === "quote") return quote;
+    if (action === "order") {
+      orders.unshift({
+        id: String(Date.now()),
+        items: (body.items as { id: string; quantity: number }[]).map((line) => ({
+          name: DEMO_SHOP_ITEMS.find((i) => i.id === line.id)?.name ?? "?",
+          quantity: line.quantity,
+        })),
+        total: quote.total,
+        discount,
+        coupon_code: ok ? code : null,
+        status: "pending",
+        created_at: new Date().toISOString(),
+      });
+      return { order: orders[0] };
+    }
+    const found = orders.find((o) => o.id === body.orderId);
+    if (found) found.status = "cancelled";
+    return { order: found };
+  };
+}
 
 // ---------------------------------------------------------------------------
 
@@ -179,6 +234,27 @@ export default function KioskApp() {
     return () => window.clearInterval(timer);
   }, [hello, locked, loadKioskState]);
 
+  // The shop's calls, with this station's token; or the demo's, with none.
+  const demoShop = useMemo(() => makeDemoShopApi(), []);
+  const shopApi = useCallback<ShopApi>(
+    async (action, body = {}) => {
+      if (!hello) {
+        if (demo) return demoShop(action, body);
+        throw new Error("Not connected yet.");
+      }
+      const response = await fetch("/api/stations/kiosk-shop", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${hello.token}` },
+        body: JSON.stringify({ cafeId: hello.cafeId, stationName: hello.stationName, action, ...body }),
+        cache: "no-store",
+      });
+      const data = (await response.json().catch(() => ({}))) as { error?: string };
+      if (!response.ok) throw new Error(data.error || "Something went wrong. Please ask at the counter.");
+      return data;
+    },
+    [hello, demo, demoShop]
+  );
+
   const send = useCallback(
     (message: PageMessage) => {
       if (!sendToHost(message) && demo) {
@@ -239,6 +315,7 @@ export default function KioskApp() {
           secondsLeft={secondsLeft}
           secondsPlayed={secondsPlayed}
           media={media}
+          shopApi={shopApi}
           send={send}
         />
       )}
@@ -409,7 +486,7 @@ function SmallButton({
 // In a session: who is playing, how long is left, and the games.
 // ---------------------------------------------------------------------------
 
-type SessionTab = "home" | "library";
+type SessionTab = "home" | "library" | "shop";
 
 function SessionView({
   host,
@@ -418,6 +495,7 @@ function SessionView({
   secondsLeft,
   secondsPlayed,
   media,
+  shopApi,
   send,
 }: {
   host: KioskHostState;
@@ -426,12 +504,16 @@ function SessionView({
   secondsLeft: number | null;
   secondsPlayed: number | null;
   media: KioskMedia | null;
+  shopApi: ShopApi;
   send: (message: PageMessage) => void;
 }) {
   const customer = kiosk?.customer ?? null;
   const lowTime = !host.openEnded && secondsLeft !== null && secondsLeft <= 5 * 60;
   const [tab, setTab] = useState<SessionTab>("home");
   const [starting, setStarting] = useState<string | null>(null);
+  // Kept here so it survives a trip to the games and back.
+  const [cart, setCart] = useState<Cart>({});
+  const cartCount = Object.values(cart).reduce((a, b) => a + b, 0);
 
   const tiles = useMemo(
     () => buildTiles(host.games, media, kiosk?.covers ?? {}),
@@ -475,6 +557,17 @@ function SessionView({
             </TabButton>
             <TabButton active={tab === "library"} onClick={() => setTab("library")} icon={<Library size={14} />}>
               Games
+            </TabButton>
+            <TabButton active={tab === "shop"} onClick={() => setTab("shop")} icon={<ShoppingBag size={14} />}>
+              Food &amp; drinks
+              {cartCount > 0 && (
+                <span
+                  className="ml-1 min-w-5 rounded-full px-1.5 text-center text-[11px] font-black text-[#0b0b0c]"
+                  style={{ background: LIME }}
+                >
+                  {cartCount}
+                </span>
+              )}
             </TabButton>
           </nav>
         </div>
@@ -534,8 +627,10 @@ function SessionView({
             onShowLibrary={() => setTab("library")}
             send={send}
           />
-        ) : (
+        ) : tab === "library" ? (
           <LibraryTab tiles={tiles} running={running} onLaunch={launch} />
+        ) : (
+          <ShopTab api={shopApi} stationLabel={stationLabel(stationName)} cart={cart} setCart={setCart} />
         )}
 
         <p className="mt-10 text-center text-xs text-[#f2f0ea]/30">

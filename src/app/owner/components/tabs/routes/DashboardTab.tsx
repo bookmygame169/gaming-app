@@ -6,6 +6,7 @@ import { isBookingActiveNow, isSessionBooking } from '@/lib/bookingFilters';
 import { getLocalDateString } from '../../../utils';
 import { DashboardStats, ActiveSessions } from "../../";
 import { NeedsAttention } from '../../NeedsAttention';
+import { KioskOrdersPanel } from '../../KioskOrdersPanel';
 import { DashboardBookingsTable } from '../../DashboardBookingsTable';
 import { ErrorBoundary } from '../../ErrorBoundary';
 import { useOwnerDashboard } from '../../../context/OwnerDashboardContext';
@@ -172,7 +173,10 @@ export function DashboardTab() {
 
               {/* Things from the other tabs that need a decision. Renders
                   nothing when there is nothing waiting. */}
-              <NeedsAttention summary={ownerSummary} onNavigate={handleTabChange} />
+              <div className="space-y-4">
+                <KioskOrdersPanel cafeId={currentCafeId} onAccepted={refreshData} />
+                <NeedsAttention summary={ownerSummary} onNavigate={handleTabChange} />
+              </div>
               </div>
 
               {/* The day's activity, under the design's feed labels. */}
