@@ -27,6 +27,14 @@ Last updated: 2026-12-15
         signal";
       - Rename shows the new name; Remove hides the PC and its heartbeats are
         refused; Restore brings it back.
+      - Benchmark on a locked PC: within ~10 s the panel's Details show the
+        graphics card, processor, memory, free space and a CPU score;
+      - Details list the Steam account signed in, and a game downloading in
+        Steam appears under Downloads with its progress (updates every ~2 min);
+      - Sign out on a locked PC signs Windows out and auto sign-in brings it
+        back locked (refused while in use);
+      - Guest session: the PC unlocks with no countdown, the dashboard shows
+        "Guest · Xm" counting up, and Lock ends it.
 
 - [ ] **Game icons and moved games** - added 2026-12-15. Compiles, never run
       on Windows. On one PC, restart the agent and check the log and kiosk:

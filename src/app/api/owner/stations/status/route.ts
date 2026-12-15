@@ -20,6 +20,10 @@ type StationStatusRow = {
   mac_address?: string | null;
   seconds_left?: number | null;
   removed_at?: string | null;
+  specs?: unknown;
+  launcher_accounts?: unknown;
+  downloads?: unknown;
+  details_at?: string | null;
   status: string;
   session_id: string | null;
   last_seen_at: string;
@@ -61,16 +65,20 @@ export async function GET(request: NextRequest) {
       mac_address?: string | null;
       seconds_left?: number | null;
       removed_at?: string | null;
+      specs?: unknown;
+      launcher_accounts?: unknown;
+      downloads?: unknown;
+      details_at?: string | null;
     };
 
     let { data, error } = (await supabase
       .from("station_status")
-      .select("station_name, status, session_id, last_seen_at, agent_version, display_name, mac_address, seconds_left, removed_at")
+      .select("station_name, status, session_id, last_seen_at, agent_version, display_name, mac_address, seconds_left, removed_at, specs, launcher_accounts, downloads, details_at")
       .eq("cafe_id", cafeId)) as { data: StatusRow[] | null; error: { message: string } | null };
 
     // Before the PC management migration: the list still works, without names,
     // power-on or time left.
-    if (error && /display_name|mac_address|seconds_left|removed_at/i.test(error.message)) {
+    if (error && /display_name|mac_address|seconds_left|removed_at|specs|launcher_accounts|downloads|details_at/i.test(error.message)) {
       ({ data, error } = (await supabase
         .from("station_status")
         .select("station_name, status, session_id, last_seen_at, agent_version")
@@ -130,6 +138,10 @@ export async function GET(request: NextRequest) {
           display_name: row.display_name ?? null,
           can_wake: !!row.mac_address,
           seconds_left: row.status === "unlocked" ? (row.seconds_left ?? null) : null,
+          specs: row.specs ?? null,
+          launcher_accounts: Array.isArray(row.launcher_accounts) ? row.launcher_accounts : [],
+          downloads: Array.isArray(row.downloads) ? row.downloads : [],
+          details_at: row.details_at ?? null,
           seconds_since_seen: secondsSinceSeen,
           online: secondsSinceSeen <= OFFLINE_AFTER_SECONDS,
           update_available: isOlderVersion(row.agent_version ?? null, latestAgentVersion),

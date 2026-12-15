@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanDisplayName, normalizeMac, pickWakeHelpers, planPcAction, type PcState } from "./pcActions";
+import { cleanDisplayName, cleanPcReport, guestSessionId, guestStartedAt, normalizeMac, pickWakeHelpers, planPcAction, type PcState } from "./pcActions";
 
 const pc = (over: Partial<PcState> = {}): PcState => ({
   stationName: "pc-01",
@@ -89,5 +89,46 @@ describe("cleanDisplayName", () => {
     expect(cleanDisplayName("a\u0007b")).toBe("ab");
     expect(cleanDisplayName("   ")).toBeNull();
     expect(cleanDisplayName("x".repeat(50))).toHaveLength(32);
+  });
+});
+
+describe("benchmark, logout and guest", () => {
+  it("benchmarks and signs out only a locked PC that is on", () => {
+    expect(planPcAction("benchmark", pc())).toEqual({ ok: true, command: { action: "benchmark" } });
+    expect(planPcAction("logout", pc())).toEqual({ ok: true, command: { action: "logout" } });
+    expect(planPcAction("logout", pc({ status: "unlocked", sessionId: "x" })).ok).toBe(false);
+    expect(planPcAction("benchmark", pc({ online: false })).ok).toBe(false);
+  });
+
+  it("starts a guest session with no end on a free PC", () => {
+    expect(planPcAction("guest", pc(), { sessionId: "guest-abcd1234-1797000000000" })).toEqual({
+      ok: true,
+      command: { action: "unlock", duration_seconds: 43200, session_id: "guest-abcd1234-1797000000000", open_ended: true },
+    });
+    expect(planPcAction("guest", pc({ status: "unlocked", sessionId: "x" })).ok).toBe(false);
+  });
+
+  it("reads a guest session's start from its id", () => {
+    const id = guestSessionId("abcd1234ffff", 1797000000000);
+    expect(id).toBe("guest-abcd1234-1797000000000");
+    expect(guestStartedAt(id)).toBe(1797000000000);
+    expect(guestStartedAt("manual-abcd-1797000000000")).toBeNull();
+    expect(guestStartedAt(null)).toBeNull();
+  });
+});
+
+describe("cleanPcReport", () => {
+  it("keeps the known fields, bounds strings and drops the rest", () => {
+    const out = cleanPcReport({
+      specs: { cpu: "Ryzen 5 5600", gpu: "RTX 3060", ramGb: 16, cpuScore: "1234", evil: "x", drives: [{ name: "C:", freeGb: 120, totalGb: 500 }] },
+      launcherAccounts: [{ launcher: "Steam", account: "cafe_pc_02", name: "Café 2", current: true, password: "nope" }],
+      downloads: [{ launcher: "Steam", appId: "730", name: "Counter-Strike 2", downloadedMb: 500, totalMb: 2000 }],
+    });
+    expect(out.specs).toMatchObject({ cpu: "Ryzen 5 5600", gpu: "RTX 3060", ramGb: 16, cpuScore: 1234 });
+    expect(out.specs).not.toHaveProperty("evil");
+    expect(out.launcher_accounts).toEqual([{ launcher: "Steam", account: "cafe_pc_02", name: "Café 2", current: true }]);
+    expect(out.downloads).toEqual([{ launcher: "Steam", appId: "730", name: "Counter-Strike 2", downloadedMb: 500, totalMb: 2000 }]);
+    expect(cleanPcReport({ specs: { cpu: "x".repeat(500) } }).specs).toMatchObject({ cpu: "x".repeat(80) });
+    expect(cleanPcReport({})).toEqual({});
   });
 });

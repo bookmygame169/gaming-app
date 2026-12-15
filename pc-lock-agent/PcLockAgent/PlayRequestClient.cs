@@ -231,6 +231,35 @@ internal sealed class PlayRequestClient
     /// Suggestions, not games. Nothing sent here reaches a lock screen until an
     /// owner has looked at it and added it to the café's list.
     /// </remarks>
+    /// <summary>
+    /// Sends something about this PC to the website (its screen, its specs),
+    /// signed in as the station. True when the website took it.
+    /// </summary>
+    public async Task<bool> PostAsync(string path, object payload)
+    {
+        if (!IsConfigured)
+        {
+            return false;
+        }
+
+        try
+        {
+            using var request = Build(HttpMethod.Post, path, payload);
+            using var response = await _http.SendAsync(request).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+            {
+                AgentLog.Warn($"Sending to {path} failed: HTTP {(int)response.StatusCode}.");
+            }
+
+            return response.IsSuccessStatusCode;
+        }
+        catch (Exception ex)
+        {
+            AgentLog.Warn($"Sending to {path} failed: {ex.Message}");
+            return false;
+        }
+    }
+
     public async Task<int> ReportDiscoveredGamesAsync(IReadOnlyList<DiscoveredGame> games)
     {
         if (!IsConfigured || games.Count == 0)

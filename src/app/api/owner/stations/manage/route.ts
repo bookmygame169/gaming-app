@@ -3,6 +3,8 @@ import { requireOwnerCafeAccess, requireOwnerContext } from "@/lib/ownerAuth";
 import { sendStationCommands } from "@/lib/stationCommands";
 import {
   cleanDisplayName,
+  GUEST_BACKSTOP_SECONDS,
+  guestSessionId,
   isPcAction,
   pickWakeHelpers,
   planPcAction,
@@ -42,7 +44,8 @@ function toState(row: Row, nowMs: number): PcState {
  * Body: {
  *   cafeId, stationName,
  *   action: "reboot" | "shutdown" | "add_time" | "remove_time" | "scan_apps"
- *         | "wake" | "rename" | "remove" | "restore",
+ *         | "wake" | "benchmark" | "logout" | "guest"
+ *         | "rename" | "remove" | "restore",
  *   minutes?: number,       // add_time / remove_time
  *   displayName?: string,   // rename; empty clears it
  * }
@@ -94,7 +97,10 @@ export async function POST(request: NextRequest) {
 
     const now = Date.now();
     const target = toState(row, now);
-    const plan = planPcAction(action, target, { minutes: Number(body?.minutes) });
+    const plan = planPcAction(action, target, {
+      minutes: Number(body?.minutes),
+      sessionId: action === "guest" ? guestSessionId(ownerId, now) : undefined,
+    });
     if (!plan.ok) {
       return NextResponse.json({ error: plan.error }, { status: 409 });
     }
@@ -149,6 +155,24 @@ export async function POST(request: NextRequest) {
     }
 
     console.info(`PC manage: ${ownerId.slice(0, 8)} sent ${action} for ${cafeId}/${stationName} via ${recipients.join(",")}`);
+
+    // A guest session opens the PC like any staff unlock, so it goes in the
+    // same audit trail.
+    if (action === "guest") {
+      const { error: logError } = await supabase.from("station_unlock_log").insert({
+        cafe_id: cafeId,
+        station_name: stationName,
+        action: "unlock",
+        booking_id: null,
+        trigger_source: "staff_manual",
+        staff_id: ownerId,
+        booking_amount: null,
+        payment_mode: null,
+        booking_status: "guest",
+        duration_seconds: GUEST_BACKSTOP_SECONDS,
+      });
+      if (logError) console.error("AUDIT WRITE FAILED for guest session:", logError.message);
+    }
 
     return NextResponse.json({ success: true, action, stationName, via: recipients });
   } catch (err: unknown) {

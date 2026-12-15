@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { Activity, AlertCircle, ArrowUpCircle, FlaskConical, Lock, RefreshCw, RotateCcw, SlidersHorizontal, Unlock, WifiOff, Zap } from 'lucide-react';
-import { PcManagePanel, formatLeft, pcLabel } from './PcManagePanel';
+import { PcManagePanel, formatLeft, guestLabel, pcLabel, type ManagedPc } from './PcManagePanel';
 
 type StationStatus = {
     station_name: string;
@@ -16,6 +16,10 @@ type StationStatus = {
     display_name?: string | null;
     can_wake?: boolean;
     seconds_left?: number | null;
+    specs?: ManagedPc['specs'];
+    launcher_accounts?: ManagedPc['launcher_accounts'];
+    downloads?: ManagedPc['downloads'];
+    details_at?: string | null;
 };
 
 type RemovedStation = { station_name: string; display_name: string | null };
@@ -51,6 +55,7 @@ export function StationLiveStatus({ cafeId }: StationLiveStatusProps) {
     const [managing, setManaging] = useState<string | null>(null);
     const [removed, setRemoved] = useState<RemovedStation[]>([]);
     const [restoring, setRestoring] = useState<string | null>(null);
+    const [now, setNow] = useState(() => Date.now());
 
     const load = useCallback(async () => {
         if (!cafeId) return;
@@ -66,6 +71,7 @@ export function StationLiveStatus({ cafeId }: StationLiveStatusProps) {
 
             setStations(Array.isArray(data.stations) ? data.stations : []);
             setRemoved(Array.isArray(data.removed) ? data.removed : []);
+            setNow(Date.now());
             setLatestVersion(typeof data.latestAgentVersion === 'string' ? data.latestAgentVersion : null);
             setError(null);
         } catch (err) {
@@ -421,9 +427,13 @@ export function StationLiveStatus({ cafeId }: StationLiveStatusProps) {
                                     </div>
 
                                     <p className="mt-1.5 text-[11px] text-[#9b9a94]">
-                                        {isUnlocked && station.online && formatLeft(station.seconds_left)
-                                            ? formatLeft(station.seconds_left)
-                                            : state.note}
+                                        {(isUnlocked && station.online && (guestLabel(station.session_id, now) ?? formatLeft(station.seconds_left))) ||
+                                            state.note}
+                                        {(station.downloads?.length ?? 0) > 0 && (
+                                            <span className="ml-2 text-[#d8ff3c]">
+                                                ↓ {station.downloads!.length} downloading
+                                            </span>
+                                        )}
                                     </p>
 
                                     {showControls && (

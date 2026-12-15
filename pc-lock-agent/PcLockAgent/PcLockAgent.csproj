@@ -25,6 +25,9 @@
   <ItemGroup>
     <PackageReference Include="MQTTnet" Version="4.3.7.1207" />
 
+    <!-- Reads the CPU, graphics card and memory for the dashboard's PC details. -->
+    <PackageReference Include="System.Management" Version="8.0.0" />
+
     <!--
       Draws the QR on the lock screen. Pure managed code with no native
       dependency, so the self-contained single-file publish is unaffected.

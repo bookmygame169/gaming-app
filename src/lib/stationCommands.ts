@@ -50,6 +50,11 @@ export type StationCommand =
   // Looks for installed games now, rather than at the next idle moment.
   | { action: "scan_apps" }
 
+  // Only on a locked PC (the agent checks too): a two-second CPU test with the
+  // PC's specs, and signing Windows out for a clean desktop.
+  | { action: "benchmark" }
+  | { action: "logout" }
+
   // Sent to a PC that is on, asking it to wake another on the same network.
   // The target's network card address rides in session_id because that field
   // is signed: nobody can redirect the packet without breaking the signature.

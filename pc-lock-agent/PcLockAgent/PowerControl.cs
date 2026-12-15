@@ -26,6 +26,9 @@ internal static class PowerControl
 
     public static void ShutDown() => Run("/s /t 0", "shut down");
 
+    /// <summary>Signs this Windows account out: every program closes, and auto sign-in brings back a clean desktop.</summary>
+    public static void LogOff() => Run("/l", "sign out");
+
     private static void Run(string arguments, string what)
     {
         try

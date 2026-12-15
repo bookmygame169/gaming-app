@@ -13,6 +13,9 @@ export type PcAction =
   | "remove_time"
   | "scan_apps"
   | "wake"
+  | "benchmark"
+  | "logout"
+  | "guest"
   | "rename"
   | "remove"
   | "restore";
@@ -24,6 +27,9 @@ export const PC_ACTIONS: readonly PcAction[] = [
   "remove_time",
   "scan_apps",
   "wake",
+  "benchmark",
+  "logout",
+  "guest",
   "rename",
   "remove",
   "restore",
@@ -77,7 +83,7 @@ export type PcActionPlan =
 export function planPcAction(
   action: PcAction,
   pc: PcState,
-  options: { minutes?: number } = {}
+  options: { minutes?: number; sessionId?: string } = {}
 ): PcActionPlan {
   const name = pc.stationName.toUpperCase();
   const inUse = pc.status === "unlocked";
@@ -125,6 +131,29 @@ export function planPcAction(
       return { ok: true, command: { action: "wake", session_id: mac } };
     }
 
+    // Both only on a locked PC: one loads every core for two seconds, the
+    // other closes every program.
+    case "benchmark":
+    case "logout":
+      if (!pc.online) return off();
+      if (inUse) return no(`${name} is in use. Lock it first, so nobody loses their game.`, "In use: lock first");
+      return { ok: true, command: { action } };
+
+    // A walk-in who pays when they leave: no end time, the clock counts up,
+    // and the 12 hours is only a backstop against a PC left open overnight.
+    case "guest":
+      if (!pc.online) return off();
+      if (inUse) return no(`${name} is already in use.`, "Already in use");
+      return {
+        ok: true,
+        command: {
+          action: "unlock",
+          duration_seconds: GUEST_BACKSTOP_SECONDS,
+          session_id: options.sessionId ?? guestSessionId("staff", Date.now()),
+          open_ended: true,
+        },
+      };
+
     case "rename":
     case "remove":
     case "restore":
@@ -153,4 +182,88 @@ export function cleanDisplayName(value: unknown): string | null {
     .trim()
     .slice(0, DISPLAY_NAME_MAX);
   return text || null;
+}
+
+export const GUEST_BACKSTOP_SECONDS = 12 * 3600;
+
+/** "guest-<staff>-<started ms>": a guest session carries its own start time. */
+export function guestSessionId(staffId: string, startedMs: number): string {
+  return `guest-${staffId.slice(0, 8)}-${startedMs}`;
+}
+
+/** When a guest session started, from its id; null for any other session. */
+export function guestStartedAt(sessionId: string | null | undefined): number | null {
+  const match = /^guest-[^-]*-(\d{12,14})$/.exec(sessionId ?? "");
+  return match ? Number(match[1]) : null;
+}
+
+const MAX_LIST = 20;
+
+function text(value: unknown, max = 80): string | null {
+  if (typeof value !== "string" && typeof value !== "number") return null;
+  const cleaned = String(value).replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, max);
+  return cleaned || null;
+}
+
+function number(value: unknown): number | null {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+/**
+ * What a PC sent about itself, reduced to the fields the dashboard shows and
+ * with every string bounded: it is written by a PC a customer sits at, so it
+ * is treated as untrusted. Fields the PC did not send are left out, so the
+ * last values stay.
+ */
+export function cleanPcReport(body: unknown): Record<string, unknown> {
+  const source = (body ?? {}) as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+
+  if (source.specs && typeof source.specs === "object") {
+    const specs = source.specs as Record<string, unknown>;
+    out.specs = {
+      cpu: text(specs.cpu),
+      cores: number(specs.cores),
+      gpu: text(specs.gpu),
+      ramGb: number(specs.ramGb),
+      windows: text(specs.windows),
+      uptimeHours: number(specs.uptimeHours),
+      cpuScore: number(specs.cpuScore),
+      testedAt: text(specs.testedAt, 40),
+      drives: Array.isArray(specs.drives)
+        ? specs.drives.slice(0, 8).map((d) => {
+            const drive = (d ?? {}) as Record<string, unknown>;
+            return { name: text(drive.name, 8), freeGb: number(drive.freeGb), totalGb: number(drive.totalGb) };
+          })
+        : [],
+    };
+  }
+
+  if (Array.isArray(source.launcherAccounts)) {
+    out.launcher_accounts = source.launcherAccounts.slice(0, MAX_LIST).map((a) => {
+      const account = (a ?? {}) as Record<string, unknown>;
+      return {
+        launcher: text(account.launcher, 20),
+        account: text(account.account, 64),
+        name: text(account.name, 64),
+        current: account.current === true,
+      };
+    });
+  }
+
+  if (Array.isArray(source.downloads)) {
+    out.downloads = source.downloads.slice(0, MAX_LIST).map((d) => {
+      const download = (d ?? {}) as Record<string, unknown>;
+      return {
+        launcher: text(download.launcher, 20),
+        appId: text(download.appId, 12),
+        name: text(download.name),
+        downloadedMb: number(download.downloadedMb),
+        totalMb: number(download.totalMb),
+      };
+    });
+  }
+
+  return out;
 }

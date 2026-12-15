@@ -2,6 +2,9 @@
 
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import {
+    Gauge,
+    LogOut,
+    UserRound,
     Lock,
     MessageSquare,
     Minus,
@@ -16,7 +19,7 @@ import {
     X,
     Zap,
 } from 'lucide-react';
-import { planPcAction, TIME_STEPS, DISPLAY_NAME_MAX, type PcAction } from '@/lib/pcActions';
+import { guestStartedAt, planPcAction, TIME_STEPS, DISPLAY_NAME_MAX, type PcAction } from '@/lib/pcActions';
 
 export type ManagedPc = {
     station_name: string;
@@ -26,6 +29,22 @@ export type ManagedPc = {
     online: boolean;
     can_wake?: boolean;
     seconds_left?: number | null;
+    specs?: PcSpecs | null;
+    launcher_accounts?: { launcher: string | null; account: string | null; name: string | null; current: boolean }[];
+    downloads?: { launcher: string | null; appId: string | null; name: string | null; downloadedMb: number | null; totalMb: number | null }[];
+    details_at?: string | null;
+};
+
+type PcSpecs = {
+    cpu: string | null;
+    cores: number | null;
+    gpu: string | null;
+    ramGb: number | null;
+    windows: string | null;
+    uptimeHours: number | null;
+    cpuScore: number | null;
+    testedAt: string | null;
+    drives: { name: string | null; freeGb: number | null; totalGb: number | null }[];
 };
 
 type ChatMessage = { id: string; sender: string; body: string; createdAt: string };
@@ -36,6 +55,15 @@ const ORANGE = '#ff5c2b';
 /** The owner's name for a PC, else its station name. */
 export function pcLabel(pc: { station_name: string; display_name?: string | null }): string {
     return pc.display_name?.trim() || pc.station_name.toUpperCase();
+}
+
+/** "Guest · 1h 05m" for a guest session, else null. */
+export function guestLabel(sessionId: string | null | undefined, now: number): string | null {
+    const started = guestStartedAt(sessionId);
+    if (started === null) return null;
+    const minutes = Math.max(0, Math.floor((now - started) / 60000));
+    const h = Math.floor(minutes / 60);
+    return `Guest · ${h > 0 ? `${h}h ${String(minutes % 60).padStart(2, '0')}m` : `${minutes}m`}`;
 }
 
 export function formatLeft(seconds: number | null | undefined): string | null {
@@ -75,6 +103,12 @@ export function PcManagePanel({
     const [renaming, setRenaming] = useState(false);
     const [name, setName] = useState(pc.display_name ?? '');
     const [chatOpen, setChatOpen] = useState(false);
+    const [now, setNow] = useState(() => Date.now());
+
+    useEffect(() => {
+        const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+        return () => window.clearInterval(timer);
+    }, []);
 
     const state = {
         stationName: pc.station_name,
@@ -121,7 +155,12 @@ export function PcManagePanel({
     const label = pcLabel(pc);
     const inUse = pc.status === 'unlocked';
     const left = formatLeft(pc.seconds_left);
-    const stateText = !pc.online ? 'Off or not reporting' : inUse ? `In use${left ? ` · ${left}` : ''}` : 'Locked · free';
+    const guest = guestLabel(pc.session_id, now);
+    const stateText = !pc.online
+        ? 'Off or not reporting'
+        : inUse
+          ? guest ?? `In use${left ? ` · ${left}` : ''}`
+          : 'Locked · free';
     const stateColor = !pc.online ? ORANGE : inUse ? LIME : '#9b9a94';
 
     return (
@@ -189,6 +228,14 @@ export function PcManagePanel({
                         disabledReason={!pc.online ? 'PC is off' : null}
                         busy={busy}
                         onClick={onLock}
+                    />
+                    <Tile
+                        icon={<UserRound size={20} />}
+                        label="Guest session"
+                        hint="Pays when they leave"
+                        disabledReason={reason('guest')}
+                        busy={working === 'guest'}
+                        onClick={() => run('guest', {}, 'Guest session started. The clock counts up; lock it when they leave.')}
                     />
                     <Tile
                         icon={<MessageSquare size={20} />}
@@ -276,6 +323,22 @@ export function PcManagePanel({
                             }
                         }}
                     />
+                    <Tile
+                        icon={<LogOut size={20} />}
+                        label="Sign out"
+                        hint="Fresh desktop"
+                        disabledReason={reason('logout')}
+                        busy={working === 'logout'}
+                        onClick={() => {
+                            if (
+                                window.confirm(
+                                    `Sign ${label} out of Windows?\n\nEvery program closes. With auto sign-in set up it comes back on its own, locked.`
+                                )
+                            ) {
+                                void run('logout', {}, 'Signing out.');
+                            }
+                        }}
+                    />
                 </Group>
 
                 <Group title="Setup">
@@ -288,6 +351,14 @@ export function PcManagePanel({
                         onClick={() =>
                             run('scan_apps', {}, 'Scanning. New games show under Games found on PCs in a minute.')
                         }
+                    />
+                    <Tile
+                        icon={<Gauge size={20} />}
+                        label="Benchmark"
+                        hint="Specs and speed"
+                        disabledReason={reason('benchmark')}
+                        busy={working === 'benchmark'}
+                        onClick={() => run('benchmark', {}, 'Testing. The results show below in about 10 seconds.')}
                     />
                     <Tile
                         icon={<Pencil size={20} />}
@@ -338,9 +409,118 @@ export function PcManagePanel({
                         </button>
                     </form>
                 )}
+
+                <PcDetails pc={pc} />
             </div>
         </div>
     );
+}
+
+/** What the PC reported about itself: hardware, launcher accounts, downloads. */
+function PcDetails({ pc }: { pc: ManagedPc }) {
+    const specs = pc.specs;
+    const accounts = pc.launcher_accounts ?? [];
+    const downloads = pc.downloads ?? [];
+    const empty = !specs && accounts.length === 0 && downloads.length === 0;
+
+    return (
+        <section className="mt-6 border-t border-[#232327] pt-4">
+            <h3 className="mb-3 text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#9b9a94]">Details</h3>
+            {empty ? (
+                <p className="text-[13px] text-[#9b9a94]">
+                    Nothing reported yet. Press Benchmark on a locked PC with the new lock app.
+                </p>
+            ) : (
+                <div className="space-y-4 text-[13px] text-[#f2f0ea]">
+                    {specs && (
+                        <dl className="grid grid-cols-[7rem_1fr] gap-x-3 gap-y-1.5">
+                            <Row label="Graphics" value={specs.gpu} />
+                            <Row label="Processor" value={specs.cpu && `${specs.cpu}${specs.cores ? ` · ${specs.cores} threads` : ''}`} />
+                            <Row label="Memory" value={specs.ramGb ? `${specs.ramGb} GB` : null} />
+                            <Row
+                                label="Free space"
+                                value={specs.drives
+                                    .filter((d) => d.name)
+                                    .map((d) => `${d.name} ${d.freeGb ?? '?'} of ${d.totalGb ?? '?'} GB`)
+                                    .join(' · ')}
+                                warn={specs.drives.some((d) => (d.freeGb ?? 999) < 30)}
+                            />
+                            <Row label="Windows" value={specs.windows} />
+                            <Row
+                                label="CPU score"
+                                value={specs.cpuScore ? `${specs.cpuScore.toLocaleString('en-IN')}${specs.testedAt ? ` · tested ${new Date(specs.testedAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}` : ''}` : null}
+                            />
+                        </dl>
+                    )}
+
+                    {accounts.length > 0 && (
+                        <div>
+                            <p className="mb-1.5 text-[11px] font-extrabold uppercase tracking-[0.12em] text-[#9b9a94]">Launcher accounts</p>
+                            <ul className="space-y-1">
+                                {accounts.map((a) => (
+                                    <li key={`${a.launcher}-${a.account}`} className="flex items-center gap-2">
+                                        <span className="text-[#9b9a94]">{a.launcher}</span>
+                                        <span className="font-bold">{a.account}</span>
+                                        {a.name && a.name !== a.account && <span className="text-[#9b9a94]">({a.name})</span>}
+                                        {a.current && (
+                                            <span className="bg-[#d8ff3c] px-1.5 text-[10px] font-extrabold uppercase text-[#0b0b0c]">Signed in</span>
+                                        )}
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+                    )}
+
+                    <div>
+                        <p className="mb-1.5 text-[11px] font-extrabold uppercase tracking-[0.12em] text-[#9b9a94]">Downloads</p>
+                        {downloads.length === 0 ? (
+                            <p className="text-[#9b9a94]">Nothing downloading.</p>
+                        ) : (
+                            <ul className="space-y-2">
+                                {downloads.map((d) => {
+                                    const pct = d.totalMb ? Math.min(100, Math.round(((d.downloadedMb ?? 0) / d.totalMb) * 100)) : 0;
+                                    return (
+                                        <li key={`${d.launcher}-${d.appId}`}>
+                                            <div className="flex justify-between gap-3">
+                                                <span className="truncate font-bold">{d.name ?? `App ${d.appId}`}</span>
+                                                <span className="shrink-0 text-[#9b9a94]">
+                                                    {pct}% · {formatSize(d.downloadedMb)} of {formatSize(d.totalMb)}
+                                                </span>
+                                            </div>
+                                            <div className="mt-1 h-1.5 bg-[#232327]">
+                                                <div className="h-1.5 bg-[#d8ff3c]" style={{ width: `${pct}%` }} />
+                                            </div>
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+                        )}
+                    </div>
+
+                    {pc.details_at && (
+                        <p className="text-[11px] text-[#9b9a94]">
+                            Updated {new Date(pc.details_at).toLocaleTimeString('en-IN', { timeStyle: 'short' })}
+                        </p>
+                    )}
+                </div>
+            )}
+        </section>
+    );
+}
+
+function Row({ label, value, warn = false }: { label: string; value: string | null | undefined; warn?: boolean }) {
+    if (!value) return null;
+    return (
+        <>
+            <dt className="text-[#9b9a94]">{label}</dt>
+            <dd className={warn ? 'text-[#ff8a66]' : undefined}>{value}</dd>
+        </>
+    );
+}
+
+function formatSize(mb: number | null | undefined): string {
+    if (!mb) return '0 MB';
+    return mb >= 1000 ? `${(mb / 1000).toFixed(1)} GB` : `${mb} MB`;
 }
 
 function Group({ title, children }: { title: string; children: ReactNode }) {

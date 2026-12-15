@@ -47,6 +47,12 @@ internal sealed class MqttService : IAsyncDisposable
     /// <summary>Raised when the dashboard asks this PC to wake another, by its network card's address.</summary>
     public event EventHandler<string>? WakeRequested;
 
+    /// <summary>
+    /// Raised for the dashboard's other per-PC actions: "benchmark" and
+    /// "logout". The shell decides whether each is safe right now.
+    /// </summary>
+    public event EventHandler<StationCommand>? ManageRequested;
+
     /// <summary>Raised when the broker connection comes up or goes down.</summary>
     public event EventHandler<bool>? ConnectionChanged;
 
@@ -492,6 +498,12 @@ internal sealed class MqttService : IAsyncDisposable
                 case "wake" when !string.IsNullOrWhiteSpace(command.SessionId):
                     var mac = command.SessionId!;
                     _ = Task.Run(() => WakeRequested?.Invoke(this, mac));
+                    break;
+
+                case "benchmark":
+                case "logout":
+                    AgentLog.Info($"{command.Action.ToUpperInvariant()} requested by the dashboard.");
+                    RaiseOnUi(() => ManageRequested?.Invoke(this, command));
                     break;
 
                 default:

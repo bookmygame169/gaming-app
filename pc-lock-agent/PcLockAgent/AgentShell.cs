@@ -23,6 +23,9 @@ internal sealed class AgentShell : ApplicationContext
     private readonly MqttService _mqttService;
     private readonly SessionManager _session;
     private readonly HeartbeatReporter _heartbeat;
+
+    /// <summary>Hardware, launcher accounts and downloads, for the dashboard.</summary>
+    private readonly PcReport _pcReport;
     private readonly LockedScreenForm _lockedScreen;
     private readonly GameMenuForm _gameMenu;
     private readonly WarningOverlayForm _warningOverlay;
@@ -85,7 +88,14 @@ internal sealed class AgentShell : ApplicationContext
         // Ten minutes: a change of broker reaches every PC well inside the
         // time it takes to walk round the room, and it is one small request.
         _brokerCheckTimer = new System.Windows.Forms.Timer { Interval = 10 * 60 * 1000 };
-        _brokerCheckTimer.Tick += (_, _) => _ = CheckBrokerAsync();
+        _brokerCheckTimer.Tick += (_, _) =>
+        {
+            _ = CheckBrokerAsync();
+
+            // Accounts and downloads, every couple of minutes, in use or not:
+            // reading a few small files does not touch anybody's game.
+            _pcReport?.SendIfDue();
+        };
 
         _session.SessionExpired += (_, _) => OnSessionExpired();
         _session.WarningDue += (_, secondsRemaining) => ShowSessionWarning(secondsRemaining);
@@ -125,6 +135,7 @@ internal sealed class AgentShell : ApplicationContext
         // Suggestions for the owner, never for the menu. Reported from the lock
         // screen because that is when the machine is idle.
         _discoveryReport = new DiscoveryReport(config, _playRequests);
+        _pcReport = new PcReport(config, _playRequests);
         _lockedScreen.PayNowRequested += (_, _) => OpenPayNow();
         _lockedScreen.RestartRequested += (_, _) => AskToRestart();
         _lockedScreen.ShutDownRequested += (_, _) => AskToShutDown();
@@ -139,6 +150,7 @@ internal sealed class AgentShell : ApplicationContext
         _mqttService.TimeChangeRequested += (_, change) => OnTimeChangeRequested(change);
         _mqttService.ScanRequested += (_, _) => _discoveryReport.ReportNow();
         _mqttService.WakeRequested += (_, mac) => WakeOnLan.Send(mac);
+        _mqttService.ManageRequested += (_, command) => OnManageRequested(command);
         _heartbeat.SecondsLeft = () =>
             _session.IsActive && !_session.OpenEnded ? (int)Math.Max(0, _session.TimeRemaining.TotalSeconds) : null;
         _mqttService.ConnectionChanged += (_, connected) =>
@@ -750,6 +762,31 @@ internal sealed class AgentShell : ApplicationContext
         ReportState(locked: false, sessionId: _session.SessionId);
     }
 
+    /// <summary>
+    /// The benchmark and Windows sign-out from the dashboard. Both only while
+    /// the PC is locked: one loads every core for two seconds, the other
+    /// closes every program.
+    /// </summary>
+    private void OnManageRequested(StationCommand command)
+    {
+        if (_session.IsActive || !_lockedScreen.Visible)
+        {
+            AgentLog.Warn($"Refusing '{command.Action}': somebody may be using this PC. Lock it first.");
+            return;
+        }
+
+        switch (command.Action?.Trim().ToLowerInvariant())
+        {
+            case "benchmark":
+                _pcReport.SendBenchmark();
+                break;
+
+            case "logout":
+                PowerControl.LogOff();
+                break;
+        }
+    }
+
     private void RestartForUpdate()
     {
         if (_session.IsActive)
@@ -893,6 +930,7 @@ internal sealed class AgentShell : ApplicationContext
         // While the machine is idle. The scanners walk the registry and Steam's
         // library folders, which is not work to do behind somebody's game.
         _discoveryReport.ReportIfDue();
+        _pcReport.SendIfDue();
 
         ReportState(locked: true, sessionId: null);
         _sessionStartedUtc = null;
