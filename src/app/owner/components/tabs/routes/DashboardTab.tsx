@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import type { BookingRow } from "../../../types";
 import { isBookingActiveNow, isSessionBooking } from '@/lib/bookingFilters';
 import { getLocalDateString } from '../../../utils';
@@ -11,10 +12,16 @@ import { KioskMessagesPanel } from '../../KioskMessagesPanel';
 import { KioskRewardClaimsPanel } from '../../KioskRewardClaimsPanel';
 import { DashboardBookingsTable } from '../../DashboardBookingsTable';
 import { ErrorBoundary } from '../../ErrorBoundary';
+import { FloorNow } from '../../FloorNow';
+import { CafeFeed, UpcomingBookings } from '../../HomeWidgets';
+import { Widget, WidgetLink } from '../../consoleUi';
+import { ownerPathForTab } from '../../../navigation';
 import { useOwnerDashboard } from '../../../context/OwnerDashboardContext';
 
 export function DashboardTab() {
   const [activityFeed, setActivityFeed] = useState('sessions');
+  const router = useRouter();
+  const openPcLock = () => router.push(`${ownerPathForTab('stations')}?view=lock`);
   const {
     loadingData,
     bookings: bookingsFromContext,
@@ -117,6 +124,12 @@ export function DashboardTab() {
               })()}
 
 
+              {/* The floor at a glance: free now, next free, in use / free / off. */}
+              <FloorNow
+                cafeId={currentCafeId}
+                onOpenLock={openPcLock}
+              />
+
               {/* KPI Stats */}
               <DashboardStats
                 bookings={bookings}
@@ -128,29 +141,20 @@ export function DashboardTab() {
 
               {/* Active Sessions */}
               <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_336px]">
-              <section>
-                <div className="mb-3 flex items-center gap-3">
-                  <span className="whitespace-nowrap font-mono text-[10px] tracking-[0.2em] text-[#f2f0ea]/50">
-                    <span className="sm:hidden">ON THE FLOOR</span>
-                    <span className="hidden sm:inline">FLOOR · ACTIVE SESSIONS</span>
-                  </span>
-                  {(() => {
-                    const count = bookings.filter((b) => !b.deleted_at && isBookingActiveNow(b)).length;
-                    return count > 0 ? (
-                      <span className="flex items-center gap-1.5 whitespace-nowrap font-mono text-[9.5px] tracking-[0.14em] text-[#d8ff3c]">
-                        <span className="h-1.5 w-1.5 animate-pulse bg-[#d8ff3c]" />
-                        {count} LIVE
-                      </span>
-                    ) : null;
-                  })()}
-                  <span className="h-px flex-1 bg-[#f2f0ea]/10" />
-                  <button
-                    onClick={() => handleTabChange('bookings')}
-                    className="whitespace-nowrap py-2 font-mono text-[10.5px] tracking-[0.14em] text-[#f2f0ea]/50 transition-colors hover:text-[#d8ff3c]"
-                  >
-                    <span className="hidden sm:inline">SESSION </span>HISTORY →
-                  </button>
-                </div>
+              <Widget
+                title="ON THE FLOOR"
+                note={(() => {
+                  const count = bookings.filter((b) => !b.deleted_at && isBookingActiveNow(b)).length;
+                  return count > 0 ? (
+                    <span className="flex items-center gap-1.5 whitespace-nowrap font-mono text-[9.5px] tracking-[0.14em] text-[#d8ff3c]">
+                      <span className="h-1.5 w-1.5 animate-pulse bg-[#d8ff3c]" />
+                      {count} LIVE
+                    </span>
+                  ) : null;
+                })()}
+                action={<WidgetLink onClick={() => handleTabChange('bookings')}>SESSION HISTORY →</WidgetLink>}
+              >
+                <div className="p-3 sm:p-4">
                 <ActiveSessions
                   bookings={bookings}
                   subscriptions={subscriptions}
@@ -171,7 +175,8 @@ export function DashboardTab() {
                   onEndCollect={handleEndCollect}
                   onEndMembership={handleStopTimer}
                 />
-              </section>
+                </div>
+              </Widget>
 
               {/* Things from the other tabs that need a decision. Renders
                   nothing when there is nothing waiting. */}
@@ -181,6 +186,19 @@ export function DashboardTab() {
                 <KioskRewardClaimsPanel cafeId={currentCafeId} />
                 <NeedsAttention summary={ownerSummary} onNavigate={handleTabChange} />
               </div>
+              </div>
+
+              {/* Who is coming, and what just happened. */}
+              <div className="grid items-start gap-5 lg:grid-cols-2">
+                <UpcomingBookings
+                  bookings={bookings}
+                  cafeId={currentCafeId}
+                  onViewAll={() => handleTabChange('bookings')}
+                />
+                <CafeFeed
+                  cafeId={currentCafeId}
+                  onViewAll={openPcLock}
+                />
               </div>
 
               {/* The day's activity, under the design's feed labels. */}

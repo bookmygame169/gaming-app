@@ -2,12 +2,14 @@
 
 import { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { theme } from "../../../utils/theme";
 import { ErrorBoundary } from "../../ErrorBoundary";
 import { useOwnerDashboard } from "../../../context/OwnerDashboardContext";
 import { DiscoveredGames } from "../../DiscoveredGames";
 import { StationExitPassword } from "../../StationExitPassword";
 import { GamePricesEditor } from "../../GamePricesEditor";
+import { FloorNow } from "../../FloorNow";
 
 const StationsTab = dynamic(() => import("../../StationsTab").then((mod) => mod.StationsTab), { ssr: false });
 const StationLiveStatus = dynamic(() => import("../../StationLiveStatus").then((mod) => mod.StationLiveStatus), { ssr: false });
@@ -96,10 +98,17 @@ export function StationsTabRoute() {
   } = useOwnerDashboard();
 
   const [setupStation, setSetupStation] = useState<SetupStation | null>(null);
-  const [view, setViewState] = useState<StationsView>(readSavedView);
+
+  // The section lives in the address (?view=lock), so the sidebar's links
+  // under Stations, Back and a bookmark all land on the right part.
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const urlView = params.get("view");
+  const view: StationsView = VIEWS.some((item) => item.id === urlView) ? (urlView as StationsView) : "floor";
 
   const setView = (next: StationsView) => {
-    setViewState(next);
+    router.replace(`${pathname}?view=${next}`, { scroll: false });
     try {
       window.localStorage.setItem(VIEW_STORAGE_KEY, next);
     } catch {
@@ -107,6 +116,13 @@ export function StationsTabRoute() {
       // just will not be remembered next time.
     }
   };
+
+  // Opened plainly (no ?view=): go back to the section this browser had open.
+  useEffect(() => {
+    if (urlView) return;
+    const saved = readSavedView();
+    if (saved !== "floor") router.replace(`${pathname}?view=${saved}`, { scroll: false });
+  }, [urlView, pathname, router]);
   const [liveStations, setLiveStations] = useState<LiveStationRow[]>([]);
 
   const loadLiveStatus = useCallback(async () => {
@@ -198,7 +214,12 @@ export function StationsTabRoute() {
         <p className="mt-2 font-mono text-[10.5px] text-[#f2f0ea]/40">{activeView.hint}</p>
       </div>
 
-      {view === "floor" && stationsTab("floor")}
+      {view === "floor" && (
+        <div className="flex flex-col gap-5">
+          <FloorNow cafeId={selectedCafeId} onOpenLock={() => setView("lock")} />
+          {stationsTab("floor")}
+        </div>
+      )}
 
       {view === "lock" && (
         <div className="flex flex-col gap-4">

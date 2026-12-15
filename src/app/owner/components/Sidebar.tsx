@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { LucideIcon, Globe } from 'lucide-react';
 import { ownerPathForTab } from '../navigation';
 import {
@@ -23,41 +24,73 @@ import {
     PanelLeftClose,
     PanelLeftOpen,
     ScanLine,
+    Percent,
 } from 'lucide-react';
 
 /**
- * The owner console's rail, in the BookMyGame Owner Console design.
+ * The owner console's rail, grouped by the job at hand.
  *
- * One flat list of fifteen, which is the design's own arrangement and a
- * correction: ten of these used to sit inside a collapsed "Manage" group, so
- * Payments and Reviews — the two that carry work waiting — were behind a click
- * exactly when they had something to say. The group is gone; the badges are
- * visible from anywhere.
+ * Four groups, always open: what is happening on the floor right now, the
+ * people who play here, the money, and setting the café up. Nothing hides
+ * behind a click, so the badges on Payments and Reviews stay visible from
+ * anywhere (the reason an earlier collapsed "Manage" group was taken out).
  *
- * Rounded corners here, unlike the customer site's square edges. That is the
- * design's distinction, not an oversight: this is a tool somebody uses all day
- * rather than a page they visit.
+ * Stations has four parts of its own, listed under it while it is open, so
+ * PC Lock or Games is one click from anywhere rather than two.
  */
-const NAV = [
-    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { id: 'billing', label: 'Billing', icon: CreditCard },
-    { id: 'bookings', label: 'Bookings', icon: CalendarCheck },
-    { id: 'reports', label: 'Reports', icon: BarChart3 },
-    { id: 'inventory', label: 'Inventory', icon: Package },
-    { id: 'memberships', label: 'Memberships', icon: Ticket },
-    { id: 'coupons', label: 'Coupons', icon: Ticket },
-    { id: 'customers', label: 'Customers', icon: Users },
-    { id: 'stations', label: 'Stations', icon: Gamepad2 },
-    { id: 'tournaments', label: 'Tournaments', icon: Trophy },
-    { id: 'loyalty', label: 'Loyalty', icon: Sparkles },
-    { id: 'reviews', label: 'Reviews', icon: Star },
-    { id: 'cafe-details', label: 'Your website', icon: Globe },
-    { id: 'payments', label: 'Payments', icon: IndianRupee },
-    { id: 'wallet', label: 'Wallet', icon: Wallet },
-    { id: 'settings', label: 'Settings', icon: Settings },
+const GROUPS = [
+    {
+        title: 'RIGHT NOW',
+        items: [
+            { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+            { id: 'stations', label: 'Stations', icon: Gamepad2 },
+            { id: 'bookings', label: 'Bookings', icon: CalendarCheck },
+            { id: 'billing', label: 'Billing', icon: CreditCard },
+        ],
+    },
+    {
+        title: 'PLAYERS',
+        items: [
+            { id: 'customers', label: 'Customers', icon: Users },
+            { id: 'memberships', label: 'Memberships', icon: Ticket },
+            { id: 'wallet', label: 'Wallet', icon: Wallet },
+            { id: 'loyalty', label: 'Loyalty', icon: Sparkles },
+            { id: 'tournaments', label: 'Tournaments', icon: Trophy },
+            { id: 'reviews', label: 'Reviews', icon: Star },
+        ],
+    },
+    {
+        title: 'MONEY',
+        items: [
+            { id: 'payments', label: 'Payments', icon: IndianRupee },
+            { id: 'reports', label: 'Reports', icon: BarChart3 },
+            { id: 'coupons', label: 'Coupons', icon: Percent },
+            { id: 'inventory', label: 'Inventory', icon: Package },
+        ],
+    },
+    {
+        title: 'SETUP',
+        items: [
+            { id: 'cafe-details', label: 'Your website', icon: Globe },
+            { id: 'settings', label: 'Settings', icon: Settings },
+        ],
+    },
 ] as const;
 
-type NavTabId = typeof NAV[number]['id'];
+/** The Stations page's own sections, as ?view= links. */
+export const STATION_VIEWS = [
+    { id: 'floor', label: 'Machines' },
+    { id: 'lock', label: 'PC Lock' },
+    { id: 'games', label: 'Games' },
+    { id: 'earnings', label: 'Earnings' },
+] as const;
+
+/** The group a tab sits in, for the top bar's "RIGHT NOW ›" line. */
+export function navGroupFor(tab: string): string | null {
+    return GROUPS.find((group) => group.items.some((item) => item.id === tab))?.title ?? null;
+}
+
+type NavTabId = (typeof GROUPS)[number]['items'][number]['id'];
 
 interface SidebarProps {
     activeTab: string;
@@ -100,7 +133,7 @@ function NavItem({
             onClick={onNavigate}
             title={collapsed ? item.label : undefined}
             className={`relative my-px flex items-center gap-3.5 transition-colors ${
-                collapsed ? 'justify-center px-0 py-2.5' : 'px-3 py-2.5'
+                collapsed ? 'justify-center px-0 py-2' : 'px-3 py-[7px]'
             } ${
                 isActive
                     ? 'bg-[#d8ff3c]/[0.10] text-[#f2f0ea]'
@@ -112,13 +145,13 @@ function NavItem({
             )}
 
             <Icon
-                size={21}
+                size={19}
                 strokeWidth={1.7}
                 className={`shrink-0 ${isActive ? 'text-[#d8ff3c]' : ''}`}
             />
 
             {!collapsed && (
-                <span className="truncate text-[15px] font-semibold tracking-[-0.01em]">
+                <span className="truncate text-[14px] font-semibold tracking-[-0.01em]">
                     {item.label}
                 </span>
             )}
@@ -211,22 +244,31 @@ export function Sidebar({
                 </div>
 
                 <nav className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pb-2 pt-1">
-                    {!isCollapsed && (
-                        <span className="px-2.5 pb-2.5 pt-1.5 font-mono text-[10px] tracking-[0.24em] text-[#f2f0ea]/[0.32]">
-                            MENU
-                        </span>
-                    )}
-
-                    {NAV.map((item) => (
-                        <NavItem
-                            key={item.id}
-                            item={item}
-                            isActive={activeTab === item.id}
-                            collapsed={isCollapsed}
-                            badge={badges[item.id] ?? 0}
-                            href={ownerPathForTab(item.id)}
-                            onNavigate={() => handleNav(item.id)}
-                        />
+                    {GROUPS.map((group, index) => (
+                        <div key={group.title} className={index > 0 ? 'mt-3' : ''}>
+                            {isCollapsed ? (
+                                index > 0 && <span className="mx-3 mb-2 block h-px bg-[#f2f0ea]/10" />
+                            ) : (
+                                <span className="block px-2.5 pb-1.5 pt-1 font-mono text-[9.5px] tracking-[0.24em] text-[#f2f0ea]/[0.32]">
+                                    {group.title}
+                                </span>
+                            )}
+                            {group.items.map((item) => (
+                                <div key={item.id}>
+                                    <NavItem
+                                        item={item}
+                                        isActive={activeTab === item.id}
+                                        collapsed={isCollapsed}
+                                        badge={badges[item.id] ?? 0}
+                                        href={ownerPathForTab(item.id)}
+                                        onNavigate={() => handleNav(item.id)}
+                                    />
+                                    {item.id === 'stations' && activeTab === 'stations' && !isCollapsed && (
+                                        <StationSubLinks onNavigate={isMobile ? onClose : undefined} />
+                                    )}
+                                </div>
+                            ))}
+                        </div>
                     ))}
                 </nav>
 
@@ -289,6 +331,30 @@ export function Sidebar({
                 </div>
             </aside>
         </>
+    );
+}
+
+function StationSubLinks({ onNavigate }: { onNavigate?: () => void }) {
+    const params = useSearchParams();
+    const current = params.get('view') ?? 'floor';
+    return (
+        <div className="mb-1 ml-[22px] flex flex-col border-l border-[#f2f0ea]/10 pl-3">
+            {STATION_VIEWS.map((view) => {
+                const on = current === view.id;
+                return (
+                    <Link
+                        key={view.id}
+                        href={`${ownerPathForTab('stations')}?view=${view.id}`}
+                        onClick={onNavigate}
+                        className={`py-1.5 text-[13px] font-semibold transition-colors ${
+                            on ? 'text-[#d8ff3c]' : 'text-[#f2f0ea]/45 hover:text-[#f2f0ea]'
+                        }`}
+                    >
+                        {view.label}
+                    </Link>
+                );
+            })}
+        </div>
     );
 }
 

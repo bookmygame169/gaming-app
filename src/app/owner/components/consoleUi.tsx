@@ -156,6 +156,51 @@ export function Chips({
     );
 }
 
+/**
+ * A card on the home page: a heading, an optional action on the right, and
+ * whatever it shows. Square, like the rest of the console.
+ */
+export function Widget({
+    title,
+    note,
+    action,
+    children,
+    className = '',
+}: {
+    title: string;
+    note?: ReactNode;
+    action?: ReactNode;
+    children: ReactNode;
+    className?: string;
+}) {
+    return (
+        <section className={`flex min-w-0 flex-col border border-[#f2f0ea]/10 bg-[#111113] ${className}`}>
+            <header className="flex items-center gap-3 border-b border-[#f2f0ea]/10 px-4 py-3">
+                <span className="whitespace-nowrap font-mono text-[10px] font-semibold tracking-[0.2em] text-[#f2f0ea]/60">
+                    {title}
+                </span>
+                {note}
+                <span className="flex-1" />
+                {action}
+            </header>
+            <div className="min-h-0 flex-1">{children}</div>
+        </section>
+    );
+}
+
+/** A small text button for a widget's header. */
+export function WidgetLink({ children, onClick }: { children: ReactNode; onClick: () => void }) {
+    return (
+        <button
+            type="button"
+            onClick={onClick}
+            className="whitespace-nowrap font-mono text-[10px] tracking-[0.14em] text-[#f2f0ea]/45 transition-colors hover:text-[#d8ff3c]"
+        >
+            {children}
+        </button>
+    );
+}
+
 /** The bordered box every table and form sits in. */
 export function Panel({ children, className = '' }: { children: ReactNode; className?: string }) {
     return <div className={`border border-[#f2f0ea]/10 bg-[#111113] ${className}`}>{children}</div>;
