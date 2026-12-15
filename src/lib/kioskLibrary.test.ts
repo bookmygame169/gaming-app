@@ -146,3 +146,35 @@ describe("ownerCoverFor", () => {
     expect(ownerCoverFor("Valorant", covers)).toBeNull();
   });
 });
+
+describe("cover fallbacks", () => {
+  it("tries the owner's cover, then the PC's, then a known Steam cover", () => {
+    const [tile] = buildTiles(
+      [{ id: "1", name: "Grand Theft Auto V", category: "game", plays: 0 } as never],
+      { covers: { "Grand Theft Auto V": "data:image/jpeg;base64,AAA" }, icons: {} } as never,
+      { "grand theft auto v": "https://example.com/gta.jpg" }
+    );
+    expect(tile.covers).toEqual([
+      "https://example.com/gta.jpg",
+      "data:image/jpeg;base64,AAA",
+      "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/271590/library_600x900.jpg",
+    ]);
+    expect(tile.cover).toBe("https://example.com/gta.jpg");
+    expect(tile.hero).toContain("/271590/library_hero.jpg");
+  });
+
+  it("gives a game installed outside Steam its known cover, and an unknown one none", () => {
+    const tiles = buildTiles(
+      [
+        { id: "1", name: "EA SPORTS FC 24", category: "game", plays: 0 } as never,
+        { id: "2", name: "Some Indie Game", category: "game", plays: 0 } as never,
+        { id: "3", name: "Discord", category: "app", plays: 0 } as never,
+      ],
+      null,
+      {}
+    );
+    expect(tiles[0].cover).toContain("/2195250/");
+    expect(tiles[1].covers).toEqual([]);
+    expect(tiles[2].covers).toEqual([]);
+  });
+});

@@ -1463,7 +1463,7 @@ function HomeTab({
                   <div key={tile.id} className="border border-[#232327] bg-[#111113]">
                     <button type="button" onClick={() => onLaunch(tile)} aria-label={tile.name} className="relative block h-[9.4rem] w-full overflow-hidden">
                       {(() => {
-                        const picture = pictures.usable(tile.hero) ?? pictures.usable(tile.cover);
+                        const picture = pictures.usable(tile.hero) ?? pictures.coverOf(tile);
                         return picture ? (
                           <img src={picture} alt="" onError={pictures.failed(picture)} className="h-full w-full object-cover transition-transform duration-500 hover:scale-105" />
                         ) : (
@@ -1633,7 +1633,7 @@ function HeroBanner({
   const genre = tile ? genreOf(tile.name) : null;
   const pictures = usePictures();
   const heroPicture = pictures.usable(tile?.hero);
-  const heroCover = pictures.usable(tile?.cover);
+  const heroCover = pictures.coverOf(tile);
   return (
     <div className="relative flex min-h-[17.6rem] flex-col justify-end overflow-hidden bg-[#17171a]">
       {/* The backdrop crossfades with the game: keyed so it animates in afresh. */}
@@ -1966,7 +1966,7 @@ function TileGrid({
     <div className={`grid gap-x-5 gap-y-6 ${columns}`}>
       {tiles.map((tile, index) => {
         const isRunning = tile.name === running;
-        const cover = pictures.usable(tile.cover);
+        const cover = pictures.coverOf(tile);
         return (
           <button
             key={tile.id}
@@ -2107,7 +2107,13 @@ function usePictures() {
       setBroken((previous) => (previous.has(url) ? previous : new Set(previous).add(url))),
     []
   );
-  return { usable, failed };
+  /** The first of a tile's covers that has not failed, best first. */
+  const coverOf = useCallback(
+    (tile: Pick<LibraryTile, "cover" | "covers"> | null | undefined): string | null =>
+      tile ? ((tile.covers ?? (tile.cover ? [tile.cover] : [])).map(usable).find(Boolean) ?? null) : null,
+    [usable]
+  );
+  return { usable, failed, coverOf };
 }
 
 /** A picture that fails to load hides, leaving the poster under it, not a broken-image mark. */

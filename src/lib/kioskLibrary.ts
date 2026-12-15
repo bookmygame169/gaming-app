@@ -5,6 +5,7 @@
 
 import type { KioskGame, KioskMedia } from "./kioskBridge";
 import { normalizeGameName, steamHeroFor } from "./gameCovers";
+import { knownGameCover } from "./knownGameCovers";
 
 export type LibraryTab = "all" | "games" | "apps";
 
@@ -15,6 +16,13 @@ export type LibraryTile = {
   plays: number;
   /** A tall cover: the owner's from the dashboard first, else Steam's from the PC. */
   cover: string | null;
+  /**
+   * Every cover worth trying, best first: the owner's, the PC's own copy from
+   * Steam's files, then a known Steam cover for the game. The kiosk moves to
+   * the next when one fails to load (a café network blocking Steam's image
+   * server, say) and draws a poster only when none loads.
+   */
+  covers?: string[];
   /** Wide banner art, when the cover came from Steam. */
   hero: string | null;
   icon: string | null;
@@ -75,14 +83,21 @@ export function buildTiles(
   return games
     .filter((game) => game.category !== "launcher")
     .map((game) => {
-      const cover = ownerCoverFor(game.name, ownerCovers) ?? media?.covers[game.name] ?? null;
+      const isApp = game.category === "app";
+      const covers = [
+        ownerCoverFor(game.name, ownerCovers),
+        media?.covers[game.name] ?? null,
+        isApp ? null : knownGameCover(game.name),
+      ].filter((url, index, all): url is string => !!url && all.indexOf(url) === index);
+      const cover = covers[0] ?? null;
       return {
         id: game.id,
         name: game.name,
-        isApp: game.category === "app",
+        isApp,
         plays: game.plays,
         cover,
-        hero: steamHeroFor(cover),
+        covers,
+        hero: covers.map(steamHeroFor).find(Boolean) ?? null,
         icon: media?.icons[game.name] ?? null,
       };
     });
