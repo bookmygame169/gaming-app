@@ -23,6 +23,8 @@ export function FloorNow({ cafeId, onOpenLock }: { cafeId?: string | null; onOpe
                 <Label dot="#d8ff3c">FREE NOW</Label>
                 {!loaded ? (
                     <span className="text-[13px] text-[#f2f0ea]/40">Checking the PCs…</span>
+                ) : summary.online === 0 ? (
+                    <span className="text-[13px] font-bold text-[#f2f0ea]">No PCs are on</span>
                 ) : summary.freeNow.length === 0 ? (
                     <span className="text-[13px] font-bold text-[#f2f0ea]">Every PC is taken</span>
                 ) : (
