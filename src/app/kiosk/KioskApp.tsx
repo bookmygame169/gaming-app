@@ -767,7 +767,8 @@ function LockedView({
           <div className="absolute -top-[28%] left-[42%] grid w-[90vw] -rotate-[10deg] grid-cols-6 gap-4 opacity-60">
             {[...wall, ...wall, ...wall].slice(0, 24).map((t, i) => (
               <div key={`${t.id}-${i}`} className="relative aspect-[2/3] overflow-hidden">
-                {t.cover ? <img src={t.cover} alt="" className="h-full w-full object-cover" /> : <Poster tile={t} />}
+                <Poster tile={t} />
+                {t.cover && <img src={t.cover} alt="" onError={hideBrokenImage} className="absolute inset-0 h-full w-full object-cover" />}
               </div>
             ))}
           </div>
@@ -935,11 +936,12 @@ function LockedView({
 /** A post's picture on the lock screen, or a lime stripe when it has none. */
 function LockPostPicture({ item, art }: { item: KioskNewsItem; art: ReturnType<typeof makeGameArt> }) {
   const found = item.imageUrl ? null : (art(item.game ?? "") ?? art(`${item.title} ${item.body ?? ""}`));
-  const picture = item.imageUrl ?? found?.hero ?? found?.cover ?? null;
+  const pictures = usePictures();
+  const picture = pictures.usable(item.imageUrl) ?? pictures.usable(found?.hero) ?? pictures.usable(found?.cover);
   return (
     <div aria-hidden className="relative w-[8.2rem] shrink-0 overflow-hidden bg-[#1a1a1d]">
       {picture ? (
-        <img src={picture} alt="" className="h-full w-full object-cover" />
+        <img src={picture} alt="" onError={pictures.failed(picture)} className="h-full w-full object-cover" />
       ) : (
         <>
           <div className="absolute -left-8 top-8 h-14 w-52 -rotate-[24deg]" style={{ background: LIME }} />
@@ -1375,6 +1377,7 @@ function HomeTab({
   const continuing = popular.slice(0, 3);
   const more = games.filter((t) => !continuing.some((c) => c.id === t.id)).slice(0, 6);
   const art = makeGameArt(tiles);
+  const pictures = usePictures();
   const endsAt =
     !host.openEnded && secondsLeft !== null
       ? new Date(now + secondsLeft * 1000).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" }).toUpperCase()
@@ -1459,11 +1462,14 @@ function HomeTab({
                 return (
                   <div key={tile.id} className="border border-[#232327] bg-[#111113]">
                     <button type="button" onClick={() => onLaunch(tile)} aria-label={tile.name} className="relative block h-[9.4rem] w-full overflow-hidden">
-                      {tile.hero || tile.cover ? (
-                        <img src={tile.hero ?? tile.cover ?? ""} alt="" onError={hideBrokenImage} className="h-full w-full object-cover transition-transform duration-500 hover:scale-105" />
-                      ) : (
-                        <Poster tile={tile} />
-                      )}
+                      {(() => {
+                        const picture = pictures.usable(tile.hero) ?? pictures.usable(tile.cover);
+                        return picture ? (
+                          <img src={picture} alt="" onError={pictures.failed(picture)} className="h-full w-full object-cover transition-transform duration-500 hover:scale-105" />
+                        ) : (
+                          <Poster tile={tile} />
+                        );
+                      })()}
                     </button>
                     <div className="flex h-16 items-center justify-between gap-3 pl-[1.05rem] pr-3">
                       <div className="flex min-w-0 flex-col gap-1.5">
@@ -1514,7 +1520,8 @@ function HomeTab({
             <SectionHead title="Latest news" action="All news" onAction={onShowNews} />
             {news.slice(0, 3).map((item) => {
               const found = item.imageUrl ? null : (art(item.game ?? "") ?? art(`${item.title} ${item.body ?? ""}`));
-              const picture = item.imageUrl ?? found?.hero ?? found?.cover ?? null;
+              const picture =
+                pictures.usable(item.imageUrl) ?? pictures.usable(found?.hero) ?? pictures.usable(found?.cover);
               const cup = item.kind === "tournament";
               return (
                 <button
@@ -1528,7 +1535,7 @@ function HomeTab({
                     className="relative flex h-[4.25rem] w-[4.25rem] shrink-0 items-end overflow-hidden p-2 text-[0.65rem] font-extrabold tracking-[0.12em] text-[#0b0b0c]"
                     style={{ background: cup ? ORANGE : LIME }}
                   >
-                    {picture && <img src={picture} alt="" className="absolute inset-0 h-full w-full object-cover" />}
+                    {picture && <img src={picture} alt="" onError={pictures.failed(picture)} className="absolute inset-0 h-full w-full object-cover" />}
                     <span className={`relative ${picture ? "bg-[#0b0b0c] px-1 py-0.5" : ""}`} style={picture ? { color: cup ? ORANGE : LIME } : undefined}>
                       {cup ? "CUP" : "NEWS"}
                     </span>
@@ -1624,6 +1631,9 @@ function HeroBanner({
 }) {
   const hue = hueFor(tile?.name ?? greeting);
   const genre = tile ? genreOf(tile.name) : null;
+  const pictures = usePictures();
+  const heroPicture = pictures.usable(tile?.hero);
+  const heroCover = pictures.usable(tile?.cover);
   return (
     <div className="relative flex min-h-[17.6rem] flex-col justify-end overflow-hidden bg-[#17171a]">
       {/* The backdrop crossfades with the game: keyed so it animates in afresh. */}
@@ -1632,20 +1642,20 @@ function HeroBanner({
         className="k-fade absolute inset-0"
         style={{ background: `radial-gradient(120% 90% at 80% 20%, hsl(${hue} 60% 24%), hsl(${(hue + 50) % 360} 45% 8%) 60%, #0b0b0c)` }}
       >
-        {tile?.hero ? (
-          <img src={tile.hero} alt="" onError={hideBrokenImage} className="k-hero-pan absolute inset-0 h-full w-full object-cover opacity-80" />
-        ) : tile?.cover ? (
-          <img src={tile.cover} alt="" onError={hideBrokenImage} className="absolute inset-0 h-full w-full scale-110 object-cover opacity-35 blur-2xl" />
+        {heroPicture ? (
+          <img src={heroPicture} alt="" onError={pictures.failed(heroPicture)} className="k-hero-pan absolute inset-0 h-full w-full object-cover opacity-80" />
+        ) : heroCover ? (
+          <img src={heroCover} alt="" onError={pictures.failed(heroCover)} className="absolute inset-0 h-full w-full scale-110 object-cover opacity-35 blur-2xl" />
         ) : (
           tile && <TitleArt name={tile.name} hue={hue} />
         )}
       </div>
 
-      {tile?.cover && (
+      {tile && heroCover && (
         <div key={`art-${tile.id}`} className="k-zoom absolute bottom-6 right-6 top-6 hidden aspect-[2/3] md:block">
           <div className="absolute -inset-3 opacity-60 blur-2xl" style={{ background: `hsl(${hue} 80% 50% / 0.35)` }} />
           <div className="relative h-full w-full overflow-hidden border border-white/15 shadow-[0_30px_80px_rgba(0,0,0,0.7)]">
-            {tile.cover ? <img src={tile.cover} alt="" onError={hideBrokenImage} className="h-full w-full object-cover" /> : <Poster tile={tile} large />}
+            <img src={heroCover} alt="" onError={pictures.failed(heroCover)} className="h-full w-full object-cover" />
           </div>
           <span className="absolute -left-1.5 -top-1.5 h-6 w-6 border-l-4 border-t-4" style={{ borderColor: LIME }} />
           <span className="absolute -bottom-1.5 -right-1.5 h-6 w-6 border-b-4 border-r-4" style={{ borderColor: LIME }} />
@@ -1951,10 +1961,12 @@ function TileGrid({
   /** Home's row is fixed at six so it never ends in a gap. */
   columns?: string;
 }) {
+  const pictures = usePictures();
   return (
     <div className={`grid gap-x-5 gap-y-6 ${columns}`}>
       {tiles.map((tile, index) => {
         const isRunning = tile.name === running;
+        const cover = pictures.usable(tile.cover);
         return (
           <button
             key={tile.id}
@@ -1964,16 +1976,16 @@ function TileGrid({
             className="k-up group relative flex aspect-[2/3] flex-col justify-end overflow-hidden bg-[#17171a] text-left outline-offset-4 transition-[transform,box-shadow] duration-200 hover:-translate-y-1 hover:shadow-[0_18px_50px_rgba(0,0,0,0.7)]"
             style={{ outline: isRunning ? `2px solid ${LIME}` : undefined, animationDelay: `${Math.min(index, 14) * 35}ms` }}
           >
-            {tile.cover ? (
+            {cover ? (
               // Data URLs from the PC, or an https link the café set in its
-              // dashboard. The poster sits underneath, so a link that has gone
-              // dead shows the poster rather than an empty box.
+              // dashboard. A link that has gone dead is dropped and the tile
+              // redrawn as a poster, with no caption over the poster's title.
               <>
                 <Poster tile={tile} />
                 <img
-                  src={tile.cover}
+                  src={cover}
                   alt=""
-                  onError={hideBrokenImage}
+                  onError={pictures.failed(cover)}
                   className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                 />
               </>
@@ -1981,7 +1993,7 @@ function TileGrid({
               <Poster tile={tile} />
             )}
 
-            {tile.cover && <div className="absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-black/95 via-black/60 to-transparent" />}
+            {cover && <div className="absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-black/95 via-black/60 to-transparent" />}
 
             {isRunning && (
               <span className="k-label absolute left-3 top-3 px-2 py-1.5 text-[0.65rem] text-[#0b0b0c]" style={{ background: LIME }}>
@@ -1989,7 +2001,7 @@ function TileGrid({
               </span>
             )}
 
-            {tile.cover && (
+            {cover && (
               <div className="relative p-3.5 transition-opacity group-hover:opacity-0 group-focus-visible:opacity-0">
                 <div className="truncate font-bold">{tile.name}</div>
                 {genreOf(tile.name) && <div className="truncate text-sm font-semibold text-[#b5b3ac]">{genreOf(tile.name)}</div>}
@@ -2076,6 +2088,26 @@ function appIconFor(name: string): typeof AppWindow {
   if (/(youtube|netflix|video|vlc|prime)/.test(n)) return Tv;
   if (/(steam|epic|launcher|battle\.net|riot|ubisoft|ea app)/.test(n)) return Gamepad2;
   return AppWindow;
+}
+
+/**
+ * Pictures that failed to load, remembered so a component can draw its
+ * stand-in instead. Hiding a broken picture is not enough: whatever was laid
+ * out around it (a caption over a cover, a badge over a thumbnail, an empty
+ * box where a hero should be) still assumes it is there.
+ */
+function usePictures() {
+  const [broken, setBroken] = useState<ReadonlySet<string>>(() => new Set());
+  const usable = useCallback(
+    (url: string | null | undefined): string | null => (url && !broken.has(url) ? url : null),
+    [broken]
+  );
+  const failed = useCallback(
+    (url: string) => () =>
+      setBroken((previous) => (previous.has(url) ? previous : new Set(previous).add(url))),
+    []
+  );
+  return { usable, failed };
 }
 
 /** A picture that fails to load hides, leaving the poster under it, not a broken-image mark. */
