@@ -145,13 +145,12 @@ export default function RefundPage() {
               4.1 Refund Method
             </h3>
             <p>
-              Payments on BookMyGame go straight to the gaming café — by UPI or at the counter — so
-              refunds are made by that café:
+              The refund method depends on how you paid for the booking:
             </p>
             <ul className="list-disc pl-5 sm:pl-6 mt-3 space-y-1.5 sm:space-y-2">
-              <li><strong>Paid by UPI:</strong> refunded to the UPI account you paid from</li>
-              <li><strong>Paid at the café:</strong> refunded at the counter, or as wallet credit at that café if you prefer</li>
-              <li><strong>Paid from your BookMyGame wallet:</strong> returned to your wallet at that café</li>
+              <li><strong>Paid directly to the café by UPI:</strong> the café issues the refund to the UPI account you paid from.</li>
+              <li><strong>Paid at the café counter:</strong> the café handles the refund at the counter, or as wallet credit for that café if you prefer.</li>
+              <li><strong>Paid from your BookMyGame wallet:</strong> the refund goes back to the wallet balance for the same café.</li>
             </ul>
 
             <h3 className="text-base sm:text-lg font-semibold mt-4 sm:mt-5 mb-2 sm:mb-3" style={{ color: colors.textPrimary }}>
@@ -190,7 +189,7 @@ export default function RefundPage() {
             <ul className="list-disc pl-5 sm:pl-6 mt-3 space-y-1.5 sm:space-y-2">
               <li>Report the issue to café staff immediately</li>
               <li>Contact BookMyGame support within 24 hours</li>
-              <li>We'll investigate and issue a partial or full refund if appropriate</li>
+              <li>We&apos;ll investigate and help resolve any refund using the method described above.</li>
             </ul>
 
             <h3 className="text-base sm:text-lg font-semibold mt-4 sm:mt-5 mb-2 sm:mb-3" style={{ color: colors.textPrimary }}>

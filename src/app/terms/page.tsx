@@ -107,8 +107,15 @@ export default function TermsPage() {
               4.2 Payment
             </h3>
             <p>
-              We accept various payment methods including UPI, credit/debit cards, and digital
-              wallets. All payments are processed securely through our payment partners.
+              The options shown at checkout depend on the café. If UPI is shown, you pay the
+              café directly through your UPI app. The café confirms your booking after it
+              verifies that it received the payment.
+            </p>
+            <p className="mt-3">
+              If checkout offers payment at the venue, you pay the café at its counter. If you
+              have eligible BookMyGame wallet credit, you can use it at the café where it was
+              issued, as shown at checkout. BookMyGame does not collect card payments for these
+              bookings.
             </p>
 
             <h3 className="text-base sm:text-lg font-semibold mt-4 sm:mt-5 mb-2 sm:mb-3" style={{ color: colors.textPrimary }}>
