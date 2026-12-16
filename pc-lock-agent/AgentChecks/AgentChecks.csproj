@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="MQTTnet" Version="4.3.7.1207" />
+    <Compile Include="../PcLockAgent/MqttService.cs;../PcLockAgent/AgentConfig.cs;../PcLockAgent/GameEntry.cs;../PcLockAgent/StationCommand.cs;../PcLockAgent/CommandSignature.cs" />
+    <Compile Include="../PcLockAgent/SessionManager.cs" Link="SessionManager.cs" />
+  </ItemGroup>
+</Project>

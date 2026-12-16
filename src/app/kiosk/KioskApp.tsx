@@ -1,5 +1,7 @@
 "use client";
 
+import "./kiosk.css";
+
 import { useCallback, useEffect, useMemo, useRef, useState, type SyntheticEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { QRCodeSVG } from "qrcode.react";
@@ -119,6 +121,7 @@ function demoHostState(mode: string): KioskHostState {
 }
 
 const DEMO_KIOSK: KioskState = {
+  bookingId: "demo",
   cafeName: "Demo Gaming Café",
   stationName: "pc-07",
   customer: {
@@ -154,8 +157,7 @@ const DEMO_SHOP_ITEMS = [
 ];
 
 /** Buying time without a server: a ₹340 wallet, spent down by each purchase. */
-function makeDemoTimeApi(): TimeApi {
-  let wallet = 340;
+function makeDemoTimeApi(wallet: { balance: number }, extend: (seconds: number) => void): TimeApi {
   const packs = [
     { minutes: 30, label: "30 minutes", price: 35 },
     { minutes: 60, label: "1 hour", price: 60 },
@@ -164,41 +166,41 @@ function makeDemoTimeApi(): TimeApi {
   ];
   const done = new Set<string>();
   return async (action, body = {}) => {
-    if (action === "options") return { packs, walletBalance: wallet };
+    if (action === "options") return { packs, walletBalance: wallet.balance };
     const pack = packs.find((p) => p.minutes === body.minutes);
     if (!pack) throw new Error("Choose how much time to add.");
     const key = String(body.requestId);
     if (!done.has(key)) {
-      if (wallet < pack.price) throw new Error(`Not enough in your wallet for ${pack.label} (₹${pack.price}).`);
-      wallet -= pack.price;
+      if (wallet.balance < pack.price) throw new Error(`Not enough in your wallet for ${pack.label} (₹${pack.price}).`);
+      wallet.balance -= pack.price;
       done.add(key);
+      extend(pack.minutes * 60);
     }
     await new Promise((resolve) => setTimeout(resolve, 600));
-    return { ok: true, minutes: pack.minutes, label: pack.label, amount: pack.price, walletBalance: wallet };
+    return { ok: true, minutes: pack.minutes, label: pack.label, amount: pack.price, walletBalance: wallet.balance };
   };
 }
 
 /** The shop without a server: SNACK10 takes 10% off. */
-function makeDemoShopApi(): ShopApi {
+function makeDemoShopApi(wallet: { balance: number }): ShopApi {
   const orders: ShopOrder[] = [];
-  let wallet = 340;
   const price = (items: unknown) =>
     (items as { id: string; quantity: number }[]).reduce(
       (sum, line) => sum + (DEMO_SHOP_ITEMS.find((i) => i.id === line.id)?.price ?? 0) * line.quantity,
       0
     );
   return async (action, body = {}) => {
-    if (action === "menu") return { canOrder: true, items: DEMO_SHOP_ITEMS, orders: orders.map((o) => ({ ...o })), walletBalance: wallet } satisfies ShopMenu;
+    if (action === "menu") return { canOrder: true, items: DEMO_SHOP_ITEMS, orders: orders.map((o) => ({ ...o })), walletBalance: wallet.balance } satisfies ShopMenu;
     if (action === "cancel") {
       const found = orders.find((o) => o.id === body.orderId);
       if (found && found.status === "pending") {
         found.status = "cancelled";
         if (found.paidFromWallet) {
-          wallet += found.total;
+          wallet.balance += found.total;
           found.paidFromWallet = false;
         }
       }
-      return { order: found };
+      return { order: found, walletBalance: wallet.balance };
     }
     const subtotal = price(body.items);
     const code = typeof body.couponCode === "string" ? body.couponCode : "";
@@ -213,8 +215,8 @@ function makeDemoShopApi(): ShopApi {
     if (action === "quote") return quote;
     if (action === "order") {
       const fromWallet = body.payWith === "wallet" && quote.total > 0;
-      if (fromWallet && quote.total > wallet) throw new Error(`Not enough in your wallet for ₹${quote.total}.`);
-      if (fromWallet) wallet -= quote.total;
+      if (fromWallet && quote.total > wallet.balance) throw new Error(`Not enough in your wallet for ₹${quote.total}.`);
+      if (fromWallet) wallet.balance -= quote.total;
       orders.unshift({
         paidFromWallet: fromWallet,
         id: String(Date.now()),
@@ -228,7 +230,7 @@ function makeDemoShopApi(): ShopApi {
         status: "pending",
         created_at: new Date().toISOString(),
       });
-      return { order: orders[0] };
+      return { order: orders[0], walletBalance: wallet.balance };
     }
     return { error: "Unknown action" };
   };
@@ -415,6 +417,13 @@ export default function KioskApp() {
   /** When the agent's last state arrived, so the clocks can run on from it. */
   const [hostAt, setHostAt] = useState(() => Date.now());
 
+  const generation = useRef(0);
+  const stateRequest = useRef(0);
+  const walletVersion = useRef(0);
+  const previousSession = useRef<string | null>(null);
+  const [launchNotice, setLaunchNotice] = useState<{ error: boolean; text: string } | null>(null);
+  const [session, setSession] = useState(0);
+
   // Connect to the agent, or fall back to demo / explanation.
   useEffect(() => {
     const bridge = getHostBridge();
@@ -434,6 +443,18 @@ export default function KioskApp() {
     const onMessage = (event: { data: unknown }) => {
       const message = parseHostMessage(event.data);
       if (!message) return;
+      if (message.type === "launchError") {
+        setLaunchNotice({ error: true, text: message.message });
+        return;
+      }
+      const nextSession = message.type === "state" ? `${message.locked}:${message.sessionGeneration}` : null;
+      if (message.type === "hello" || (nextSession && previousSession.current !== nextSession)) {
+        setLaunchNotice(null);
+        // Invalidate pending requests before React renders the next occupant.
+        generation.current++;
+        setSession(generation.current);
+        setKiosk(null);
+      }
       if (message.type === "hello") {
         setHello(message);
       } else if (message.type === "media") {
@@ -442,6 +463,10 @@ export default function KioskApp() {
         setSettings(message);
       } else {
         setHostAt(Date.now());
+        previousSession.current = nextSession;
+        if (message.runningGame) {
+          setLaunchNotice((prev) => prev && !prev.error && prev.text === message.runningGame ? null : prev);
+        }
         setHost(message);
       }
     };
@@ -460,7 +485,9 @@ export default function KioskApp() {
   // Who is playing: name, wallet and plan. Refreshed on unlock and every 30s.
   const locked = host?.locked ?? true;
   const loadKioskState = useCallback(async () => {
-    if (!hello) return;
+    if (!hello || session !== generation.current) return;
+    const version = walletVersion.current;
+    const request = ++stateRequest.current;
     try {
       const response = await fetch("/api/stations/kiosk-state", {
         method: "POST",
@@ -469,59 +496,79 @@ export default function KioskApp() {
         cache: "no-store",
       });
       if (!response.ok) return;
-      setKiosk((await response.json()) as KioskState);
+      const data = (await response.json()) as KioskState;
+      if (generation.current !== session || request !== stateRequest.current) return;
+      if (locked) {
+        data.customer = null;
+        data.bookingId = null;
+      }
+      setKiosk((prev) => {
+        if (prev?.customer && data.customer && prev.bookingId === data.bookingId && version !== walletVersion.current) {
+          return { ...data, customer: { ...data.customer, walletBalance: prev.customer.walletBalance } };
+        }
+        return data;
+      });
     } catch {
       // Offline: keep showing what we had. The agent still controls the PC.
     }
-  }, [hello]);
+  }, [hello, locked, session]);
 
   useEffect(() => {
     if (!hello) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on unlock: state is set from the response; the rule cannot see past `await`
     void loadKioskState();
     const timer = window.setInterval(() => void loadKioskState(), 30_000);
     return () => window.clearInterval(timer);
-  }, [hello, locked, loadKioskState]);
+  }, [hello, locked, loadKioskState, session, host?.connected]);
 
-  // The shop's calls, with this station's token; or the demo's, with none.
-  const demoShop = useMemo(() => makeDemoShopApi(), []);
+  const demoWallet = useMemo(() => ({ balance: 340 }), []);
+  const demoShop = useMemo(() => makeDemoShopApi(demoWallet), [demoWallet]);
+  const demoTime = useMemo(() => makeDemoTimeApi(demoWallet, (seconds) => {
+    setHost((prev) => prev && prev.secondsLeft !== null ? { ...prev, secondsLeft: prev.secondsLeft + seconds } : prev);
+  }), [demoWallet]);
+  const bookingId = kiosk?.bookingId;
+  const walletRequest = useCallback(async (
+    endpoint: "shop" | "time", action: string, body: Record<string, unknown>, simulate: () => Promise<unknown>
+  ) => {
+    if (session !== generation.current || bookingId === undefined) throw new Error("Waiting for session details.");
+    const version = walletVersion.current;
+    let result: unknown;
+    if (hello) {
+      const response = await fetch(`/api/stations/kiosk-${endpoint}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${hello.token}` },
+        body: JSON.stringify({ ...body, cafeId: hello.cafeId, stationName: hello.stationName, bookingId, action }),
+        cache: "no-store",
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        if (response.status === 409 || response.status === 402) void loadKioskState();
+        throw new Error(data.error || "Check your order and balance before retrying.");
+      }
+      result = data;
+    } else if (demo) {
+      result = await simulate();
+    } else {
+      throw new Error("Not connected yet.");
+    }
+
+    const balance = (result as { walletBalance?: number }).walletBalance;
+    const mutation = action === "order" || action === "cancel" || action === "buy";
+    if (session === generation.current && typeof balance === "number" && (mutation || version === walletVersion.current)) {
+      if (mutation) walletVersion.current++;
+      setKiosk((prev) => prev?.customer && prev.bookingId === bookingId
+        ? { ...prev, customer: { ...prev.customer, walletBalance: balance } }
+        : prev);
+    }
+    return result;
+  }, [hello, demo, session, bookingId, loadKioskState]);
+
   const shopApi = useCallback<ShopApi>(
-    async (action, body = {}) => {
-      if (!hello) {
-        if (demo) return demoShop(action, body);
-        throw new Error("Not connected yet.");
-      }
-      const response = await fetch("/api/stations/kiosk-shop", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${hello.token}` },
-        body: JSON.stringify({ cafeId: hello.cafeId, stationName: hello.stationName, action, ...body }),
-        cache: "no-store",
-      });
-      const data = (await response.json().catch(() => ({}))) as { error?: string };
-      if (!response.ok) throw new Error(data.error || "Something went wrong. Please ask at the counter.");
-      return data;
-    },
-    [hello, demo, demoShop]
+    (action, body = {}) => walletRequest("shop", action, body, () => demoShop(action, body)),
+    [walletRequest, demoShop]
   );
-
-  const demoTime = useMemo(() => makeDemoTimeApi(), []);
   const timeApi = useCallback<TimeApi>(
-    async (action, body = {}) => {
-      if (!hello) {
-        if (demo) return demoTime(action, body);
-        throw new Error("Not connected yet.");
-      }
-      const response = await fetch("/api/stations/kiosk-time", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${hello.token}` },
-        body: JSON.stringify({ cafeId: hello.cafeId, stationName: hello.stationName, action, ...body }),
-        cache: "no-store",
-      });
-      const data = (await response.json().catch(() => ({}))) as { error?: string };
-      if (!response.ok) throw new Error(data.error || "Something went wrong. Nothing was charged.");
-      return data;
-    },
-    [hello, demo, demoTime]
+    (action, body = {}) => walletRequest("time", action, body, () => demoTime(action, body)),
+    [walletRequest, demoTime]
   );
 
   const demoFeed = useMemo(() => makeDemoFeedApi(), []);
@@ -584,14 +631,24 @@ export default function KioskApp() {
     [hello, demo, demoRewards]
   );
 
+  useEffect(() => {
+    if (!launchNotice) return;
+    const timeout = window.setTimeout(() => setLaunchNotice(null), launchNotice.error ? 7000 : 20000);
+    return () => window.clearTimeout(timeout);
+  }, [launchNotice]);
+
   const send = useCallback(
     (message: PageMessage) => {
+      if (message.type === "launch") {
+        const game = host?.games.find((entry) => entry.id === message.id);
+        setLaunchNotice(game && game.category !== "app" ? { error: false, text: game.name } : null);
+      }
       if (!sendToHost(message) && demo) {
         // In demo mode there is no agent; say what would have happened.
         console.info("[kiosk demo] would send", message);
       }
     },
-    [demo]
+    [demo, host?.games]
   );
 
   // Settings go to the agent, which answers with what the PC is now set to.
@@ -650,6 +707,7 @@ export default function KioskApp() {
         />
       ) : (
         <SessionView
+          key={`${session}:${bookingId}`}
           now={now}
           host={host}
           kiosk={kiosk}
@@ -667,6 +725,16 @@ export default function KioskApp() {
           news={news}
           send={send}
         />
+      )}
+      {!host.locked && launchNotice && (
+        <div className="pointer-events-none fixed inset-x-0 bottom-[6vh] z-30 flex justify-center">
+          <div role={launchNotice.error ? "alert" : "status"}
+            className="flex max-w-[85vw] items-center gap-3 border bg-[#111113]/95 px-6 py-4 font-semibold shadow-2xl"
+            style={{ borderColor: launchNotice.error ? ORANGE : LIME }}>
+            {!launchNotice.error && <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#d8ff3c] border-t-transparent" />}
+            {launchNotice.error ? launchNotice.text : `Starting ${launchNotice.text}…`}
+          </div>
+        </div>
       )}
     </Shell>
   );
@@ -744,6 +812,7 @@ function LockedView({
     hour: "2-digit",
     minute: "2-digit",
     hour12: true,
+    timeZone: "Asia/Kolkata",
   });
 
   const date = new Date(now).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
@@ -760,7 +829,7 @@ function LockedView({
   const art = makeGameArt(tiles);
 
   return (
-    <div className="relative flex h-full flex-col gap-[3.5vh] overflow-hidden px-[3.75vw] pb-[5vh] pt-[4.5vh]">
+    <div className="k-lock relative flex h-full flex-col">
       {wall.length >= 4 && (
         // The PC's games behind everything on the right, tilted and dimmed: what you get once you pay.
         <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
@@ -810,13 +879,13 @@ function LockedView({
         </div>
       </header>
 
-      <main className="relative flex min-h-0 flex-1 items-center justify-between gap-[3.3vw]">
-        <section className="flex min-w-0 max-w-[49vw] flex-col gap-[3.3vh]">
-          <p className="k-label flex items-center gap-3 text-[0.9rem]" style={{ color: LIME }}>
-            <span className="inline-block h-3 w-3" style={{ background: LIME }} />
-            This PC is free · Ready to play
+      <main className="relative flex items-center justify-between gap-[3.3vw]">
+        <section className="k-welcome flex min-w-0 max-w-[49vw] flex-col gap-[3.3vh]">
+          <p className="k-label flex items-center gap-3 text-[0.9rem]" style={{ color: host.connected ? LIME : ORANGE }}>
+            <span className="inline-block h-3 w-3 bg-current" />
+            {host.connected ? "This PC is free · Ready to play" : "Offline · Please ask at the counter"}
           </p>
-          <h1 className="k-display leading-[0.8] tracking-[-0.045em]" style={{ fontSize: "clamp(120px, 15.6vw, 300px)", fontStretch: "100%" }}>
+          <h1 className="k-station k-display tracking-[-0.045em]" style={{ fontSize: `min(14vw, 23vh, ${60 / Math.max(4, label.length)}vw)`, fontStretch: "100%" }}>
             {split ? (
               <>
                 {split[1].trim()}
@@ -826,13 +895,13 @@ function LockedView({
               label
             )}
           </h1>
-          <ol className="grid grid-cols-3 gap-3">
+          <ol className="k-steps grid grid-cols-3 gap-3">
             {[
-              { n: "01", title: "SCAN", text: "Open any UPI app or your phone camera." },
+              { n: "01", title: "SCAN", text: "Scan with your phone camera." },
               { n: "02", title: "PAY", text: "UPI or your BookMyGame wallet." },
-              { n: "03", title: "PLAY", text: "This screen unlocks by itself." },
+              { n: "03", title: "PLAY", text: "Wait for payment confirmation." },
             ].map((step) => (
-              <li key={step.n} className="flex flex-col gap-2.5 border border-[#232327] bg-[#111113]/90 px-[1.3rem] pb-6 pt-[1.3rem]">
+              <li key={step.n} className="k-step flex flex-col gap-2.5 border border-[#232327] bg-[#111113]/90 px-[1.3rem] pb-6 pt-[1.3rem]">
                 <span className="k-label text-[0.85rem]" style={{ color: LIME }}>{step.n}</span>
                 <span className="k-display text-[2rem] leading-none" style={{ fontStretch: "112%" }}>{step.title}</span>
                 <span className="text-base leading-snug text-[#b5b3ac]">{step.text}</span>
@@ -841,17 +910,17 @@ function LockedView({
           </ol>
         </section>
 
-        <section aria-label="Start a session" className="flex w-[31vw] min-w-[22rem] shrink-0 flex-col gap-5 border border-[#26262a] bg-[#111113] p-7 shadow-[0_30px_80px_rgba(0,0,0,0.6)]">
+        <section aria-label="Start a session" className="k-checkout flex shrink-0 flex-col border border-[#26262a] bg-[#111113] shadow-[0_30px_80px_rgba(0,0,0,0.6)]">
           <div className="flex items-end justify-between gap-3">
             <div className="flex flex-col gap-2">
               <span className="k-label text-[#9b9a94]">Scan · Pay · Play</span>
               <h2 className="k-display text-[1.75rem] leading-none" style={{ fontStretch: "110%" }}>START ON {label}</h2>
             </div>
-            <span className="text-sm font-semibold text-[#9b9a94]">UPI · Wallet</span>
+            <span className="shrink-0 text-sm font-semibold text-[#b5b3ac]">UPI · Wallet</span>
           </div>
           <div className="flex items-center gap-6">
             <div className="shrink-0 bg-[#f2f0ea] p-2">
-              {host.scanUrl ? (
+              {host.connected && host.scanUrl ? (
                 <QRCodeSVG value={host.scanUrl} size={200} level="M" bgColor="#f2f0ea" className="h-[min(200px,19vh)] w-[min(200px,19vh)]" />
               ) : (
                 <div className="flex h-[min(200px,19vh)] w-[min(200px,19vh)] items-center justify-center px-5 text-center text-sm text-black/60">
@@ -860,7 +929,7 @@ function LockedView({
               )}
             </div>
             <p className="text-[1.05rem] leading-relaxed text-[#d6d4cc]">
-              Scan with any UPI app. Your time starts the moment payment goes through.
+              {host.connected && host.scanUrl ? "Scan with your camera. Choose your time, then pay by UPI or wallet." : "Ask staff for help starting your session."}
             </p>
           </div>
           {packs.length > 0 && (
@@ -868,13 +937,13 @@ function LockedView({
               {packs.map((pack) => (
                 <div
                   key={pack.label}
-                  className="flex h-[3.5rem] items-center gap-4 px-5"
+                  className="k-pack flex h-[3.5rem] items-center"
                   style={{
                     background: pack.bestValue ? "rgba(216,255,60,0.07)" : "#161618",
                     border: pack.bestValue ? `2px solid ${LIME}` : "1px solid #232327",
                   }}
                 >
-                  <span className="k-display w-[6.5rem] text-[1.3rem]" style={{ fontStretch: "110%" }}>
+                  <span className="k-display min-w-[3.5rem] text-[1.3rem]" style={{ fontStretch: "110%" }}>
                     {pack.amount ? `${pack.amount} ${pack.unit?.startsWith("H") ? "H" : (pack.unit ?? "")}` : pack.label.toUpperCase()}
                   </span>
                   <span className="flex-1 text-[0.9rem] font-semibold text-[#9b9a94]">{pack.perHour ? `₹${pack.perHour} / hour` : ""}</span>
@@ -1045,7 +1114,6 @@ function SessionView({
     setFreshNews(new Set(news.filter((item) => !seenNews.has(item.id)).map((item) => item.id)));
     setSeenNews(new Set(news.map((item) => item.id)));
   };
-  const [starting, setStarting] = useState<string | null>(null);
   // Kept here so it survives a trip to the games and back.
   const [cart, setCart] = useState<Cart>({});
   const cartCount = Object.values(cart).reduce((a, b) => a + b, 0);
@@ -1065,24 +1133,13 @@ function SessionView({
   );
   const gameArt = useMemo(() => makeGameArt(tiles), [tiles]);
 
-  // "Starting…" stays until the agent says the game is running, or 20s pass
-  // (a launcher can take that long, or the customer may have backed out).
-  useEffect(() => {
-    if (!starting) return;
-    const timer = window.setTimeout(() => setStarting(null), 20_000);
-    return () => window.clearTimeout(timer);
-  }, [starting]);
-
   const running = host.runningGame;
-  const shownStarting = starting && starting !== running ? starting : null;
-
   const launch = useCallback(
     (tile: LibraryTile) => {
       if (tile.name === running) {
         send({ type: "returnToGame" });
         return;
       }
-      setStarting(tile.isApp ? null : tile.name);
       send({ type: "launch", id: tile.id });
     },
     [running, send]
@@ -1093,7 +1150,7 @@ function SessionView({
       {/* Top bar */}
       {/* Fits on one line from 1024px wide (small café monitors are 1366x768):
           nothing wraps, and less important bits drop out as it narrows. */}
-      <header className="relative z-10 flex h-[5.2rem] shrink-0 items-center gap-[1.7vw] whitespace-nowrap border-b border-[#1f1f23] bg-[#0b0b0c] px-[1.7vw]">
+      <header className="k-session-bar relative z-10 flex h-[5.2rem] shrink-0 items-center gap-[1.7vw] whitespace-nowrap border-b border-[#1f1f23] bg-[#0b0b0c] px-[1.7vw]">
         <button type="button" onClick={() => setTab("home")} aria-label="Home" className="flex shrink-0 items-center gap-3.5">
           <span className="flex h-10 w-10 items-center justify-center" style={{ background: LIME }}>
             <Play size={17} fill="#0b0b0c" color="#0b0b0c" />
@@ -1108,7 +1165,7 @@ function SessionView({
           <TopTab active={tab === "home"} onClick={() => setTab("home")} icon={<LayoutGrid size={20} />} label="Home" />
           <TopTab active={tab === "library"} onClick={() => setTab("library")} icon={<Library size={20} />} label="Games" />
           <TopTab active={tab === "shop"} onClick={() => setTab("shop")} icon={<ShoppingBag size={20} />} label="Shop">
-            {cartCount > 0 && <span className="px-1.5 py-1 text-xs font-extrabold leading-none text-[#0b0b0c]" style={{ background: LIME }}>{cartCount}</span>}
+            {cartCount > 0 && <span className="k-cart-count px-1.5 py-1 text-xs font-extrabold leading-none text-[#0b0b0c]" style={{ background: LIME }}>{cartCount}</span>}
           </TopTab>
           {news.length > 0 && (
             <TopTab active={tab === "news"} onClick={openNews} icon={<Megaphone size={20} />} label="News">
@@ -1146,7 +1203,7 @@ function SessionView({
             type="button"
             onClick={openAddTime}
             aria-label={`Time left ${host.openEnded ? "on your plan" : secondsLeft !== null ? formatTimeLeft(secondsLeft) : "unknown"}. Add time`}
-            className="ml-1 flex h-[3.55rem] items-center gap-3.5 pl-4 pr-[1.05rem] text-[#0b0b0c] transition-[filter] hover:brightness-105"
+            className="k-mini-clock ml-1 flex h-[3.55rem] items-center gap-3.5 pl-4 pr-[1.05rem] text-[#0b0b0c] transition-[filter] hover:brightness-105"
             style={{ background: lowTime ? ORANGE : LIME }}
           >
             <Clock size={22} strokeWidth={2.4} />
@@ -1173,7 +1230,7 @@ function SessionView({
             </button>
           )}
 
-          <span className="flex items-center gap-3 pl-1">
+          <span className="k-avatar flex items-center gap-3 pl-1">
             <span
               aria-hidden
               className="k-display flex h-12 w-12 items-center justify-center border-2 bg-[#1c1c20] text-[1.05rem]"
@@ -1181,7 +1238,7 @@ function SessionView({
             >
               {customer?.initials || stationName.slice(0, 2).toUpperCase()}
             </span>
-            <span className="hidden flex-col gap-1.5 xl:flex">
+            <span className="k-profile hidden flex-col gap-1.5 xl:flex">
               <span className="text-base font-bold leading-none">{customer?.firstName ?? stationLabel(stationName)}</span>
               <span className="k-label text-[0.65rem] text-[#9b9a94]">{stationLabel(stationName)}</span>
             </span>
@@ -1189,9 +1246,14 @@ function SessionView({
         </div>
       </header>
 
-      <main className="flex-1 overflow-y-auto px-[2.5vw] pb-[4vh] pt-[3.5vh]">
+      {!host.connected && (
+        <div role="status" className="flex items-center justify-center gap-3 bg-[#42251b] px-4 py-2 text-base font-semibold text-[#ffcab5]">
+          <WifiOff size={17} /> Station offline · Check with staff before paying or adding time.
+        </div>
+      )}
+      <main key={tab} className="flex-1 overflow-y-auto px-[2.5vw] pb-[4vh] pt-[3.5vh]">
         {/* Keyed by tab: each screen slides in when opened. */}
-        <div key={tab} className="k-up">
+        <div className="k-up">
         {tab === "home" ? (
           <HomeTab
             now={now}
@@ -1273,14 +1335,6 @@ function SessionView({
         <ReplyToast message={chat.latestStaff} onOpen={() => setChatOpen(true)} />
       )}
 
-      {shownStarting && (
-        <div className="pointer-events-none fixed inset-x-0 bottom-[6vh] flex justify-center">
-          <div className="flex items-center gap-3 border border-[#d8ff3c]/40 bg-[#111113]/95 px-6 py-4 shadow-2xl">
-            <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#d8ff3c] border-t-transparent" />
-            <span className="font-semibold">Starting {shownStarting}…</span>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
@@ -1309,7 +1363,7 @@ function TopTab({
       style={{ color: active ? "#f2f0ea" : "#9b9a94" }}
     >
       {icon}
-      <span className={active ? "" : "hidden xl:inline"}>{label}</span>
+      <span>{label}</span>
       {children}
       {active && <span className="absolute inset-x-[1.1vw] bottom-0 h-1" style={{ background: LIME }} />}
     </button>
@@ -1373,53 +1427,52 @@ function HomeTab({
   const hero = runningTile ?? spotlight[spot % Math.max(1, spotlight.length)] ?? null;
 
   const games = filterTiles(tiles, "games", "");
-  // Continue playing: the most played here; then more games, not repeated.
-  const continuing = popular.slice(0, 3);
-  const more = games.filter((t) => !continuing.some((c) => c.id === t.id)).slice(0, 6);
+  // Popular on this PC: the most played here; then more games, not repeated.
+  const topGames = popular.slice(0, 3);
+  const more = games.filter((t) => !topGames.some((c) => c.id === t.id)).slice(0, 6);
   const art = makeGameArt(tiles);
   const pictures = usePictures();
   const endsAt =
     !host.openEnded && secondsLeft !== null
       ? new Date(now + secondsLeft * 1000).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" }).toUpperCase()
       : null;
-  const hour = Number(new Date(now).toLocaleString("en-IN", { hour: "numeric", hour12: false, timeZone: "Asia/Kolkata" }));
-  const hello = hour < 5 ? "Hi" : hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
 
   return (
-    <div className="grid grid-cols-1 gap-[1.7vw] xl:grid-cols-[minmax(0,1fr)_minmax(0,0.5fr)]">
+    <div className="grid grid-cols-1 gap-[1.7vw] xl:grid-cols-[minmax(0,1fr)_minmax(0,0.43fr)]">
       <div className="flex min-w-0 flex-col gap-8">
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(20rem,26rem)_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-[minmax(20rem,24rem)_minmax(0,1fr)]">
           <section
             aria-label="Your session"
             className="flex min-h-[17.6rem] flex-col border bg-[#111113] p-7"
             style={{ borderColor: lowTime ? ORANGE : "#232327" }}
           >
-            <div className="flex items-start justify-between gap-3">
-              <span className="k-label text-[#9b9a94]">
-                {customer ? `${hello}, ${customer.firstName}` : stationLabel(stationName)} · Time left
+            <div className="flex items-center justify-between gap-3">
+              <span className="k-label min-w-0 truncate text-[#b5b3ac]">
+                {customer ? customer.firstName : stationLabel(stationName)} · {host.openEnded ? "Plan" : "Time left"}
               </span>
               <button
                 type="button"
                 onClick={() => send({ type: "endSession" })}
                 title="End my session"
-                className="k-label -mt-1 flex items-center gap-1.5 text-[0.68rem] text-[#9b9a94] hover:text-[#f2f0ea]"
+                className="k-label flex min-h-10 shrink-0 items-center gap-2 border border-[#734437] px-3 text-[#ffac90] hover:bg-[#42251b]"
               >
-                <Square size={11} />
-                End
+                <Square size={12} />
+                End session
               </button>
             </div>
             <span
-              className="k-display mt-4 text-[clamp(3.5rem,5.2vw,6.25rem)] leading-[0.86] tracking-[-0.03em] tabular-nums"
+              className="k-countdown k-display mt-4 leading-[0.86] tracking-[-0.03em] tabular-nums"
               style={{ color: lowTime ? ORANGE : LIME }}
             >
               {host.openEnded ? "PLAN" : secondsLeft !== null ? formatClock(secondsLeft) : "—"}
             </span>
-            <span className="mt-3.5 text-base font-semibold text-[#b5b3ac]">
+            {endsAt && <span className="mt-3 text-base font-bold text-[#f2f0ea]">Ends at {endsAt} IST</span>}
+            <span className="mt-2 text-base font-semibold text-[#b5b3ac]">
               {lowTime
                 ? "Running low. Add time so you are not cut off."
                 : customer?.plan
                   ? `${customer.plan.name}${customer.plan.hoursRemaining !== null ? ` · ${customer.plan.hoursRemaining}h left on plan` : " · unlimited"}`
-                  : `${stationLabel(stationName)}${endsAt ? ` · ends ${endsAt}` : ""}`}
+                  : stationLabel(stationName)}
             </span>
             <div className="mt-auto flex gap-2.5 pt-6">
               <button
@@ -1453,11 +1506,11 @@ function HomeTab({
           />
         </div>
 
-        {continuing.length > 0 && (
-          <section aria-label="Continue playing" className="flex flex-col gap-3.5">
-            <SectionHead title="Continue playing" action="All games" onAction={onShowLibrary} />
+        {topGames.length > 0 && (
+          <section aria-label="Popular on this PC" className="flex flex-col gap-3.5">
+            <SectionHead title="Popular on this PC" action="All games" onAction={onShowLibrary} />
             <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-              {continuing.map((tile) => {
+              {topGames.map((tile) => {
                 const isRunning = tile.name === running;
                 return (
                   <div key={tile.id} className="border border-[#232327] bg-[#111113]">
@@ -1499,7 +1552,7 @@ function HomeTab({
         {more.length > 0 && (
           <section aria-label="More games" className="flex flex-col gap-3.5">
             <SectionHead
-              title={continuing.length > 0 ? "More on this PC" : "Games on this PC"}
+              title={topGames.length > 0 ? "More on this PC" : "Games on this PC"}
               action={`All ${games.length}`}
               onAction={onShowLibrary}
             />
@@ -1518,7 +1571,7 @@ function HomeTab({
         {news.length > 0 && (
           <section aria-label="Latest news" className="flex flex-col gap-3.5">
             <SectionHead title="Latest news" action="All news" onAction={onShowNews} />
-            {news.slice(0, 3).map((item) => {
+            {news.slice(0, 2).map((item) => {
               const found = item.imageUrl ? null : (art(item.game ?? "") ?? art(`${item.title} ${item.body ?? ""}`));
               const picture =
                 pictures.usable(item.imageUrl) ?? pictures.usable(found?.hero) ?? pictures.usable(found?.cover);
@@ -1635,7 +1688,7 @@ function HeroBanner({
   const heroPicture = pictures.usable(tile?.hero);
   const heroCover = pictures.coverOf(tile);
   return (
-    <div className="relative flex min-h-[17.6rem] flex-col justify-end overflow-hidden bg-[#17171a]">
+    <div className="k-feature relative flex min-h-[17.6rem] flex-col justify-end overflow-hidden bg-[#17171a]">
       {/* The backdrop crossfades with the game: keyed so it animates in afresh. */}
       <div
         key={`bg-${tile?.id ?? "none"}`}
@@ -1652,7 +1705,7 @@ function HeroBanner({
       </div>
 
       {tile && heroCover && (
-        <div key={`art-${tile.id}`} className="k-zoom absolute bottom-6 right-6 top-6 hidden aspect-[2/3] md:block">
+        <div key={`art-${tile.id}`} className="k-feature-cover k-zoom absolute bottom-6 right-6 top-6 hidden aspect-[2/3] md:block">
           <div className="absolute -inset-3 opacity-60 blur-2xl" style={{ background: `hsl(${hue} 80% 50% / 0.35)` }} />
           <div className="relative h-full w-full overflow-hidden border border-white/15 shadow-[0_30px_80px_rgba(0,0,0,0.7)]">
             <img src={heroCover} alt="" onError={pictures.failed(heroCover)} className="h-full w-full object-cover" />
@@ -1663,12 +1716,12 @@ function HeroBanner({
       )}
       <div className="absolute inset-0" style={{ background: "linear-gradient(90deg, rgba(11,11,12,0.92) 0%, rgba(11,11,12,0.6) 55%, rgba(11,11,12,0) 100%)" }} />
 
-      <div key={`text-${tile?.id ?? "none"}`} className="k-up relative flex flex-1 flex-col p-[2.1rem] md:max-w-[64%]">
+      <div key={`text-${tile?.id ?? "none"}`} className={`k-feature-copy k-up relative flex flex-1 flex-col p-[2.1rem] ${heroCover ? "md:max-w-[64%]" : "md:max-w-[84%]"}`}>
         <span className="k-label self-start px-2.5 py-1.5 text-[0.7rem] text-[#0b0b0c]" style={{ background: isRunning ? LIME : ORANGE }}>
-          {isRunning ? "Now playing" : tile ? "Most played here" : `${greeting} · Welcome`}
+          {isRunning ? "Now playing" : tile ? "Featured game" : `${greeting} · Welcome`}
         </span>
         <h1
-          className={`mt-3.5 text-balance uppercase leading-[0.95] ${
+          className={`mt-3.5 text-balance [overflow-wrap:anywhere] uppercase leading-[0.95] ${
             (tile?.name.length ?? 0) > 22 ? "text-[1.9rem]" : (tile?.name.length ?? 0) > 12 ? "text-[2.4rem]" : "text-[3rem]"
           }`}
           style={{ fontStretch: "110%" }}
@@ -1913,7 +1966,7 @@ function Poster({ tile, large = false }: { tile: LibraryTile; large?: boolean })
   return (
     <div className="absolute inset-0 overflow-hidden text-[#f2f0ea]" style={{ background: `hsl(${hue} 42% 15%)`, containerType: "inline-size" }}>
       {/* A tilted band, an outlined square and fine diagonal lines: a poster, not a gap. */}
-      <div aria-hidden className="absolute -left-1/4 -top-[16%] h-[62%] w-[150%] -rotate-[16deg]" style={{ background: `hsl(${(hue + 18) % 360} 68% 40%)` }} />
+      <div aria-hidden className="absolute -left-1/4 -top-[16%] h-[62%] w-[150%] -rotate-[16deg]" style={{ background: `linear-gradient(110deg, hsl(${hue} 65% 22%), hsl(${(hue + 28) % 360} 80% 54%))` }} />
       <div
         aria-hidden
         className="absolute -right-[8%] top-[30%] aspect-square w-[46%] rotate-[18deg]"
@@ -1928,7 +1981,7 @@ function Poster({ tile, large = false }: { tile: LibraryTile; large?: boolean })
       )}
       {tile.icon && <img src={tile.icon} alt="" onError={hideBrokenImage} className={`absolute right-3.5 top-3.5 ${large ? "h-14 w-14" : "h-9 w-9"} object-contain drop-shadow-lg`} />}
       <span
-        className="k-display absolute bottom-3.5 left-3.5 right-3.5 uppercase leading-[0.88] tracking-[-0.01em]"
+        className="k-display absolute bottom-3.5 left-3.5 right-3.5 text-balance uppercase leading-[0.88] tracking-[-0.01em]"
         style={{ fontStretch: wide ? "118%" : "100%", fontSize }}
       >
         {tile.name}

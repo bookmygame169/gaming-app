@@ -47,6 +47,7 @@ internal sealed class AgentShell : ApplicationContext
     private readonly System.Windows.Forms.Timer? _kioskStateTimer;
     private readonly Dictionary<string, string?> _kioskIcons = new(StringComparer.Ordinal);
     private bool _brokerConnected;
+    private long _sessionGeneration;
     private string? _scanUrl;
     private string? _kioskMediaSignature;
 
@@ -302,6 +303,7 @@ internal sealed class AgentShell : ApplicationContext
         {
             Locked = locked,
             Connected = _brokerConnected,
+            SessionGeneration = _sessionGeneration,
             SecondsLeft = locked ? null : (int)_session.TimeRemaining.TotalSeconds,
             SecondsPlayed = played,
             OpenEnded = !locked && _session.OpenEnded,
@@ -498,7 +500,11 @@ internal sealed class AgentShell : ApplicationContext
                 break;
 
             case "launch" when inSession && !string.IsNullOrWhiteSpace(request.Id):
-                _gameMenu.LaunchByName(request.Id!);
+                var error = _gameMenu.LaunchByName(request.Id!);
+                if (error is not null)
+                {
+                    _webMenu?.PostMessage(new { type = "launchError", message = error });
+                }
                 break;
 
             case "returnToGame" when inSession && _gameMenu.IsGameRunning:
@@ -588,6 +594,7 @@ internal sealed class AgentShell : ApplicationContext
         // customers that a browser needs clearing.
         BrowserAccess.ClearProfile();
 
+        _sessionGeneration++;
         _session.Start(e.DurationSeconds, e.SessionId, e.OpenEnded);
         _sessionStartedUtc = DateTimeOffset.UtcNow;
         _gameMenu.SetOpenEnded(e.OpenEnded);

@@ -23,7 +23,7 @@ export const dynamic = "force-dynamic";
  *
  * More time from the PC, paid from the customer's wallet, added at once.
  *
- * Body: { cafeId, stationName, action: "options" | "buy", minutes?, requestId? }
+ * Body: { cafeId, stationName, bookingId, action: "options" | "buy", minutes?, requestId?, expectedTotal? }
  *
  * The wallet is the one way to pay that this server can see for itself: the
  * café was paid when it was topped up, and a spend is a row the overdraw
@@ -58,6 +58,9 @@ export async function POST(request: NextRequest) {
       findLiveBookingForStation(supabase, cafeId, stationName),
     ]);
     const rows = (prices || []) as PricingRow[];
+    if (body.bookingId !== (live?.id ?? null)) {
+      return NextResponse.json({ error: "Session changed. Reopen Add Time after the screen refreshes." }, { status: 409 });
+    }
     const phone = phoneKey(live?.customerPhone);
 
     if (body.action === "options") {
@@ -97,6 +100,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "That length is not sold here. Please ask at the counter." }, { status: 400 });
     }
 
+    if (body.expectedTotal !== price) {
+      return NextResponse.json({ error: "Price changed. Reopen Add Time to review the new price." }, { status: 409 });
+    }
     const label = timeLabel(minutes);
 
     // Paid first. The unique key turns a double tap or a retry into "already
@@ -115,14 +121,11 @@ export async function POST(request: NextRequest) {
 
     if (spendError) {
       if (spendError.code === "23505") {
-        return NextResponse.json({
-          ok: true,
-          alreadyDone: true,
-          minutes,
-          label,
-          amount: price,
-          walletBalance: await getWalletBalance(supabase, cafeId, phone),
-        });
+        // A debit alone does not prove the extension finished or was not refunded.
+        return NextResponse.json(
+          { error: "Payment already attempted. Check your timer and balance or ask staff." },
+          { status: 409 }
+        );
       }
       if (spendError.code === "23514" || /balance is only/i.test(spendError.message)) {
         return NextResponse.json(

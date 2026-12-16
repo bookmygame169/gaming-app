@@ -110,7 +110,9 @@ export function ShopTab({
   const [category, setCategory] = useState("All");
   const [couponInput, setCouponInput] = useState("");
   const [coupon, setCoupon] = useState<string | null>(null);
-  const [quote, setQuote] = useState<ShopQuote | null>(null);
+  const [priced, setPriced] = useState<{ key: string; quote: ShopQuote } | null>(null);
+  const [revision, setRevision] = useState(0);
+  const [orderError, setOrderError] = useState<string | null>(null);
   const [quoteError, setQuoteError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [requestId, setRequestId] = useState(newRequestId);
@@ -140,31 +142,37 @@ export function ShopTab({
     .filter(([id, qty]) => qty > 0 && itemsById.has(id))
     .map(([id, quantity]) => ({ item: itemsById.get(id)!, quantity }));
   const localSubtotal = lines.reduce((sum, line) => sum + line.item.price * line.quantity, 0);
-  const cartKey = JSON.stringify(lines.map((line) => [line.item.id, line.quantity]));
+  const cartKey = JSON.stringify([revision, coupon, lines.map(({ item, quantity }) => [item.id, item.price, quantity])]);
+  const quote = priced?.key === cartKey ? priced.quote : null;
 
   // The server's price for the cart, with the coupon. Our own sum shows
   // meanwhile; what is ordered is always priced by the server.
   useEffect(() => {
     if (lines.length === 0) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- clearing a quote for an empty cart
-      setQuote(null);
+      setPriced(null);
       setQuoteError(null);
       return;
     }
+    let current = true;
+    setPriced(null);
+    setQuoteError(null);
     const timer = window.setTimeout(async () => {
       try {
         const result = (await api("quote", {
           items: lines.map((line) => ({ id: line.item.id, quantity: line.quantity })),
           couponCode: coupon ?? undefined,
         })) as ShopQuote;
-        setQuote(result);
+        if (!current) return;
+        setPriced({ key: cartKey, quote: result });
         setQuoteError(null);
       } catch (err) {
-        setQuote(null);
+        if (!current) return;
+        setPriced(null);
         setQuoteError(err instanceof Error ? err.message : "Could not price your order.");
       }
     }, 350);
-    return () => window.clearTimeout(timer);
+    return () => { current = false; window.clearTimeout(timer); };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- cartKey stands in for lines
   }, [cartKey, coupon, api]);
 
@@ -175,47 +183,52 @@ export function ShopTab({
       return next;
     });
 
-  const walletBalance = menu?.walletBalance ?? gameTime?.walletBalance ?? null;
+  const walletBalance = menu?.walletBalance === null ? null : gameTime?.walletBalance ?? menu?.walletBalance ?? null;
   const orderTotal = quote?.total ?? localSubtotal;
   const walletCovers = walletBalance !== null && orderTotal > 0 && walletBalance >= orderTotal;
   const payWith: "wallet" | "bill" = walletCovers && payChoice !== "bill" ? "wallet" : "bill";
 
   const send = async () => {
-    if (lines.length === 0 || sending) return;
+    if (!quote || !menu?.canOrder || lines.length === 0 || sending || quoteError || quote.coupon?.ok === false) return;
     setSending(true);
+    setOrderError(null);
     setQuoteError(null);
     try {
-      await api("order", {
+      const { order } = (await api("order", {
+        expectedTotal: quote.total,
         items: lines.map((line) => ({ id: line.item.id, quantity: line.quantity })),
         couponCode: coupon ?? undefined,
         requestId,
         payWith,
-      });
+      })) as { order: Pick<ShopOrder, "total" | "paidFromWallet"> };
       setCart(() => ({}));
       setCoupon(null);
       setCouponInput("");
       setRequestId(newRequestId());
       setSentMessage(
-        payWith === "wallet"
-          ? `Paid ₹${orderTotal} from your wallet. Staff will bring it to you.`
+        order.paidFromWallet
+          ? `Paid ₹${order.total} from your wallet. Staff will bring it to you.`
           : "Order sent. Staff will confirm it and bring it to you."
       );
       setPayChoice(null);
       window.setTimeout(() => setSentMessage(null), 6000);
       void loadMenu();
     } catch (err) {
-      setQuoteError(err instanceof Error ? err.message : "Could not send your order.");
+      setOrderError(err instanceof Error ? err.message : "Could not confirm your order.");
+      setRevision((value) => value + 1);
+      void loadMenu();
     } finally {
       setSending(false);
     }
   };
 
   const cancel = async (orderId: string) => {
+    setOrderError(null);
     setSentMessage(null);
     try {
       await api("cancel", { orderId });
     } catch (err) {
-      setQuoteError(err instanceof Error ? err.message : "Could not cancel.");
+      setOrderError(err instanceof Error ? err.message : "Could not cancel.");
     }
     void loadMenu();
   };
@@ -231,7 +244,7 @@ export function ShopTab({
   const total = quote?.total ?? localSubtotal;
 
   return (
-    <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,30%)]">
+    <div inert={sending} aria-busy={sending} className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,30%)]">
       <section className="min-w-0">
         <div className="mb-6 flex flex-wrap items-center gap-x-7 gap-y-2">
           <h1 className="text-[clamp(2.2rem,2.7vw,3.25rem)] uppercase leading-none" style={{ fontStretch: "120%" }}>Shop</h1>
@@ -375,6 +388,7 @@ export function ShopTab({
         <div className="border border-[#232327] bg-[#111113] p-[1.3rem]">
           <div className="flex items-baseline justify-between">
             <h2 className="k-display text-[1.4rem] uppercase leading-none" style={{ fontStretch: "112%" }}>Your cart</h2>
+            {orderError && <p role="alert" style={{ color: ORANGE }}>{orderError}</p>}
             {lines.length > 0 && (
               <span className="k-label text-[#9b9a94]">
                 {lines.reduce((n, line) => n + line.quantity, 0)} items
@@ -468,7 +482,8 @@ export function ShopTab({
 
               {quoteError && (
                 <p className="mt-3 text-sm" style={{ color: ORANGE }}>
-                  {quoteError}
+                  {quoteError}{" "}
+                  <button type="button" className="underline" onClick={() => setRevision((value) => value + 1)}>Retry pricing</button>
                 </p>
               )}
 
@@ -495,12 +510,12 @@ export function ShopTab({
               <button
                 type="button"
                 onClick={send}
-                disabled={sending || !!quoteError || (!!coupon && quote?.coupon?.ok === false)}
+                disabled={!quote || !menu.canOrder || sending || !!quoteError || (!!coupon && quote?.coupon?.ok === false)}
                 className="k-display mt-4 flex h-[3.8rem] w-full items-center justify-center gap-2 px-5 text-[1.2rem] uppercase text-[#0b0b0c] transition-[filter,transform] hover:brightness-105 active:scale-[0.99] disabled:opacity-40"
                 style={{ background: LIME, fontStretch: "110%" }}
               >
                 {payWith === "wallet" && !sending && <Zap size={16} fill="#0b0b0c" />}
-                {sending ? "Sending…" : payWith === "wallet" ? `Pay ₹${total} from wallet` : `Order · ₹${total} on your bill`}
+                {sending ? "Sending…" : !quote ? "Checking price…" : payWith === "wallet" ? `Pay ₹${total} from wallet` : `Order · ₹${total} on your bill`}
               </button>
               <p className="mt-2 text-center text-xs text-[#9b9a94]">
                 {payWith === "wallet"

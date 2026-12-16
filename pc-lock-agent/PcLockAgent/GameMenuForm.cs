@@ -107,7 +107,6 @@ internal sealed class GameMenuForm : Form
         Invalidate();
     }
     private TimeSpan _sessionLength = TimeSpan.Zero;
-    private Panel _hero = null!;
 
     private Process? _runningProcess;
     private TaskbarStrip _taskbar = null!;
@@ -215,17 +214,16 @@ internal sealed class GameMenuForm : Form
     /// Starts a menu item picked on the web kiosk, exactly as a tap on its tile
     /// would. Only items actually on this menu can be started.
     /// </summary>
-    public bool LaunchByName(string name)
+    public string? LaunchByName(string name)
     {
         var item = MenuItems.FirstOrDefault(entry => string.Equals(entry.Name, name, StringComparison.Ordinal));
         if (item is null)
         {
             AgentLog.Warn($"Web kiosk asked to launch '{name}', which is not on this menu.");
-            return false;
+            return "This game is no longer available. Pick another game or ask staff.";
         }
 
-        LaunchGame(item);
-        return true;
+        return LaunchGame(item);
     }
 
     /// <summary>
@@ -1278,14 +1276,14 @@ internal sealed class GameMenuForm : Form
     /// first" — would block the customer from the exact thing they opened it
     /// for. The menu stands aside and stays usable.
     /// </remarks>
-    private void LaunchApp(GameEntry app)
+    private string? LaunchApp(GameEntry app)
     {
         if (!LooksLikeShortcut(app.ExePath) && !IsProtocolLaunch(app.ExePath) && !File.Exists(app.ExePath))
         {
             AgentLog.Error($"Cannot open '{app.Name}': {app.ExePath} does not exist.");
             _statusLabel.Text = $"{app.Name} is not installed on this PC.";
             _statusLabel.ForeColor = Palette.Accent;
-            return;
+            return _statusLabel.Text;
         }
 
         try
@@ -1309,7 +1307,7 @@ internal sealed class GameMenuForm : Form
                 AgentLog.Error($"Process.Start returned null for '{app.Name}'.");
                 _statusLabel.Text = $"Could not open {app.Name}.";
                 _statusLabel.ForeColor = Palette.Accent;
-                return;
+                return _statusLabel.Text;
             }
 
             // Remembered only so time running out can close it. It is not the
@@ -1334,15 +1332,16 @@ internal sealed class GameMenuForm : Form
             AgentLog.Error($"Failed to open '{app.Name}': {ex.Message}");
             _statusLabel.Text = $"Could not open {app.Name}.";
             _statusLabel.ForeColor = Palette.Accent;
+            return _statusLabel.Text;
         }
+        return null;
     }
 
-    private void LaunchGame(GameEntry game)
+    private string? LaunchGame(GameEntry game)
     {
         if (GameDiscovery.IsApp(game))
         {
-            LaunchApp(game);
-            return;
+            return LaunchApp(game);
         }
 
         // Check, rather than trust, that a game really is still running.
@@ -1376,14 +1375,14 @@ internal sealed class GameMenuForm : Form
                 {
                     AgentLog.Info($"'{game.Name}' is already running. Standing aside rather than starting it again.");
                     EnterBackgroundMode(game.Name, confirmedRunning: _watchedProcessSeen);
-                    return;
+                    return null;
                 }
 
                 var stillRunning = _currentGameName ?? "A game";
                 AgentLog.Info($"'{game.Name}' not started: {stillRunning} is still running.");
                 _statusLabel.Text = $"{stillRunning} is still open. Close it first, then pick a game.";
                 _statusLabel.ForeColor = Palette.Accent;
-                return;
+                return _statusLabel.Text;
             }
 
             AgentLog.Warn(
@@ -1397,7 +1396,7 @@ internal sealed class GameMenuForm : Form
             AgentLog.Error($"Cannot launch '{game.Name}': {game.ExePath} does not exist.");
             _statusLabel.Text = $"{game.Name} is not installed at the configured path.";
             _statusLabel.ForeColor = Palette.Accent;
-            return;
+            return _statusLabel.Text;
         }
 
         try
@@ -1419,7 +1418,9 @@ internal sealed class GameMenuForm : Form
             if (process is null)
             {
                 AgentLog.Error($"Process.Start returned null for '{game.Name}'.");
-                return;
+                _statusLabel.Text = $"Could not confirm that {game.Name} started.";
+                _statusLabel.ForeColor = Palette.Accent;
+                return _statusLabel.Text;
             }
 
             _currentGameName = game.Name;
@@ -1431,11 +1432,20 @@ internal sealed class GameMenuForm : Form
             if (string.IsNullOrWhiteSpace(game.ProcessName))
             {
                 // The launched process is the game. Required for Exited to fire.
-                process.EnableRaisingEvents = true;
-                process.Exited += OnGameProcessExited;
+                // Register ownership before enabling events. A short-lived
+                // process can exit as soon as notifications are enabled.
                 _runningProcess = process;
-
+                process.Exited += OnGameProcessExited;
                 AgentLog.Info($"Launched '{game.Name}' (pid {process.Id}).");
+                try
+                {
+                    process.EnableRaisingEvents = true;
+                }
+                catch
+                {
+                    ClearRunningState();
+                    throw;
+                }
             }
             else
             {
@@ -1463,7 +1473,9 @@ internal sealed class GameMenuForm : Form
             AgentLog.Error($"Failed to launch '{game.Name}': {ex.Message}");
             _statusLabel.Text = $"Could not start {game.Name}.";
             _statusLabel.ForeColor = Palette.Accent;
+            return _statusLabel.Text;
         }
+        return null;
     }
 
     /// <summary>
@@ -1798,15 +1810,15 @@ internal sealed class GameMenuForm : Form
         // reference in place - and since that reference is what "a game is
         // running" means, the menu stayed blocked for the rest of the session
         // with no way back short of restarting the agent.
-        var process = Interlocked.Exchange(ref _runningProcess, null);
-        if (process is not null)
+        // A queued exit from the last game must not clear its replacement.
+        if (sender is not Process process ||
+            Interlocked.CompareExchange(ref _runningProcess, null, process) != process)
         {
-            process.Exited -= OnGameProcessExited;
-            process.Dispose();
+            return;
         }
 
-        _currentGameName = null;
-        _launchedExeName = null;
+        process.Exited -= OnGameProcessExited;
+        process.Dispose();
 
         AgentLog.Info("Game exited. Returning to menu.");
 
@@ -1817,9 +1829,15 @@ internal sealed class GameMenuForm : Form
 
         try
         {
-            BeginInvoke(new Action(() => GameExited?.Invoke(this, EventArgs.Empty)));
+            BeginInvoke(new Action(() =>
+            {
+                if (IsDisposed || IsGameRunning) return;
+                _currentGameName = null;
+                _launchedExeName = null;
+                GameExited?.Invoke(this, EventArgs.Empty);
+            }));
         }
-        catch (ObjectDisposedException)
+        catch (InvalidOperationException)
         {
             // Form went away while the game was closing; nothing to return to.
         }

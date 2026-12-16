@@ -80,6 +80,8 @@ internal sealed class MqttService : IAsyncDisposable
     private Task? _connectionLoop;
     private Task? _heartbeatLoop;
 
+    private volatile bool _subscribed;
+
     /// <summary>Last state we reported, echoed in each heartbeat.</summary>
     private volatile string _reportedStatus = "locked";
     private volatile string? _currentSessionId;
@@ -158,7 +160,7 @@ internal sealed class MqttService : IAsyncDisposable
         }
     }
 
-    public bool IsConnected => _client.IsConnected;
+    public bool IsConnected => _client.IsConnected && _subscribed;
 
     /// <summary>
     /// Begins connecting. Must be called from the UI thread — see
@@ -215,14 +217,21 @@ internal sealed class MqttService : IAsyncDisposable
             {
                 if (!_client.IsConnected)
                 {
+                    _subscribed = false;
                     await _client.ConnectAsync(_options, ct).ConfigureAwait(false);
-                    await _client.SubscribeAsync(_commandTopic, MqttQualityOfServiceLevel.AtLeastOnce, ct)
-                        .ConfigureAwait(false);
+                }
+
+                // A failed SUBACK can leave the socket open. Retry subscriptions
+                // on the next pass even if the transport is still connected.
+                if (!_subscribed)
+                {
+                    await SubscribeCheckedAsync(_commandTopic, ct).ConfigureAwait(false);
                     if (_scopedCommandTopic is not null)
                     {
-                        await _client.SubscribeAsync(_scopedCommandTopic, MqttQualityOfServiceLevel.AtLeastOnce, ct)
-                            .ConfigureAwait(false);
+                        await SubscribeCheckedAsync(_scopedCommandTopic, ct).ConfigureAwait(false);
                     }
+                    if (!_client.IsConnected) continue;
+                    _subscribed = true;
 
                     AgentLog.Info(
                         $"Connected to broker, subscribed to {_commandTopic}" +
@@ -234,7 +243,7 @@ internal sealed class MqttService : IAsyncDisposable
                     await PublishStatusAsync(ct).ConfigureAwait(false);
                 }
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
                 break;
             }
@@ -250,16 +259,27 @@ internal sealed class MqttService : IAsyncDisposable
             {
                 await Task.Delay(ReconnectDelay, ct).ConfigureAwait(false);
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
                 break;
             }
         }
     }
 
+    private async Task SubscribeCheckedAsync(string topic, CancellationToken ct)
+    {
+        var result = await _client.SubscribeAsync(topic, MqttQualityOfServiceLevel.AtLeastOnce, ct)
+            .ConfigureAwait(false);
+        if (result.Items.Count != 1 || result.Items.Any(item => (int)item.ResultCode >= 128))
+        {
+            throw new InvalidOperationException($"Broker refused subscription to {topic}.");
+        }
+    }
+
     private Task OnDisconnectedAsync(MqttClientDisconnectedEventArgs args)
     {
-        AgentLog.Warn($"Disconnected from broker: {args.Reason}. Station stays locked until reconnect.");
+        _subscribed = false;
+        AgentLog.Warn($"Disconnected from broker: {args.Reason}. Retrying connection.");
         RaiseOnUi(() => ConnectionChanged?.Invoke(this, false));
 
         // Deliberately no reconnect here — RunConnectionLoopAsync owns that, so
@@ -276,7 +296,7 @@ internal sealed class MqttService : IAsyncDisposable
                 await Task.Delay(HeartbeatInterval, ct).ConfigureAwait(false);
                 await PublishStatusAsync(ct).ConfigureAwait(false);
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
                 break;
             }
@@ -289,7 +309,7 @@ internal sealed class MqttService : IAsyncDisposable
 
     private async Task PublishStatusAsync(CancellationToken ct)
     {
-        if (!_client.IsConnected)
+        if (!IsConnected)
         {
             return;
         }

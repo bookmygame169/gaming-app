@@ -44,6 +44,8 @@ export type KioskHello = {
 /** Sent whenever anything on screen should change, and every few seconds during a session. */
 export type KioskHostState = {
   type: "state";
+  /** Changes for a new player even when there is no intervening lock. */
+  sessionGeneration?: number;
   locked: boolean;
   /** Whether the agent can reach the broker, so commands will arrive. */
   connected: boolean;
@@ -88,7 +90,7 @@ export type KioskSettings = {
   scrollLines: number | null;
 };
 
-export type HostMessage = KioskHello | KioskHostState | KioskMedia | KioskSettings;
+export type HostMessage = { type: "launchError"; message: string } | KioskHello | KioskHostState | KioskMedia | KioskSettings;
 
 export type PageMessage =
   | { type: "ready" }
@@ -153,6 +155,11 @@ export function parseHostMessage(raw: unknown): HostMessage | null {
   if (!value || typeof value !== "object") return null;
   const message = value as Record<string, unknown>;
 
+  if (message.type === "launchError") {
+    if (!isString(message.message) || !message.message.trim()) return null;
+    return { type: "launchError", message: message.message.trim().slice(0, 240) };
+  }
+
   if (message.type === "hello") {
     if (!isString(message.cafeId) || !isString(message.stationName) || !isString(message.token)) {
       return null;
@@ -171,6 +178,7 @@ export function parseHostMessage(raw: unknown): HostMessage | null {
     const prices = Array.isArray(message.prices) ? message.prices : [];
     return {
       type: "state",
+      sessionGeneration: numberOrNull(message.sessionGeneration) ?? 0,
       locked: message.locked !== false,
       connected: message.connected === true,
       secondsLeft: numberOrNull(message.secondsLeft),

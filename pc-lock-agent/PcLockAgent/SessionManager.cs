@@ -353,7 +353,15 @@ internal sealed class SessionManager : IDisposable
         try
         {
             var json = JsonSerializer.Serialize(new PersistedSession(SessionId, endsAt, OpenEnded));
-            File.WriteAllText(_statePath, json);
+            // Write beside the live file so replacement stays on one volume.
+            // A power loss during a write must not truncate the last checkpoint.
+            var pending = _statePath + ".tmp";
+            using (var stream = new FileStream(pending, FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                stream.Write(System.Text.Encoding.UTF8.GetBytes(json));
+                stream.Flush(flushToDisk: true);
+            }
+            File.Move(pending, _statePath, overwrite: true);
         }
         catch (Exception ex)
         {

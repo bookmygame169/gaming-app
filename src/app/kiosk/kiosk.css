@@ -1,0 +1,80 @@
+/* Keep the lock screen in normal flow. If content grows, scroll instead
+   of letting news cover the checkout or the power controls. */
+.k-lock {
+  padding: 3vh 3.5vw;
+  gap: 2vh;
+  overflow-y: auto;
+}
+.k-lock > header, .k-lock > footer { flex-shrink: 0; }
+.k-lock > main { flex: 1 0 auto; }
+.k-lock .k-checkout {
+  width: clamp(26rem, 34vw, 40rem);
+  padding: clamp(1rem, 2.6vh, 2rem);
+  gap: clamp(.75rem, 1.9vh, 1.5rem);
+  overflow-wrap: anywhere;
+}
+.k-lock .k-step { padding: clamp(.8rem, 1.4vw, 1.45rem); }
+.k-lock .k-pack { gap: .85rem; padding-inline: 1rem; white-space: nowrap; }
+.k-lock .k-station { overflow-wrap: anywhere; line-height: .95; }
+.k-root .k-label { letter-spacing: .115em; line-height: 1.15; }
+.k-root button { cursor: pointer; }
+.k-root button:disabled { cursor: not-allowed; }
+.k-session-bar nav button:hover { background: #1c1c20; }
+.k-session-bar nav button[aria-current] { background: linear-gradient(transparent, #d8ff3c0d); }
+.k-session-bar nav button[aria-current] > svg { color: #d8ff3c; }
+.k-session-bar nav button { gap: .5rem; padding-inline: .85vw; letter-spacing: .08em; }
+.k-session-bar nav { overflow-x: auto; }
+.k-session-bar nav button:focus-visible { outline-offset: -3px; }
+.k-session-bar .k-profile { max-width: 8vw; }
+.k-session-bar .k-profile > span { overflow: hidden; text-overflow: ellipsis; }
+.k-root .k-countdown { font-size: min(5.2vw, 5rem); }
+@media (max-height: 735px), (max-width: 1100px) {
+  .k-lock > footer { display: none; }
+  .k-lock .k-checkout { gap: .8rem; padding: 1.2rem; }
+  .k-lock .k-pack { height: 3rem; }
+  .k-lock .k-step { gap: .45rem; }
+  .k-lock .k-step .k-display { font-size: 1.5rem; }
+  .k-lock .k-step .k-label { font-size: .85rem; }
+  .k-topup { padding: 2vh 2vw; }
+  .k-topup > section { gap: 1rem; padding: 1.2rem 1.6rem; }
+  .k-topup .k-pack-option { height: 9.5rem; padding: 1rem; }
+  .k-topup .k-pack-option > .k-display { font-size: 2.65rem; }
+  .k-topup .k-pay-row { padding-top: 1rem; gap: 1rem; }
+  .k-topup .k-pay-row button { padding-inline: 1rem; }
+}
+@media (max-width: 1250px) {
+  .k-session-bar nav button { flex-direction: column; justify-content: center; min-width: 5rem; font-size: .78rem; }
+  .k-session-bar nav button > span[aria-label], .k-session-bar .k-cart-count { position: absolute; top: .35rem; right: .2rem; }
+  .k-session-bar { gap: 1vw; }
+  .k-session-bar .k-profile { display: none; }
+}
+@media (max-width: 985px) {
+  .k-lock { padding-inline: 2vw; }
+  .k-lock .k-step { padding: .6rem; }
+  .k-lock .k-steps { grid-template-columns: 1fr; }
+  .k-lock .k-step { display: grid; grid-template-columns: 2rem 1fr; align-items: center; }
+  .k-lock .k-step > :last-child { grid-column: 2; }
+  .k-session-bar .k-avatar, .k-session-bar .k-mini-clock > svg { display: none; }
+  .k-session-bar .k-mini-clock { gap: .25rem; padding-inline: .6rem; }
+  .k-session-bar nav button { min-width: 4.5rem; }
+  .k-topup .k-pack-option { padding: .8rem; }
+  .k-topup .k-pack-option > .k-display { font-size: 2.2rem; }
+  .k-topup .k-pay-row button { font-size: 1rem; }
+}
+@media (max-width: 750px) {
+  .k-lock > main { flex-direction: column-reverse; justify-content: flex-end; }
+  .k-lock > header { flex-wrap: wrap; gap: 1rem; }
+  .k-lock .k-checkout, .k-lock .k-welcome { width: 100%; max-width: 100%; min-width: 0; }
+  .k-lock .k-checkout > div { flex-wrap: wrap; }
+  .k-lock .k-checkout p { flex: 1 0 9rem; }
+  .k-lock .k-pack { padding-inline: .5rem; gap: .4rem; }
+  .k-lock .k-pack .k-label { display: none; }
+}
+
+/* Size the featured title to its card, including when the news rail appears. */
+.k-feature { container-type: inline-size; }
+.k-feature .k-feature-copy h1 { font-size: min(8cqw, 3rem); }
+@container (max-width: 490px) {
+  .k-feature .k-feature-copy { max-width: 100%; padding: 1.5rem 1.5rem 2.1rem; }
+  .k-feature .k-feature-cover { display: none; }
+}

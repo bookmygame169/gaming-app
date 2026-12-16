@@ -89,6 +89,7 @@ export async function POST(request: NextRequest) {
     }
 
     const state: KioskState = {
+      bookingId: booking?.id ?? null,
       cafeName: (cafe?.name as string | undefined) ?? null,
       stationName: identity.stationName,
       customer,

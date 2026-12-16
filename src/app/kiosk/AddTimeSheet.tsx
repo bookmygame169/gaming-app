@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Check, Clock, Loader2, X } from "lucide-react";
 import type { TimePackOption } from "@/lib/kioskTime";
 
@@ -11,7 +11,7 @@ const ORANGE = "#ff5c2b";
 export type TimeApi = (action: "options" | "buy", body?: Record<string, unknown>) => Promise<unknown>;
 
 type Options = { packs: TimePackOption[]; walletBalance: number | null };
-type Bought = { label: string; amount: number; walletBalance: number };
+type Bought = { endsAt: string | null; label: string; amount: number; walletBalance: number };
 
 function newRequestId(): string {
   return typeof crypto !== "undefined" && "randomUUID" in crypto
@@ -66,11 +66,12 @@ export function AddTimeSheet({
     };
   }, [api]);
 
+  const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => event.key === "Escape" && !paying && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose, paying]);
+    const element = dialog.current;
+    element?.showModal();
+    return () => element?.close();
+  }, []);
 
   // The thank-you closes itself so the customer is straight back to playing.
   useEffect(() => {
@@ -99,36 +100,43 @@ export function AddTimeSheet({
     setPaying(true);
     setError(null);
     try {
-      const result = (await api("buy", { minutes: pack.minutes, requestId })) as Bought;
-      setBought(result);
+      const result = (await api("buy", { minutes: pack.minutes, expectedTotal: pack.price, requestId })) as Omit<Bought, "endsAt">;
+      setBought({ ...result, endsAt });
       setRequestId(newRequestId());
       setOptions((prev) => (prev ? { ...prev, walletBalance: result.walletBalance } : prev));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not add the time. Nothing was charged.");
+      setError(err instanceof Error ? err.message : "Could not confirm the purchase. Check your balance before retrying.");
     } finally {
       setPaying(false);
     }
   };
 
   return (
-    <div className="k-fade fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-[#0b0b0c]/80 p-[4vw] pt-[6vh] backdrop-blur-sm" onClick={() => !paying && onClose()}>
+    <dialog
+      ref={dialog}
+      aria-label="Add time"
+      className="k-topup fixed inset-0 m-0 h-full max-h-none w-full max-w-none items-start justify-center overflow-y-auto bg-[#0b0b0c]/80 p-[4vw] pt-[6vh] text-inherit backdrop-blur-sm open:flex"
+      onCancel={(event) => {
+        event.preventDefault();
+        if (!paying) onClose();
+      }}
+      onClick={() => !paying && onClose()}
+    >
       <section
-        role="dialog"
-        aria-label="Add time"
         className="k-up flex w-full max-w-[70rem] flex-col gap-7 border border-[#2c2c31] bg-[#111113] px-[2.6rem] pb-[2.6rem] pt-[2.35rem] shadow-2xl"
         style={{ borderTop: `4px solid ${low ? ORANGE : LIME}` }}
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-6">
           <div className="flex flex-col gap-3.5">
-            {secondsLeft !== null && (
+            {!bought && secondsLeft !== null && (
               <span className="k-label flex items-center gap-2.5 self-start px-3 py-2 text-[#0b0b0c]" style={{ background: low ? ORANGE : LIME }}>
                 <Clock size={15} strokeWidth={2.6} />
                 {Math.max(0, Math.ceil(secondsLeft / 60))} min left{station ? ` on ${station}` : ""}
               </span>
             )}
-            <h2 className="k-display text-[clamp(2.4rem,2.9vw,3.5rem)] leading-[0.95]" style={{ fontStretch: "120%" }}>ADD TIME</h2>
-            <p className="text-[1.05rem] text-[#b5b3ac]">Top up now and your game keeps running. Nothing closes.</p>
+            <h2 className="k-display text-[clamp(2.4rem,2.9vw,3.5rem)] leading-[0.95]" style={{ fontStretch: "120%" }}>{bought ? "PAYMENT CONFIRMED" : "ADD TIME"}</h2>
+            {!bought && <p className="text-[1.05rem] text-[#b5b3ac]">Your game stays open while you add time.</p>}
           </div>
           <button
             type="button"
@@ -142,7 +150,7 @@ export function AddTimeSheet({
         </div>
 
         {bought ? (
-          <div className="flex flex-col items-center gap-3 py-12 text-center">
+          <div role="status" className="flex flex-col items-center gap-3 py-12 text-center">
             <span className="flex h-16 w-16 items-center justify-center" style={{ background: LIME }}>
               <Check size={34} color="#0b0b0c" strokeWidth={3} />
             </span>
@@ -150,7 +158,7 @@ export function AddTimeSheet({
             <p className="text-[1.05rem] text-[#b5b3ac]">
               ₹{bought.amount} paid from your wallet · ₹{bought.walletBalance.toLocaleString("en-IN")} left
             </p>
-            <p className="text-sm text-[#9b9a94]">The clock updates in a few seconds.</p>
+            <p className="text-sm text-[#9b9a94]">{bought.endsAt ? `Estimated end · ${bought.endsAt} IST` : "Your session timer will update shortly."}</p>
           </div>
         ) : !options ? (
           <div className="flex items-center justify-center gap-2 py-16 text-[#9b9a94]">
@@ -181,7 +189,8 @@ export function AddTimeSheet({
                       setMinutes(p.minutes);
                       setError(null);
                     }}
-                    className="relative flex h-[11.5rem] flex-col p-6 text-left transition-colors hover:border-[#55545a]"
+                    disabled={paying}
+                    className="k-pack-option relative flex h-[11.5rem] flex-col p-6 text-left transition-colors hover:border-[#55545a]"
                     style={{ background: on ? "rgba(216,255,60,0.07)" : "#161618", border: on ? `2px solid ${LIME}` : "1px solid #2a2a2e" }}
                   >
                     <span className="k-display text-[3.5rem] uppercase leading-[0.9]" style={{ fontStretch: "115%" }}>
@@ -216,10 +225,12 @@ export function AddTimeSheet({
                         ? "No wallet: this session is not linked to a phone number"
                         : pack && balance < pack.price
                           ? `₹${pack.price - balance} short for this pack`
-                          : "Added instantly",
+                          : pack
+                            ? `Instant · ₹${(balance - pack.price).toLocaleString("en-IN")} left after payment`
+                            : "Added instantly",
                     disabled: balance === null,
                   },
-                  { key: "other" as const, title: "UPI or at the counter", sub: "Added once the café confirms it", disabled: false },
+                  { key: "other" as const, title: "UPI or at the counter", sub: "Choose time again · Staff confirm payment", disabled: false },
                 ].map((option) => {
                   const on = (option.key === "wallet" ? walletPay : !walletPay) && !option.disabled;
                   return (
@@ -228,7 +239,7 @@ export function AddTimeSheet({
                       type="button"
                       role="radio"
                       aria-checked={on}
-                      disabled={option.disabled}
+                      disabled={paying || option.disabled}
                       onClick={() => setPayWith(option.key)}
                       className="flex h-[5.4rem] items-center gap-4 px-6 text-left transition-colors disabled:opacity-45"
                       style={{ background: on ? "rgba(216,255,60,0.07)" : "#161618", border: on ? `2px solid ${LIME}` : "1px solid #2a2a2e" }}
@@ -252,15 +263,15 @@ export function AddTimeSheet({
               </p>
             )}
 
-            <div className="flex flex-wrap items-center gap-6 border-t border-[#26262a] pt-7">
+            <div className="k-pay-row flex flex-wrap items-center gap-6 border-t border-[#26262a] pt-7">
               {newLeft !== null && (
                 <div className="flex flex-col gap-2">
-                  <span className="k-label text-[#9b9a94]">New time left</span>
+                  <span className="k-label text-[#9b9a94]">{walletPay ? "New time left" : "Estimated time after approval"}</span>
                   <span className="flex items-baseline gap-3.5">
                     <span className="k-display text-[2.6rem] leading-none tabular-nums" style={{ color: LIME }}>
                       {formatLeft(newLeft)}
                     </span>
-                    {endsAt && <span className="text-base font-semibold text-[#b5b3ac]">ends {endsAt}</span>}
+                    {endsAt && <span className="text-base font-semibold text-[#b5b3ac]">ends {endsAt} IST</span>}
                   </span>
                 </div>
               )}
@@ -295,7 +306,7 @@ export function AddTimeSheet({
                   className="k-display flex h-[4rem] items-center gap-3 px-8 text-[1.3rem] text-[#0b0b0c] transition-[filter,transform] hover:brightness-105 active:scale-[0.98]"
                   style={{ background: LIME, fontStretch: "110%" }}
                 >
-                  PAY BY UPI OR AT THE COUNTER
+                  CONTINUE TO PAYMENT
                   <ArrowRight size={22} strokeWidth={2.6} />
                 </button>
               )}
@@ -303,7 +314,7 @@ export function AddTimeSheet({
           </>
         )}
       </section>
-    </div>
+    </dialog>
   );
 }
 

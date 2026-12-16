@@ -2489,7 +2489,7 @@ internal static class GameDiscovery
                 && File.Exists(target)
                 && !target.StartsWith(windows, StringComparison.OrdinalIgnoreCase);
 
-            if (targetOk)
+            if (targetOk && target is not null)
             {
                 if (LooksLikeWindowsTool(label, target))
                 {
@@ -2503,7 +2503,7 @@ internal static class GameDiscovery
                 }
 
                 var launchesSteamGame =
-                    Path.GetFileNameWithoutExtension(target).Equals("steam", StringComparison.OrdinalIgnoreCase)
+                    fileName.Equals("steam", StringComparison.OrdinalIgnoreCase)
                     && !string.IsNullOrWhiteSpace(arguments);
 
                 return new GameEntry

@@ -22,10 +22,10 @@ function reply(body: unknown, status = 200) {
 /**
  * POST /api/stations/kiosk-shop - the food and drink shop on a PC's kiosk.
  *
- * Body: { cafeId, stationName, action, ... } with the station's own token.
+ * Body: { cafeId, stationName, bookingId, action, ... } with the station's own token.
  *   menu   - what is for sale, and this visit's orders.
  *   quote  - { items, couponCode? } the price of a cart, worked out here.
- *   order  - { items, couponCode?, requestId } asks staff for it.
+ *   order  - { items, couponCode?, requestId, expectedTotal } asks staff for it.
  *   cancel - { orderId } withdraws an order staff have not accepted yet.
  *
  * An order is only a request: staff accept it in the dashboard, and only then
@@ -47,6 +47,10 @@ export async function POST(request: NextRequest) {
 
     const action = String(body?.action || "");
     const booking = await findLiveBookingForStation(supabase, identity.cafeId, identity.stationName);
+
+    if (body.bookingId !== (booking?.id ?? null)) {
+      return reply({ error: "Session changed. Reopen the shop after the screen refreshes." }, 409);
+    }
 
     const loadStock = async (): Promise<StockRow[]> => {
       const { data, error } = await supabase
@@ -134,6 +138,10 @@ export async function POST(request: NextRequest) {
       // with a bigger bill than they meant to agree to.
       if (coupon && !coupon.ok) return reply({ error: coupon.message, quote }, 409);
 
+      if (body.expectedTotal !== quote.total) {
+        return reply({ error: "Price changed. Review the updated total before paying." }, 409);
+      }
+
       const requestId = String(body?.requestId || "").trim();
       if (!/^[A-Za-z0-9_-]{8,80}$/.test(requestId)) return reply({ error: "requestId is required" }, 400);
 
@@ -141,9 +149,13 @@ export async function POST(request: NextRequest) {
         .from("kiosk_orders")
         .select("id, status, total")
         .eq("cafe_id", identity.cafeId)
+        .eq("booking_id", booking.id)
         .eq("request_id", requestId)
         .maybeSingle();
-      if (existing) return reply({ order: existing });
+      if (existing) {
+        const paid = await walletPaidRequestIds(supabase, identity.cafeId, [requestId]);
+        return reply({ order: { ...existing, paidFromWallet: paid.has(requestId) }, walletBalance: await walletBalance() });
+      }
 
       // A cap on orders waiting at once, so a stuck button or a bored player
       // cannot bury the counter in requests.
@@ -174,7 +186,12 @@ export async function POST(request: NextRequest) {
           payment_mode: "wallet",
           note: `${identity.stationName.toUpperCase()}: food and drinks from the PC`,
         });
-        if (spendError && spendError.code !== "23505") {
+        if (spendError) {
+          // A matching debit can still be pending or refunded. Never use it
+          // as proof of payment for a new order.
+          if (spendError.code === "23505") {
+            return reply({ error: "Payment already attempted. Check your orders and wallet or ask staff." }, 409);
+          }
           if (spendError.code === "23514" || /balance is only/i.test(spendError.message)) {
             return reply(
               { error: `Not enough in your wallet for ₹${quote.total}. Put it on your bill instead, or top up first.`, walletBalance: await walletBalance() },
@@ -209,13 +226,7 @@ export async function POST(request: NextRequest) {
       if (error) {
         // Two taps racing on the same requestId: the other one won.
         if (error.code === "23505") {
-          const { data: raced } = await supabase
-            .from("kiosk_orders")
-            .select("id, status, total")
-            .eq("cafe_id", identity.cafeId)
-            .eq("request_id", requestId)
-            .maybeSingle();
-          if (raced) return reply({ order: { ...raced, paidFromWallet: payWithWallet }, walletBalance: await walletBalance() });
+          return reply({ error: "Order already submitted. Check your orders before retrying." }, 409);
         }
         console.error("Could not save kiosk order:", error.message);
         const refunded = payWithWallet

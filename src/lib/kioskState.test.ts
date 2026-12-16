@@ -132,3 +132,18 @@ describe("settings messages from the agent", () => {
     });
   });
 });
+
+describe("Windows station updates", () => {
+  it("supports older agents and distinguishes consecutive unlocked sessions", () => {
+    expect(parseHostMessage({ type: "state", locked: false })).toMatchObject({ sessionGeneration: 0 });
+    expect(parseHostMessage({ type: "state", locked: false, sessionGeneration: 2 }))
+      .toMatchObject({ sessionGeneration: 2, locked: false });
+  });
+
+  it("accepts a short launch failure without treating it as a lock update", () => {
+    expect(parseHostMessage({ type: "launchError", message: " Not installed " }))
+      .toEqual({ type: "launchError", message: "Not installed" });
+    expect(parseHostMessage({ type: "launchError", message: 42 })).toBeNull();
+    expect(parseHostMessage({ type: "launchError", message: " " })).toBeNull();
+  });
+});

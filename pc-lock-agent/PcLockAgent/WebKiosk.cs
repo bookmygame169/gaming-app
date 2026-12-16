@@ -38,6 +38,7 @@ internal sealed class WebKiosk : IDisposable
 
     private WebView2? _view;
     private bool _loaded;
+    private bool _starting;
     private bool _disposed;
     private string? _lastStateJson;
     private string? _lastMediaJson;
@@ -62,7 +63,12 @@ internal sealed class WebKiosk : IDisposable
         _retryTimer.Tick += (_, _) =>
         {
             _retryTimer.Stop();
-            Reload();
+            if (_disposed || _host.IsDisposed || _loaded) return;
+            // A failed browser process cannot reliably navigate again. Rebuild
+            // the control on the UI thread, outside WebView2 callbacks.
+            _view?.Dispose();
+            _view = null;
+            Start();
         };
     }
 
@@ -94,7 +100,7 @@ internal sealed class WebKiosk : IDisposable
     /// </summary>
     public async void Start()
     {
-        if (_kioskUrl is null || _disposed || _view is not null)
+        if (_kioskUrl is null || _disposed || _starting || _view is not null)
         {
             if (_kioskUrl is null)
             {
@@ -106,10 +112,12 @@ internal sealed class WebKiosk : IDisposable
 
         try
         {
+            _starting = true;
             var dataFolder = Path.Combine(AgentPaths.DataFolder, "kiosk-webview");
             Directory.CreateDirectory(dataFolder);
 
             var environment = await CoreWebView2Environment.CreateAsync(null, dataFolder);
+            if (_disposed || _host.IsDisposed) return;
 
             _view = new WebView2
             {
@@ -120,6 +128,7 @@ internal sealed class WebKiosk : IDisposable
 
             _host.Controls.Add(_view);
             await _view.EnsureCoreWebView2Async(environment);
+            if (_disposed || _host.IsDisposed) return;
 
             var core = _view.CoreWebView2;
             var settings = core.Settings;
@@ -140,6 +149,9 @@ internal sealed class WebKiosk : IDisposable
             core.WebMessageReceived += OnWebMessageReceived;
             core.ProcessFailed += OnProcessFailed;
 
+            // Navigation can succeed while the page scripts never start.
+            // Only the page handshake cancels this watchdog.
+            _retryTimer.Start();
             core.Navigate(_kioskUrl);
         }
         catch (WebView2RuntimeNotFoundException)
@@ -152,7 +164,11 @@ internal sealed class WebKiosk : IDisposable
         catch (Exception ex)
         {
             AgentLog.Warn($"Web kiosk ({_name}) could not start: {ex.Message}. Using the built-in screen.");
-            StepAside();
+            if (!_disposed) Retry();
+        }
+        finally
+        {
+            _starting = false;
         }
     }
 
@@ -204,20 +220,14 @@ internal sealed class WebKiosk : IDisposable
     {
         _lastMediaJson = json;
 
-        if (_loaded && IsOurPage())
-        {
-            _view!.CoreWebView2.PostWebMessageAsJson(json);
-        }
+        if (_loaded) TryPost(json);
     }
 
     private void PostStateJson(string json)
     {
         _lastStateJson = json;
 
-        if (_loaded && IsOurPage())
-        {
-            _view!.CoreWebView2.PostWebMessageAsJson(json);
-        }
+        if (_loaded) TryPost(json);
     }
 
     // -----------------------------------------------------------------------
@@ -226,7 +236,12 @@ internal sealed class WebKiosk : IDisposable
     {
         // The kiosk page and nothing else. A link, a redirect or a typed address
         // that went anywhere else would put a browser on a locked PC.
-        if (!IsKioskAddress(e.Uri))
+        if (IsKioskAddress(e.Uri))
+        {
+            StepAside();
+            _retryTimer.Start();
+        }
+        else
         {
             AgentLog.Warn($"Web kiosk ({_name}): blocked navigation to {e.Uri}.");
             e.Cancel = true;
@@ -240,8 +255,7 @@ internal sealed class WebKiosk : IDisposable
             AgentLog.Warn(
                 $"Web kiosk ({_name}) did not load ({e.WebErrorStatus}). " +
                 $"Using the built-in screen; trying again in {RetryAfter.TotalSeconds:0}s.");
-            StepAside();
-            _retryTimer.Start();
+            Retry();
             return;
         }
 
@@ -252,14 +266,13 @@ internal sealed class WebKiosk : IDisposable
     private void OnProcessFailed(object? sender, CoreWebView2ProcessFailedEventArgs e)
     {
         AgentLog.Warn($"Web kiosk ({_name}) browser process failed ({e.ProcessFailedKind}). Using the built-in screen.");
-        StepAside();
-        _retryTimer.Start();
+        Retry();
     }
 
     private void OnWebMessageReceived(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
     {
         // Only the kiosk page may talk to the agent.
-        if (!IsKioskAddress(e.Source))
+        if (_disposed || sender != _view?.CoreWebView2 || !IsKioskAddress(e.Source))
         {
             return;
         }
@@ -306,17 +319,15 @@ internal sealed class WebKiosk : IDisposable
 
         if (type == "ready")
         {
-            SendHello();
-            if (_lastStateJson is not null)
+            if (!SendHello() ||
+                (_lastStateJson is not null && !TryPost(_lastStateJson)) ||
+                (_lastMediaJson is not null && !TryPost(_lastMediaJson)))
             {
-                _view!.CoreWebView2.PostWebMessageAsJson(_lastStateJson);
+                Retry();
+                return;
             }
 
-            if (_lastMediaJson is not null)
-            {
-                _view!.CoreWebView2.PostWebMessageAsJson(_lastMediaJson);
-            }
-
+            _retryTimer.Stop();
             _loaded = true;
             _view!.Visible = !_suppressed;
             _view.BringToFront();
@@ -343,19 +354,29 @@ internal sealed class WebKiosk : IDisposable
             return;
         }
 
-        if (_loaded && IsOurPage())
+        if (_loaded) TryPost(json);
+    }
+
+    private bool TryPost(string json)
+    {
+        if (_disposed) return false;
+        try
         {
+            if (!IsOurPage()) return false;
             _view!.CoreWebView2.PostWebMessageAsJson(json);
+            return true;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException)
+        {
+            // A timer tick can arrive before WebView2 reports a dead renderer.
+            AgentLog.Warn($"Web kiosk ({_name}) lost the page: {ex.Message}");
+            Retry();
+            return false;
         }
     }
 
-    private void SendHello()
+    private bool SendHello()
     {
-        if (!IsOurPage())
-        {
-            return;
-        }
-
         // The station's own token, so the page can ask the website who is
         // playing. Only ever posted to our own page, checked just above.
         var hello = JsonSerializer.Serialize(new
@@ -367,7 +388,7 @@ internal sealed class WebKiosk : IDisposable
             agentVersion = AgentVersion.Current,
         });
 
-        _view!.CoreWebView2.PostWebMessageAsJson(hello);
+        return TryPost(hello);
     }
 
     private void StepAside()
@@ -379,22 +400,11 @@ internal sealed class WebKiosk : IDisposable
         }
     }
 
-    private void Reload()
+    private void Retry()
     {
-        if (_disposed || _view?.CoreWebView2 is null || _kioskUrl is null)
-        {
-            return;
-        }
-
-        try
-        {
-            _view.CoreWebView2.Navigate(_kioskUrl);
-        }
-        catch (Exception ex)
-        {
-            AgentLog.Warn($"Web kiosk ({_name}) could not reload: {ex.Message}");
-            _retryTimer.Start();
-        }
+        if (_disposed || _host.IsDisposed) return;
+        StepAside();
+        _retryTimer.Start();
     }
 
     private bool IsOurPage() =>
@@ -434,6 +444,7 @@ internal sealed class KioskStateMessage
     public string Type { get; init; } = "state";
     public bool Locked { get; init; }
     public bool Connected { get; init; }
+    public long SessionGeneration { get; init; }
     public int? SecondsLeft { get; init; }
     public int? SecondsPlayed { get; init; }
     public bool OpenEnded { get; init; }
