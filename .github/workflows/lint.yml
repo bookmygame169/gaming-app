@@ -37,7 +37,7 @@ jobs:
         run: node scripts/check-sources.mjs
 
   agent:
-    name: PC lock agent compiles
+    name: PC lock agent build and recovery checks
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -49,11 +49,14 @@ jobs:
       - name: Restore
         run: dotnet restore pc-lock-agent/PcLockAgent/PcLockAgent.csproj
 
-      # Build only. The full installer workflow publishes a self-contained
+      # The full installer workflow publishes a self-contained
       # single file and runs Inno Setup on top, which is not needed to find out
       # whether the code is valid.
       - name: Build
         run: dotnet build pc-lock-agent/PcLockAgent/PcLockAgent.csproj --no-restore -c Release
+
+      - name: Check session recovery and broker reconnection
+        run: dotnet run --project pc-lock-agent/AgentChecks -c Release
 
   web:
     name: Website typechecks
