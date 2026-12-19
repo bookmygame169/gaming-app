@@ -1,24 +1,27 @@
 import { NextRequest, NextResponse } from "next/server";
-import { bestCoverMatch, isNotAGame, normalizeGameName, steamTallCover, type CoverCandidate } from "@/lib/gameCovers";
+import { isNotAGame, steamTallCover } from "@/lib/gameCovers";
+
+import { artworkId, artworkKey, artworkName } from "@/lib/kioskArt";
 
 type SteamSearchItem = { type?: string; name?: string; id?: number };
 type StoreItem = {
   appid?: number;
-  assets?: { asset_url_format?: string; library_capsule?: string };
+  assets?: { asset_url_format?: string; library_capsule?: string; community_icon?: string; header?: string };
 };
 
 const DAY = 86400;
 const ASSET_BASE = "https://shared.akamai.steamstatic.com/store_item_assets/";
 
-async function steamFetch(url: string): Promise<Response | null> {
+async function steamFetch(url: string, ttl = DAY): Promise<Response | null> {
   // Twice: Steam's store API answers a busy moment with an error, and a tile
   // that gets one keeps its plain look for the rest of the session.
   for (let attempt = 0; attempt < 2; attempt++) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 5000);
     try {
-      const res = await fetch(url, { signal: controller.signal, next: { revalidate: DAY } });
+      const res = await fetch(url, { signal: controller.signal, next: { revalidate: ttl } });
       if (res.ok) return res;
+      if (res.status === 404) return null;
     } catch {
       // try again
     } finally {
@@ -33,7 +36,7 @@ async function steamFetch(url: string): Promise<Response | null> {
  * hashed folder (apps/3751260/<hash>/library_capsule.jpg), so the plain
  * apps/<id>/library_600x900.jpg address is a 404 for them.
  */
-async function exactCover(appId: number): Promise<string | null> {
+async function artworkSources(appId: number, icon: boolean): Promise<string[]> {
   const input = JSON.stringify({
     ids: [{ appid: appId }],
     context: { language: "english", country_code: "IN" },
@@ -42,25 +45,38 @@ async function exactCover(appId: number): Promise<string | null> {
   const res = await steamFetch(
     `https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=${encodeURIComponent(input)}`
   );
-  if (!res) return null;
+  if (!res) return [];
   const data = (await res.json().catch(() => null)) as { response?: { store_items?: StoreItem[] } } | null;
   const assets = data?.response?.store_items?.[0]?.assets;
-  if (!assets?.asset_url_format || !assets.library_capsule) return null;
-  return ASSET_BASE + assets.asset_url_format.replace("${FILENAME}", assets.library_capsule);
+  const urls: string[] = [];
+  if (icon && assets?.community_icon && /^[a-f0-9]{40}$/i.test(assets.community_icon)) {
+    urls.push(`https://shared.akamai.steamstatic.com/community_assets/images/apps/${appId}/${assets.community_icon}.jpg`);
+  }
+  for (const file of [assets?.library_capsule, assets?.header]) {
+    if (file && assets?.asset_url_format) urls.push(ASSET_BASE + assets.asset_url_format.replace("${FILENAME}", file));
+  }
+  return urls;
 }
 
 async function appIdByName(name: string): Promise<number | null> {
-  // "Rocket League®" finds nothing on Steam's search; "Rocket League" does.
-  const term = name.replace(/[™®©]/g, "").trim();
-  const res = await steamFetch(
-    `https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(term)}&cc=IN&l=english`
-  );
-  if (!res) return null;
-  const data = (await res.json().catch(() => null)) as { items?: SteamSearchItem[] } | null;
-  const candidates: CoverCandidate[] = (data?.items ?? [])
-    .filter((item) => item.type === "app" && typeof item.id === "number" && item.name && !isNotAGame(item.name))
-    .map((item) => ({ appId: item.id as number, name: item.name as string, cover: steamTallCover(item.id as number) }));
-  return bestCoverMatch(name, candidates)?.appId ?? null;
+  const verified = artworkId(name);
+  if (verified) return verified;
+  const cleaned = artworkName(name);
+  const key = artworkKey(cleaned);
+  if (!key) return null;
+  for (const term of new Set([cleaned, name.replace(/[™®©]/g, "").trim()])) {
+    const res = await steamFetch(
+      `https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(term)}&cc=IN&l=english`, 300
+    );
+    if (!res) continue;
+    const data = (await res.json().catch(() => null)) as { items?: SteamSearchItem[] } | null;
+    const matches = (data?.items ?? []).filter(item =>
+      item.type === "app" && typeof item.id === "number" && item.name &&
+      !isNotAGame(item.name) && artworkKey(item.name) === key
+    );
+    if (matches.length) return matches.length === 1 ? matches[0].id ?? null : null;
+  }
+  return null;
 }
 
 /** Picture hosts the kiosk may load through us, and nothing else. */
@@ -97,7 +113,8 @@ async function sendPicture(address: string): Promise<NextResponse | null> {
   const res = await steamFetch(url.toString());
   const type = res?.headers.get("content-type") ?? "";
   if (!res || !type.startsWith("image/")) return null;
-  const bytes = await res.arrayBuffer();
+  const bytes = await res.arrayBuffer().catch(() => null);
+  if (!bytes) return null;
   if (bytes.byteLength === 0 || bytes.byteLength > MAX_BYTES) return null;
   return new NextResponse(bytes, {
     status: 200,
@@ -116,7 +133,7 @@ async function sendPicture(address: string): Promise<NextResponse | null> {
  *
  * Steam's tall cover for a game, sent from our own address: by its Steam id when the
  * PC knows it, else found by name. A fallback for tiles with no picture from
- * the PC. Only a clear name match counts (see bestCoverMatch), since a wrong
+ * the PC. Only a clear name match counts, since a wrong
  * cover is worse than none; anything else is a 404 and the tile keeps its
  * plain look.
  *
@@ -129,7 +146,7 @@ export async function GET(request: NextRequest) {
   const name = (params.get("name") ?? "").trim().slice(0, 120);
 
   const notFound = () =>
-    new NextResponse(null, { status: 404, headers: { "Cache-Control": `public, s-maxage=${DAY}` } });
+    new NextResponse(null, { status: 404, headers: { "Cache-Control": `public, max-age=0, s-maxage=60` } });
 
   try {
     const src = params.get("src");
@@ -137,13 +154,17 @@ export async function GET(request: NextRequest) {
 
     let appId = /^\d{1,10}$/.test(rawId) ? Number(rawId) : null;
     if (appId === null) {
-      if (!normalizeGameName(name)) return notFound();
+      if (!name) return notFound();
       appId = await appIdByName(name);
       if (appId === null) return notFound();
     }
 
-    const cover = (await exactCover(appId)) ?? steamTallCover(appId);
-    return (await sendPicture(cover)) ?? notFound();
+    const sources = await artworkSources(appId, params.get("kind") === "icon");
+    for (const url of new Set([...sources, steamTallCover(appId)])) {
+      const picture = await sendPicture(url);
+      if (picture) return picture;
+    }
+    return notFound();
   } catch {
     return new NextResponse(null, { status: 502 });
   }

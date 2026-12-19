@@ -1,3 +1,4 @@
+import { artworkId, artworkKey, artworkName } from "./kioskArt";
 /**
  * The game library on the kiosk: which tiles to show, in what order, with
  * which picture. Kept apart from the page so it can be tested.
@@ -56,7 +57,7 @@ export function matchesSearch(name: string, query: string): boolean {
  * The owner's cover for a game, matched loosely: the dashboard and the PC
  * often spell a game differently ("EA SPORTS FC™ 25" on the PC's shortcut,
  * "EA Sports FC 25" in the dashboard; "PUBG: BATTLEGROUNDS" and "PUBG
- * Battlegrounds"). An exact match wins; otherwise one name may extend the
+ * Battlegrounds"). An exact match wins; otherwise an edition label may extend the
  * other by whole words ("Grand Theft Auto V" covers "Grand Theft Auto V
  * Enhanced"), but only when exactly one cover fits, since a wrong cover is
  * worse than none.
@@ -69,9 +70,15 @@ export function ownerCoverFor(name: string, ownerCovers: Record<string, string>)
   const entries = Object.entries(ownerCovers).map(([key, url]) => [normalizeGameName(key), url] as const);
   const same = entries.find(([key]) => key === wanted);
   if (same) return same[1];
-  const extends_ = entries.filter(
-    ([key]) => key.length > 0 && (wanted.startsWith(`${key} `) || key.startsWith(`${wanted} `))
-  );
+  // A shortcut label and the dashboard title can differ across PCs.
+  const compact = artworkKey(artworkName(name));
+  const aliases = Object.entries(ownerCovers).filter(([key]) => compact && artworkKey(artworkName(key)) === compact);
+  if (aliases.length === 1) return aliases[0][1];
+  const extends_ = entries.filter(([key]) => {
+    if (!key) return false;
+    const [base, full] = key.length < wanted.length ? [key, wanted] : [wanted, key];
+    return full.startsWith(base + " ") && /^(enhanced|remastered|definitive edition|deluxe edition|standard edition|remake)$/.test(full.slice(base.length + 1));
+  });
   return extends_.length === 1 ? extends_[0][1] : null;
 }
 
@@ -121,9 +128,11 @@ export function buildTiles(
     .filter((game) => !NOT_PLAYABLE.test(normalizeGameName(game.name)))
     .map((game) => {
       const isApp = game.category === "app" || looksLikeApp(game.name);
-      const steamId = game.steamAppId && /^\d+$/.test(game.steamAppId) ? game.steamAppId : null;
+      const steamId = game.steamAppId && /^\d{1,10}$/.test(game.steamAppId)
+        ? game.steamAppId : artworkId(game.name)?.toString() ?? null;
+      const lookup = steamId ? coverBySteamIdUrl(steamId) : coverByNameUrl(game.name);
       // Best first; the tile moves to the next when one fails to load.
-      const owner = ownerCoverFor(game.name, ownerCovers);
+      const owner = ownerCoverFor(game.name, ownerCovers) ?? ownerCoverFor(artworkName(game.name), ownerCovers);
       const known = isApp ? null : knownGameCover(game.name);
       // Each picture from another site through ours first, then straight from
       // that site in case ours cannot fetch it.
@@ -146,7 +155,7 @@ export function buildTiles(
         cover,
         covers,
         hero: hero && throughOurSite(hero),
-        icon: media?.icons[game.name] ?? null,
+        icon: media?.icons[game.name] ?? (isApp ? null : `${lookup}&kind=icon`),
       };
     });
 }

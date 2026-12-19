@@ -1,5 +1,6 @@
 "use client";
 
+import { useArtworkFailures } from "./useArtworkFailures";
 import { Notice } from "./Notice";
 
 import "./kiosk.css";
@@ -974,7 +975,7 @@ function LockLibrary({ games }: { games: LibraryTile[] }) {
   const rail = useRef<HTMLElement>(null);
   const [size, setSize] = useState(5);
   const [page, setPage] = useState(0);
-  const { coverOf, failed } = usePictures();
+  const { coverOf, failed, usable } = usePictures();
 
   useEffect(() => {
     const observer = new ResizeObserver(([entry]) => setSize(entry.contentRect.width < 560 ? 3 : 5));
@@ -1006,7 +1007,7 @@ function LockLibrary({ games }: { games: LibraryTile[] }) {
       </div>
       <ul className="bmg-lock-covers" style={{ gridTemplateColumns: `repeat(${size}, minmax(0, 1fr))` }}>
         {games.slice(start, start + size).map((tile) => {
-          const cover = coverOf(tile);
+          const cover = coverOf(tile) ?? usable(tile.icon);
           return (
             <li key={tile.id} title={tile.name} style={{ "--hue": hueFor(tile.name) } as React.CSSProperties}>
               {cover ? (
@@ -1753,6 +1754,7 @@ function TileGrid({
           tile={tile}
           running={tile.name === running}
           cover={pictures.coverOf(tile)}
+          icon={pictures.usable(tile.icon)}
           failed={pictures.failed}
           onLaunch={onLaunch}
         />
@@ -1765,12 +1767,14 @@ function LibraryCard({
   tile,
   running,
   cover,
+  icon,
   failed,
   onLaunch,
 }: {
   tile: LibraryTile;
   running: boolean;
   cover: string | null;
+  icon: string | null;
   failed: (url: string) => () => void;
   onLaunch: (tile: LibraryTile) => void;
 }) {
@@ -1800,13 +1804,17 @@ function LibraryCard({
         {cover ? (
           <img loading="lazy" src={cover} alt="" onError={failed(cover)} />
         ) : (
-          tile.icon && <img className="bmg-app-icon" loading="lazy" src={tile.icon} alt="" onError={hideBrokenImage} />
+          icon && <img className="bmg-app-icon" loading="lazy" src={icon} alt="" onError={failed(icon)} />
         )}
         {running && <span className="bmg-playing">Now playing</span>}
         <span className="bmg-launch-hint">{running ? "Return to game" : "Launch game"}</span>
       </span>
       <span className="bmg-caption">
-        <span>
+        {cover && (icon || tile.icon) && (
+          <img className="size-7 shrink-0 rounded-md object-cover" loading="lazy"
+            src={icon ?? cover} alt="" onError={failed(icon ?? cover)} />
+        )}
+        <span className="min-w-0 flex-1">
           <strong>{tile.name}</strong>
           <small>{genreOf(tile.name) ?? "Game"}</small>
         </span>
@@ -1880,14 +1888,14 @@ function AppGlyph({ name }: { name: string }) {
  * box where a hero should be) still assumes it is there.
  */
 function usePictures() {
-  const [broken, setBroken] = useState<ReadonlySet<string>>(() => new Set());
+  const [broken, setBroken] = useArtworkFailures();
   const usable = useCallback(
-    (url: string | null | undefined): string | null => (url && !broken.has(url) ? url : null),
+    (url: string | null | undefined): string | null => (url && !broken.includes(url) ? url : null),
     [broken],
   );
   const failed = useCallback(
-    (url: string) => () => setBroken((previous) => (previous.has(url) ? previous : new Set(previous).add(url))),
-    [],
+    (url: string) => () => setBroken((previous) => (previous.includes(url) ? previous : [...previous, url])),
+    [setBroken],
   );
   /** The first of a tile's covers that has not failed, best first. */
   const coverOf = useCallback(

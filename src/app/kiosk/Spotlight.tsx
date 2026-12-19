@@ -1,3 +1,4 @@
+import { useArtworkFailures } from "./useArtworkFailures";
 import { useState, useEffect } from "react";
 import { ChevronLeft, ChevronRight, Play, LayoutGrid, ArrowUpRight, Pause } from "lucide-react";
 import { genreOf, type LibraryTile } from "@/lib/kioskLibrary";
@@ -121,7 +122,7 @@ export function Spotlight({
   const [hover, setHover] = useState(false);
   const [focus, setFocus] = useState(false);
   const [paused, pause] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-  const [failed, fail] = useState<string[]>([]);
+  const [failed, fail] = useArtworkFailures();
   const art = (g: LibraryTile) => [g.hero, ...(g.covers ?? [])].find((url) => url && !failed.includes(url));
   const active = games.find((g) => g.name === running);
   const slides = active ? [active] : [...games].sort((a, b) => Number(!!art(b)) - Number(!!art(a))).slice(0, 5);
@@ -227,7 +228,7 @@ export function Spotlight({
                           alt=""
                           fetchPriority="low"
                           onError={(event) => {
-                            const failedUrl = event.currentTarget.currentSrc || cover;
+                            const failedUrl = landscape && event.currentTarget.currentSrc === new URL(landscape, document.baseURI).href ? landscape : cover;
                             fail((prev) => [...prev, failedUrl]);
                           }}
                         />
