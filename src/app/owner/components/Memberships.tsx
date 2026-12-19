@@ -2,25 +2,28 @@
 
 import { useState, useMemo, useEffect } from 'react';
 import { Card, Button, Input, Select } from './ui';
-import {
-    Chips,
-    WhatToFix,
-    type Insight,
-    EmptyRow,
-    Field,
-    Kpis,
-    Panel,
-    PrimaryButton,
-    TableHead,
-    TableRow,
-    Tag,
-} from './consoleUi';
+import './memberships.css';
+import { WhatToFix, type Insight } from './consoleUi';
+import { BadgeCheck, Clock3, Download, Infinity as Unlimited, CalendarClock, Search, Play, Square,
+    Pencil, Timer, Trash2, Plus, Ticket, Users, MessageCircle, Gamepad2, Monitor } from 'lucide-react';
 import { XCircle, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { buildWhatsAppUrl } from '../utils';
 import { useOwnerClock } from '../context/OwnerDashboardContext';
 import { ownerApi } from '../ownerApi';
 
 type MembershipPlanType = 'day_pass' | 'hourly_package';
+const money = (value: number) => '₹' + value.toLocaleString('en-IN');
+
+function remainingHours(sub: Subscription, elapsedSeconds: number) {
+    return Math.max(0, Math.round(((sub.hours_remaining || 0) - elapsedSeconds / 3600) * 10000) / 10000);
+}
+
+function durationLabel(hours: number) {
+    const minutes = Math.ceil(Math.round(hours * 3600) / 60);
+    if (minutes < 60) return minutes + 'm';
+    return Math.floor(minutes / 60) + 'h' + (minutes % 60 ? ' ' + (minutes % 60) + 'm' : '');
+}
+
 const DAY_PASS_END_LABEL = '10:00 PM';
 
 interface MembershipPlan {
@@ -107,7 +110,7 @@ export function Memberships({
     // Subscription Filter States
     const [search, setSearch] = useState('');
     const [statusFilter, setStatusFilter] = useState('all');
-    const [planFilter] = useState('all');
+    const [planFilter, setPlanFilter] = useState('all');
 
     // Plan Management States
     const [showPlanModal, setShowPlanModal] = useState(false);
@@ -253,16 +256,12 @@ export function Memberships({
         return cafeMembershipPlans.filter(plan => isHourlyPlan(plan.plan_type));
     }, [cafeMembershipPlans]);
 
-    const cafeSubscriptions = useMemo(() => {
-        return subscriptions.filter(sub => (!cafeId || sub.cafe_id === cafeId) && !isDayPassSubscription(sub));
-    }, [subscriptions, cafeId]);
-
-    // Filter Logic
-    const MEMBER_COLUMNS = 'minmax(150px,1.4fr) minmax(0,1fr) 158px 96px 200px';
-    const PLAN_COLUMNS = 'minmax(160px,1.6fr) 92px 110px 66px 96px 78px 96px';
+    // Day passes belong in plan sales, but are managed from Bookings.
+    const planSales = useMemo(() => subscriptions.filter(sub => !cafeId || sub.cafe_id === cafeId), [subscriptions, cafeId]);
+    const cafeSubscriptions = useMemo(() => planSales.filter(sub => !isDayPassSubscription(sub)), [planSales]);
 
     /** Everything every plan has taken, which the per-plan bar is a share of. */
-    const planRevenueTotal = cafeSubscriptions.reduce(
+    const planRevenueTotal = planSales.reduce(
         (sum, sub) => sum + (Number(sub.amount_paid) || 0), 0
     );
 
@@ -295,7 +294,7 @@ export function Memberships({
     const exportPlansCsv = () => downloadCsv('membership-plans',
         ['Plan', 'Console', 'Price', 'Hours', 'Validity days', 'Sold', 'Revenue'],
         cafeMembershipPlans.map((plan) => {
-            const on = cafeSubscriptions.filter((sub) => sub.membership_plan_id === plan.id);
+            const on = planSales.filter((sub) => sub.membership_plan_id === plan.id);
             return [
                 plan.name,
                 plan.console_type || '',
@@ -311,8 +310,8 @@ export function Memberships({
     const expiringSoon = cafeSubscriptions
         .filter((sub) => {
             if (!sub.expiry_date || sub.status !== 'active') return false;
-            const days = Math.ceil((new Date(sub.expiry_date).getTime() - nowMs) / 86400000);
-            return days >= 0 && days <= 7;
+            const timeLeft = new Date(sub.expiry_date).getTime() - nowMs;
+            return timeLeft >= 0 && timeLeft <= 7 * 86400000;
         })
         .sort((a, b) => new Date(a.expiry_date || 0).getTime() - new Date(b.expiry_date || 0).getTime());
 
@@ -323,7 +322,7 @@ export function Memberships({
         const sold = cafeMembershipPlans
             .map((plan) => ({
                 plan,
-                count: cafeSubscriptions.filter((sub) => sub.membership_plan_id === plan.id).length,
+                count: planSales.filter((sub) => sub.membership_plan_id === plan.id).length,
             }));
         const neverSold = sold.filter((p) => p.count === 0);
 
@@ -333,13 +332,13 @@ export function Memberships({
                 id: 'plans-never-sold',
                 tone: neverSold.length === cafeMembershipPlans.length ? 'orange' : 'ink',
                 title: `${neverSold.length} of ${cafeMembershipPlans.length} plans ${neverSold.length === 1 ? 'has' : 'have'} never sold`,
-                detail: `${neverSold.slice(0, 3).map((p) => p.plan.name).join(', ')}${neverSold.length > 3 ? ` and ${neverSold.length - 3} more` : ''}. Either nobody is offered them at the counter, or they are priced beside one that is simply better value.`,
+                detail: `${neverSold.slice(0, 3).map((p) => p.plan.name).join(', ')}${neverSold.length > 3 ? ` and ${neverSold.length - 3} more` : ''}.`,
             });
         }
 
         // Everything riding on a single plan.
         const top = sold.filter((p) => p.count > 0).sort((a, b) => b.count - a.count)[0];
-        if (top && cafeSubscriptions.length > 0 && top.count === cafeSubscriptions.length && cafeMembershipPlans.length > 1) {
+        if (top && planSales.length > 0 && top.count === planSales.length && cafeMembershipPlans.length > 1) {
             out.push({
                 id: 'single-plan',
                 tone: 'ink',
@@ -355,24 +354,30 @@ export function Memberships({
                 id: 'expiring',
                 tone: 'orange',
                 title: `${expiringSoon.length} ${expiringSoon.length === 1 ? 'pass expires' : 'passes expire'} within the week, worth ₹${value.toLocaleString('en-IN')}`,
-                detail: 'A membership that lapses quietly is a regular who stops turning up without ever deciding to. The renew row above sends each of them a message.',
+                detail: 'Filter by Expiring to review these passes. The WhatsApp shortcut opens a draft for you to review.',
             });
         }
 
         return out;
     })();
 
-    const filteredSubscriptions = (() => {
-        return cafeSubscriptions.filter(sub => {
-            const matchesSearch = !search ||
-                sub.customer_name?.toLowerCase().includes(search.toLowerCase()) ||
-                sub.customer_phone?.includes(search);
-            const matchesStatus = statusFilter === 'all' || sub.status === statusFilter;
-            const matchesPlan = planFilter === 'all' || sub.membership_plan_id === planFilter;
-
-            return matchesSearch && matchesStatus && matchesPlan;
-        });
-    })();
+    const active = cafeSubscriptions.filter(sub => sub.status === 'active');
+    const hoursLeft = (sub: Subscription) => remainingHours(sub, activeTimers.has(sub.id) ? timerElapsed.get(sub.id) || 0 : 0);
+    const hoursOwed = active.reduce((sum, sub) => sum + (sub.is_unlimited ? 0 : hoursLeft(sub)), 0);
+    const expiringIds = new Set(expiringSoon.map(sub => sub.id));
+    const statuses = [
+        { id: 'all', label: 'All passes', count: cafeSubscriptions.length },
+        { id: 'active', label: 'Active', count: active.length },
+        { id: 'expiring', label: 'Expiring', count: expiringSoon.length },
+        { id: 'expired', label: 'Expired', count: cafeSubscriptions.filter(sub => sub.status === 'expired').length },
+        { id: 'cancelled', label: 'Cancelled', count: cafeSubscriptions.filter(sub => sub.status === 'cancelled').length },
+    ];
+    const query = search.trim().toLowerCase();
+    const filteredSubscriptions = (statusFilter === 'expiring' ? expiringSoon : cafeSubscriptions).filter(sub => {
+        const matchesSearch = !query || sub.customer_name?.toLowerCase().includes(query) || sub.customer_phone?.includes(query);
+        const matchesStatus = statusFilter === 'all' || statusFilter === 'expiring' || sub.status === statusFilter;
+        return matchesSearch && matchesStatus && (planFilter === 'all' || sub.membership_plan_id === planFilter);
+    });
 
     // Handlers
     const handleSavePlan = async () => {
@@ -533,18 +538,18 @@ export function Memberships({
     };
 
     return (
-        <div className="space-y-6">
-            <div className="flex flex-wrap items-center gap-[9px]">
-                <Chips
-                    items={[
-                        { id: 'subscriptions', label: 'MEMBERS', count: cafeSubscriptions.length },
-                        { id: 'plans', label: 'PLANS', count: cafeMembershipPlans.length },
-                    ]}
-                    active={subTab}
-                    onPick={(id: string) => setSubTab(id as 'subscriptions' | 'plans')}
-                />
-                <span className="h-px min-w-[20px] flex-1 bg-[#f2f0ea]/10" />
-                <PrimaryButton
+        <div className="pass-desk">
+            <div className="pass-content">
+              <div className="pass-top">
+                <div role="group" aria-label="Membership views">
+                    <button aria-pressed={subTab === 'subscriptions'} onClick={() => setSubTab('subscriptions')}>
+                        <Users size={17} /> Members <span>{cafeSubscriptions.length}</span>
+                    </button>
+                    <button aria-pressed={subTab === 'plans'} onClick={() => setSubTab('plans')}>
+                        <Ticket size={17} /> Plans <span>{cafeMembershipPlans.length}</span>
+                    </button>
+                </div>
+                <button className="pass-create"
                     onClick={() => {
                         if (subTab === 'plans') {
                             resetForm();
@@ -572,437 +577,169 @@ export function Memberships({
                         setShowAddSubModal(true);
                     }}
                 >
-                    {subTab === 'plans' ? '+ NEW PLAN' : '+ SELL A PASS'}
-                </PrimaryButton>
-            </div>
+                    <Plus size={17} /> {subTab === 'plans' ? 'New plan' : 'Sell a pass'}
+                </button>
+              </div>
+              {subTab === 'subscriptions' ? (
+                <>
+                  <section className="pass-stats" aria-label="Membership overview">
+                    {[
+                        { title: 'Active passes', value: active.length, detail: cafeSubscriptions.length + ' sold in total', Icon: BadgeCheck },
+                        { title: 'Hours remaining', value: durationLabel(hoursOwed), detail: 'Across active hourly passes', Icon: Clock3 },
+                        { title: 'Unlimited', value: active.filter(sub => sub.is_unlimited).length, detail: 'Active unlimited passes', Icon: Unlimited },
+                        { title: 'Expiring soon', value: expiringSoon.length, detail: 'Within the next 7 days', Icon: CalendarClock },
+                    ].map(({title, value, detail, Icon}) => (
+                        <div key={title}><h3><Icon size={17} />{title}</h3><strong>{value}</strong><small>{detail}</small></div>
+                    ))}
+                  </section>
 
-            {subTab === 'subscriptions' && (
-                <div className="flex flex-col gap-[18px]">
-                    {(() => {
-                        const active = cafeSubscriptions.filter((s) => s.status === 'active');
-                        const unlimited = active.filter((s) => s.is_unlimited);
-                        const expiringSoon = active.filter((s) => {
-                            if (!s.expiry_date) return false;
-                            const days = Math.ceil((new Date(s.expiry_date).getTime() - nowMs) / 86400000);
-                            return days >= 0 && days <= 7;
-                        });
-                        const hoursLeft = active
-                            .filter((s) => !s.is_unlimited)
-                            .reduce((sum, s) => sum + (s.hours_remaining || 0), 0);
-
-                        return (
-                            <Kpis
-                                items={[
-                                    { label: 'ACTIVE PASSES', value: String(active.length), tone: 'lime', sub: `${cafeSubscriptions.length} sold in total` },
-                                    { label: 'HOURS OWED', value: String(Math.round(hoursLeft)), sub: 'paid for, not yet played' },
-                                    { label: 'UNLIMITED', value: String(unlimited.length), sub: unlimited.length > 0 ? 'no hours to run down' : 'none on unlimited' },
-                                    {
-                                        label: 'EXPIRING THIS WEEK',
-                                        value: String(expiringSoon.length),
-                                        tone: expiringSoon.length > 0 ? 'orange' : 'ink',
-                                        sub: expiringSoon.length > 0 ? 'worth a word at the counter' : 'nothing about to lapse',
-                                    },
-                                ]}
-                            />
-                        );
-                    })()}
-
-                    {/* The passes about to lapse, each one message from renewing.
-                        A membership that expires quietly is a customer lost to
-                        nothing but forgetting. */}
-                    {expiringSoon.length > 0 && (
-                        <div className="flex flex-wrap items-center gap-[9px] border border-[#f5c542]/30 bg-[#f5c542]/[0.05] px-[15px] py-[13px]">
-                            <span className="whitespace-nowrap font-mono text-[10px] tracking-[0.16em] text-[#f5c542]">
-                                RENEW WINDOW · {expiringSoon.length}
-                            </span>
-                            {expiringSoon.slice(0, 4).map((sub) => {
-                                const days = Math.ceil((new Date(sub.expiry_date || 0).getTime() - nowMs) / 86400000);
-                                const phone = sub.customer_phone || '';
-                                const message = `Hi ${sub.customer_name || 'there'}, your ${sub.membership_plans?.name || 'pass'} at PlayTime ${days <= 0 ? 'expires today' : `expires in ${days} day${days === 1 ? '' : 's'}`} — want to renew it?`;
-                                return (
-                                    <a
-                                        key={sub.id}
-                                        href={phone ? buildWhatsAppUrl(phone, message) : undefined}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="flex items-center gap-2 border border-[#f2f0ea]/[0.14] bg-[#111113] px-2.5 py-[7px] transition-colors hover:border-[#d8ff3c]"
-                                    >
-                                        <span className="whitespace-nowrap text-[12.5px] font-bold text-[#f2f0ea]">
-                                            {sub.customer_name || 'Member'}
-                                        </span>
-                                        <span className="whitespace-nowrap font-mono text-[10px] text-[#f5c542]">
-                                            {days <= 0 ? 'today' : `${days}d left`}
-                                        </span>
-                                        {phone && (
-                                            <span className="font-mono text-[9.5px] tracking-[0.1em] text-[#d8ff3c]">RENEW</span>
-                                        )}
-                                    </a>
-                                );
-                            })}
-                            <span className="min-w-[10px] flex-1" />
-                            <span className="whitespace-nowrap font-mono text-[10px] tracking-[0.14em] text-[#f2f0ea]/45">
-                                ₹{expiringSoon.reduce((sum, sub) => sum + (Number(sub.amount_paid) || 0), 0).toLocaleString('en-IN')} UP FOR RENEWAL
-                            </span>
-                        </div>
-                    )}
-
-                    <div className="flex flex-wrap items-center gap-[9px]">
-                        <Chips
-                            items={['all', 'active', 'expired', 'cancelled'].map((status) => ({
-                                id: status,
-                                label: status.toUpperCase(),
-                                count:
-                                    status === 'all'
-                                        ? cafeSubscriptions.length
-                                        : cafeSubscriptions.filter((s) => s.status === status).length,
-                            }))}
-                            active={statusFilter}
-                            onPick={setStatusFilter}
-                        />
-                        <span className="h-px min-w-[20px] flex-1 bg-[#f2f0ea]/10" />
-                        <Field value={search} onChange={setSearch} placeholder="FIND A MEMBER" className="w-[210px]" />
+                  <section className="pass-list" aria-label="Member passes">
+                    <div className="pass-tools">
+                        <label><Search size={17} /><input type="search" aria-label="Find a member" value={search}
+                            onChange={e => setSearch(e.target.value)} placeholder="Search name or phone" /></label>
+                        <select aria-label="Filter by plan" value={planFilter} onChange={e => setPlanFilter(e.target.value)}>
+                            <option value="all">All plans</option>
+                            {hourlyMembershipPlans.map(plan => <option key={plan.id} value={plan.id}>{plan.name}</option>)}
+                        </select>
+                        <button onClick={exportMembersCsv}><Download size={15} /> Export CSV</button>
                     </div>
-
-                    <Panel>
-                        <TableHead columns={MEMBER_COLUMNS}>
-                            <span>MEMBER</span>
-                            <span>PLAN</span>
-                            <span>HOURS LEFT</span>
-                            <span className="text-right">EXPIRES</span>
-                            <span className="text-right">ACTIONS</span>
-                        </TableHead>
-
-                        {filteredSubscriptions.length === 0 ? (
-                            <EmptyRow>
-                                {cafeSubscriptions.length === 0
-                                    ? 'No passes sold yet. Sell one above and it starts counting here.'
-                                    : 'Nobody matches that filter.'}
-                            </EmptyRow>
-                        ) : (
-                            filteredSubscriptions.map((sub) => {
-                                const baseHours = sub.hours_remaining || 0;
-                                const elapsed = activeTimers.has(sub.id)
-                                    ? (timerElapsed.get(sub.id) || 0) / 3600
-                                    : 0;
-                                const currentRem = Math.max(0, Math.round((baseHours - elapsed) * 10000) / 10000);
-                                const percent = (currentRem / (sub.hours_purchased || 1)) * 100;
-                                const isRunning = activeTimers.has(sub.id);
-                                const isUnlimited = sub.is_unlimited === true;
-                                const isDayPass = sub.membership_plans?.plan_type === 'day_pass';
-                                const isLowHours = sub.status === 'active' && !isUnlimited && currentRem < 1 && !isDayPass;
-                                const daysToExpiry = sub.expiry_date
-                                    ? Math.ceil((new Date(sub.expiry_date).getTime() - nowMs) / 86400000)
-                                    : null;
-                                const isExpiringSoon =
-                                    sub.status === 'active' && daysToExpiry !== null && daysToExpiry >= 0 && daysToExpiry <= 7;
-
-                                const edge = isRunning
-                                    ? '#d8ff3c'
-                                    : isLowHours || isExpiringSoon
-                                        ? '#ff5c2b'
-                                        : sub.status !== 'active'
-                                            ? 'rgba(242,240,234,.2)'
-                                            : 'transparent';
-
-                                return (
-                                    <TableRow key={sub.id} columns={MEMBER_COLUMNS} edge={edge}>
-                                        <div className="flex min-w-0 flex-col gap-[3px]">
-                                            <span className="truncate text-[13.5px] font-bold text-[#f2f0ea]">
-                                                {sub.customer_name || 'Customer'}
-                                            </span>
-                                            <span className="whitespace-nowrap font-mono text-[10px] text-[#f2f0ea]/35">
-                                                {sub.customer_phone || '—'}
-                                            </span>
-                                        </div>
-
-                                        <div className="flex min-w-0 flex-col gap-[3px]">
-                                            <span className="truncate font-mono text-[11.5px] text-[#f2f0ea]/75">
-                                                {sub.membership_plans?.name || 'Membership'}
-                                            </span>
-                                            <Tag tone={isRunning ? 'lime' : sub.status === 'active' ? 'muted' : 'muted'}>
-                                                {isRunning ? 'PLAYING NOW' : (sub.status || '').toUpperCase()}
-                                            </Tag>
-                                        </div>
-
-                                        <div className="flex min-w-0 flex-col gap-1.5">
-                                            {isUnlimited ? (
-                                                <>
-                                                    <span className="whitespace-nowrap text-[15px] font-extrabold text-[#d8ff3c]">
-                                                        UNLIMITED
-                                                    </span>
-                                                    <div className="h-[5px] bg-[#d8ff3c]" />
-                                                </>
-                                            ) : (
-                                                <>
-                                                    <span
-                                                        className="whitespace-nowrap text-[15px] font-extrabold"
-                                                        style={{ color: isLowHours ? '#ff5c2b' : '#f2f0ea' }}
-                                                    >
-                                                        {currentRem.toFixed(1)}
-                                                        <span className="font-mono text-[10px] font-medium text-[#f2f0ea]/35">
-                                                            {' '}/ {sub.hours_purchased || 0}h
-                                                        </span>
-                                                    </span>
-                                                    <div className="h-[5px] bg-[#f2f0ea]/[0.08]">
-                                                        <div
-                                                            className="h-[5px]"
-                                                            style={{
-                                                                width: `${Math.min(100, Math.max(0, percent))}%`,
-                                                                background: isLowHours ? '#ff5c2b' : '#d8ff3c',
-                                                            }}
-                                                        />
-                                                    </div>
-                                                </>
-                                            )}
-                                        </div>
-
-                                        <div className="flex flex-col items-end gap-[3px]">
-                                            <span
-                                                className="whitespace-nowrap font-mono text-[11px]"
-                                                style={{ color: isExpiringSoon ? '#ff5c2b' : 'rgba(242,240,234,.7)' }}
-                                            >
-                                                {sub.expiry_date
-                                                    ? new Date(sub.expiry_date)
-                                                          .toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })
-                                                          .toUpperCase()
-                                                    : '—'}
-                                            </span>
-                                            {daysToExpiry !== null && daysToExpiry >= 0 && (
-                                                <span className="whitespace-nowrap font-mono text-[10px] text-[#f2f0ea]/35">
-                                                    {daysToExpiry}d left
-                                                </span>
-                                            )}
-                                        </div>
-
-                                        <div className="flex flex-wrap justify-end gap-[5px]">
-                                            <button
-                                                type="button"
-                                                onClick={() => (isRunning ? onStopTimer(sub.id) : onStartTimer(sub.id))}
-                                                title={isRunning ? 'Stop the clock' : 'Start their session'}
-                                                className="flex h-[26px] items-center border px-[9px] font-mono text-[9.5px] tracking-[0.1em] transition-colors"
-                                                style={
-                                                    isRunning
-                                                        ? { borderColor: '#ff5c2b', color: '#ff5c2b' }
-                                                        : { borderColor: '#d8ff3c', background: 'rgba(216,255,60,.10)', color: '#d8ff3c' }
-                                                }
-                                            >
-                                                {isRunning ? 'STOP' : 'START'}
-                                            </button>
-                                            <button
-                                                type="button"
-                                                title="Correct the name or number"
-                                                onClick={() => {
-                                                    setEditWho({
-                                                        id: sub.id,
-                                                        name: sub.customer_name || '',
-                                                        phone: sub.customer_phone || '',
-                                                    });
-                                                    setEditName(sub.customer_name || '');
-                                                    setEditPhone(sub.customer_phone || '');
-                                                }}
-                                                className="flex h-[26px] items-center border border-[#f2f0ea]/[0.14] px-[9px] font-mono text-[9.5px] tracking-[0.1em] text-[#f2f0ea]/55 transition-colors hover:border-[#f2f0ea] hover:text-[#f2f0ea]"
-                                            >
-                                                EDIT
-                                            </button>
-                                            {!isUnlimited && (
-                                                <button
-                                                    type="button"
-                                                    title="Adjust hours"
-                                                    onClick={() => {
-                                                        setAdjustHoursSub({
-                                                            id: sub.id,
-                                                            name: sub.customer_name || 'Customer',
-                                                            current: currentRem,
-                                                        });
-                                                        setAdjustHoursDelta('');
-                                                    }}
-                                                    className="flex h-[26px] items-center border border-[#f2f0ea]/[0.14] px-[9px] font-mono text-[9.5px] tracking-[0.1em] text-[#f2f0ea]/55 transition-colors hover:border-[#d8ff3c] hover:text-[#d8ff3c]"
-                                                >
-                                                    ±H
-                                                </button>
-                                            )}
-                                            <button
-                                                type="button"
-                                                title="Delete this pass"
-                                                onClick={() => handleDeleteSubscription(sub.id, sub.customer_name)}
-                                                className="flex h-[26px] items-center border border-[#f2f0ea]/[0.14] px-[9px] font-mono text-[9.5px] tracking-[0.1em] text-[#f2f0ea]/55 transition-colors hover:border-[#ff5c2b] hover:text-[#ff5c2b]"
-                                            >
-                                                ✕
-                                            </button>
-                                        </div>
-                                    </TableRow>
-                                );
-                            })
-                        )}
-
-                        <div className="flex items-center gap-3.5 border-t border-[#f2f0ea]/10 px-4 py-3 font-mono text-[10.5px] text-[#f2f0ea]/40">
-                            <span className="truncate">
-                                {filteredSubscriptions.length} of {cafeSubscriptions.length} passes · ₹{Math.round(planRevenueTotal).toLocaleString('en-IN')} taken
-                            </span>
-                            <span className="flex-1" />
-                            <button
-                                type="button"
-                                onClick={exportMembersCsv}
-                                className="whitespace-nowrap tracking-[0.14em] transition-colors hover:text-[#d8ff3c]"
-                            >
-                                EXPORT CSV →
+                    <div className="pass-statuses" role="group" aria-label="Pass status">
+                        {statuses.map(status => (
+                            <button key={status.id} aria-pressed={statusFilter === status.id} onClick={() => setStatusFilter(status.id)}>
+                                {status.label} <span>{status.count}</span>
                             </button>
-                        </div>
-                    </Panel>
-                </div>
-            )}
+                        ))}
+                        {(search || planFilter !== 'all' || statusFilter !== 'all') &&
+                            <button onClick={() => { setSearch(''); setPlanFilter('all'); setStatusFilter('all'); }}>Reset</button>}
+                    </div>
+                    <div className="pass-head"><span>Member</span><span>Plan</span><span>Time left</span><span>Expires</span><span>Actions</span></div>
+                    {!filteredSubscriptions.length && <p className="pass-empty">{cafeSubscriptions.length ? 'No passes match these filters.' : 'Sell a pass to see your first member here.'}</p>}
+                    {filteredSubscriptions.map(sub => {
+                        const name = sub.customer_name || 'Customer';
+                        const plan = sub.membership_plans?.name || 'Membership';
+                        const running = activeTimers.has(sub.id);
+                        const remaining = hoursLeft(sub);
+                        const low = sub.status === 'active' && !sub.is_unlimited && remaining < 1;
+                        const expiring = expiringIds.has(sub.id);
+                        const expiry = sub.expiry_date ? new Date(sub.expiry_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
+                        const daysLeft = expiring ? Math.ceil((new Date(sub.expiry_date).getTime() - nowMs) / 86400000) : 0;
+                        const message = `Hi ${name}, your ${plan} pass expires on ${expiry}. Would you like to renew it?`;
+                        return (
+                            <article key={sub.id} className="pass-row" data-running={running}>
+                                <div className="pass-member">
+                                    <i>{name.trim().split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase()}</i>
+                                    <div><b>{name}</b><small>{sub.customer_phone || 'No phone'}</small></div>
+                                </div>
+                                <div className="pass-type">
+                                    <b>{plan}</b><span data-status={sub.status}>{running ? 'Playing now' : sub.status}</span>
+                                </div>
+                                <div className="pass-time" data-low={low}>
+                                    {sub.is_unlimited ? <b><Unlimited size={17} /> Unlimited</b> : <>
+                                        <b>{durationLabel(remaining)} <small>/ {sub.hours_purchased || 0}h</small></b>
+                                        <div><i style={{ width: Math.min(100, remaining / (sub.hours_purchased || 1) * 100) + '%' }} /></div>
+                                    </>}
+                                </div>
+                                <div className="pass-expiry" data-soon={expiring}>
+                                    <time title={expiry}>{expiring ? (daysLeft === 0 ? 'Today' : daysLeft === 1 ? '1 day left' : daysLeft + ' days left') : expiry}</time>
+                                    {expiring && (sub.customer_phone ?
+                                        <a href={buildWhatsAppUrl(sub.customer_phone, message)} target="_blank" rel="noopener noreferrer"
+                                            title="Draft a renewal reminder on WhatsApp"><MessageCircle size={13} /> Remind</a> : <small>Expiring soon</small>)}
+                                </div>
+                                <div className="pass-actions">
+                                    {(running || sub.status === 'active') &&
+                                        <button className="pass-timer" onClick={() => running ? onStopTimer(sub.id) : onStartTimer(sub.id)}>
+                                            {running ? <Square size={12} fill="currentColor" /> : <Play size={13} fill="currentColor" />}
+                                            {running ? 'Stop' : 'Start'}
+                                        </button>}
+                                    <button title="Edit member" onClick={() => {
+                                        setEditWho({id: sub.id, name: sub.customer_name || '', phone: sub.customer_phone || ''});
+                                        setEditName(sub.customer_name || '');
+                                        setEditPhone(sub.customer_phone || '');
+                                    }}><Pencil size={15} /></button>
+                                    {!sub.is_unlimited && <button title="Adjust hours" onClick={() => {
+                                        setAdjustHoursSub({id: sub.id, name, current: remaining});
+                                        setAdjustHoursDelta('');
+                                    }}><Timer size={16} /></button>}
+                                    <button title="Delete this pass" onClick={() => handleDeleteSubscription(sub.id, sub.customer_name)}><Trash2 size={15} /></button>
+                                </div>
+                            </article>
+                        );
+                    })}
+                    <footer>{filteredSubscriptions.length} of {cafeSubscriptions.length} passes · Day passes are listed in Bookings</footer>
+                  </section>
+                </>
+              ) : (
+                <>
+                    <div className="pass-sales">
+                        <h2>Plan catalogue</h2>
+                        <span>{planSales.length} sold · {money(planRevenueTotal)} collected</span>
+                        <button onClick={exportPlansCsv}><Download size={15} /> Export CSV</button>
+                    </div>
+                    <div className="plan-deck">
+                        {!cafeMembershipPlans.length && <p className="pass-empty">Create your first plan to offer it on your café page.</p>}
+                        {cafeMembershipPlans.map(plan => {
+                            const unlimited = plan.is_unlimited === true;
+                            const dayPass = plan.plan_type === 'day_pass';
+                            const subsOnPlan = planSales.filter(
+                                (sub) => sub.membership_plan_id === plan.id
+                            );
+                            const sold = subsOnPlan.length;
+                            const revenue = subsOnPlan.reduce(
+                                (sum, sub) => sum + (Number(sub.amount_paid) || 0), 0
+                            );
+                            // Hours actually taken off an hourly bundle. An
+                            // unlimited pass or a day pass has no hour count to
+                            // divide by, so it gets a dash rather than a number
+                            // that would only look like an answer.
+                            const hoursUsed = subsOnPlan.reduce((sum, sub) => {
+                                if (sub.is_unlimited) return sum;
+                                const bought = Number(sub.hours_purchased) || 0;
+                                const left = Number(sub.hours_remaining) || 0;
+                                return sum + Math.max(0, bought - left);
+                            }, 0);
+                            const effPerHour = !unlimited && !dayPass && hoursUsed > 0
+                                ? revenue / hoursUsed
+                                : null;
+                            const revShare = planRevenueTotal > 0 ? (revenue / planRevenueTotal) * 100 : 0;
 
-            {subTab === 'plans' && (
-                <div className="flex flex-col gap-[18px]">
-                    <Panel>
-                        <TableHead columns={PLAN_COLUMNS}>
-                            <span>PLAN</span>
-                            <span className="text-right">PRICE</span>
-                            <span className="text-right">INCLUDES</span>
-                            <span className="text-right">SOLD</span>
-                            <span className="text-right">REVENUE</span>
-                            <span className="text-right">EFF ₹/HR</span>
-                            <span className="text-right">ACTIONS</span>
-                        </TableHead>
-
-                        {cafeMembershipPlans.length === 0 ? (
-                            <EmptyRow>
-                                No plans yet. Create one and it shows on the customer site straight away.
-                            </EmptyRow>
-                        ) : (
-                            cafeMembershipPlans.map((plan) => {
-                                const unlimited = plan.is_unlimited === true;
-                                const dayPass = plan.plan_type === 'day_pass';
-                                const subsOnPlan = cafeSubscriptions.filter(
-                                    (sub) => sub.membership_plan_id === plan.id
-                                );
-                                const sold = subsOnPlan.length;
-                                const revenue = subsOnPlan.reduce(
-                                    (sum, sub) => sum + (Number(sub.amount_paid) || 0), 0
-                                );
-                                // Hours actually taken off an hourly bundle. An
-                                // unlimited pass or a day pass has no hour count to
-                                // divide by, so it gets a dash rather than a number
-                                // that would only look like an answer.
-                                const hoursUsed = subsOnPlan.reduce((sum, sub) => {
-                                    if (sub.is_unlimited) return sum;
-                                    const bought = Number(sub.hours_purchased) || 0;
-                                    const left = Number(sub.hours_remaining) || 0;
-                                    return sum + Math.max(0, bought - left);
-                                }, 0);
-                                const effPerHour = !unlimited && !dayPass && hoursUsed > 0
-                                    ? revenue / hoursUsed
-                                    : null;
-                                const revShare = planRevenueTotal > 0 ? (revenue / planRevenueTotal) * 100 : 0;
-
-                                return (
-                                    <TableRow
-                                        key={plan.id}
-                                        columns={PLAN_COLUMNS}
-                                        edge={unlimited ? '#d8ff3c' : 'transparent'}
-                                    >
-                                        <div className="flex min-w-0 flex-col gap-[5px]">
-                                            <div className="flex min-w-0 items-center gap-2">
-                                                <span className="truncate text-[13.5px] font-bold text-[#f2f0ea]">
-                                                    {plan.name}
-                                                </span>
-                                                <span className="shrink-0 bg-[#f2f0ea]/[0.07] px-1.5 py-0.5 font-mono text-[8.5px] tracking-[0.12em] text-[#f2f0ea]/40">
-                                                    {(plan.console_type || 'PC').toUpperCase()}
-                                                </span>
-                                            </div>
-                                            {/* Share of what every plan has taken. */}
-                                            <div className="h-1 bg-[#f2f0ea]/[0.08]">
-                                                <div
-                                                    className="h-1"
-                                                    style={{ width: `${revShare}%`, background: unlimited ? '#d8ff3c' : 'rgba(242,240,234,.4)' }}
-                                                />
-                                            </div>
+                            const Device = plan.console_type?.toLowerCase() === 'pc' ? Monitor : Gamepad2;
+                            return (
+                                <article className="plan-pass" key={plan.id} data-kind={dayPass ? 'day' : unlimited ? 'unlimited' : 'hours'}>
+                                    <header>
+                                        <div><Device size={17} />{plan.console_type || 'PC'} · {plan.player_count === 'double' ? '2 players' : '1 player'}</div>
+                                        <h3>{plan.name}</h3>
+                                        <strong>{money(plan.price)}</strong>
+                                        <p>{dayPass ? 'Day pass · until ' + DAY_PASS_END_LABEL : (unlimited ? 'Unlimited' : plan.hours + ' hours') + ' · ' + plan.validity_days + ' days'}</p>
+                                    </header>
+                                    <div className="plan-data">
+                                        <dl>
+                                            <div><dt>Sold</dt><dd>{sold}</dd></div>
+                                            <div><dt>Revenue</dt><dd>{money(revenue)}</dd></div>
+                                            <div><dt>Per hour used</dt><dd>{effPerHour === null ? '—' : money(Math.round(effPerHour))}</dd></div>
+                                        </dl>
+                                        <div className="plan-share" title={revShare.toFixed(1) + '% of plan revenue'}><i style={{width: revShare + '%'}} /></div>
+                                        <div className="pass-actions">
+                                            <button title="Edit this plan" onClick={() => openEditModal(plan)}><Pencil size={15} /> Edit plan</button>
+                                            <button title="Delete this plan" onClick={() => handleDeletePlan(plan.id)}><Trash2 size={15} /></button>
                                         </div>
-
-                                        <span className="whitespace-nowrap text-right text-[14px] font-extrabold text-[#f2f0ea]">
-                                            ₹{plan.price}
-                                        </span>
-
-                                        <div className="flex justify-end">
-                                            {unlimited ? (
-                                                <Tag tone="lime">UNLIMITED</Tag>
-                                            ) : dayPass ? (
-                                                <Tag>TILL {DAY_PASS_END_LABEL}</Tag>
-                                            ) : (
-                                                <span className="whitespace-nowrap font-mono text-[11.5px] text-[#f2f0ea]/75">
-                                                    {plan.hours}h
-                                                </span>
-                                            )}
-                                        </div>
-
-                                        <span className="whitespace-nowrap text-right font-mono text-[11.5px] text-[#f2f0ea]/70">
-                                            {sold}
-                                        </span>
-
-                                        <span
-                                            className="whitespace-nowrap text-right font-mono text-[11.5px]"
-                                            style={{ color: revenue > 0 ? '#f2f0ea' : 'rgba(242,240,234,.3)' }}
-                                        >
-                                            ₹{Math.round(revenue).toLocaleString('en-IN')}
-                                        </span>
-
-                                        <span
-                                            className="whitespace-nowrap text-right font-mono text-[11.5px]"
-                                            title={effPerHour === null ? 'No hour count to divide by on this kind of plan' : undefined}
-                                            style={{ color: effPerHour === null ? 'rgba(242,240,234,.25)' : effPerHour >= 80 ? '#d8ff3c' : effPerHour >= 40 ? 'rgba(242,240,234,.7)' : '#ff5c2b' }}
-                                        >
-                                            {effPerHour === null ? '—' : `₹${Math.round(effPerHour)}`}
-                                        </span>
-
-                                        <div className="flex justify-end gap-[5px]">
-                                            <button
-                                                type="button"
-                                                title="Edit this plan"
-                                                onClick={() => openEditModal(plan)}
-                                                className="flex h-[26px] items-center border border-[#f2f0ea]/[0.14] px-[9px] font-mono text-[9.5px] tracking-[0.1em] text-[#f2f0ea]/55 transition-colors hover:border-[#d8ff3c] hover:text-[#d8ff3c]"
-                                            >
-                                                EDIT
-                                            </button>
-                                            <button
-                                                type="button"
-                                                title="Delete this plan"
-                                                onClick={() => handleDeletePlan(plan.id)}
-                                                className="flex h-[26px] items-center border border-[#f2f0ea]/[0.14] px-[9px] font-mono text-[9.5px] tracking-[0.1em] text-[#f2f0ea]/55 transition-colors hover:border-[#ff5c2b] hover:text-[#ff5c2b]"
-                                            >
-                                                ✕
-                                            </button>
-                                        </div>
-                                    </TableRow>
-                                );
-                            })
-                        )}
-
-                        <div className="flex items-center gap-3.5 border-t border-[#f2f0ea]/10 px-4 py-3 font-mono text-[10.5px] text-[#f2f0ea]/40">
-                            <span className="truncate">
-                                {cafeMembershipPlans.length} plan{cafeMembershipPlans.length === 1 ? '' : 's'} · passes are paid for at the counter
-                            </span>
-                            <span className="flex-1" />
-                            <button
-                                type="button"
-                                onClick={exportPlansCsv}
-                                className="whitespace-nowrap tracking-[0.14em] transition-colors hover:text-[#d8ff3c]"
-                            >
-                                EXPORT CSV →
-                            </button>
-                        </div>
-                    </Panel>
-                </div>
-            )}
+                                    </div>
+                                </article>
+                            );
+                        })}
+                    </div>
+                </>
+              )}
+            </div>
 
             {/* Add/Edit Plan Modal */}
             {showPlanModal && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+                <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
                     <Card className="w-full max-w-lg bg-[#111113] border-[#f2f0ea]/10" padding="md">
                         <div className="flex justify-between items-center mb-6">
                             <h3 className="text-lg font-bold text-[#f2f0ea]">
                                 {editingPlan ? 'Edit Plan' : 'Create New Plan'}
                             </h3>
-                            <button onClick={() => setShowPlanModal(false)} className="text-[#f2f0ea]/50 hover:text-[#f2f0ea]">
+                            <button aria-label="Close plan form" onClick={() => setShowPlanModal(false)} className="text-[#f2f0ea]/50 hover:text-[#f2f0ea]">
                                 <XCircle size={24} />
                             </button>
                         </div>
@@ -1147,7 +884,7 @@ export function Memberships({
 
             {/* Adjust Hours Modal */}
             {editWho && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+                <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
                     <Card className="w-full max-w-sm bg-[#111113] border-[#f2f0ea]/10" padding="md">
                         <h3 className="text-base font-semibold text-[#f2f0ea] mb-1">Correct the details</h3>
                         <p className="text-xs text-[#f2f0ea]/50 mb-4">
@@ -1196,7 +933,7 @@ export function Memberships({
             )}
 
             {adjustHoursSub && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+                <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
                     <Card className="w-full max-w-sm bg-[#111113] border-[#f2f0ea]/10" padding="md">
                         <h3 className="text-base font-semibold text-[#f2f0ea] mb-1">Adjust Hours</h3>
                         <p className="text-xs text-[#f2f0ea]/50 mb-4">{adjustHoursSub.name} · Current: <span className="text-[#f2f0ea] font-medium">{adjustHoursSub.current.toFixed(2)}h</span></p>
@@ -1231,11 +968,11 @@ export function Memberships({
 
             {/* Add Subscription Modal */}
             {showAddSubModal && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+                <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
                     <Card className="w-full max-w-lg bg-[#111113] border-[#f2f0ea]/10" padding="md">
                         <div className="flex justify-between items-center mb-6">
-                            <h3 className="text-lg font-bold text-[#f2f0ea]">Add New Subscription</h3>
-                            <button onClick={() => setShowAddSubModal(false)} className="text-[#f2f0ea]/50 hover:text-[#f2f0ea]">
+                            <h3 className="text-lg font-bold text-[#f2f0ea]">Sell a pass</h3>
+                            <button aria-label="Close sale form" onClick={() => setShowAddSubModal(false)} className="text-[#f2f0ea]/50 hover:text-[#f2f0ea]">
                                 <XCircle size={24} />
                             </button>
                         </div>
@@ -1333,7 +1070,7 @@ export function Memberships({
                                 }}
                                 options={hourlyMembershipPlans.map(p => ({
                                     value: p.id,
-                                    label: `${p.name} - ₹${p.price} (${p.hours || 0}h)`
+                                    label: `${p.name} · ${money(p.price)} (${p.is_unlimited ? 'Unlimited' : p.hours + 'h'})`
                                 }))}
                             />
 
@@ -1362,12 +1099,12 @@ export function Memberships({
                                 const plan = hourlyMembershipPlans.find(p => p.id === subSelectedPlanId);
                                 if (!plan) return null;
                                 return (
-                                    <div className="bg-[#f2f0ea]/[0.04] p-3 border border-[#f2f0ea]/[0.07]">
+                                    <div className="pass-preview">
                                         <div className="text-xs text-[#f2f0ea]/50 mb-2 font-semibold uppercase">Plan Summary</div>
                                         <div className="grid grid-cols-3 gap-2 text-sm">
                                             <div>
                                                 <span className="text-[#f2f0ea]/40">Hours:</span>{' '}
-                                                <span className="text-[#f2f0ea] font-medium">{plan.hours || 'Day Pass'}</span>
+                                                <span className="text-[#f2f0ea] font-medium">{plan.is_unlimited ? 'Unlimited' : plan.hours}</span>
                                             </div>
                                             <div>
                                                 <span className="text-[#f2f0ea]/40">Valid:</span>{' '}
@@ -1397,7 +1134,7 @@ export function Memberships({
                                 disabled={savingSub}
                                 className="flex-1"
                             >
-                                {savingSub ? 'Creating...' : 'Create Subscription'}
+                                {savingSub ? 'Creating…' : 'Create pass'}
                             </Button>
                         </div>
                     </Card>

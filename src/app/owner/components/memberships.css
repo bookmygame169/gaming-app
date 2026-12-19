@@ -1,0 +1,186 @@
+.pass-desk {
+  --lime:#d8ff3c;
+  --soft:#b6b5c7;
+  --edge:1px solid #ffffff18;
+  --purple:#c4adff;
+  --peach:#ffab84;
+  color:#f6f5fb;
+  font-size:13px;
+  font-variant-numeric:tabular-nums;
+}
+.pass-content {
+  container-type:inline-size;
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:16px;
+  margin-bottom:20px;
+}
+.pass-top,.pass-top > div,.pass-content button,.pass-stats h3,.pass-tools,.pass-tools label,.pass-statuses,.pass-member,.pass-time b,.pass-expiry a,.pass-actions,.pass-sales,.plan-pass header > div {
+  display:flex;align-items:center;gap:8px;
+}
+.pass-top,.pass-sales {justify-content:space-between;flex-wrap:wrap}
+.pass-top > div,.pass-stats > div,.pass-list,.plan-pass {
+  border:var(--edge);
+  border-radius:18px;
+  background:linear-gradient(125deg,#1e1e29,#14141b);
+}
+.pass-top > div {padding:5px;gap:4px}
+.pass-content button,.pass-tools select {
+  border:var(--edge);
+  border-radius:10px;
+  min-height:38px;
+  padding:0 13px;
+  justify-content:center;
+  font-size:12px;
+  font-weight:600;
+  color:var(--soft);
+  transition:background .15s,color .15s,border-color .15s;
+}
+.pass-content button:hover {color:white;background:#ffffff0d}
+.pass-content :is(button,select,a):focus-visible,.pass-tools label:focus-within {outline:2px solid var(--lime);outline-offset:2px}
+.pass-top button {min-height:41px;border-color:transparent;font-size:14px;border-radius:13px;padding:0 18px}
+.pass-top button span {padding:2px 7px;border-radius:8px;background:#ffffff0c;font-size:12px}
+.pass-top button[aria-pressed=true] {background:#39314c;color:#dfd1ff;border-color:#c7afff44}
+.pass-top .pass-create {background:var(--lime);color:#121507;min-height:46px;font-weight:750}
+.pass-top .pass-create:hover {background:#e4ff83;color:#111508}
+.pass-stats {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.pass-stats > div {padding:18px 20px;min-width:0}
+.pass-stats > div:first-child {
+  background:repeating-linear-gradient(115deg,transparent 0 13px,#ffffff04 13px 26px),linear-gradient(130deg,#343a22,#1a1e17);
+  border-color:#d8ff3c38;
+}
+.pass-stats h3 {font-weight:600}
+.pass-stats strong {display:block;margin:10px 0 6px;letter-spacing:-.035em;font-weight:820;font-size:30px;line-height:1.1;overflow-wrap:anywhere}
+.pass-stats > div:first-child strong,.pass-stats svg {color:var(--lime)}
+.pass-stats > div:nth-child(2) svg {color:var(--purple)}
+.pass-stats > div:nth-child(3) svg {color:#72e6cf}
+.pass-stats > div:last-child svg,.pass-expiry[data-soon=true] {color:var(--peach)}
+.pass-content small,.pass-list footer,.pass-sales span,.plan-data dt {font-size:12px;color:var(--soft)}
+.pass-tools,.pass-statuses {padding:18px 18px 0;flex-wrap:wrap}
+.pass-tools label,.pass-tools select {background:#101017;color-scheme:dark;border-radius:11px;border:var(--edge);padding:0 14px;min-height:44px}
+.pass-tools label {flex:1 1 240px;min-width:0;color:var(--soft)}
+.pass-tools input {min-width:0;width:100%;outline:none;color:white}
+.pass-tools select {width:190px;max-width:100%}
+.pass-tools button {min-height:44px}
+.pass-statuses {padding-block:13px 16px}
+.pass-statuses [aria-pressed=true],.pass-actions .pass-timer {background:#d8ff3c11;border-color:#d8ff3c55;color:var(--lime)}
+.pass-statuses button span {opacity:.8}
+.pass-head,.pass-row {
+  display:grid;
+  grid-template-columns:minmax(0,1.45fr) minmax(0,1fr) minmax(0,1fr) 120px 211px;
+  align-items:center;gap:20px;
+  padding:14px 18px;
+  border-top:1px solid #ffffff0e;
+}
+.pass-head {background:#ffffff04;font-size:11px;color:var(--soft);font-weight:600;letter-spacing:.04em;text-transform:uppercase}
+.pass-head span:last-child {text-align:right}
+.pass-row {--accent:var(--purple);overflow-wrap:anywhere}
+.pass-row:hover {background:#ffffff03}
+.pass-row[data-running=true] {--accent:var(--lime);background:linear-gradient(90deg,#d8ff3c09,transparent)}
+.pass-member {gap:12px}
+.pass-member i {
+  flex:none;display:grid;place-items:center;width:42px;height:42px;border-radius:13px;
+  background:linear-gradient(115deg,transparent 58%,#ffffff0d 58% 68%,transparent 68% 75%,#ffffff0d 75%),color-mix(in srgb,var(--accent) 13%,#16161d);
+  color:var(--accent);font-weight:850;font-size:15px;
+}
+.pass-member b {font-size:14px}
+.pass-member small,.pass-type b,.pass-expiry small {display:block}
+.pass-type span {display:inline-flex;align-items:center;gap:5px;margin-top:4px;color:var(--soft);font-size:11px;text-transform:capitalize}
+.pass-type span:before {content:'';width:6px;height:6px;border-radius:50%;background:currentColor}
+.pass-type [data-status=active] {color:#77e3c9}
+.pass-row[data-running=true] .pass-type span {color:var(--lime)}
+.pass-time[data-low=true] {--accent:var(--peach);color:var(--peach)}
+.pass-time small {font-weight:500}
+.pass-time > div,.plan-share {margin-top:8px;background:#ffffff15;transform:skew(-19deg);mask:repeating-linear-gradient(90deg,black 0 8px,transparent 8px 11px)}
+.pass-time i,.plan-share i {display:block;background:var(--accent);height:6px}
+.pass-expiry a {color:#80e6bd;margin-top:5px;font-size:12px;gap:5px}
+.pass-expiry a:hover {text-decoration:underline}
+.pass-actions {justify-content:end;gap:6px}
+.pass-actions button {padding:0 10px}
+.pass-actions .pass-timer {width:78px;margin-right:auto}
+.pass-row[data-running=true] .pass-timer,.pass-actions button:last-child:hover {color:#ff997d;background:#ff997d12;border-color:#ff997d55}
+.pass-list footer {border-top:var(--edge);padding:15px 18px}
+.pass-empty {text-align:center;padding:40px;color:var(--soft);grid-column:1/-1}
+.pass-sales h2 {font-size:18px;font-weight:700}
+.pass-sales span {margin-right:auto;padding-left:6px}
+.plan-deck {display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr))}
+.plan-pass {--accent:var(--purple);display:flex;flex-direction:column;min-width:0;overflow:hidden}
+.plan-pass[data-kind=day] {--accent:#74e8ce}
+.plan-pass[data-kind=unlimited] {--accent:var(--lime)}
+.plan-pass header {
+  flex:1;position:relative;padding:20px;overflow-wrap:anywhere;
+  border-bottom:1px dashed #ffffff40;
+  background:repeating-linear-gradient(115deg,transparent 0 14px,#ffffff05 14px 28px),linear-gradient(115deg,color-mix(in srgb,var(--accent) 16%,#191922),#1c1c25);
+}
+.plan-pass header:after,.plan-pass header:before {content:'';position:absolute;bottom:-9px;left:-9px;width:18px;height:18px;border-radius:50%;background:#101016;border:var(--edge)}
+.plan-pass header:after {left:auto;right:-9px}
+.plan-pass header > div {color:var(--accent);font-weight:650}
+.plan-pass h3 {font-size:21px;font-weight:820;margin:15px 0 5px;letter-spacing:-.03em;font-style:italic}
+.plan-pass strong {font-size:30px;font-weight:850;color:var(--accent)}
+.plan-pass p {color:#d4d2dd;margin-top:5px}
+.plan-data {padding:18px}
+.plan-data dl {display:flex;justify-content:space-between;gap:7px;flex-wrap:wrap}
+.plan-data dd {font-weight:700;font-size:16px;margin-top:4px}
+.plan-share {margin:14px 0 19px}
+.plan-data .pass-actions button:first-child {flex:1}
+.pass-desk > .fixed > div {
+  border-radius:22px;
+  background:radial-gradient(ellipse at top left,#2f2840,transparent 45%),#191921;
+  max-height:92dvh;
+  overflow-y:auto;
+}
+.pass-desk > .fixed :is(input,button,select) {border-radius:10px}
+.pass-desk > .fixed h3 {display:flex;align-items:center;gap:10px}
+.pass-desk > .fixed h3:before {content:'';width:22px;height:14px;transform:skew(-22deg);background:repeating-linear-gradient(90deg,var(--lime) 0 5px,transparent 5px 8px)}
+@container(max-width:880px) {
+  .pass-stats {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pass-head {display:none}
+  .pass-row {grid-template-columns:1fr 1fr;gap:14px}
+  .pass-time:before,.pass-expiry:before {display:block;color:var(--soft);font-size:11px;margin-bottom:4px;content:'Time left'}
+  .pass-expiry:before {content:'Expires'}
+  .pass-actions {grid-column:1/-1}
+  .pass-actions .pass-timer {flex:1}
+}
+@container(max-width:560px) {
+  .pass-top > div,.pass-top .pass-create {width:100%}
+  .pass-top > div button {flex:1;padding:0 5px}
+  .pass-stats {gap:8px}
+  .pass-stats > div {padding:13px}
+  .pass-stats h3,.pass-stats small {font-size:11px;gap:5px}
+  .pass-stats strong {font-size:23px}
+  .pass-tools,.pass-statuses,.pass-row {padding:12px;gap:9px}
+  .pass-statuses {padding-top:0;gap:5px}
+  .pass-statuses button {flex:1 0 28%;padding:0 5px}
+  .pass-tools label {flex-basis:100%}
+  .pass-tools select {flex:1;min-width:0}
+  .pass-member {gap:7px}
+  .pass-member i {width:32px;height:34px;font-size:12px}
+  .pass-member small {font-size:11px}
+  .pass-member b {font-size:13px}
+  .pass-row {grid-template-columns:1.2fr 1fr;row-gap:14px}
+  .pass-sales span {order:3;width:100%;padding:0}
+}
+.pass-desk > .fixed .border:has(> :is(input,select)),.pass-desk > .fixed textarea,.pass-desk > .fixed label.border {
+  border-radius:11px;
+  background:#101017;
+}
+.pass-desk > .fixed select {appearance:auto;color-scheme:dark}
+.pass-desk > .fixed label:not(.border),.pass-desk > .fixed button.font-mono {
+  font-family:inherit;
+  text-transform:none;
+  letter-spacing:0;
+  font-size:13px;
+  font-weight:600;
+}
+.pass-desk > .fixed label:not(.border) {color:#d0cddd}
+.pass-desk > .fixed :is(input,textarea)::placeholder {color:#9594a6}
+.pass-desk > .fixed button.font-mono {min-height:44px}
+.pass-preview {
+  padding:15px;
+  border:1px solid #d8ff3c30;
+  border-radius:14px;
+  background:repeating-linear-gradient(115deg,transparent 0 11px,#ffffff04 11px 22px),linear-gradient(105deg,#2a3020,#1a1d18);
+}
+.pass-preview > div:first-child {color:var(--lime);letter-spacing:.05em}
+.pass-preview .grid {display:flex;justify-content:space-between;flex-wrap:wrap}
+.pass-preview .grid span:first-child {color:#c0c1b5}
