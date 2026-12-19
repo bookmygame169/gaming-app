@@ -1,5 +1,6 @@
 "use client";
 
+import '../../ownerDashboard.css';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { BookingRow } from "../../../types";
@@ -12,7 +13,7 @@ import { KioskMessagesPanel } from '../../KioskMessagesPanel';
 import { KioskRewardClaimsPanel } from '../../KioskRewardClaimsPanel';
 import { DashboardBookingsTable } from '../../DashboardBookingsTable';
 import { ErrorBoundary } from '../../ErrorBoundary';
-import { FloorNow } from '../../FloorNow';
+import { DashboardFloor } from '../../DashboardFloor';
 import { CafeFeed, UpcomingBookings } from '../../HomeWidgets';
 import { Widget, WidgetLink } from '../../consoleUi';
 import { ownerPathForTab } from '../../../navigation';
@@ -76,7 +77,7 @@ export function DashboardTab() {
 
   return (
     <ErrorBoundary>
-    <div className="space-y-5">
+    <div className="bmg-overview">
 
               {/* Ending Soon Alert Banner */}
               {(() => {
@@ -125,7 +126,7 @@ export function DashboardTab() {
 
 
               {/* The floor at a glance: free now, next free, in use / free / off. */}
-              <FloorNow
+              <DashboardFloor
                 cafeId={currentCafeId}
                 onOpenLock={openPcLock}
               />
@@ -140,9 +141,9 @@ export function DashboardTab() {
               />
 
               {/* Active Sessions */}
-              <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_336px]">
+              <div className="overview-live grid items-start gap-4">
               <Widget
-                title="ON THE FLOOR"
+                title="Active sessions"
                 note={(() => {
                   const count = bookings.filter((b) => !b.deleted_at && isBookingActiveNow(b)).length;
                   return count > 0 ? (
@@ -152,7 +153,7 @@ export function DashboardTab() {
                     </span>
                   ) : null;
                 })()}
-                action={<WidgetLink onClick={() => handleTabChange('bookings')}>SESSION HISTORY →</WidgetLink>}
+                action={<WidgetLink onClick={() => handleTabChange('bookings')}>Session history →</WidgetLink>}
               >
                 <div className="p-3 sm:p-4">
                 <ActiveSessions
@@ -189,7 +190,7 @@ export function DashboardTab() {
               </div>
 
               {/* Who is coming, and what just happened. */}
-              <div className="grid items-start gap-5 lg:grid-cols-2">
+              <div className="overview-agenda grid items-start gap-4">
                 <UpcomingBookings
                   bookings={bookings}
                   cafeId={currentCafeId}

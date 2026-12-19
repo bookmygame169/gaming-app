@@ -1,0 +1,111 @@
+.bmg-overview {
+  container-type: inline-size;
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:16px;
+  --edge:1px solid #ffffff17;
+  --lime:#d8ff3c;
+  --lavender:#b7a3ff;
+}
+.floor-band, .bmg-kpis > div, .overview-live > section, .overview-agenda > section {
+  border:var(--edge);
+  border-radius:19px;
+  background:linear-gradient(135deg,#1b1b23,#131319);
+  min-width:0;
+}
+.floor-band {
+  display:grid;
+  align-items:center;
+  gap:22px;
+  padding:22px 26px;
+  background:radial-gradient(ellipse at 0 0,#393352,transparent 55%),linear-gradient(112deg,#211f30,#16151f);
+  color:#c4c1d2;
+  font-size:13px;
+}
+.floor-band > div {min-width:0;overflow-wrap:anywhere}
+.floor-band h2,.floor-link,.metric-name {
+  display:flex;
+  align-items:center;
+  gap:9px;
+  color:#efedf7;
+  font-weight:600;
+  font-size:14px;
+}
+.floor-band h2 svg,.floor-link,.floor-score strong,.metric-name svg {color:var(--lime)}
+.floor-score {display:flex;align-items:baseline;gap:10px;margin:8px 0 12px;font-weight:600}
+.floor-score strong {font-size:42px;line-height:1;font-weight:900;font-style:italic;letter-spacing:-.05em}
+.floor-track {
+  display:flex;
+  height:10px;
+  transform:skew(-22deg);
+  mask:repeating-linear-gradient(90deg,black 0 10px,transparent 10px 13px);
+}
+.floor-track i:first-child {background:var(--lime)}
+.floor-track i:nth-child(2),.floor-key span:before {background:var(--lavender)}
+.floor-track i:last-child,.floor-key button:before {background:#ff9678}
+.floor-key {display:flex;gap:18px;margin-top:10px;font-size:12px}
+.floor-key :before {content:"";display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px}
+.floor-band h3 {font-size:14px;color:white;font-weight:600;margin-bottom:12px}
+.floor-slots {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;text-align:center}
+.floor-slots span,.floor-slots button {
+  background:#d8ff3c0d;
+  border:1px solid #d8ff3c33;
+  color:#e0ff76;
+  padding:6px 8px;
+  border-radius:9px;
+  max-width:100%;
+  font-weight:650;
+}
+.floor-link {margin-top:14px;font-size:13px}
+.floor-band button:hover {text-decoration:underline}
+.bmg-kpis {display:grid;gap:12px}
+.bmg-kpis > div:first-child {background:linear-gradient(130deg,#282d20,#15171a 85%);border-color:#d8ff3c33}
+.bmg-kpis > div:nth-child(2) svg {color:var(--lavender)}
+.bmg-kpis > div:nth-child(3) svg {color:#70e7d1}
+.bmg-kpis > div:nth-child(4) svg {color:#ffaf82}
+.bmg-kpis .font-mono {font-family:inherit;font-size:11px;letter-spacing:.025em}
+.bmg-kpis .truncate,.bmg-kpis button:not(:hover) {color:#aaaab7}
+.overview-live > div:last-child:empty {display:none}
+@container (min-width:520px) {
+  .bmg-kpis {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container (min-width:720px) {
+  .floor-band {grid-template-columns:1fr 1.25fr .9fr}
+  .floor-band > div + div {border-left:var(--edge);padding-left:24px}
+}
+@container (min-width:980px) {
+  .bmg-kpis {grid-template-columns:1.35fr repeat(3,minmax(0,1fr))}
+}
+.floor-slots p {grid-column:1/-1;text-align:left}
+.bmg-overview :is(.overview-live,.overview-agenda) > section > header {
+  flex-wrap:wrap;
+  gap:8px;
+  padding:15px 18px;
+}
+.bmg-overview :is(.overview-live,.overview-agenda) > section > header > span:first-child {
+  font-family:inherit;
+  font-weight:700;
+  font-size:15px;
+  color:#f5f4fa;
+  letter-spacing:-.015em;
+}
+.bmg-overview :is(.overview-live,.overview-agenda) > section > header button {
+  font-family:inherit;
+  font-size:12px;
+  color:var(--lavender);
+  letter-spacing:0;
+}
+.bmg-overview :is(.overview-live,.overview-agenda) > section > header button:hover {color:var(--lime)}
+.overview-live > div:last-child > section > div:last-child {border-radius:14px;overflow:hidden}
+.overview-live .session-grid > div {
+  border-radius:13px;
+  overflow:hidden;
+  background:#121217;
+}
+.overview-live .session-grid > div > div:first-child > span:first-child {border-radius:50%}
+@container (min-width:720px) {
+  .overview-agenda {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container (min-width:940px) {
+  .overview-live:has(> div:last-child:not(:empty)) {grid-template-columns:minmax(0,1fr) 320px}
+}

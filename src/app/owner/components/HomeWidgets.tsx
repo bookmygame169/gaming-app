@@ -77,7 +77,7 @@ export function UpcomingBookings({
     const rows = lists[day];
 
     return (
-        <Widget title="COMING UP" action={<WidgetLink onClick={onViewAll}>ALL BOOKINGS →</WidgetLink>}>
+        <Widget title="Upcoming bookings" action={<WidgetLink onClick={onViewAll}>All bookings →</WidgetLink>}>
             <div className="px-4 pt-3">
                 <Chips
                     items={[
@@ -182,7 +182,7 @@ export function CafeFeed({ cafeId, onViewAll }: { cafeId?: string | null; onView
     }, [load]);
 
     return (
-        <Widget title="CAFÉ FEED" action={<WidgetLink onClick={onViewAll}>FULL HISTORY →</WidgetLink>}>
+        <Widget title="Café feed" action={<WidgetLink onClick={onViewAll}>Full history →</WidgetLink>}>
             {entries === null ? (
                 <p className="px-4 py-6 text-[13px] text-[#f2f0ea]/40">Loading…</p>
             ) : entries.length === 0 ? (

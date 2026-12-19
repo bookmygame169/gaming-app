@@ -1,5 +1,6 @@
 'use client';
 
+import { ChartNoAxesCombined, Gamepad2, Wallet, Receipt } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import {
   getBookingAmountDue,
@@ -259,13 +260,13 @@ export function DashboardStats({ bookings, subscriptions, activeTimers, loadingD
 
   return (
     <section
-      className="grid grid-cols-1 gap-px border border-[#f2f0ea]/10 bg-[#f2f0ea]/10 sm:grid-cols-2 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)]"
+      className="bmg-kpis"
     >
       {/* ── revenue, with the week behind it ── */}
       <div className="flex flex-col gap-3.5 bg-[#111113] px-5 pb-4 pt-[18px]">
         <div className="flex items-center gap-2.5">
-          <span className="font-mono text-[9.5px] tracking-[0.2em] text-[#f2f0ea]/[0.42]">
-            {period === 'today' ? 'REVENUE · TODAY' : 'REVENUE · 7 DAYS'}
+          <span className="metric-name"><ChartNoAxesCombined size={16} />
+            {period === 'today' ? 'Revenue today' : '7-day revenue'}
           </span>
           <span className="flex-1" />
           <button
@@ -327,7 +328,7 @@ export function DashboardStats({ bookings, subscriptions, activeTimers, loadingD
 
       {/* ── who is on a machine right now ── */}
       <div className="flex flex-col gap-3 bg-[#111113] px-5 py-[18px]">
-        <span className="font-mono text-[9.5px] tracking-[0.2em] text-[#f2f0ea]/[0.42]">ACTIVE NOW</span>
+        <span className="metric-name"><Gamepad2 size={16} /> Playing now</span>
         <div className="flex items-baseline gap-1.5">
           <span className="text-[34px] font-black leading-none tracking-[-0.02em] text-[#f2f0ea]">
             {activeNow}
@@ -358,7 +359,7 @@ export function DashboardStats({ bookings, subscriptions, activeTimers, loadingD
 
       {/* ── how they paid ── */}
       <div className="flex flex-col gap-3 bg-[#111113] px-5 py-[18px]">
-        <span className="font-mono text-[9.5px] tracking-[0.2em] text-[#f2f0ea]/[0.42]">PAYMENT MIX</span>
+        <span className="metric-name"><Wallet size={16} /> Payment mix</span>
         <div className="flex items-baseline gap-1.5">
           <span className="text-[34px] font-black leading-none tracking-[-0.02em] text-[#f2f0ea]">
             {digitalPct}%
@@ -392,7 +393,7 @@ export function DashboardStats({ bookings, subscriptions, activeTimers, loadingD
 
       {/* ── what an average visit is worth ── */}
       <div className="flex flex-col gap-3 bg-[#111113] px-5 py-[18px]">
-        <span className="font-mono text-[9.5px] tracking-[0.2em] text-[#f2f0ea]/[0.42]">AVG CHECKOUT</span>
+        <span className="metric-name"><Receipt size={16} /> Avg. checkout</span>
         <div className="flex items-baseline gap-1.5">
           <span className="text-[34px] font-black leading-none tracking-[-0.02em] text-[#f2f0ea]">
             {revenueVisible ? money(averageCheckout) : '₹ ••'}
