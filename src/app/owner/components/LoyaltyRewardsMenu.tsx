@@ -200,7 +200,7 @@ export function LoyaltyRewardsMenu({ cafeId, onChanged }: LoyaltyRewardsMenuProp
                     <div>
                         <h3 className="text-sm font-bold text-[#f2f0ea]">What points can buy</h3>
                         <p className="text-[11px] text-[#f2f0ea]/40">
-                            A free drink brings people back. A number does not.
+                            Set the point cost for play time, items and discounts.
                         </p>
                     </div>
                 </div>
@@ -254,7 +254,7 @@ export function LoyaltyRewardsMenu({ cafeId, onChanged }: LoyaltyRewardsMenuProp
                 </div>
             )}
 
-            <div className="flex flex-col gap-2">
+            <div className="loy-rewards flex flex-col gap-2">
                 {rewards.map((reward) => (
                     <div
                         key={reward.id}
@@ -289,7 +289,7 @@ export function LoyaltyRewardsMenu({ cafeId, onChanged }: LoyaltyRewardsMenuProp
                         <div className="flex gap-1">
                             <button
                                 type="button"
-                                onClick={() => openEdit(reward)}
+                                aria-label={`Edit ${reward.name}`} onClick={() => openEdit(reward)}
                                 className=" border border-[#f2f0ea]/10 p-1.5 text-[#f2f0ea]/50 transition-colors hover:text-[#f2f0ea]"
                             >
                                 <Pencil size={13} />

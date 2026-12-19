@@ -144,7 +144,7 @@ export function CafeChallengesEditor({ cafeId }: { cafeId?: string }) {
                     <div>
                         <h3 className="text-sm font-bold text-[#f2f0ea]">Challenges on the PCs</h3>
                         <p className="text-[11px] text-[#f2f0ea]/40">
-                            A goal with a date on it gets people in on a slow day. Finishers claim the points from their PC.
+                            Set a playtime or visit goal and choose the points players can claim.
                         </p>
                     </div>
                 </div>
@@ -235,7 +235,7 @@ export function CafeChallengesEditor({ cafeId }: { cafeId?: string }) {
                     {challenges.map((c) => {
                         const state = !c.isActive ? 'Off' : c.endsOn < today ? 'Finished' : c.startsOn > today ? 'Starts soon' : 'Running';
                         return (
-                            <div key={c.id} className="flex flex-wrap items-center justify-between gap-3 border border-[#f2f0ea]/10 p-3" style={{ opacity: c.isActive ? 1 : 0.5 }}>
+                            <div key={c.id} className="loy-challenge flex flex-wrap items-center justify-between gap-3 border border-[#f2f0ea]/10 p-3" style={{ opacity: c.isActive ? 1 : 0.5 }}>
                                 <div className="min-w-0">
                                     <div className="text-[13px] font-bold text-[#f2f0ea]">{c.title}</div>
                                     <div className="text-[11px] text-[#f2f0ea]/50">

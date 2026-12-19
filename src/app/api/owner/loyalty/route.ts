@@ -75,10 +75,10 @@ export async function GET(request: NextRequest) {
   const outstandingPoints = members.reduce((sum, member) => sum + Math.max(0, member.balance), 0);
 
   // Names come from bookings; the ledger stores only the phone.
-  const phones = members.slice(0, 100).map((member) => member.phone);
+
   const namesByPhone = new Map<string, string>();
 
-  if (phones.length > 0) {
+  if (members.length > 0) {
     const { data: bookingRows } = await supabase
       .from("bookings")
       .select("customer_name, customer_phone")
@@ -100,7 +100,7 @@ export async function GET(request: NextRequest) {
     outstandingPoints,
     outstandingRupees: pointsToRupees(outstandingPoints, settings),
     memberCount: members.filter((member) => member.balance > 0).length,
-    members: members.slice(0, 100).map((member) => ({
+    members: members.map((member) => ({
       ...member,
       name: namesByPhone.get(member.phone) ?? null,
     })),

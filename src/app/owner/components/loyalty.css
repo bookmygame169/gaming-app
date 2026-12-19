@@ -1,0 +1,48 @@
+.loyalty {color:#f6f5fb;display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.loyalty > nav,.loyalty > section,.loy-rules {
+  background:linear-gradient(120deg,#1f1e2a,#14141b);
+  border:1px solid #ffffff18;border-radius:19px;
+}
+.loyalty > nav {display:grid;grid-template-columns:repeat(4,1fr);padding:6px;gap:4px}
+.loyalty > nav button {display:flex;align-items:center;justify-content:center;gap:8px;padding:12px 0;border-radius:13px;color:#bcbacf;font-size:14px;font-weight:650}
+.loyalty > nav button:hover {background:#ffffff0a}
+.loyalty > nav button[aria-pressed=true] {background:#d8ff3c;color:#101208}
+.loyalty > [role] {padding:12px 16px;border-radius:12px;background:#d8ff3c12;color:#d8ff3c}
+.loyalty > [role=alert] {background:#ff996618;color:#ffb18d}
+.loyalty .wallet-held {background:linear-gradient(120deg,#403358,#211d30);border-color:#c9baff35}
+.loyalty .wallet-held:after {background:repeating-linear-gradient(115deg,transparent 0 12px,#cebaff20 12px 28px)}
+.loyalty .wallet-held svg,.loyalty .wallet-held strong {color:#d5c1ff}
+.loyalty .wallet-overview > div:nth-child(2) svg {color:var(--lime)}
+.loy-row {display:grid;grid-template-columns:1.3fr 1fr .85fr auto;gap:12px;align-items:center;padding:16px;border-top:1px solid #ffffff10;overflow-wrap:anywhere}
+.loy-row small {display:block;color:#aaa8bc;font-size:11px;margin-top:4px}
+.loy-row > div:nth-child(2) b {color:#d8ff3c}
+.loy-row:nth-child(3n) i {color:#74e5cc;background:#173531}
+.loy-row[data-selected=true] {background:linear-gradient(90deg,#d8ff3c12,transparent);box-shadow:inset 3px 0 #d8ff3c}
+.loyalty .wallet-fields select {display:block;background:#101016;color:white;border:var(--edge);border-radius:11px;padding:11px;width:100%;font-size:14px}
+.loyalty .wallet-fields label {min-width:0}
+.loyalty .wallet-identity span {color:#d8ff3c}
+.loyalty :is(.loy-rules,section:not(.wallet-book,.wallet-counter)) :is(button,input,select,textarea,.border) {border-radius:11px}
+.loyalty > section h3,.loy-rules h2 {font-size:18px;font-weight:700}
+.loyalty > section h3+p {font-size:13px;color:#bab8c9}
+.loyalty > section > div:first-child > button {background:#d8ff3c;color:#101208;padding:12px 16px;font-size:13px;font-weight:700}
+.loyalty > section .fixed > div {border-radius:20px;max-height:90dvh;overflow:auto;background:#191922}
+.loyalty .loy-rewards {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:14px}
+.loy-rewards > div {display:grid;grid-template-columns:auto 1fr;align-items:start;background:repeating-linear-gradient(115deg,transparent 0 12px,#ffffff04 12px 24px),linear-gradient(125deg,#312942,#191922);padding:18px}
+.loy-rewards > div > span:first-child {color:#c7abff;border-radius:10px;width:38px;height:38px}
+.loy-rewards > div > span:nth-child(3) {grid-column:1/-1;border-top:1px dashed #ffffff33;padding:12px 0 0;background:none;color:#d8ff3c;font:800 22px system-ui}
+.loy-rewards > div > div:last-child {grid-column:1/-1}
+.loy-rewards button {min-width:40px;min-height:36px}
+.loy-challenge {background:#ffffff04;padding:18px}
+.loy-rules :is(input,button,span) {font-family:inherit;letter-spacing:.02em;font-size:12px}
+.loy-rules input {background:#101016;padding:12px;color:white}
+.loy-rules span {color:#c3bfd0}
+@container(max-width:740px) {
+  .loy-row {grid-template-columns:1fr 1fr}
+  .loy-row > div:nth-child(2) {text-align:right}
+}
+@media(max-width:650px) {
+  .loyalty > nav button {font-size:11px;flex-direction:column;gap:5px}
+  .loyalty .wallet-overview small {display:block}
+  .loyalty .wallet-held {display:grid;grid-template-columns:1fr auto}
+  .loyalty .wallet-held small {grid-column:1/-1}
+}

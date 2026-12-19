@@ -1,18 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import {
-    Chips,
-    EmptyRow,
-    Field,
-    GhostButton,
-    Kpis,
-    Panel,
-    PrimaryButton,
-    SectionBar,
-    TableHead,
-    TableRow,
-} from './consoleUi';
+import { Chips, Field, Panel, PrimaryButton } from './consoleUi';
+import { Trophy, Users, Gift, Target, SlidersHorizontal, Search, Download, Sparkles, History } from 'lucide-react';
+import { phoneKey } from '@/lib/phone';
+import './wallet.css';
+import './loyalty.css';
 import { LoyaltyRewardsMenu, type Reward } from './LoyaltyRewardsMenu';
 import { CafeChallengesEditor } from './CafeChallengesEditor';
 
@@ -74,6 +67,13 @@ const formatDate = (iso: string) =>
  * are walk-ins who never sign in.
  */
 export function OwnerLoyalty({ cafeId }: OwnerLoyaltyProps) {
+    return cafeId ? <PointsDesk key={cafeId} cafeId={cafeId} /> : <p>Select a café to manage loyalty.</p>;
+}
+
+function PointsDesk({ cafeId }: { cafeId: string }) {
+    const [view, setView] = useState('Members');
+    const [activity, setActivity] = useState(false);
+    const [draft, setDraft] = useState<Settings | null>(null);
     const [settings, setSettings] = useState<Settings>({
         enabled: false,
         minDailySpend: 300,
@@ -101,7 +101,7 @@ export function OwnerLoyalty({ cafeId }: OwnerLoyaltyProps) {
     const [redeemPoints, setRedeemPoints] = useState('');
     const [redeemMode, setRedeemMode] = useState<'redeemed' | 'bonus'>('redeemed');
     const [redeeming, setRedeeming] = useState(false);
-    const [showRules, setShowRules] = useState(false);
+    const showRules = view === 'Rules';
 
     const load = useCallback(async () => {
         if (!cafeId) return;
@@ -149,7 +149,7 @@ export function OwnerLoyalty({ cafeId }: OwnerLoyaltyProps) {
     }, [load]);
 
     const saveSettings = async () => {
-        if (!cafeId) return;
+        if (!draft) return;
 
         setSaving(true);
         setNotice(null);
@@ -158,12 +158,12 @@ export function OwnerLoyalty({ cafeId }: OwnerLoyaltyProps) {
                 method: 'PUT',
                 credentials: 'include',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ cafeId, ...settings }),
+                body: JSON.stringify({ cafeId, ...draft }),
             });
             const data = await res.json().catch(() => ({}));
             if (!res.ok) throw new Error(data.error || 'Could not save');
 
-            setNotice('Saved.');
+            setSettings(data.settings); setDraft(null); setNotice('Rules saved.');
             setError(null);
             load();
         } catch (err) {
@@ -188,7 +188,7 @@ export function OwnerLoyalty({ cafeId }: OwnerLoyaltyProps) {
                     phone: redeemPhone,
                     // A reward carries its own price; only the free-form modes
                     // send a number.
-                    ...(chosenRewardId
+                    ...(redeemMode === 'redeemed' && chosenRewardId
                         ? { rewardId: chosenRewardId }
                         : { points: Number(redeemPoints), reason: redeemMode }),
                 }),
@@ -198,7 +198,7 @@ export function OwnerLoyalty({ cafeId }: OwnerLoyaltyProps) {
 
             setNotice(
                 data.reward
-                    ? `Done — give them: ${data.reward}.`
+                    ? `Redeemed. Give the player ${data.reward}.`
                     : redeemMode === 'redeemed'
                       ? `Done — give ₹${data.rupeesOff} off this session.`
                       : `Added ${redeemPoints} points.`
@@ -215,14 +215,27 @@ export function OwnerLoyalty({ cafeId }: OwnerLoyaltyProps) {
         }
     };
 
-    const searchKey = search.replace(/\D/g, '');
-    const visibleMembers = searchKey
-        ? members.filter(
-              (member) =>
-                  member.phone.includes(searchKey) ||
-                  (member.name || '').toLowerCase().includes(search.toLowerCase())
-          )
-        : members;
+    const term = search.trim().toLowerCase();
+    const digits = term.replace(/\D/g, '').slice(-10);
+    const names = new Map(members.map(m => [m.phone, m.name]));
+    const matches = (number: string) => !term || (digits && number.includes(digits)) || names.get(number)?.toLowerCase().includes(term);
+    const visibleMembers = members.filter(m => matches(m.phone));
+    const entries = recent.filter(e => matches(e.phone));
+    const bonus = redeemMode === 'bonus';
+    const reward = !bonus && rewards.find(r => r.id === chosenRewardId);
+    const cost = reward ? reward.pointsCost : Number(redeemPoints);
+    const member = members.find(m => m.phone === phoneKey(redeemPhone));
+    const minimum = settings.minRedeemPoints || 50;
+    const warning = cost > 0 && !bonus && !reward && cost < minimum ? `Minimum discount redemption is ${minimum} points.`
+        : member && !bonus && cost > member.balance ? 'Insufficient points.' : '';
+    const choose = (number: string, action: 'bonus' | 'redeemed') => {
+        setRedeemPhone(number);
+        setRedeemMode(action);
+        setChosenRewardId('');
+        setRedeemPoints('');
+        setNotice(null);
+    };
+    const rules = draft ?? settings;
 
     // The rule is easy to misread as "per visit", so it is spelled out with the
     // owner's own numbers rather than left abstract.
@@ -233,8 +246,6 @@ export function OwnerLoyalty({ cafeId }: OwnerLoyaltyProps) {
         cheapestReward > 0 && settings.pointsPerDay > 0
             ? Math.ceil(cheapestReward / settings.pointsPerDay)
             : 0;
-
-    const COLUMNS = 'minmax(140px,1.4fr) minmax(110px,1fr) 96px 104px 104px 132px';
 
     const exportLoyaltyCsv = () => {
         const header = ['Member', 'Phone', 'Balance', 'Worth', 'Earned', 'Earned 30d', 'Redeemed', 'Last seen'];
@@ -254,61 +265,87 @@ export function OwnerLoyalty({ cafeId }: OwnerLoyaltyProps) {
     };
 
     return (
-        <div className="flex flex-col gap-[18px]">
-            <Kpis
-                items={[
-                    {
-                        label: 'POINTS OWED',
-                        value: outstandingPoints.toLocaleString('en-IN'),
-                        tone: outstandingPoints > 0 ? 'orange' : 'ink',
-                        sub: `worth ₹${outstandingRupees.toLocaleString('en-IN')} off future bills`,
-                    },
-                    { label: 'MEMBERS', value: String(memberCount), sub: 'collecting at this café' },
-                    {
-                        label: 'PER DAY',
-                        value: `+${settings.pointsPerDay}`,
-                        tone: 'lime',
-                        sub: settings.minDailySpend > 0 ? `on ₹${settings.minDailySpend} or more` : 'on any spend',
-                    },
-                    {
-                        label: 'CHEAPEST REWARD',
-                        value: cheapestReward > 0 ? `${cheapestReward} pts` : '—',
-                        sub: daysToCheapest > 0 ? `about ${daysToCheapest} visits to earn` : 'no rewards set up',
-                    },
-                ]}
-            />
-
-            {/* The rule, as one line of chips. It is easy to misread as "per
-                visit", so it is spelled out with the owner's own numbers. */}
-            <Panel className="flex flex-wrap items-center gap-2.5 px-4 py-3.5">
-                <span className="whitespace-nowrap font-mono text-[9.5px] tracking-[0.18em] text-[#f2f0ea]/[0.42]">
-                    RULES IN FORCE
-                </span>
-                {[
-                    { k: 'EARNS', v: `+${settings.pointsPerDay}/DAY` },
-                    { k: 'NEEDS', v: settings.minDailySpend > 0 ? `₹${settings.minDailySpend} SPEND` : 'ANY SPEND' },
-                    { k: 'POINT WORTH', v: `₹${settings.rupeesPerPoint}` },
-                    { k: 'MIN REDEEM', v: `${settings.minRedeemPoints} PTS` },
-                    { k: 'SCHEME', v: settings.enabled ? 'ON' : 'OFF' },
-                ].map((rule) => (
-                    <span
-                        key={rule.k}
-                        className="flex items-center gap-2 whitespace-nowrap border border-[#f2f0ea]/[0.14] bg-[#17171a] px-[11px] py-2 font-mono text-[11px] text-[#f2f0ea]/75"
-                    >
-                        {rule.k}
-                        <span style={{ color: rule.k === 'SCHEME' && !settings.enabled ? '#ff5c2b' : '#d8ff3c' }}>
-                            {rule.v}
-                        </span>
-                    </span>
-                ))}
-                <span className="min-w-[10px] flex-1" />
-                <GhostButton onClick={() => setShowRules((open) => !open)}>
-                    {showRules ? 'CLOSE' : 'EDIT RULES →'}
-                </GhostButton>
-            </Panel>
-
+        <div className="loyalty">
+            <nav aria-label="Loyalty sections">
+                {[{title:'Members', Icon:Users},{title:'Rewards', Icon:Gift},{title:'Challenges', Icon:Target},{title:'Rules', Icon:SlidersHorizontal}].map(({title,Icon}) =>
+                    <button key={title} aria-pressed={view === title} disabled={saving || redeeming}
+                        onClick={() => {setView(title); setNotice(null);}}>
+                        <Icon size={17}/>{title}
+                    </button>)}
+            </nav>
+            {error && <p role="alert">{error}</p>}
+            {notice && showRules && <p role="status">{notice}</p>}
+            {view === 'Members' && <div className="wallet-desk">
+                <section className="wallet-overview">
+                    <div className="wallet-held"><h3><Trophy size={18}/>Points outstanding</h3>
+                        <strong>{outstandingPoints.toLocaleString('en-IN')}</strong><small>₹{outstandingRupees.toLocaleString('en-IN')} in future discounts</small></div>
+                    <div><h3><Sparkles size={17}/>Daily earning</h3><strong>{settings.enabled ? '+' + settings.pointsPerDay + ' pts' : 'Off'}</strong>
+                        <small>Once per day on {settings.minDailySpend ? '₹' + settings.minDailySpend + ' or more' : 'any spend'}</small></div>
+                    <div><h3><Gift size={17}/>First reward</h3><strong>{cheapestReward ? cheapestReward + ' pts' : '—'}</strong>
+                        <small>{daysToCheapest ? daysToCheapest + ' qualifying days at this rate' : 'Set up rewards and daily points'}</small></div>
+                </section>
+                <div className="wallet-layout">
+                    <section className="wallet-book">
+                        <header>
+                            <div className="wallet-switch">
+                                <button aria-pressed={!activity} onClick={() => setActivity(false)}><Users size={16}/>Members <span>{members.length}</span></button>
+                                <button aria-pressed={activity} onClick={() => setActivity(true)}><History size={16}/>Activity</button>
+                            </div>
+                            {!activity && <button disabled={!visibleMembers.length} onClick={exportLoyaltyCsv}><Download size={15}/>Export CSV</button>}
+                        </header>
+                        <div className="wallet-find"><label><Search size={16}/><input type="search" aria-label="Find a member" placeholder="Search name or phone" value={search} onChange={e => setSearch(e.target.value)}/></label></div>
+                        {activity ? entries.map(e => <article key={e.id} className="wallet-entry" data-credit={e.points >= 0}>
+                            <i><Sparkles size={16}/></i><div><b>{names.get(e.phone) || e.phone}</b><small>{REASON_LABELS[e.reason] || e.reason} {e.note}</small></div>
+                            <time>{formatDate(e.createdAt)}</time><strong>{e.points > 0 && '+'}{e.points} pts</strong>
+                        </article>) : visibleMembers.map(m =>
+                            <article key={m.phone} className="loy-row" data-selected={m === member}>
+                                <div className="wallet-player"><i>{m.name?.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase() || 'P'}</i>
+                                    <div><b>{m.name || 'Player'}</b><small>{m.phone}</small></div></div>
+                                <div><b>{m.balance} pts · ₹{m.worthRupees}</b><small>{m.earned} earned · {m.redeemed} used</small></div>
+                                <div><b>+{m.earned30d} in 30d</b><small title={m.expired + ' expired'}>{m.nextExpiryAt ? 'Expires ' + formatDate(m.nextExpiryAt) : 'No expiry'}</small></div>
+                                <div className="wallet-actions">{(['redeemed','bonus'] as const).map(action =>
+                                    <button key={action} disabled={redeeming} onClick={() => {
+                                        choose(m.phone,action);
+                                        document.getElementById('points-counter')?.scrollIntoView({block:'nearest'});
+                                    }}>{action === 'bonus' ? '+ Give' : 'Redeem'}</button>)}</div>
+                            </article>)}
+                        {!(activity ? entries.length : visibleMembers.length) && <p className="wallet-empty">{loading ? 'Loading…' : term ? 'No matching records.' : 'No points activity yet.'}</p>}
+                        <footer>{activity ? 'Latest ' + recent.length + ' entries' : memberCount + ' members with points available'}</footer>
+                    </section>
+                    <section className="wallet-counter" id="points-counter">
+                        <header><h2>Points counter</h2><div className="wallet-switch">
+                            <button disabled={redeeming} aria-pressed={!bonus} onClick={()=>choose(redeemPhone,'redeemed')}>Redeem</button>
+                            <button disabled={redeeming} aria-pressed={bonus} onClick={()=>choose(redeemPhone,'bonus')}>Give points</button>
+                        </div></header>
+                        <fieldset disabled={redeeming} className="wallet-fields">
+                            <label>Member phone<input type="tel" placeholder="10-digit mobile number" value={redeemPhone} onChange={e=>choose(e.target.value, redeemMode)}/></label>
+                            {member && <div className="wallet-identity"><b>{member.name || member.phone}</b><span>{member.balance} pts available</span></div>}
+                            {!bonus && <label>Redeem for<select value={chosenRewardId} onChange={e=>{setChosenRewardId(e.target.value);setRedeemPoints('');}}>
+                                <option value="">Bill discount</option>
+                                {rewards.map(r=><option key={r.id} value={r.id}>{r.name} · {r.pointsCost} pts</option>)}
+                            </select></label>}
+                            {!reward && <label>Points<input type="number" min="1" placeholder={bonus ? 'Enter points' : 'Minimum ' + minimum} value={redeemPoints} onChange={e=>setRedeemPoints(e.target.value)}/></label>}
+                        </fieldset>
+                        <div className="wallet-preview" aria-live="polite">
+                            <div>{bonus ? 'Bonus' : reward ? reward.name : 'Bill discount'}<b>{bonus || reward ? cost + ' pts' : '₹' + Math.floor(cost * settings.rupeesPerPoint)}</b></div>
+                            <div>Balance after<strong>{member && !warning ? member.balance + (bonus ? cost : -cost) + ' pts' : '—'}</strong></div>
+                            {warning && <p className="wallet-alert">{warning}</p>}
+                        </div>
+                        <div className="wallet-confirm">
+                            {notice && <p role="status">{notice}</p>}
+                            <button disabled={loading || redeeming || !phoneKey(redeemPhone) || !Number.isSafeInteger(cost) || cost <= 0 || !!warning || (!!chosenRewardId && !reward)} onClick={submitPoints}>
+                                {redeeming ? 'Saving…' : (bonus ? 'Give' : 'Redeem') + (cost > 0 ? ' ' + cost : '') + ' points'}
+                            </button>
+                            <small>1 point = ₹{settings.rupeesPerPoint} · {settings.pointsExpiryDays ? settings.pointsExpiryDays + ' days to expiry' : 'No expiry'}</small>
+                        </div>
+                    </section>
+                </div>
+            </div>}
+            {view === 'Rewards' && <LoyaltyRewardsMenu cafeId={cafeId} onChanged={load}/>}
+            {view === 'Challenges' && <CafeChallengesEditor cafeId={cafeId}/>}
             {showRules && (
-                <Panel className="flex flex-col gap-4 px-4 py-4">
+                <Panel className="loy-rules flex flex-col gap-4 px-4 py-4">
+                    <h2>How players earn and spend points</h2>
                     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                         {[
                             { label: 'POINTS PER DAY', key: 'pointsPerDay' as const },
@@ -323,9 +360,9 @@ export function OwnerLoyalty({ cafeId }: OwnerLoyaltyProps) {
                                 </span>
                                 <Field
                                     type="number"
-                                    value={String(settings[entry.key])}
+                                    value={String(rules[entry.key])}
                                     onChange={(value) =>
-                                        setSettings({ ...settings, [entry.key]: Number(value) || 0 })
+                                        setDraft({ ...rules, [entry.key]: Number(value) || 0 })
                                     }
                                 />
                             </div>
@@ -333,10 +370,10 @@ export function OwnerLoyalty({ cafeId }: OwnerLoyaltyProps) {
                     </div>
 
                     <span className="font-mono text-[10.5px] leading-relaxed text-[#f2f0ea]/45">
-                        {settings.pointsExpiryDays > 0 ? (
+                        {rules.pointsExpiryDays > 0 ? (
                             <>
                                 <span className="text-[#ff5c2b]">Points expire.</span>{' '}
-                                A point is lost {settings.pointsExpiryDays} days after it is earned,
+                                A point is lost {rules.pointsExpiryDays} days after it is earned,
                                 including points collected before you set this. Redeeming spends the
                                 oldest points first. Set it back to 0 and they come back — nothing is
                                 deleted from the ledger.
@@ -352,256 +389,18 @@ export function OwnerLoyalty({ cafeId }: OwnerLoyaltyProps) {
                                 { id: 'on', label: 'SCHEME ON' },
                                 { id: 'off', label: 'SCHEME OFF' },
                             ]}
-                            active={settings.enabled ? 'on' : 'off'}
-                            onPick={(id) => setSettings({ ...settings, enabled: id === 'on' })}
+                            active={rules.enabled ? 'on' : 'off'}
+                            onPick={(id) => setDraft({ ...rules, enabled: id === 'on' })}
                         />
                         <span className="min-w-[10px] flex-1" />
-                        <PrimaryButton onClick={saveSettings} disabled={saving}>
+                        {draft && <button disabled={saving} onClick={() => setDraft(null)}>Discard changes</button>}
+                        <PrimaryButton onClick={saveSettings} disabled={saving || loading || !draft}>
                             {saving ? 'SAVING…' : 'SAVE RULES'}
                         </PrimaryButton>
                     </div>
                 </Panel>
             )}
 
-            {notice && (
-                <div className="border border-[#d8ff3c]/[0.28] bg-[#d8ff3c]/[0.06] px-[15px] py-3 font-mono text-[10.5px] tracking-[0.1em] text-[#d8ff3c]">
-                    {notice}
-                </div>
-            )}
-            {error && (
-                <div className="border border-[#ff5c2b]/[0.28] bg-[#ff5c2b]/[0.06] px-[15px] py-3 font-mono text-[10.5px] tracking-[0.1em] text-[#ff5c2b]">
-                    {error}
-                </div>
-            )}
-
-            {/* Handing points over, or putting some on by hand. */}
-            <Panel className="flex flex-col gap-3 px-4 py-4">
-                <div className="flex flex-wrap items-center gap-[9px]">
-                    <Chips
-                        items={[
-                            { id: 'redeemed', label: 'REDEEM POINTS' },
-                            { id: 'bonus', label: 'GIVE POINTS' },
-                        ]}
-                        active={redeemMode}
-                        onPick={(id) => setRedeemMode(id as 'redeemed' | 'bonus')}
-                    />
-                    <span className="h-px min-w-[20px] flex-1 bg-[#f2f0ea]/10" />
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                    <Field value={redeemPhone} onChange={setRedeemPhone} placeholder="10-DIGIT NUMBER" className="w-[170px]" />
-
-                    {redeemMode === 'redeemed' && rewards.length > 0 && (
-                        <select
-                            value={chosenRewardId}
-                            onChange={(e) => setChosenRewardId(e.target.value)}
-                            className="h-[38px] border border-[#f2f0ea]/[0.14] bg-transparent px-3 font-mono text-[10.5px] tracking-[0.1em] text-[#f2f0ea] outline-none focus:border-[#d8ff3c]"
-                        >
-                            <option value="" className="bg-[#111113]">PICK A REWARD</option>
-                            {rewards.map((reward) => (
-                                <option key={reward.id} value={reward.id} className="bg-[#111113]">
-                                    {reward.name} · {reward.pointsCost} pts
-                                </option>
-                            ))}
-                        </select>
-                    )}
-
-                    <Field value={redeemPoints} onChange={setRedeemPoints} placeholder="POINTS" type="number" className="w-[120px]" />
-
-                    <PrimaryButton onClick={submitPoints} disabled={redeeming}>
-                        {redeeming ? 'SAVING…' : redeemMode === 'redeemed' ? 'TAKE POINTS OFF' : 'ADD POINTS'}
-                    </PrimaryButton>
-                </div>
-            </Panel>
-
-            <div className="flex flex-wrap items-center gap-[9px]">
-                <SectionBar
-                    title="MEMBERS"
-                    action={
-                        <Field
-                            value={search}
-                            onChange={setSearch}
-                            placeholder="FIND BY NAME OR NUMBER"
-                            className="w-[220px]"
-                        />
-                    }
-                />
-            </div>
-
-            <Panel>
-                <TableHead columns={COLUMNS}>
-                    <span>MEMBER</span>
-                    <span>BALANCE</span>
-                    <span className="text-right">WORTH</span>
-                    <span className="text-right">EARNED 30D</span>
-                    <span className="text-right">EXPIRES</span>
-                    <span className="text-right">ACTIONS</span>
-                </TableHead>
-
-                {visibleMembers.length === 0 ? (
-                    <EmptyRow>
-                        {members.length === 0
-                            ? 'Nobody is collecting yet. Points go on automatically as people play.'
-                            : 'Nobody matches that search.'}
-                    </EmptyRow>
-                ) : (
-                    visibleMembers.map((member) => {
-                        const canRedeem = member.balance >= settings.minRedeemPoints && settings.minRedeemPoints > 0;
-                        const initials = (member.name || member.phone)
-                            .split(/\s+/)
-                            .slice(0, 2)
-                            .map((part) => part[0])
-                            .join('')
-                            .toUpperCase();
-
-                        return (
-                            <TableRow
-                                key={member.phone}
-                                columns={COLUMNS}
-                                edge={canRedeem ? '#d8ff3c' : 'transparent'}
-                            >
-                                <div className="flex min-w-0 items-center gap-2.5">
-                                    <span
-                                        className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full text-[11.5px] font-black"
-                                        style={
-                                            canRedeem
-                                                ? { background: '#d8ff3c', color: '#0b0b0c' }
-                                                : { background: 'rgba(242,240,234,.08)', color: 'rgba(242,240,234,.6)' }
-                                        }
-                                    >
-                                        {initials}
-                                    </span>
-                                    <div className="flex min-w-0 flex-col gap-[3px]">
-                                        <span className="truncate text-[13.5px] font-bold text-[#f2f0ea]">
-                                            {member.name || 'No name'}
-                                        </span>
-                                        <span className="whitespace-nowrap font-mono text-[10px] text-[#f2f0ea]/35">
-                                            {member.phone}
-                                        </span>
-                                    </div>
-                                </div>
-
-                                <div className="flex min-w-0 flex-col gap-[3px]">
-                                    <span className="whitespace-nowrap text-[15px] font-extrabold text-[#f2f0ea]">
-                                        {member.balance.toLocaleString('en-IN')}
-                                        <span className="font-mono text-[10px] font-medium text-[#f2f0ea]/35"> pts</span>
-                                    </span>
-                                    <span className="whitespace-nowrap font-mono text-[10px] text-[#f2f0ea]/35">
-                                        {member.earned} earned · {member.redeemed} spent
-                                    </span>
-                                </div>
-
-                                <span
-                                    className="whitespace-nowrap text-right text-[13.5px] font-extrabold"
-                                    style={{ color: canRedeem ? '#d8ff3c' : 'rgba(242,240,234,.5)' }}
-                                >
-                                    ₹{member.worthRupees.toLocaleString('en-IN')}
-                                </span>
-
-                                {/* Points collected in the last 30 days. Redemptions do not
-                                    count against it: somebody who earns and then spends is
-                                    the cafe's best customer, not a lapsed one. */}
-                                <span
-                                    className="whitespace-nowrap text-right text-[13.5px] font-bold"
-                                    style={{ color: member.earned30d > 0 ? '#f2f0ea' : 'rgba(242,240,234,.35)' }}
-                                >
-                                    {member.earned30d > 0 ? `+${member.earned30d.toLocaleString('en-IN')}` : '—'}
-                                </span>
-
-                                {/* The date the member's oldest surviving points lapse.
-                                    NEVER when the cafe has not set an expiry, which is the
-                                    default and what every cafe had until this existed. */}
-                                <span
-                                    className="whitespace-nowrap text-right font-mono text-[10.5px]"
-                                    style={{ color: member.nextExpiryAt ? '#ff5c2b' : 'rgba(242,240,234,.35)' }}
-                                    title={
-                                        member.expired > 0
-                                            ? `${member.expired} points have already expired`
-                                            : undefined
-                                    }
-                                >
-                                    {member.nextExpiryAt ? formatDate(member.nextExpiryAt).toUpperCase() : 'NEVER'}
-                                </span>
-
-                                <div className="flex justify-end gap-[5px]">
-                                    <button
-                                        type="button"
-                                        title="Take points off this member"
-                                        onClick={() => { setRedeemPhone(member.phone); setRedeemMode('redeemed'); }}
-                                        className="flex h-[26px] items-center border border-[#f2f0ea]/[0.14] px-[9px] font-mono text-[9.5px] tracking-[0.1em] text-[#f2f0ea]/55 transition-colors hover:border-[#d8ff3c] hover:text-[#d8ff3c]"
-                                    >
-                                        REDEEM
-                                    </button>
-                                    <button
-                                        type="button"
-                                        title="Put points on by hand"
-                                        onClick={() => { setRedeemPhone(member.phone); setRedeemMode('bonus'); }}
-                                        className="flex h-[26px] items-center border border-[#f2f0ea]/[0.14] px-[9px] font-mono text-[9.5px] tracking-[0.1em] text-[#f2f0ea]/55 transition-colors hover:border-[#f2f0ea] hover:text-[#f2f0ea]"
-                                    >
-                                        + PTS
-                                    </button>
-                                </div>
-                            </TableRow>
-                        );
-                    })
-                )}
-
-                <div className="flex items-center gap-3.5 border-t border-[#f2f0ea]/10 px-4 py-3 font-mono text-[10.5px] text-[#f2f0ea]/40">
-                    <span className="truncate">
-                        {visibleMembers.length} of {members.length} members · ₹{outstandingRupees.toLocaleString('en-IN')} owed against future bills
-                    </span>
-                    <span className="flex-1" />
-                    <button
-                        type="button"
-                        onClick={exportLoyaltyCsv}
-                        disabled={visibleMembers.length === 0}
-                        className="whitespace-nowrap tracking-[0.14em] transition-colors hover:text-[#d8ff3c] disabled:opacity-40"
-                    >
-                        EXPORT CSV →
-                    </button>
-                    <span className="flex-1" />
-                    <span>{loading ? 'LOADING…' : `${outstandingPoints.toLocaleString('en-IN')} POINTS OWED`}</span>
-                </div>
-            </Panel>
-
-            {recent.length > 0 && (
-                <>
-                    <SectionBar title="RECENT POINTS ACTIVITY" />
-                    <Panel>
-                        {recent.slice(0, 8).map((entry) => (
-                            <div
-                                key={entry.id}
-                                className="flex items-center gap-3 border-b border-[#f2f0ea]/[0.05] px-4 py-2.5 last:border-b-0"
-                            >
-                                <span className="whitespace-nowrap font-mono text-[10.5px] text-[#f2f0ea]/40">
-                                    {formatDate(entry.createdAt).toUpperCase()}
-                                </span>
-                                <span className="truncate font-mono text-[11px] text-[#f2f0ea]/75">
-                                    {entry.phone}
-                                </span>
-                                <span className="truncate font-mono text-[10.5px] text-[#f2f0ea]/40">
-                                    {(REASON_LABELS[entry.reason] || entry.reason).toUpperCase()}
-                                    {entry.note ? ` · ${entry.note}` : ''}
-                                </span>
-                                <span className="flex-1" />
-                                <span
-                                    className="whitespace-nowrap font-mono text-[11.5px] font-semibold"
-                                    style={{ color: entry.points >= 0 ? '#d8ff3c' : '#ff5c2b' }}
-                                >
-                                    {entry.points >= 0 ? '+' : '−'}{Math.abs(entry.points)}
-                                </span>
-                            </div>
-                        ))}
-                    </Panel>
-                </>
-            )}
-
-            {/* What the points actually buy. Its own component, and the only
-                place a reward is created. */}
-            <LoyaltyRewardsMenu cafeId={cafeId} onChanged={load} />
-
-            {/* Goals with a deadline, shown on the PCs' Awards screen. */}
-            <CafeChallengesEditor cafeId={cafeId} />
         </div>
     );
 }
