@@ -20,6 +20,36 @@ function LoginContent() {
   const searchParams = useSearchParams();
   const [loading, setLoading] = useState(false);
   const [checking, setChecking] = useState(true);
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [signingIn, setSigningIn] = useState(false);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+
+  const signInWithPassword = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (signingIn) return;
+    if (!username.trim() || !password) {
+      setPasswordError("Type your username and password.");
+      return;
+    }
+    setSigningIn(true);
+    setPasswordError(null);
+    try {
+      const res = await fetch("/api/owner/auth/password", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Could not sign in. Please try again.");
+      router.replace("/owner");
+    } catch (err) {
+      setPasswordError(err instanceof Error ? err.message : "Could not sign in. Please try again.");
+      setPassword("");
+      setSigningIn(false);
+    }
+  };
 
   const errorKey = searchParams.get("error");
   const error = errorKey ? ERROR_MESSAGES[errorKey] ?? "Sign-in failed. Please try again." : null;
@@ -122,9 +152,59 @@ function LoginContent() {
         </button>
         </form>
 
-        <p style={{ marginTop: 24, fontSize: 12, color: "#475569" }}>
-          Only authorized Google accounts can access this portal.
-          <br />Contact your admin to get access.
+        <div style={{ display: "flex", alignItems: "center", gap: 12, margin: "24px 0", color: "rgba(242,240,234,.35)", fontSize: 12 }}>
+          <span style={{ flex: 1, height: 1, background: "rgba(242,240,234,.12)" }} />
+          or with your username
+          <span style={{ flex: 1, height: 1, background: "rgba(242,240,234,.12)" }} />
+        </div>
+
+        {/* Username and password, made in Settings after a Google sign-in. */}
+        <form onSubmit={signInWithPassword} style={{ display: "flex", flexDirection: "column", gap: 10, textAlign: "left" }}>
+          <label style={labelStyle} htmlFor="owner-username">Username</label>
+          <input
+            id="owner-username"
+            autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            style={inputStyle}
+          />
+          <label style={{ ...labelStyle, marginTop: 6 }} htmlFor="owner-password">Password</label>
+          <input
+            id="owner-password"
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            style={inputStyle}
+          />
+          {passwordError && (
+            <p role="alert" style={{ margin: "4px 0 0", fontSize: 13, color: "#ff8a5c" }}>{passwordError}</p>
+          )}
+          <button
+            type="submit"
+            disabled={signingIn}
+            style={{
+              marginTop: 8,
+              padding: "14px 20px",
+              border: "none",
+              background: "#d8ff3c",
+              color: "#0b0b0c",
+              fontSize: 15,
+              fontWeight: 700,
+              cursor: signingIn ? "not-allowed" : "pointer",
+              opacity: signingIn ? 0.6 : 1,
+              fontFamily: fonts.body,
+            }}
+          >
+            {signingIn ? "Signing in…" : "Sign in"}
+          </button>
+        </form>
+
+        <p style={{ marginTop: 24, fontSize: 12, color: "#64748b" }}>
+          No username yet? Sign in with Google, then create one in Settings.
+          <br />Only accounts your admin has allowed can sign in.
         </p>
 
         <button
@@ -146,6 +226,25 @@ function LoginContent() {
     </div>
   );
 }
+
+const labelStyle: React.CSSProperties = {
+  fontSize: 11,
+  fontWeight: 600,
+  letterSpacing: "0.12em",
+  textTransform: "uppercase",
+  color: "rgba(242,240,234,.5)",
+};
+
+const inputStyle: React.CSSProperties = {
+  width: "100%",
+  padding: "12px 14px",
+  background: "rgba(255,255,255,0.04)",
+  border: "1px solid rgba(255,255,255,0.14)",
+  color: "#f2f0ea",
+  fontSize: 15,
+  outline: "none",
+  fontFamily: fonts.body,
+};
 
 export default function OwnerLoginPage() {
   return (

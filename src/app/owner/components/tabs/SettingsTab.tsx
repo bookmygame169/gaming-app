@@ -1,4 +1,5 @@
 import React from 'react';
+import { OwnerPasswordLogin } from '../OwnerPasswordLogin';
 
 type SettingsTabProps = {
   // Taken from the owner theme module rather than restated, so a colour that
@@ -1234,6 +1235,8 @@ export default function SettingsTab({
           </div>
         </div>
       )}
+
+      <OwnerPasswordLogin />
     </div>
   );
 }
