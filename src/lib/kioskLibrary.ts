@@ -4,7 +4,7 @@
  */
 
 import type { KioskGame, KioskMedia } from "./kioskBridge";
-import { normalizeGameName, steamHeroFor, steamTallCover } from "./gameCovers";
+import { normalizeGameName, steamHeroFor } from "./gameCovers";
 import { knownGameCover } from "./knownGameCovers";
 
 export type LibraryTab = "all" | "games" | "apps";
@@ -80,7 +80,7 @@ export function ownerCoverFor(name: string, ownerCovers: Record<string, string>)
  * exactly, so "Steam (2)" or "Opera GX Browser" landed among the games.
  */
 const APP_NAMES =
-  /^(steam|epic games( launcher| store)?|ea( app| desktop)?|origin|battle net( launcher)?|ubisoft( connect)?|uplay|riot client|rockstar games launcher|rockstar launcher|gog galaxy|xbox( app)?|microsoft store|discord|spotify|whatsapp|telegram|obs( studio)?|nvidia app|geforce experience|faceit( ac)?|medal|google chrome|chrome|microsoft edge|edge|firefox|opera( gx)?|brave|youtube|netflix|prime video|instagram|google play games|bluestacks( 5)?)( \d+)?$|( browser| launcher)$/;
+  /^(steam|epic games( launcher| store)?|ea( app| desktop)?|origin|battle net( launcher)?|ubisoft( connect)?|uplay|riot client|rockstar games launcher|rockstar launcher|gog galaxy|xbox( app)?|microsoft store|discord|spotify|whatsapp|telegram|obs( studio)?|nvidia app|geforce experience|faceit( ac)?|medal|google chrome|chrome|microsoft edge|edge|firefox|opera( gx)?|brave|youtube|netflix|prime video|instagram|google play games|bluestacks( 5)?|msi app player( engine)?|luatools|nolag|fastclient|exitlag|gearup|ldplayer|noxplayer)( \d+)?$|( browser| launcher)$/;
 
 export function looksLikeApp(name: string): boolean {
   return APP_NAMES.test(normalizeGameName(name).replace(/ shortcut$/, ""));
@@ -91,6 +91,14 @@ export function coverByNameUrl(name: string): string {
   return `/api/kiosk/cover?name=${encodeURIComponent(name)}`;
 }
 
+/** Steam's cover by its app id, at the exact address our server looks up. */
+export function coverBySteamIdUrl(appId: string): string {
+  return `/api/kiosk/cover?appId=${appId}`;
+}
+
+/** Shortcuts that are part of a game but not something to play. */
+const NOT_PLAYABLE = /\b(dedicated server|server|uninstall|benchmark|editor|sdk)\b/;
+
 export function buildTiles(
   games: KioskGame[],
   media: KioskMedia | null,
@@ -98,14 +106,15 @@ export function buildTiles(
 ): LibraryTile[] {
   return games
     .filter((game) => game.category !== "launcher")
+    .filter((game) => !NOT_PLAYABLE.test(normalizeGameName(game.name)))
     .map((game) => {
       const isApp = game.category === "app" || looksLikeApp(game.name);
-      const steamId = game.steamAppId && /^\d+$/.test(game.steamAppId) ? Number(game.steamAppId) : null;
+      const steamId = game.steamAppId && /^\d+$/.test(game.steamAppId) ? game.steamAppId : null;
       // Best first; the tile moves to the next when one fails to load.
       const covers = [
         ownerCoverFor(game.name, ownerCovers),
         media?.covers[game.name] ?? null,
-        isApp || steamId === null ? null : steamTallCover(steamId),
+        isApp || steamId === null ? null : coverBySteamIdUrl(steamId),
         isApp ? null : knownGameCover(game.name),
         isApp ? null : coverByNameUrl(game.name),
       ].filter((url, index, all): url is string => !!url && all.indexOf(url) === index);
@@ -218,7 +227,7 @@ export function makeGameArt(tiles: LibraryTile[]) {
   // Spaces and punctuation out, so "Counter-Strike 2" and "counter strike 2" meet.
   const key = (name: string) => normalizeForSearch(name.replace(/[-_:]/g, " ")).replace(/ /g, "");
   // A lookup by name is only a maybe, so it does not count as having art.
-  const sure = (url: string | null) => !!url && !url.startsWith("/api/kiosk/cover");
+  const sure = (url: string | null) => !!url && !url.startsWith("/api/kiosk/cover?name=");
   const withArt = tiles.filter((t) => !t.isApp && (sure(t.cover) || t.hero));
   const art = (tile: LibraryTile) => ({ cover: tile.cover, hero: tile.hero });
   /**

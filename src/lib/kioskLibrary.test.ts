@@ -188,7 +188,7 @@ it("matches genre queries within the selected station library", () => {
 
 describe("apps the PC reports as games", () => {
   it("are recognised by name, shortcut copies included", () => {
-    for (const name of ["Steam (2)", "Opera GX Browser", "EA", "NVIDIA App", "WhatsApp", "Riot Client", "Epic Games Launcher"]) {
+    for (const name of ["Steam (2)", "Opera GX Browser", "EA", "NVIDIA App", "WhatsApp", "Riot Client", "Epic Games Launcher", "LuaTools", "MSI App Player", "MSI App Player Engine", "noLag", "FastClient"]) {
       expect(looksLikeApp(name)).toBe(true);
     }
     for (const name of ["Counter-Strike 2", "VALORANT", "Grand Theft Auto V Enhanced", "Phasmophobia", "EA SPORTS FC 25"]) {
@@ -206,9 +206,34 @@ describe("apps the PC reports as games", () => {
 describe("covers for games the PC has no picture of", () => {
   it("use the Steam id, then a lookup by name", () => {
     const [tile] = buildTiles([{ id: "p", name: "Phasmophobia", category: "game", plays: 0, steamAppId: "739630" }], null, {});
-    expect(tile.covers).toEqual([
-      "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/739630/library_600x900.jpg",
-      "/api/kiosk/cover?name=Phasmophobia",
-    ]);
+    expect(tile.covers).toEqual(["/api/kiosk/cover?appId=739630", "/api/kiosk/cover?name=Phasmophobia"]);
+  });
+});
+
+describe("shortcuts that are not something to play", () => {
+  it("are left off the menu", () => {
+    const tiles = buildTiles(
+      [
+        { id: "a", name: "Call of Duty Modern Warfare 3 - Dedicated Server", category: "game", plays: 0 },
+        { id: "b", name: "Call of Duty®: Modern Warfare® 3 (2011) - Multiplayer", category: "game", plays: 0 },
+      ],
+      null,
+      {}
+    );
+    expect(tiles.map((t) => t.id)).toEqual(["b"]);
+  });
+});
+
+describe("reading the PC's game list", () => {
+  it("keeps the Steam id", () => {
+    const message = parseHostMessage({
+      type: "state",
+      locked: false,
+      connected: true,
+      sessionGeneration: 1,
+      games: [{ id: "p", name: "Phasmophobia", category: "game", plays: 0, steamAppId: "739630" }],
+      prices: [],
+    });
+    expect(message && "games" in message ? message.games[0].steamAppId : null).toBe("739630");
   });
 });

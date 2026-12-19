@@ -200,6 +200,8 @@ export function parseHostMessage(raw: unknown): HostMessage | null {
           name: g.name as string,
           category: isString(g.category) ? g.category : "game",
           plays: Math.max(0, Math.floor(numberOrNull(g.plays) ?? 0)),
+          // Dropped here before, so the Steam cover by id never reached a tile.
+          steamAppId: isString(g.steamAppId) && /^\d{1,10}$/.test(g.steamAppId) ? g.steamAppId : null,
         })),
       prices: prices
         .filter((p): p is Record<string, unknown> => !!p && typeof p === "object")

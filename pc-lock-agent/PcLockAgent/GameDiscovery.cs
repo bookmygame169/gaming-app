@@ -76,7 +76,7 @@ internal static class GameDiscovery
     /// </summary>
     private static readonly string[] NeverShow =
     {
-        "bookmygame", "pclockagent", "onedrive", "onenote", "premieropinion",
+        "bookmygame", "pclockagent", "onedrive", "onenote", "premieropinion", "dedicated server",
         "nvidia app", "geforce experience", "nvidia control", "logitech", "g hub", "ghub",
         "realtek", "intel graphics", "amd software", "adrenalin", "armoury crate",
         "msi center", "dragon center", "razer synapse", "corsair", "icue",
@@ -136,6 +136,8 @@ internal static class GameDiscovery
         "obs studio", "obs", "nvidia app", "geforce experience", "faceit", "faceit ac", "medal",
         "brave", "opera gx", "youtube", "netflix", "prime video", "instagram", "chrome",
         "riot client", "google play games", "bluestacks", "bluestacks 5",
+        "msi app player", "msi app player engine", "luatools", "nolag", "fastclient",
+        "exitlag", "gearup", "ldplayer", "noxplayer",
     };
 
     /// <summary>Whether this tile belongs in the applications group.</summary>
