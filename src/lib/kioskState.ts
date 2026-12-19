@@ -21,6 +21,8 @@ export type KioskCustomer = {
 };
 
 export type KioskState = {
+  release?: string;
+  idle?: boolean;
   bookingId: string | null;
   cafeName: string | null;
   stationName: string;

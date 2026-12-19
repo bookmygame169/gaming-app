@@ -397,6 +397,14 @@ internal sealed class WebKiosk : IDisposable
         }
     }
 
+    // Only called from the UI thread after the shell has rechecked the session.
+    public void RefreshPage()
+    {
+        if (_disposed || !_loaded || _view?.CoreWebView2 is not { } core) return;
+        try { core.Reload(); }
+        catch (Exception ex) { AgentLog.Warn($"Kiosk refresh deferred: {Trim(ex.Message)}"); }
+    }
+
     private bool SendHello()
     {
         // The station's own token, so the page can ask the website who is
@@ -408,6 +416,7 @@ internal sealed class WebKiosk : IDisposable
             stationName = _config.StationId,
             token = _config.Heartbeat.Token ?? string.Empty,
             agentVersion = AgentVersion.Current,
+            screen = _name == "lock screen" ? "lock" : "menu",
         });
 
         return TryPost(hello);

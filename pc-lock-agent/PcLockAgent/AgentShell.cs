@@ -485,6 +485,12 @@ internal sealed class AgentShell : ApplicationContext
 
         switch (request.Type)
         {
+            case "refreshKiosk" when locked && !_session.IsActive && _brokerConnected
+                && !_gameMenu.IsGameRunning && _payNow?.Visible != true && _lockedScreen.Enabled
+                && !Application.OpenForms.Cast<Form>().Any(form => form.Modal && form.Visible):
+                (sender as WebKiosk)?.RefreshPage();
+                break;
+
             case "payNow" when locked:
                 OpenPayNow();
                 break;

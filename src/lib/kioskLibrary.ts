@@ -90,7 +90,8 @@ const APP_NAMES =
   /^(steam|epic games( launcher| store)?|ea( app| desktop)?|origin|battle net( launcher)?|ubisoft( connect)?|uplay|riot client|rockstar games launcher|rockstar launcher|gog galaxy|xbox( app)?|microsoft store|discord|spotify|whatsapp|telegram|obs( studio)?|nvidia app|geforce experience|faceit( ac)?|medal|google chrome|chrome|microsoft edge|edge|firefox|opera( gx)?|brave|youtube|netflix|prime video|instagram|google play games|bluestacks( 5)?|msi app player( engine)?|luatools|nolag|fastclient|exitlag|gearup|ldplayer|noxplayer|sklauncher|tlauncher)( \d+)?$|( browser| launcher)$/;
 
 export function looksLikeApp(name: string): boolean {
-  return APP_NAMES.test(normalizeGameName(name).replace(/ shortcut$/, ""));
+  const key=normalizeGameName(name).replace(/ shortcut$/, "");
+  return APP_NAMES.test(key) || /^(vlc media player|logitech g hub|riot vanguard|roblox studio)$/.test(key) || key.endsWith(" chrome");
 }
 
 /** Steam's cover by the game's name, looked up by our own server. */
@@ -123,17 +124,22 @@ export function buildTiles(
   media: KioskMedia | null,
   ownerCovers: Record<string, string>
 ): LibraryTile[] {
+  const hasSilentHill=games.some(game=>artworkId(game.name)===1636440);
   return games
     .filter((game) => game.category !== "launcher")
     .filter((game) => !NOT_PLAYABLE.test(normalizeGameName(game.name)))
     .map((game) => {
       const isApp = game.category === "app" || looksLikeApp(game.name);
+      // A standalone Townfall is a different game. Pair the short shortcut only with local evidence.
+      const alias = hasSilentHill && artworkKey(game.name)==="townfall" ? "SILENT HILL: Townfall" : game.name;
       const steamId = game.steamAppId && /^\d{1,10}$/.test(game.steamAppId)
-        ? game.steamAppId : artworkId(game.name)?.toString() ?? null;
-      const lookup = steamId ? coverBySteamIdUrl(steamId) : coverByNameUrl(game.name);
+        ? game.steamAppId : artworkId(alias)?.toString() ?? null;
+
       // Best first; the tile moves to the next when one fails to load.
       const owner = ownerCoverFor(game.name, ownerCovers) ?? ownerCoverFor(artworkName(game.name), ownerCovers);
-      const known = isApp ? null : knownGameCover(game.name);
+      const known = isApp ? null : knownGameCover(alias);
+      const iconId = steamId ?? known?.match(/\/apps\/(\d+)\//)?.[1];
+      const lookup = iconId ? coverBySteamIdUrl(iconId) : coverByNameUrl(alias);
       // Each picture from another site through ours first, then straight from
       // that site in case ours cannot fetch it.
       const covers = [
@@ -143,7 +149,8 @@ export function buildTiles(
         isApp || steamId === null ? null : coverBySteamIdUrl(steamId),
         known && throughOurSite(known),
         known,
-        isApp ? null : coverByNameUrl(game.name),
+        isApp ? null : coverByNameUrl(alias),
+        !isApp && artworkKey(game.name)==="roblox" ? "/kiosk-art/roblox.svg" : null,
       ].filter((url, index, all): url is string => !!url && all.indexOf(url) === index);
       const hero = [owner, media?.covers[game.name], known].map(steamHeroFor).find(Boolean) ?? null;
       const cover = covers[0] ?? null;

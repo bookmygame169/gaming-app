@@ -29,7 +29,8 @@ export type LiveStationBooking = {
 export async function findLiveBookingForStation(
   supabase: SupabaseClient,
   cafeId: string,
-  stationName: string
+  stationName: string,
+  failOnLookupError = false
 ): Promise<LiveStationBooking | null> {
   // One literal, never assembled from pieces: a select built by concatenation
   // widens to string and supabase-js answers it with GenericStringError
@@ -46,6 +47,7 @@ export async function findLiveBookingForStation(
     .order("created_at", { ascending: false })
     .limit(1);
 
+  if (error && failOnLookupError) throw error;
   if (error || !data || data.length === 0) {
     if (error) console.error("Could not find the live booking:", error.message);
     return null;

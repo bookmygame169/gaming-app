@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 900" width="600" height="900">
+<defs><linearGradient id="a" x2=".75" y2="1"><stop stop-color="#3a8dff"/><stop offset="1" stop-color="#101947"/></linearGradient><pattern id="b" width="96" height="56" patternUnits="userSpaceOnUse"><path d="M0 28 48 0l48 28-48 28ZM48 56V28" stroke="#fff" fill="none" stroke-opacity=".14" stroke-width="2"/></pattern></defs>
+<path fill="url(#a)" d="M0 0h600v900H0z"/><path fill="url(#b)" d="M0 0h600v900H0z"/>
+<g fill="#fff" font-family="Arial,sans-serif" font-weight="900" text-anchor="middle"><text x="300" y="480" font-size="113" letter-spacing="-5">ROBLOX</text><text x="300" y="525" font-size="18" letter-spacing="7">BOOKMYGAME</text></g>
+</svg>

@@ -17,6 +17,14 @@ export function artworkKey(name: string) {
 // Only verified aliases. A franchise alone must never select a sequel.
 export function artworkId(name: string): number | null {
   switch (artworkKey(artworkName(name))) {
+    case "aimlab":
+    case "aimlabs":
+      return 714010;
+    case "residentevilvillagebiohazardvillage":
+    case "residentevilvillage":
+      return 1196590;
+    case "silenthilltownfall":
+      return 1636440;
     case "chaintogether":
     case "chainedtogether":
       return 2567870;

@@ -81,6 +81,7 @@ const GROUPS = [
 export const STATION_VIEWS = [
     { id: 'floor', label: 'Machines' },
     { id: 'lock', label: 'PC Lock' },
+    { id: 'health', label: 'Kiosk Health' },
     { id: 'games', label: 'Games' },
     { id: 'earnings', label: 'Earnings' },
 ] as const;

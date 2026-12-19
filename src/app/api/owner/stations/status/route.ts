@@ -1,3 +1,5 @@
+import { readReports } from "@/lib/kioskReports";
+import { release, type HealthReport } from "@/lib/kioskHealth";
 import { NextRequest, NextResponse } from "next/server";
 import { requireOwnerCafeAccess, requireOwnerContext } from "@/lib/ownerAuth";
 import { fetchLatestAgentVersion, isOlderVersion } from "@/lib/agentVersion";
@@ -138,7 +140,23 @@ export async function GET(request: NextRequest) {
     // of out-of-date machines.
     const latestAgentVersion = await fetchLatestAgentVersion();
 
+    const health = searchParams.get("health") === "1";
+    const { data: cafe } = health
+      ? await supabase.from("cafes").select("pc_count").eq("id", cafeId).maybeSingle()
+      : { data: null };
+    const reports = new Map<string, HealthReport[]>();
+    if (health) {
+      const queue = rows.filter((row) => !row.removed_at);
+      // Bound concurrent storage reads, even for a large floor.
+      await Promise.all(Array.from({ length: 4 }, async () => {
+        for (let row = queue.pop(); row; row = queue.pop()) {
+          reports.set(row.station_name, await readReports(cafeId, row.station_name));
+        }
+      }));
+    }
     return NextResponse.json({
+      release,
+      pcCount: cafe?.pc_count,
       offlineAfterSeconds: OFFLINE_AFTER_SECONDS,
       latestAgentVersion,
       managementReady: rows.length === 0 || rows.some((row) => "removed_at" in row),
@@ -164,6 +182,7 @@ export async function GET(request: NextRequest) {
           launcher_accounts: Array.isArray(row.launcher_accounts) ? row.launcher_accounts : [],
           downloads: Array.isArray(row.downloads) ? row.downloads : [],
           details_at: row.details_at ?? null,
+          reports: reports.get(row.station_name),
           seconds_since_seen: secondsSinceSeen,
           online: secondsSinceSeen <= OFFLINE_AFTER_SECONDS,
           update_available: isOlderVersion(row.agent_version ?? null, latestAgentVersion),

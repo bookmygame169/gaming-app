@@ -41,6 +41,7 @@ export type KioskHello = {
   /** This station's own token, for /api/stations/kiosk-state. Kept in memory only. */
   token: string;
   agentVersion: string;
+  screen?: "lock" | "menu";
 };
 
 /** Sent whenever anything on screen should change, and every few seconds during a session. */
@@ -98,6 +99,7 @@ export type HostMessage = { type: "launchError"; message: string } | KioskHello 
 
 export type PageMessage =
   | { type: "ready" }
+  | { type: "refreshKiosk" }
   | { type: "launch"; id: string }
   | { type: "payNow" }
   | { type: "addTime" }
@@ -173,6 +175,7 @@ export function parseHostMessage(raw: unknown): HostMessage | null {
       cafeId: message.cafeId,
       stationName: message.stationName,
       token: message.token,
+      screen: message.screen === "lock" || message.screen === "menu" ? message.screen : undefined,
       agentVersion: isString(message.agentVersion) ? message.agentVersion : "",
     };
   }

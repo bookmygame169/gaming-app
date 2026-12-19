@@ -1,10 +1,7 @@
+import { release } from "@/lib/kioskHealth";
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
-import {
-  readStationIdentity,
-  requireKnownStation,
-  requireStationToken,
-} from "@/lib/stationAgentAuth";
+import { readStationIdentity, requireKnownStation, requireStationToken } from "@/lib/stationAgentAuth";
 import { findLiveBookingForStation } from "@/lib/stationLiveSession";
 import { getWalletBalance } from "@/lib/wallet";
 import { buildKioskCustomer, cleanCoverUrl, type KioskState } from "@/lib/kioskState";
@@ -38,9 +35,15 @@ export async function POST(request: NextRequest) {
     const unknown = await requireKnownStation(supabase, identity);
     if (unknown) return unknown;
 
-    const [{ data: cafe }, booking, { data: subscription }, { data: coverRows }] = await Promise.all([
+    const [
+      { data: cafe },
+      booking,
+      { data: subscription, error: planError },
+      { data: station },
+      { data: coverRows },
+    ] = await Promise.all([
       supabase.from("cafes").select("name").eq("id", identity.cafeId).maybeSingle(),
-      findLiveBookingForStation(supabase, identity.cafeId, identity.stationName),
+      findLiveBookingForStation(supabase, identity.cafeId, identity.stationName, true),
       supabase
         .from("subscriptions")
         .select("hours_remaining, is_unlimited, membership_plans(name)")
@@ -48,6 +51,12 @@ export async function POST(request: NextRequest) {
         .eq("assigned_console_station", identity.stationName)
         .eq("timer_active", true)
         .limit(1)
+        .maybeSingle(),
+      supabase
+        .from("station_status")
+        .select("status,session_id,last_seen_at")
+        .eq("cafe_id", identity.cafeId)
+        .eq("station_name", identity.stationName)
         .maybeSingle(),
       supabase
         .from("cafe_pc_games")
@@ -70,9 +79,9 @@ export async function POST(request: NextRequest) {
         : 0;
 
       const planRow = subscription
-        ? (Array.isArray(subscription.membership_plans)
+        ? ((Array.isArray(subscription.membership_plans)
             ? subscription.membership_plans[0]
-            : subscription.membership_plans) as { name?: string | null } | null
+            : subscription.membership_plans) as { name?: string | null } | null)
         : null;
 
       customer = buildKioskCustomer({
@@ -89,6 +98,14 @@ export async function POST(request: NextRequest) {
     }
 
     const state: KioskState = {
+      release,
+      idle:
+        !booking &&
+        !subscription &&
+        !planError &&
+        station?.status === "locked" &&
+        !station.session_id &&
+        Date.now() - Date.parse(station.last_seen_at) < 90000,
       bookingId: booking?.id ?? null,
       cafeName: (cafe?.name as string | undefined) ?? null,
       stationName: identity.stationName,

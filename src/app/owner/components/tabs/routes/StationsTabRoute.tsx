@@ -11,6 +11,7 @@ import { StationExitPassword } from "../../StationExitPassword";
 import { GamePricesEditor } from "../../GamePricesEditor";
 import { FloorNow } from "../../FloorNow";
 
+const KioskHealth = dynamic(() => import("../../KioskHealth").then(mod => mod.KioskHealth), {ssr:false});
 const StationsTab = dynamic(() => import("../../StationsTab").then((mod) => mod.StationsTab), { ssr: false });
 const StationLiveStatus = dynamic(() => import("../../StationLiveStatus").then((mod) => mod.StationLiveStatus), { ssr: false });
 const StationLockSetupModal = dynamic(
@@ -40,10 +41,10 @@ type SetupStation = {
   type: string;
 };
 
-type StationsView = "floor" | "lock" | "games" | "earnings";
+type StationsView = "floor" | "lock" | "health" | "games" | "earnings";
 
 /**
- * The Stations tab, in four parts.
+ * The Stations tab, in five parts.
  *
  * It had grown into one long page: the station grid, then live lock status,
  * games found on the PCs, the menu editor, unlock history, earnings per type,
@@ -55,6 +56,7 @@ type StationsView = "floor" | "lock" | "games" | "earnings";
 const VIEWS: { id: StationsView; label: string; hint: string }[] = [
   { id: "floor", label: "Stations", hint: "Machines, rates and who is waiting" },
   { id: "lock", label: "PC Lock", hint: "Lock, unlock, updates and the exit code" },
+  { id: "health", label: "Kiosk Health", hint: "Web releases, Windows agents and artwork checks for every PC" },
   { id: "games", label: "Games", hint: "Special game prices like GTA 6, and what the PCs show on their menu" },
   { id: "earnings", label: "Earnings", hint: "What each kind of machine earns" },
 ];
@@ -228,6 +230,8 @@ export function StationsTabRoute() {
           {selectedCafeId && <StationExitPassword cafeId={selectedCafeId} />}
         </div>
       )}
+
+      {view === "health" && (selectedCafeId ? <KioskHealth key={selectedCafeId} cafeId={selectedCafeId} /> : <p>Select a café to view kiosk health.</p>)}
 
       {view === "games" && (
         <div className="flex flex-col gap-4">

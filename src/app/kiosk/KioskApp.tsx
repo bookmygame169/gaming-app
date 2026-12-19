@@ -1,4 +1,5 @@
 "use client";
+import { useKioskHealth } from "./useKioskHealth";
 
 import { useArtworkFailures } from "./useArtworkFailures";
 import { Notice } from "./Notice";
@@ -447,6 +448,7 @@ export default function KioskApp() {
   const [now, setNow] = useState(() => Date.now());
   /** When the agent's last state arrived, so the clocks can run on from it. */
   const [hostAt, setHostAt] = useState(() => Date.now());
+  useKioskHealth(hello, host, hostAt, kiosk, media);
 
   const generation = useRef(0);
   const stateRequest = useRef(0);
