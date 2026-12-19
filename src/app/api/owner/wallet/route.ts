@@ -2,13 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireOwnerCafeAccess, requireOwnerContext } from "@/lib/ownerAuth";
 import { phoneKey } from "@/lib/loyalty";
 import {
-  getWalletBalances,
   isMissingWalletTable,
   toRupees,
   WALLET_SETUP_MESSAGE,
   type WalletReason,
 } from "@/lib/wallet";
-import { summariseWalletLedger } from "@/lib/ledgerTotals";
+import { readOwnerBalance, readOwnerLedger } from "./ledger";
 import { hasWalletPin, resetWalletPin } from "@/lib/walletPin";
 
 export const dynamic = "force-dynamic";
@@ -63,12 +62,14 @@ export async function GET(request: NextRequest) {
     if (error) return walletError(error.message);
 
     const rows = data ?? [];
+    const { balance, error: balanceError } = await readOwnerBalance(supabase, cafeId, key);
+    if (balanceError) return walletError(balanceError.message);
 
     return NextResponse.json({
       phone: key,
       // Whether PC wallet payments ask for a PIN yet, so staff can reset it.
       hasPin: await hasWalletPin(supabase, cafeId, key),
-      balance: rows.reduce((sum, row) => sum + toRupees(row.amount), 0),
+      balance,
       history: rows.map((row) => ({
         id: row.id,
         amount: toRupees(row.amount),
@@ -82,8 +83,6 @@ export async function GET(request: NextRequest) {
   }
 
   // Everyone: the list, plus what the café is holding in total.
-  const balances = await getWalletBalances(supabase, cafeId);
-
   const { data: recent, error: recentError } = await supabase
     .from("wallet_ledger")
     .select("id, customer_phone, amount, reason, payment_mode, created_at")
@@ -110,41 +109,24 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  // What each wallet has taken in and paid out over its whole life, not just
-  // inside the thirty rows above. A balance says what is left; these say
-  // whether the wallet is used at all, which is the question the screen asks.
-  const { data: allMoves, error: movesError } = await supabase
-    .from("wallet_ledger")
-    .select("customer_phone, amount, created_at")
-    .eq("cafe_id", cafeId);
-
+  const { totals, error: movesError } = await readOwnerLedger(supabase, cafeId);
   if (movesError) return walletError(movesError.message);
 
-  // Same arithmetic as the loyalty screen, and tested in one place - see
-  // lib/ledgerTotals. wallet_ledger has never had a row in production, so
-  // those tests are the only verification this has had.
-  const totalsByPhone = summariseWalletLedger(allMoves ?? []);
-
-  const holders = [...balances.entries()]
-    .filter(([, balance]) => balance !== 0)
-    .map(([phone, balance]) => {
-      const totals = totalsByPhone.get(phone);
-      return {
-        phone,
-        name: namesByPhone.get(phone) ?? null,
-        balance,
-        toppedUp: totals?.toppedUp ?? 0,
-        spent: totals?.spent ?? 0,
-        lastAt: totals?.lastAt ?? null,
-      };
-    })
+  const holders = [...totals.entries()]
+    .map(([phone, row]) => ({
+      phone,
+      name: namesByPhone.get(phone) ?? null,
+      balance: row.toppedUp - row.spent,
+      ...row,
+    }))
+    .filter(holder => holder.balance !== 0)
     .sort((a, b) => b.balance - a.balance);
 
   return NextResponse.json({
     // Money the café is holding on customers' behalf — a liability, and the
     // number an owner needs to see before it surprises them.
     totalHeld: holders.reduce((sum, holder) => sum + Math.max(0, holder.balance), 0),
-    holders: holders.slice(0, 100),
+    holders,
     recent: (recent ?? []).map((row) => ({
       id: row.id,
       phone: row.customer_phone,
@@ -218,15 +200,8 @@ export async function POST(request: NextRequest) {
   // Checked here so the customer is told the real balance rather than being
   // shown a database error. The trigger is what actually guarantees it.
   if (takesMoneyOut) {
-    const { data: rows, error: balanceError } = await supabase
-      .from("wallet_ledger")
-      .select("amount")
-      .eq("cafe_id", cafeId)
-      .eq("customer_phone", key);
-
+    const { balance, error: balanceError } = await readOwnerBalance(supabase, cafeId, key);
     if (balanceError) return walletError(balanceError.message);
-
-    const balance = (rows ?? []).reduce((sum, row) => sum + toRupees(row.amount), 0);
 
     if (amount > balance) {
       return NextResponse.json(
@@ -274,14 +249,8 @@ export async function POST(request: NextRequest) {
     return walletError(error.message);
   }
 
-  const { data: rows } = await supabase
-    .from("wallet_ledger")
-    .select("amount")
-    .eq("cafe_id", cafeId)
-    .eq("customer_phone", key);
-
-  return NextResponse.json({
-    success: true,
-    balance: (rows ?? []).reduce((sum, row) => sum + toRupees(row.amount), 0),
-  });
+  // The insert already succeeded. A failed follow-up read must not
+  // encourage staff to retry a recorded payment.
+  const { balance } = await readOwnerBalance(supabase, cafeId, key);
+  return NextResponse.json({ success: true, balance });
 }

@@ -1,17 +1,9 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import {
-    Chips,
-    EmptyRow,
-    Field,
-    Kpis,
-    Panel,
-    PrimaryButton,
-    SectionBar,
-    TableHead,
-    TableRow,
-} from './consoleUi';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ArrowDownLeft, ArrowUpRight, Banknote, ChevronLeft, ChevronRight, Download, History, KeyRound, Minus, Plus, Search, Smartphone, Users, Wallet } from 'lucide-react';
+import { phoneKey } from '@/lib/phone';
+import './wallet.css';
 import { ownerApi } from '../ownerApi';
 
 type Holder = {
@@ -63,11 +55,29 @@ const formatWhen = (iso: string) =>
  * their wallet. There is no gateway, so every credit here is a person saying
  * they were paid — which is why the form asks how, and records who said it.
  */
+const money = (value: number) => '₹' + value.toLocaleString('en-IN');
+const pageSize = 10;
+
 export function OwnerWallet({ cafeId }: OwnerWalletProps) {
+    if (!cafeId) return <p className="p-4 text-white/70">Select a café to view its wallets.</p>;
+    return <WalletDesk key={cafeId} cafeId={cafeId} />;
+}
+
+function WalletDesk({ cafeId }: { cafeId: string }) {
+    const [view, setView] = useState<'wallets' | 'activity'>('wallets');
+    const [page, setPage] = useState(0);
+    const [inactiveOnly, setInactiveOnly] = useState(false);
+    const [lookupVersion, setLookupVersion] = useState(0);
+    const [lookupFailed, setLookupFailed] = useState(false);
+    const [resetting, setResetting] = useState(false);
+    const [loadError, setLoadError] = useState<string | null>(null);
+    const formRef = useRef<HTMLElement>(null);
+    const amountRef = useRef<HTMLInputElement>(null);
+
     const [holders, setHolders] = useState<Holder[]>([]);
     const [recent, setRecent] = useState<RecentEntry[]>([]);
     const [totalHeld, setTotalHeld] = useState(0);
-    const [loading, setLoading] = useState(false);
+    const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [notice, setNotice] = useState<string | null>(null);
     const [search, setSearch] = useState('');
@@ -83,7 +93,7 @@ export function OwnerWallet({ cafeId }: OwnerWalletProps) {
     // kept showing the first balance until the second lookup came back.
     const [balanceLookup, setBalanceLookup] = useState<{ phone: string; cafeId: string; balance: number; hasPin: boolean } | null>(null);
     const [pinNote, setPinNote] = useState<string | null>(null);
-    const lookupDigits = phone.replace(/\D/g, '');
+    const lookupDigits = /^(?:\+?91|0)?\d{10}$/.test(phone.replace(/[\s()-]/g, '')) ? phoneKey(phone) || '' : '';
     const lookedUpBalance =
         balanceLookup && cafeId && balanceLookup.cafeId === cafeId && balanceLookup.phone === lookupDigits
             ? balanceLookup.balance
@@ -96,16 +106,19 @@ export function OwnerWallet({ cafeId }: OwnerWalletProps) {
     const resetPin = async () => {
         if (!cafeId || lookupDigits.length < 10) return;
         if (!window.confirm(`Reset the wallet PIN for ${lookupDigits}? They will set a new one the next time they pay on a PC.`)) return;
+        setResetting(true);
         try {
             await ownerApi('/api/owner/wallet', {
                 method: 'POST',
-                body: JSON.stringify({ cafeId, phone: lookupDigits, action: 'reset-pin' }),
+                body: { cafeId, phone: lookupDigits, action: 'reset-pin' },
                 fallbackMessage: 'Could not reset the PIN',
             });
             setBalanceLookup((prev) => (prev ? { ...prev, hasPin: false } : prev));
             setPinNote('PIN reset. They set a new one on their next wallet payment on a PC.');
         } catch (err) {
             setPinNote(err instanceof Error ? err.message : 'Could not reset the PIN');
+        } finally {
+            setResetting(false);
         }
     };
 
@@ -122,9 +135,9 @@ export function OwnerWallet({ cafeId }: OwnerWalletProps) {
             setHolders(Array.isArray(data.holders) ? data.holders : []);
             setRecent(Array.isArray(data.recent) ? data.recent : []);
             setTotalHeld(Number(data.totalHeld) || 0);
-            setError(null);
+            setLoadError(null);
         } catch (err) {
-            setError(err instanceof Error ? err.message : 'Could not load wallets');
+            setLoadError(err instanceof Error ? err.message : 'Could not load wallets');
         } finally {
             setLoading(false);
         }
@@ -138,7 +151,7 @@ export function OwnerWallet({ cafeId }: OwnerWalletProps) {
     // Shows the balance as the number is typed, so staff are not crediting or
     // deducting blind.
     useEffect(() => {
-        const digits = phone.replace(/\D/g, '');
+        const digits = lookupDigits;
         if (!cafeId || digits.length < 10) return;
 
         let cancelled = false;
@@ -148,11 +161,12 @@ export function OwnerWallet({ cafeId }: OwnerWalletProps) {
                     `/api/owner/wallet?cafeId=${encodeURIComponent(cafeId)}&phone=${encodeURIComponent(digits)}`,
                     { credentials: 'include' }
                 );
-                if (!res.ok) return;
+                if (!res.ok) throw new Error('Balance unavailable');
                 const data = await res.json();
+                if (typeof data.balance !== 'number') throw new Error('Balance unavailable');
                 if (!cancelled) setBalanceLookup({ phone: digits, cafeId, balance: Number(data.balance) || 0, hasPin: data.hasPin === true });
             } catch {
-                // A lookup problem must not stop the counter taking money.
+                if (!cancelled) setLookupFailed(true);
             }
         }, 300);
 
@@ -160,15 +174,16 @@ export function OwnerWallet({ cafeId }: OwnerWalletProps) {
             cancelled = true;
             clearTimeout(timer);
         };
-    }, [phone, cafeId]);
+    }, [phone, lookupDigits, cafeId, lookupVersion]);
 
     const submit = async () => {
-        if (!cafeId) return;
+        if (!canSave) return;
 
         setSaving(true);
+        setError(null);
         setNotice(null);
         try {
-            const data = await ownerApi<{ duplicate?: boolean; balance?: number }>('/api/owner/wallet', {
+            const data = await ownerApi<{ duplicate?: boolean; balance?: number | null }>('/api/owner/wallet', {
                 body: {
                     cafeId,
                     phone,
@@ -183,13 +198,11 @@ export function OwnerWallet({ cafeId }: OwnerWalletProps) {
                 fallbackMessage: 'Could not save',
             });
 
-            setNotice(
-                data.duplicate
-                    ? 'Already recorded — nothing was added twice.'
-                    : mode === 'topup'
-                      ? `Added ₹${amount}. Balance is now ₹${data.balance}.`
-                      : `Took ₹${amount} off. Balance is now ₹${data.balance}.`
-            );
+            setNotice(data.duplicate ? 'Already recorded. No second entry was made.' :
+                `${money(Number(amount))} ${mode === 'topup' ? 'added to' : 'spent from'} ${lookupDigits}.`);
+            setBalanceLookup(null);
+            setLookupFailed(false);
+            setLookupVersion(version => version + 1);
             setAmount('');
             setReference('');
             setError(null);
@@ -201,17 +214,53 @@ export function OwnerWallet({ cafeId }: OwnerWalletProps) {
         }
     };
 
-    const searchKey = search.replace(/\D/g, '');
-    const visible = searchKey
-        ? holders.filter(
-              (h) =>
-                  h.phone.includes(searchKey) ||
-                  (h.name || '').toLowerCase().includes(search.toLowerCase())
-          )
-        : holders;
+    const term = search.trim().toLowerCase();
+    const digits = term.replace(/\D/g, '').slice(-10);
+    const byPhone = new Map(holders.map(holder => [holder.phone, holder]));
+    const matches = (number: string) => !term || (digits && number.includes(digits)) ||
+        byPhone.get(number)?.name?.toLowerCase().includes(term);
+    const visible = holders.filter(h => matches(h.phone) && (!inactiveOnly || (h.lastAt && daysSince(h.lastAt) > 14)));
+    const movements = recent.filter(entry => matches(entry.phone));
+    const count = view === 'wallets' ? visible.length : movements.length;
+    const currentPage = Math.min(page, Math.max(0, Math.ceil(count / pageSize) - 1));
+    const start = currentPage * pageSize;
+    const inCredit = holders.filter(h => h.balance > 0);
+    const noData = (loading || loadError) && !holders.length;
+    const topup = mode === 'topup';
+    const value = Number(amount);
+    const validAmount = Number.isInteger(value) && value > 0 && value <= 50000;
+    const projected = lookedUpBalance !== null && validAmount ? lookedUpBalance + (topup ? value : -value) : null;
+    const busy = saving || resetting;
+    const canSave = !busy && Boolean(lookupDigits) && validAmount && (lookupFailed || (projected !== null && projected >= 0));
+    const selected = byPhone.get(lookupDigits);
 
-    const COLUMNS = 'minmax(140px,1.4fr) minmax(120px,1fr) 100px 96px 100px 104px';
-    const inCredit = holders.filter((holder) => holder.balance > 0);
+    const changePhone = (next: string) => {
+        if (next !== phone) {
+            setBalanceLookup(null);
+            setLookupFailed(false);
+            setAmount('');
+            setReference('');
+        }
+        setPhone(next);
+        setPinNote(null);
+        setError(null);
+        setNotice(null);
+    };
+    const switchMode = (action: 'topup' | 'spend') => {
+        setMode(action);
+        setAmount('');
+        setReference('');
+        setError(null);
+        setNotice(null);
+    };
+    const choose = (number: string, action: 'topup' | 'spend') => {
+        changePhone(number);
+        switchMode(action);
+        if (number && phoneKey(number)) {
+            formRef.current?.scrollIntoView({block: 'nearest'});
+            amountRef.current?.focus({preventScroll: true});
+        }
+    };
 
     const exportWalletsCsv = () => {
         const header = ['Customer', 'Phone', 'Balance'];
@@ -228,243 +277,144 @@ export function OwnerWallet({ cafeId }: OwnerWalletProps) {
     };
 
     return (
-        <div className="flex flex-col gap-[18px]">
-            <Kpis
-                items={[
-                    {
-                        label: 'HELD FOR CUSTOMERS',
-                        value: `₹${totalHeld.toLocaleString('en-IN')}`,
-                        tone: 'lime',
-                        sub: 'money already taken, not yet played',
-                    },
-                    {
-                        label: 'IN CREDIT',
-                        value: String(inCredit.length),
-                        sub: `of ${holders.length} with a wallet here`,
-                    },
-                    {
-                        label: 'BIGGEST BALANCE',
-                        value: `₹${Math.max(0, ...holders.map((h) => h.balance)).toLocaleString('en-IN')}`,
-                        sub: inCredit.length > 0 ? 'one customer' : 'nobody in credit',
-                    },
-                    {
-                        label: 'RECENT MOVES',
-                        value: String(recent.length),
-                        sub: 'top-ups and spends logged',
-                    },
-                ]}
-            />
-
-            {/* Taking money in, or putting a spend against it. One panel
-                because they are the same form with the sign flipped. */}
-            <Panel className="flex flex-col gap-3 px-4 py-4">
-                <div className="flex flex-wrap items-center gap-[9px]">
-                    <Chips
-                        items={[
-                            { id: 'topup', label: 'TAKE MONEY IN' },
-                            { id: 'spend', label: 'SPEND FROM WALLET' },
-                        ]}
-                        active={mode}
-                        onPick={(id) => setMode(id as 'topup' | 'spend')}
-                    />
-                    <span className="h-px min-w-[20px] flex-1 bg-[#f2f0ea]/10" />
-                    {lookedUpBalance !== null && (
-                        <span className="whitespace-nowrap font-mono text-[10.5px] text-[#d8ff3c]">
-                            BALANCE ₹{lookedUpBalance.toLocaleString('en-IN')}
-                        </span>
-                    )}
-                    {lookedUpHasPin && (
-                        <button
-                            type="button"
-                            onClick={resetPin}
-                            className="whitespace-nowrap border border-[#3a3a40] px-2 py-0.5 font-mono text-[10.5px] text-[#f2f0ea] hover:border-[#ff5c2b] hover:text-[#ff5c2b]"
-                        >
-                            RESET PC PIN
-                        </button>
-                    )}
-                    {pinNote && <span className="font-mono text-[10.5px] text-[#9b9a94]">{pinNote}</span>}
+        <div className="wallet-desk">
+            <section className="wallet-overview" aria-label="Wallet overview">
+                <div className="wallet-held">
+                    <h3><Wallet size={18} />Customer funds held</h3>
+                    <strong>{noData ? '—' : money(totalHeld)}</strong>
+                    <small>Prepaid balance across this café</small>
                 </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                    <Field value={phone} onChange={(value) => { setPhone(value); setPinNote(null); }} placeholder="10-DIGIT NUMBER" className="w-[170px]" />
-                    <Field value={amount} onChange={setAmount} placeholder="AMOUNT" type="number" className="w-[120px]" />
-                    <Chips
-                        items={[
-                            { id: 'cash', label: 'CASH' },
-                            { id: 'upi', label: 'UPI' },
-                        ]}
-                        active={paymentMode}
-                        onPick={setPaymentMode}
-                    />
-                    <Field value={reference} onChange={setReference} placeholder="REFERENCE (OPTIONAL)" className="w-[190px]" />
-                    <PrimaryButton onClick={submit} disabled={saving}>
-                        {saving ? 'SAVING…' : mode === 'topup' ? 'ADD TO WALLET' : 'TAKE FROM WALLET'}
-                    </PrimaryButton>
+                <div>
+                    <h3><Users size={17} />Wallets in credit</h3>
+                    <strong>{noData ? '—' : inCredit.length}</strong>
+                    <small>Customers with a positive balance</small>
                 </div>
-            </Panel>
-
-            {notice && (
-                <div className="border border-[#d8ff3c]/[0.28] bg-[#d8ff3c]/[0.06] px-[15px] py-3 font-mono text-[10.5px] tracking-[0.1em] text-[#d8ff3c]">
-                    {notice}
+                <div>
+                    <h3><ArrowUpRight size={18} />Highest balance</h3>
+                    <strong>{noData ? '—' : money(inCredit[0]?.balance ?? 0)}</strong>
+                    <small>{noData ? 'Awaiting balances' : inCredit[0]?.name || inCredit[0]?.phone || 'No funded wallets'}</small>
                 </div>
-            )}
-            {error && (
-                <div className="border border-[#ff5c2b]/[0.28] bg-[#ff5c2b]/[0.06] px-[15px] py-3 font-mono text-[10.5px] tracking-[0.1em] text-[#ff5c2b]">
-                    {error}
-                </div>
-            )}
-
-            <div className="flex flex-wrap items-center gap-[9px]">
-                <SectionBar
-                    title="WALLETS"
-                    action={
-                        <Field
-                            value={search}
-                            onChange={setSearch}
-                            placeholder="FIND BY NAME OR NUMBER"
-                            className="w-[220px]"
-                        />
-                    }
-                />
-            </div>
-
-            <Panel>
-                <TableHead columns={COLUMNS}>
-                    <span>CUSTOMER</span>
-                    <span>BALANCE</span>
-                    <span className="text-right">TOPPED UP</span>
-                    <span className="text-right">SPENT</span>
-                    <span className="text-right">LAST USE</span>
-                    <span className="text-right">ACTIONS</span>
-                </TableHead>
-
-                {visible.length === 0 ? (
-                    <EmptyRow>
-                        {holders.length === 0
-                            ? 'No wallets yet. Take money in above and one is created against that number.'
-                            : 'Nobody matches that search.'}
-                    </EmptyRow>
-                ) : (
-                    visible.map((holder) => {
-                        return (
-                            <TableRow
-                                key={holder.phone}
-                                columns={COLUMNS}
-                                edge={holder.balance > 0 ? 'rgba(216,255,60,.4)' : 'transparent'}
-                            >
-                                <div className="flex min-w-0 flex-col gap-[3px]">
-                                    <span className="truncate text-[13.5px] font-bold text-[#f2f0ea]">
-                                        {holder.name || 'No name'}
-                                    </span>
-                                    <span className="whitespace-nowrap font-mono text-[10px] text-[#f2f0ea]/35">
-                                        {holder.phone}
-                                    </span>
-                                </div>
-
-                                <span
-                                    className="whitespace-nowrap text-[15px] font-extrabold"
-                                    style={{ color: holder.balance > 0 ? '#d8ff3c' : 'rgba(242,240,234,.35)' }}
-                                >
-                                    ₹{holder.balance.toLocaleString('en-IN')}
-                                </span>
-
-                                <span className="whitespace-nowrap text-right font-mono text-[11.5px] text-[#f2f0ea]/70">
-                                    {holder.toppedUp > 0 ? `₹${holder.toppedUp.toLocaleString('en-IN')}` : '—'}
-                                </span>
-
-                                <span className="whitespace-nowrap text-right font-mono text-[11.5px] text-[#f2f0ea]/60">
-                                    {holder.spent > 0 ? `₹${holder.spent.toLocaleString('en-IN')}` : '—'}
-                                </span>
-
-                                {/* Amber past a fortnight: money sitting in a wallet
-                                    nobody is spending is money owed, not money earned. */}
-                                <span
-                                    className="whitespace-nowrap text-right font-mono text-[11.5px]"
-                                    style={{ color: !holder.lastAt ? 'rgba(242,240,234,.3)' : daysSince(holder.lastAt) > 30 ? '#ff5c2b' : daysSince(holder.lastAt) > 14 ? '#ffa53c' : 'rgba(242,240,234,.6)' }}
-                                >
-                                    {holder.lastAt ? formatWhen(holder.lastAt).toUpperCase() : '—'}
-                                </span>
-
-                                <div className="flex justify-end gap-[5px]">
-                                    <button
-                                        type="button"
-                                        title="Take money in for this customer"
-                                        onClick={() => { setPhone(holder.phone); setMode('topup'); }}
-                                        className="flex h-[26px] items-center border border-[#f2f0ea]/[0.14] px-[9px] font-mono text-[9.5px] tracking-[0.1em] text-[#f2f0ea]/55 transition-colors hover:border-[#d8ff3c] hover:text-[#d8ff3c]"
-                                    >
-                                        + TOP UP
-                                    </button>
-                                    <button
-                                        type="button"
-                                        title="Put a spend against this wallet"
-                                        onClick={() => { setPhone(holder.phone); setMode('spend'); }}
-                                        className="flex h-[26px] items-center border border-[#f2f0ea]/[0.14] px-[9px] font-mono text-[9.5px] tracking-[0.1em] text-[#f2f0ea]/55 transition-colors hover:border-[#f2f0ea] hover:text-[#f2f0ea]"
-                                    >
-                                        − SPEND
-                                    </button>
-                                </div>
-                            </TableRow>
-                        );
-                    })
-                )}
-
-                <div className="flex items-center gap-3.5 border-t border-[#f2f0ea]/10 px-4 py-3 font-mono text-[10.5px] text-[#f2f0ea]/40">
-                    <span className="truncate">
-                        {visible.length} of {holders.length} wallets · {loading ? 'loading…' : `₹${totalHeld.toLocaleString('en-IN')} held in total`}
-                    </span>
-                    <span className="flex-1" />
-                    <button
-                        type="button"
-                        onClick={exportWalletsCsv}
-                        disabled={visible.length === 0}
-                        className="whitespace-nowrap tracking-[0.14em] transition-colors hover:text-[#d8ff3c] disabled:opacity-40"
-                    >
-                        EXPORT CSV →
-                    </button>
-                </div>
-            </Panel>
-
-            {/* The ledger itself. The table above says where each wallet stands;
-                this says what actually happened, in order. */}
-            {recent.length > 0 && (
-                <section>
-                    <div className="mb-3">
-                        <SectionBar
-                            title="RECENT MOVEMENTS"
-                            action={
-                                <span className="whitespace-nowrap font-mono text-[10px] text-[#f2f0ea]/40">
-                                    last {recent.length}
-                                </span>
-                            }
-                        />
+            </section>
+            {loadError && <div className="wallet-alert" role="alert">{loadError} <button onClick={load}>Retry</button></div>}
+            <div className="wallet-layout">
+                <section className="wallet-book">
+                    <header>
+                        <div className="wallet-switch">
+                            <button aria-pressed={view === 'wallets'} onClick={() => { setView('wallets'); setPage(0); }}>
+                                <Wallet size={16} /> Wallets <span>{holders.length}</span>
+                            </button>
+                            <button aria-pressed={view === 'activity'} onClick={() => { setView('activity'); setPage(0); }}>
+                                <History size={16} /> Recent activity <span>{recent.length}</span>
+                            </button>
+                        </div>
+                        {view === 'wallets' && <button onClick={exportWalletsCsv} disabled={!visible.length}><Download size={15} /> Export CSV</button>}
+                    </header>
+                    <div className="wallet-find">
+                        <label><Search size={16} /><input aria-label="Find a wallet" type="search" placeholder="Search name or phone"
+                            value={search} onChange={event => { setSearch(event.target.value); setPage(0); }} /></label>
+                        {view === 'wallets' && <button aria-pressed={inactiveOnly} onClick={() => { setInactiveOnly(!inactiveOnly); setPage(0); }}>Idle over 14 days</button>}
                     </div>
-                    <Panel>
-                        {recent.map((entry) => (
-                            <div
-                                key={entry.id}
-                                className="grid items-center gap-3 border-b border-[#f2f0ea]/[0.05] px-4 py-3 last:border-b-0"
-                                style={{ gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr) 110px 96px' }}
-                            >
-                                <span className="truncate font-mono text-[11.5px] text-[#f2f0ea]/[0.86]">
-                                    {holders.find((h) => h.phone === entry.phone)?.name || entry.phone}
-                                </span>
-                                <span className="truncate font-mono text-[10.5px] text-[#f2f0ea]/40">
-                                    {(REASON_LABELS[entry.reason] || entry.reason).toUpperCase()}
-                                </span>
-                                <span className="whitespace-nowrap text-right font-mono text-[10.5px] text-[#f2f0ea]/35">
-                                    {formatWhen(entry.createdAt).toUpperCase()}
-                                </span>
-                                <span
-                                    className="whitespace-nowrap text-right font-mono text-[12px] font-semibold"
-                                    style={{ color: entry.amount >= 0 ? '#d8ff3c' : '#ff5c2b' }}
-                                >
-                                    {entry.amount >= 0 ? '+' : '−'}₹{Math.abs(entry.amount).toLocaleString('en-IN')}
-                                </span>
+                    {view === 'wallets' ? (
+                        <>
+                            <div className="wallet-col"><span>Player</span><span>Balance</span><span>Added</span><span>Spent</span><span>Actions</span></div>
+                            {visible.slice(start, start + pageSize).map(holder => (
+                                <article className="wallet-row" key={holder.phone} data-selected={holder.phone === lookupDigits}>
+                                    <div className="wallet-player">
+                                        <i>{holder.name ? holder.name.trim().split(/\s+/).slice(0,2).map(part => part[0]).join('').toUpperCase() : <Users size={17} />}</i>
+                                        <div><b>{holder.name || 'Unnamed player'}</b><small>{holder.phone}</small></div>
+                                    </div>
+                                    <div className="wallet-value">
+                                        <strong>{money(holder.balance)}</strong>
+                                        <small data-stale={holder.lastAt && daysSince(holder.lastAt) > 14}>
+                                            {holder.lastAt ? formatWhen(holder.lastAt) : 'No activity'}
+                                        </small>
+                                    </div>
+                                    <span><small>Added </small>{money(holder.toppedUp)}</span>
+                                    <span><small>Spent </small>{money(holder.spent)}</span>
+                                    <div className="wallet-actions">
+                                        <button disabled={busy} onClick={() => choose(holder.phone, 'topup')}><Plus size={13} /> Top up</button>
+                                        <button disabled={busy} onClick={() => choose(holder.phone, 'spend')}><Minus size={13} /> Spend</button>
+                                    </div>
+                                </article>
+                            ))}
+                        </>
+                    ) : movements.slice(start, start + pageSize).map(entry => (
+                        <article className="wallet-entry" key={entry.id} data-credit={entry.amount >= 0}>
+                            <i>{entry.amount >= 0 ? <ArrowDownLeft size={18}/> : <ArrowUpRight size={18}/>}</i>
+                            <div><b>{byPhone.get(entry.phone)?.name || entry.phone}</b>
+                                <small>{REASON_LABELS[entry.reason] || entry.reason} {entry.paymentMode && '· ' + entry.paymentMode.toUpperCase()}</small>
                             </div>
-                        ))}
-                    </Panel>
+                            <time>{formatWhen(entry.createdAt)}</time>
+                            <strong>{entry.amount >= 0 ? '+' : '−'}{money(Math.abs(entry.amount))}</strong>
+                        </article>
+                    ))}
+                    {!count && <p className="wallet-empty">{loading ? 'Loading wallets…' : loadError ? 'Wallet data unavailable' :
+                        term ? 'No matches. Try another name or phone number.' : view === 'activity' ? 'No recent transactions.' : 'No balances to show. Enter a phone number to add funds.'}</p>}
+                    {count > 0 && <footer>
+                        <span>{start + 1}–{Math.min(start + pageSize, count)} of {count} {view === 'wallets' ? 'wallets' : 'recent entries'}</span>
+                        {count > pageSize && <>
+                            <button disabled={!currentPage} aria-label="Previous page" onClick={() => setPage(currentPage - 1)}><ChevronLeft size={16} /></button>
+                            <button disabled={start + pageSize >= count} aria-label="Next page" onClick={() => setPage(currentPage + 1)}><ChevronRight size={16} /></button>
+                        </>}
+                    </footer>}
                 </section>
-            )}
+                <section className="wallet-counter" ref={formRef} data-spend={!topup}>
+                    <header>
+                        <h2>Wallet counter</h2>
+                        <div className="wallet-switch">
+                            <button aria-pressed={topup} disabled={busy} onClick={() => { if (!topup) switchMode('topup'); }}><Plus size={16} /> Top up</button>
+                            <button aria-pressed={!topup} disabled={busy} onClick={() => { if (topup) switchMode('spend'); }}><Minus size={16} /> Spend</button>
+                        </div>
+                    </header>
+                    <div className="wallet-fields">
+                        <label>Customer phone
+                            <input type="tel" placeholder="10-digit mobile number" value={phone} disabled={busy} onChange={e => changePhone(e.target.value)} />
+                        </label>
+                        {phone && !lookupDigits && <small>Use a 10-digit number, optionally prefixed with +91.</small>}
+                        {lookupDigits && <div className="wallet-identity">
+                            <b>{selected?.name || lookupDigits}</b>
+                            {(lookupFailed || (projected !== null && projected < 0)) && <button disabled={busy} onClick={() => {
+                                setLookupFailed(false);
+                                setBalanceLookup(null);
+                                setLookupVersion(version => version + 1);
+                            }}>Refresh balance</button>}
+                            {lookedUpHasPin && <button disabled={busy} onClick={resetPin}><KeyRound size={14} />Reset PC PIN</button>}
+                        </div>}
+                        {pinNote && <p role="status">{pinNote}</p>}
+                        <label>Amount in rupees
+                            <input ref={amountRef} type="number" inputMode="numeric" min="1" max="50000" step="1" placeholder="₹ 0" value={amount}
+                                disabled={busy} onChange={e => { setAmount(e.target.value); setError(null); setNotice(null); }} />
+                        </label>
+                        <div className="wallet-presets">
+                            {[100, 200, 500, 1000].map(n => <button key={n} disabled={busy} aria-pressed={value === n}
+                                onClick={() => { setAmount(String(n)); setError(null); setNotice(null); }}>{money(n)}</button>)}
+                        </div>
+                        {amount && !validAmount && <p className="wallet-alert">Enter a whole amount from ₹1 to ₹50,000.</p>}
+                        {topup && <>
+                            <div className="wallet-method" role="group" aria-label="Payment received by">
+                                <button disabled={busy} aria-pressed={paymentMode === 'cash'} onClick={() => setPaymentMode('cash')}><Banknote size={17} />Cash</button>
+                                <button disabled={busy} aria-pressed={paymentMode === 'upi'} onClick={() => setPaymentMode('upi')}><Smartphone size={16} />UPI</button>
+                            </div>
+                            <label>Payment reference (optional)
+                                <input value={reference} placeholder="Receipt or transaction ID" disabled={busy} onChange={e => setReference(e.target.value)} />
+                            </label>
+                        </>}
+                    </div>
+                    <div className="wallet-preview" aria-live="polite">
+                        <div>Current balance <b>{lookedUpBalance !== null ? money(lookedUpBalance) : !lookupDigits ? '—' : lookupFailed ? 'Unavailable' : 'Checking…'}</b></div>
+                        <div>After {topup ? 'top-up' : 'spend'} <strong>{projected === null ? '—' : projected < 0 ? 'Insufficient funds' : money(projected)}</strong></div>
+                    </div>
+                    <div className="wallet-confirm">
+                        {error && <p role="alert" className="wallet-alert">{error}</p>}
+                        {notice && <p role="status">{notice}</p>}
+                        <button disabled={!canSave} onClick={submit}>
+                            {saving ? 'Saving…' : topup ? `Add ${validAmount ? money(value) + ' ' : ''}to wallet` : `Spend ${validAmount ? money(value) + ' ' : ''}from wallet`}
+                            <ArrowUpRight size={17} />
+                        </button>
+                        <small>{topup ? 'Confirm payment at the counter before adding funds.' : 'This deducts the amount from the customer’s wallet.'}</small>
+                    </div>
+                </section>
+            </div>
         </div>
     );
 }
