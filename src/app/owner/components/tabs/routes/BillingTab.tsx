@@ -19,6 +19,7 @@ type CafeScoped = { cafe_id?: string | null };
 export function BillingTab() {
   const {
     currentCafeId,
+    billingPrefill,
     cafes,
     isMobile,
     setSnackSaleModalOpen,
@@ -48,7 +49,9 @@ export function BillingTab() {
     <ErrorBoundary>
       <div>
         <Billing
+          key={currentCafeId}
           cafeId={currentCafeId}
+          initialCustomer={billingPrefill?.cafeId === currentCafeId ? billingPrefill : undefined}
           cafes={cafes}
           isMobile={isMobile}
           onSnackOnlySale={() => setSnackSaleModalOpen(true)}

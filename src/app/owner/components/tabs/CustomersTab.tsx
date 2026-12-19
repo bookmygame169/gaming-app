@@ -3,8 +3,9 @@ import { getBookingRevenueTotal, isBillableRevenueBooking } from '@/lib/ownerRev
 import { phoneKey } from '@/lib/phone';
 import { BookingRow } from '../../types';
 import { getLocalDateString } from '../../utils';
-import { Search, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
-import { Kpis, WhatToFix, type Insight } from '../consoleUi';
+import './customers.css';
+import { Search, ArrowUpDown, ArrowUp, ArrowDown, Users, Crown, Clock3, Wallet, Download, ChevronRight, ChevronLeft, BadgeCheck, MessageCircle, ChartColumn } from 'lucide-react';
+import { WhatToFix, type Insight } from '../consoleUi';
 import { buildWhatsAppUrl } from '../../utils';
 
 type CustomerSortBy = 'name' | 'sessions' | 'totalSpent' | 'lastVisit';
@@ -97,9 +98,6 @@ function getActiveSubscription(subscription: CustomerSubscription | null) {
   return new Date(subscription.expiry_date) > new Date() ? subscription : null;
 }
 
-/** The design's seven tracks for the customer table. */
-const CUSTOMER_COLUMNS = 'minmax(140px,1.3fr) 112px 66px 96px 84px 90px 104px';
-
 function getSegment(customer: Customer): 'new' | 'regular' | 'vip' | 'lapsed' {
   const daysSinceVisit = customer.lastVisit
     ? Math.floor((Date.now() - new Date(customer.lastVisit).getTime()) / 86400000)
@@ -110,23 +108,31 @@ function getSegment(customer: Customer): 'new' | 'regular' | 'vip' | 'lapsed' {
   return 'new';
 }
 
-const SEGMENT_META: Record<string, { label: string; badge: string; chip: string; activeChip: string }> = {
-  new:     { label: 'New',     badge: 'NEW', chip: 'border-[#f2f0ea]/[0.14] text-[#f2f0ea]/50 hover:border-[#f2f0ea]/35 hover:text-[#f2f0ea]',     activeChip: 'border-[#d8ff3c] bg-[#d8ff3c]/[0.10] text-[#d8ff3c]' },
-  regular: { label: 'Regular', badge: 'REG', chip: 'border-[#f2f0ea]/[0.14] text-[#f2f0ea]/50 hover:border-[#f2f0ea]/35 hover:text-[#f2f0ea]', activeChip: 'border-[#d8ff3c] bg-[#d8ff3c]/[0.10] text-[#d8ff3c]' },
-  vip:     { label: 'VIP',     badge: 'VIP', chip: 'border-[#f2f0ea]/[0.14] text-[#f2f0ea]/50 hover:border-[#f2f0ea]/35 hover:text-[#f2f0ea]', activeChip: 'border-[#d8ff3c] bg-[#d8ff3c]/[0.10] text-[#d8ff3c]' },
-  lapsed:  { label: 'Lapsed',  badge: 'OUT', chip: 'border-[#f2f0ea]/[0.14] text-[#f2f0ea]/50 hover:border-[#f2f0ea]/35 hover:text-[#f2f0ea]',      activeChip: 'border-[#ff5c2b] bg-[#ff5c2b]/[0.12] text-[#ff5c2b]' },
+const SEGMENT_META = {
+  all: { label: 'All players' },
+  new: { label: 'New' },
+  regular: { label: 'Regular' },
+  vip: { label: 'VIP' },
+  lapsed: { label: 'Lapsed' },
 };
+const segments: Segment[] = ['all', 'new', 'regular', 'vip', 'lapsed'];
+const sortOptions: { key: CustomerSortBy; label: string }[] = [
+  { key: 'name', label: 'Player' },
+  { key: 'sessions', label: 'Visits' },
+  { key: 'totalSpent', label: 'Lifetime spend' },
+  { key: 'lastVisit', label: 'Last seen' },
+];
+const money = (value: number) => '₹' + value.toLocaleString('en-IN');
 
 function WhatsAppBtn({ phone, name }: { phone: string; name: string }) {
-  const msg = encodeURIComponent(`Hi ${name}! Hope you enjoyed your gaming session. Come back soon! 🎮`);
-  const url = `https://wa.me/91${phone.replace(/\D/g, '')}?text=${msg}`;
+  const url = buildWhatsAppUrl(phone, `Hi ${name}! Hope you enjoyed your gaming session. Come back soon! 🎮`);
   return (
     <a
       href={url}
       target="_blank"
       rel="noopener noreferrer"
       onClick={e => e.stopPropagation()}
-      title="WhatsApp"
+      title="WhatsApp" aria-label={`Message ${name} on WhatsApp`}
       className="flex h-7 w-7 shrink-0 items-center justify-center border border-[#d8ff3c]/[0.25] bg-[#d8ff3c]/[0.10] text-[#d8ff3c] transition-colors hover:bg-[#d8ff3c]/20"
     >
       <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
@@ -280,7 +286,7 @@ export default function CustomersTab({
   }, [allCustomers]);
 
   const customers = useMemo(() => {
-    let filtered = allCustomers;
+    let filtered = [...allCustomers];
 
     if (customerSearch) {
       const search = customerSearch.toLowerCase();
@@ -314,7 +320,7 @@ export default function CustomersTab({
   const lifetimeTotal = allCustomers.reduce((sum, c) => sum + c.totalSpent, 0);
   const memberCount = allCustomers.filter((c) => c.hasMembership).length;
   const avgLifetime = allCustomers.length > 0 ? Math.round(lifetimeTotal / allCustomers.length) : 0;
-  const biggestSpend = Math.max(1, ...allCustomers.map((c) => c.totalSpent));
+  const biggestSpend = allCustomers.reduce((max, c) => Math.max(max, c.totalSpent), 1);
 
   /** Regulars and VIPs who have not been in for a month — the ones worth a message. */
   const winBack = allCustomers
@@ -328,7 +334,7 @@ export default function CustomersTab({
     const revenue = inSeg.reduce((sum, c) => sum + c.totalSpent, 0);
     return {
       key: seg,
-      label: SEGMENT_META[seg].label.toUpperCase(),
+      label: SEGMENT_META[seg].label,
       people: inSeg.length,
       revenue,
       share: lifetimeTotal > 0 ? Math.round((revenue / lifetimeTotal) * 100) : 0,
@@ -348,7 +354,7 @@ export default function CustomersTab({
         id: 'vip-concentration',
         tone: 'lime',
         title: `${vip.people} ${vip.people === 1 ? 'customer is' : 'customers are'} ${vip.share}% of your revenue`,
-        detail: `₹${vip.revenue.toLocaleString('en-IN')} between them. Losing one of these is worth roughly ${Math.round(vip.revenue / Math.max(1, vip.people) / Math.max(1, avgLifetime))} ordinary customers.`,
+        detail: `${money(vip.revenue)} from VIPs, averaging ${money(Math.round(vip.revenue / vip.people))} per player.`,
       });
     }
 
@@ -358,20 +364,20 @@ export default function CustomersTab({
         id: 'lapsed-value',
         tone: 'orange',
         title: `${lapsed.people} lapsed ${lapsed.people === 1 ? 'customer holds' : 'customers hold'} ₹${lapsed.revenue.toLocaleString('en-IN')} of past spend`,
-        detail: 'Nobody here has been in for a month. They already know the place and already paid once, which makes them cheaper to bring back than a stranger is to find.',
+        detail: 'These players last visited more than 30 days ago.',
       });
     }
 
     // Lots of first-timers who never returned.
     if (fresh && fresh.people > 0 && allCustomers.length > 0) {
-      const onceOnly = allCustomers.filter((c) => c.sessions <= 1).length;
+      const onceOnly = allCustomers.filter((c) => c.sessions === 1).length;
       const pct = Math.round((onceOnly / allCustomers.length) * 100);
       if (pct >= 40) {
         out.push({
           id: 'one-visit',
           tone: 'orange',
           title: `${pct}% of customers have been in exactly once`,
-          detail: `${onceOnly} of ${allCustomers.length}. A second visit is the one that decides whether somebody becomes a regular, and most are not making it.`,
+          detail: `${onceOnly} of ${allCustomers.length} players have one recorded visit.`,
         });
       }
     }
@@ -408,7 +414,7 @@ export default function CustomersTab({
     else { setCustomerSortBy(col); setCustomerSortOrder('desc'); }
   };
 
-  const SortIcon = ({ col }: { col: CustomerSortBy }) => {
+  const sortIcon = (col: CustomerSortBy) => {
     if (customerSortBy !== col) return <ArrowUpDown size={11} className="text-[#f2f0ea]/30" />;
     return customerSortOrder === 'asc' ? <ArrowUp size={11} className="text-[#d8ff3c]" /> : <ArrowDown size={11} className="text-[#d8ff3c]" />;
   };
@@ -423,332 +429,139 @@ export default function CustomersTab({
     return new Date(date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
   };
 
+  const filtered = Boolean(customerSearch || hasSubscription || hasMembership || segment !== 'all');
+  const reset = () => {
+    setCustomerSearch('');
+    setSegment('all');
+    setHasSubscription(false);
+    setHasMembership(false);
+    setCurrentPage(1);
+  };
+
   return (
-    <div className="flex flex-col gap-[18px]">
-      {/* The design opens on four figures: how many people, how many of them
-          come back, what they are worth, and what one visit is worth. */}
-      <Kpis
-        items={[
-          { label: 'CUSTOMERS', value: String(allCustomers.length), sub: `${segmentCounts.new} new · ${segmentCounts.regular} regular` },
-          {
-            label: 'VIPS',
-            value: String(segmentCounts.vip),
-            tone: segmentCounts.vip > 0 ? 'lime' : 'ink',
-            sub: `${memberCount} on a membership`,
-          },
-          {
-            label: 'LAPSED',
-            value: String(segmentCounts.lapsed),
-            tone: segmentCounts.lapsed > 0 ? 'orange' : 'ink',
-            sub: segmentCounts.lapsed > 0 ? 'not in for a month' : 'everyone still coming',
-          },
-          { label: 'AVG LIFETIME', value: `₹${avgLifetime.toLocaleString('en-IN')}`, sub: `₹${lifetimeTotal.toLocaleString('en-IN')} across everyone` },
-        ]}
-      />
-
-      {/* The people worth a message today, with the message one tap away. */}
-      {winBack.length > 0 && (
-        <div className="flex flex-wrap items-center gap-[9px] border border-[#ff5c2b]/[0.28] bg-[#ff5c2b]/[0.06] px-[15px] py-[13px]">
-          <span className="whitespace-nowrap font-mono text-[10px] tracking-[0.16em] text-[#ff5c2b]">
-            WIN BACK · {segmentCounts.lapsed}
-          </span>
-          {winBack.map((c) => (
-            <a
-              key={c.id}
-              href={buildWhatsAppUrl(c.phone || '', `Hi ${c.name}, we have not seen you at PlayTime in a while — your station is waiting.`)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center gap-2 border border-[#f2f0ea]/[0.14] bg-[#111113] px-2.5 py-[7px] transition-colors hover:border-[#d8ff3c]"
-            >
-              <span className="whitespace-nowrap text-[12.5px] font-bold text-[#f2f0ea]">{c.name}</span>
-              <span className="whitespace-nowrap font-mono text-[10px] text-[#f2f0ea]/45">
-                {getLastVisitDisplay(c.lastVisit)}
-              </span>
-              <span className="font-mono text-[9.5px] tracking-[0.1em] text-[#d8ff3c]">WHATSAPP</span>
-            </a>
-          ))}
-          <span className="min-w-[10px] flex-1" />
-          <span className="whitespace-nowrap font-mono text-[10px] tracking-[0.14em] text-[#f2f0ea]/40">
-            ₹{winBack.reduce((sum, c) => sum + c.totalSpent, 0).toLocaleString('en-IN')} AT RISK
-          </span>
-        </div>
-      )}
-
-      <div className="flex flex-wrap gap-1.5">
-        <button
-          onClick={() => { setCurrentPage(1); setSegment('all'); }}
-          className={`border px-3 py-1 font-mono text-[10.5px] font-semibold tracking-[0.12em] transition-colors ${segment === 'all' ? 'border-[#d8ff3c] bg-[#d8ff3c]/[0.10] text-[#d8ff3c]' : 'border-[#f2f0ea]/[0.14] text-[#f2f0ea]/50 hover:border-[#f2f0ea]/35 hover:text-[#f2f0ea]'}`}
-        >
-          ALL <span className="ml-1 opacity-70">{segmentCounts.all}</span>
-        </button>
-        {(['new', 'regular', 'vip', 'lapsed'] as const).map(seg => (
-          <button
-            key={seg}
-            onClick={() => { setCurrentPage(1); setSegment(seg); }}
-            className={`border px-3 py-1 font-mono text-[10.5px] font-semibold tracking-[0.12em] transition-colors ${segment === seg ? SEGMENT_META[seg].activeChip : SEGMENT_META[seg].chip}`}
-          >
-            {SEGMENT_META[seg].label.toUpperCase()}
-            {segmentCounts[seg] > 0 && (
-              <span className="ml-1.5 opacity-70">{segmentCounts[seg]}</span>
-            )}
-          </button>
+    <div className="player-desk">
+      <section className="player-summary" aria-label="All customer statistics">
+        {[
+          { label: 'Customers', value: allCustomers.length, note: `${segmentCounts.new} new · ${segmentCounts.regular} regular`, Icon: Users },
+          { label: 'VIP players', value: segmentCounts.vip, note: '10+ visits or ₹3,000+ spent', Icon: Crown },
+          { label: 'Lapsed players', value: segmentCounts.lapsed, note: 'Last visit over 30 days ago', Icon: Clock3 },
+          { label: 'Avg. lifetime spend', value: money(avgLifetime), note: money(lifetimeTotal) + ' across all players', Icon: Wallet },
+        ].map(({ label, value, note, Icon }) => (
+          <div key={label}>
+            <h3><Icon size={17} />{label}</h3>
+            <strong>{value}</strong>
+            <small>{note}</small>
+          </div>
         ))}
-      </div>
-
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <div className="relative w-full flex-1 sm:max-w-sm">
-          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#f2f0ea]/35" />
-          <input
-            type="text"
-            placeholder="Name, phone, or email..."
-            value={customerSearch}
-            onChange={(e) => { setCurrentPage(1); setCustomerSearch(e.target.value); }}
-            className="h-[38px] w-full border border-[#f2f0ea]/[0.14] bg-transparent pl-9 pr-4 font-mono text-[12px] text-[#f2f0ea] outline-none placeholder:text-[#f2f0ea]/30 focus:border-[#d8ff3c]"
-          />
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button
-            onClick={() => { setCurrentPage(1); setHasSubscription(!hasSubscription); }}
-            className={`h-[38px] border px-3 font-mono text-[10.5px] font-semibold tracking-[0.12em] transition-colors ${hasSubscription ? 'border-[#d8ff3c] bg-[#d8ff3c]/[0.10] text-[#d8ff3c]' : 'border-[#f2f0ea]/[0.14] text-[#f2f0ea]/50 hover:border-[#f2f0ea]/35 hover:text-[#f2f0ea]'}`}
-          >
-            ACTIVE PLAN
-          </button>
-          <button
-            onClick={() => { setCurrentPage(1); setHasMembership(!hasMembership); }}
-            className={`h-[38px] border px-3 font-mono text-[10.5px] font-semibold tracking-[0.12em] transition-colors ${hasMembership ? 'border-[#d8ff3c] bg-[#d8ff3c]/[0.10] text-[#d8ff3c]' : 'border-[#f2f0ea]/[0.14] text-[#f2f0ea]/50 hover:border-[#f2f0ea]/35 hover:text-[#f2f0ea]'}`}
-          >
-            MEMBERS
-          </button>
-        </div>
-      </div>
-
-      <div className="overflow-hidden border border-[#f2f0ea]/10 bg-[#111113]">
-        <div
-          className="hidden gap-[9px] border-b border-[#f2f0ea]/10 px-4 py-2.5 md:grid"
-          style={{ gridTemplateColumns: CUSTOMER_COLUMNS }}
-        >
-          {[
-            { col: 'name' as CustomerSortBy, label: 'CUSTOMER', align: '' },
-            { col: null, label: 'SEGMENT', align: '' },
-            { col: 'sessions' as CustomerSortBy, label: 'VISITS', align: 'justify-end' },
-            { col: 'totalSpent' as CustomerSortBy, label: 'LIFETIME', align: 'justify-end' },
-            { col: null, label: 'AVG BILL', align: 'justify-end' },
-            { col: 'lastVisit' as CustomerSortBy, label: 'LAST SEEN', align: 'justify-end' },
-            { col: null, label: 'ACTIONS', align: 'justify-end' },
-          ].map(({ col, label, align }, i) => (
-            <div key={i} className={`flex font-mono text-[9px] tracking-[0.14em] text-[#f2f0ea]/35 ${align}`}>
-              {col ? (
-                <button onClick={() => handleSort(col)} className="flex items-center gap-1 transition-colors hover:text-[#d8ff3c]">
-                  {label} <SortIcon col={col} />
-                </button>
-              ) : label}
-            </div>
-          ))}
-        </div>
-
-        {customers.length === 0 ? (
-          <div className="flex flex-col items-center justify-center gap-2 py-16">
-            <p className="text-sm font-medium text-[#f2f0ea]/70">No customers found</p>
-            <p className="font-mono text-[11px] text-[#f2f0ea]/40">
-              {customerSearch || hasSubscription || hasMembership || segment !== 'all'
-                ? 'Try adjusting your filters'
-                : 'Customers appear after bookings or memberships'}
-            </p>
-          </div>
-        ) : (
-          <div className="divide-y divide-[#f2f0ea]/10">
-            {pagedCustomers.map((customer) => {
-              const seg = getSegment(customer);
-              const meta = SEGMENT_META[seg];
-              const segTone = seg === 'lapsed'
-                ? { background: 'rgba(255,92,43,.12)', color: '#ff5c2b' }
-                : seg === 'vip'
-                  ? { background: 'rgba(216,255,60,.12)', color: '#d8ff3c' }
-                  : { background: 'rgba(242,240,234,.07)', color: 'rgba(242,240,234,.6)' };
-              const avgBill = customer.sessions > 0 ? Math.round(customer.totalSpent / customer.sessions) : 0;
-              const spendShare = Math.round((customer.totalSpent / biggestSpend) * 100);
-              // From `today` rather than Date.now(): a clock read during render
-              // is impure, and this only needs day resolution anyway.
-              const daysSince = customer.lastVisit
-                ? Math.floor((new Date(today).getTime() - new Date(customer.lastVisit).getTime()) / 86400000)
-                : 999;
-
-              return (
-                <div
-                  key={customer.id}
-                  onClick={() => handleViewCustomer(customer)}
-                  className="group flex cursor-pointer items-center gap-[9px] px-3 py-3 transition-colors hover:bg-[#17171a] md:grid md:px-4"
-                  style={{
-                    gridTemplateColumns: CUSTOMER_COLUMNS,
-                    // The design edges a row by how the person is doing.
-                    borderLeft: `2px solid ${seg === 'lapsed' ? '#ff5c2b' : seg === 'vip' ? '#d8ff3c' : 'transparent'}`,
-                  }}
-                >
-                  {/* Customer: the one round thing in this console, as drawn. */}
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <span
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[12px] font-black"
-                      style={segTone}
-                    >
-                      {customer.name.charAt(0).toUpperCase()}
-                    </span>
-                    <div className="flex min-w-0 flex-col gap-[3px]">
-                      <div className="flex min-w-0 items-center gap-[7px]">
-                        <span className="truncate text-[13.5px] font-bold text-[#f2f0ea]">{customer.name}</span>
-                        {customer.hasMembership && (
-                          <span className="shrink-0 bg-[#7dd3fc]/[0.12] px-1.5 py-0.5 font-mono text-[8.5px] tracking-[0.12em] text-[#7dd3fc]">
-                            MEMBER
-                          </span>
-                        )}
-                      </div>
-                      <span className="truncate font-mono text-[10px] text-[#f2f0ea]/35">
-                        {customer.phone || customer.email || '—'}
-                        {customer.firstVisit && ` · since ${new Date(customer.firstVisit).toLocaleDateString('en-IN', { month: 'short', year: '2-digit' })}`}
-                      </span>
-                    </div>
-                  </div>
-
-                  <span
-                    className="hidden justify-self-start whitespace-nowrap px-2 py-1 font-mono text-[9.5px] tracking-[0.1em] md:inline-block"
-                    style={segTone}
-                  >
-                    {meta.badge}
-                  </span>
-
-                  <span className="hidden text-right font-mono text-[11.5px] text-[#f2f0ea]/70 md:block">
-                    {customer.sessions}
-                  </span>
-
-                  {/* Lifetime, with a bar against the biggest spender so the
-                      column ranks as well as reports. */}
-                  <div className="hidden min-w-0 flex-col gap-1 md:flex">
-                    <span className="text-right text-[13px] font-extrabold text-[#f2f0ea]">
-                      ₹{customer.totalSpent.toLocaleString('en-IN')}
-                    </span>
-                    <div className="h-1 bg-[#f2f0ea]/[0.08]">
-                      <div
-                        className="ml-auto h-1"
-                        style={{ width: `${spendShare}%`, background: seg === 'lapsed' ? '#ff5c2b' : '#d8ff3c' }}
-                      />
-                    </div>
-                  </div>
-
-                  <span className="hidden text-right font-mono text-[11.5px] text-[#f2f0ea]/60 md:block">
-                    ₹{avgBill.toLocaleString('en-IN')}
-                  </span>
-
-                  <span
-                    className="hidden whitespace-nowrap text-right font-mono text-[11.5px] md:block"
-                    style={{ color: daysSince > 30 ? '#ff5c2b' : daysSince > 14 ? '#ffa53c' : 'rgba(242,240,234,.6)' }}
-                  >
-                    {getLastVisitDisplay(customer.lastVisit)}
-                  </span>
-
-                  {/* Mobile keeps the figures the grid hides. */}
-                  <div className="mt-2 flex flex-wrap items-center gap-1.5 md:hidden">
-                    <span className="px-2 py-1 font-mono text-[9.5px] tracking-[0.1em]" style={segTone}>
-                      {meta.badge}
-                    </span>
-                    <span className="font-mono text-[11px] text-[#f2f0ea]/45">
-                      {customer.sessions} visits · ₹{customer.totalSpent.toLocaleString('en-IN')} · {getLastVisitDisplay(customer.lastVisit)}
-                    </span>
-                  </div>
-
-                  <div className="ml-auto flex items-center justify-end gap-[5px] md:ml-0" onClick={e => e.stopPropagation()}>
-                    {customer.phone && <WhatsAppBtn phone={customer.phone} name={customer.name} />}
-                    <button
-                      onClick={(e) => { e.stopPropagation(); handleViewCustomer(customer); }}
-                      className="flex h-[26px] w-[26px] items-center justify-center border border-[#f2f0ea]/[0.14] font-mono text-[11px] text-[#f2f0ea]/55 transition-colors hover:border-[#f2f0ea] hover:text-[#f2f0ea]"
-                      title="Open profile"
-                    >
-                      →
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-
-        {/* The design's footer strip. */}
-        <div className="flex items-center gap-3.5 border-t border-[#f2f0ea]/10 px-4 py-3 font-mono text-[10.5px] text-[#f2f0ea]/40">
-          <span className="truncate">
-            {customers.length} of {allCustomers.length} customers · ₹{lifetimeTotal.toLocaleString('en-IN')} lifetime
-          </span>
-          <span className="flex-1" />
-          <button
-            type="button"
-            onClick={exportCustomersCsv}
-            className="whitespace-nowrap tracking-[0.14em] transition-colors hover:text-[#d8ff3c]"
-          >
-            EXPORT CSV →
-          </button>
-        </div>
-      </div>
-
-      {/* Which segment the money actually comes from — not the same question
-          as how many people are in it. */}
-      <section>
-        <div className="mb-3 flex items-center gap-3">
-          <span className="whitespace-nowrap font-mono text-[10px] tracking-[0.2em] text-[#f2f0ea]/50">
-            SEGMENTS · REVENUE SHARE
-          </span>
-          <span className="h-px flex-1 bg-[#f2f0ea]/10" />
-          <span className="whitespace-nowrap font-mono text-[10px] text-[#f2f0ea]/40">
-            ₹{lifetimeTotal.toLocaleString('en-IN')} all time
-          </span>
-        </div>
-        <div className="flex flex-col gap-px border border-[#f2f0ea]/10 bg-[#f2f0ea]/10">
-          {segmentRevenue.map((row) => {
-            const tone = row.key === 'lapsed' ? '#ff5c2b' : row.key === 'vip' ? '#d8ff3c' : 'rgba(242,240,234,.55)';
-            return (
-              <div
-                key={row.key}
-                className="grid items-center gap-3 bg-[#111113] px-4 py-3"
-                style={{ gridTemplateColumns: 'minmax(0,1fr) minmax(0,100px) 96px' }}
-              >
-                <div className="flex min-w-0 flex-col gap-[3px]">
-                  <span className="truncate font-mono text-[11px] tracking-[0.08em]" style={{ color: tone }}>
-                    {row.label}
-                  </span>
-                  <span className="truncate font-mono text-[10px] text-[#f2f0ea]/35">
-                    {row.people} {row.people === 1 ? 'person' : 'people'} · {row.share}% of revenue
-                  </span>
-                </div>
-                <div className="h-1.5 bg-[#f2f0ea]/[0.08]">
-                  <div className="h-1.5" style={{ width: `${row.share}%`, background: tone }} />
-                </div>
-                <span className="whitespace-nowrap text-right font-mono text-[11.5px]" style={{ color: tone }}>
-                  ₹{row.revenue.toLocaleString('en-IN')}
-                </span>
-              </div>
-            );
-          })}
-        </div>
       </section>
 
-      <WhatToFix items={insights} />
-
-      {customers.length > PAGE_SIZE && (
-        <div className="flex items-center justify-between px-1">
-          <span className="font-mono text-xs text-[#f2f0ea]/45">
-            {(safeCurrentPage - 1) * PAGE_SIZE + 1}–{Math.min(safeCurrentPage * PAGE_SIZE, customers.length)} of {customers.length}
-          </span>
-          <div className="flex gap-1">
-            <button
-              onClick={() => setCurrentPage(p => Math.max(1, Math.min(p, totalPages) - 1))}
-              disabled={safeCurrentPage === 1}
-              className="border border-[#f2f0ea]/[0.14] px-3 py-1.5 font-mono text-[10.5px] font-semibold text-[#f2f0ea]/55 transition-colors hover:text-[#f2f0ea] disabled:cursor-not-allowed disabled:opacity-40"
-            >← PREV</button>
-            <span className="px-3 py-1.5 font-mono text-xs text-[#f2f0ea]/45">{safeCurrentPage}/{totalPages}</span>
-            <button
-              onClick={() => setCurrentPage(p => Math.min(totalPages, Math.min(p, totalPages) + 1))}
-              disabled={safeCurrentPage === totalPages}
-              className="border border-[#f2f0ea]/[0.14] px-3 py-1.5 font-mono text-[10.5px] font-semibold text-[#f2f0ea]/55 transition-colors hover:text-[#f2f0ea] disabled:cursor-not-allowed disabled:opacity-40"
-            >NEXT →</button>
+      <section className="player-directory" aria-label="Customer directory">
+        <div className="player-tools">
+          <div className="player-top">
+            <h2>Player directory <span>{customers.length}</span></h2>
+            <button type="button" onClick={exportCustomersCsv}><Download size={15} /> Export CSV</button>
+          </div>
+          <div className="player-search">
+            <label><Search size={17} /><input type="search" aria-label="Find a customer" placeholder="Search name, phone or email"
+              value={customerSearch} onChange={e => { setCurrentPage(1); setCustomerSearch(e.target.value); }} /></label>
+            <button aria-pressed={hasMembership} onClick={() => { setCurrentPage(1); setHasMembership(!hasMembership); }}>
+              <BadgeCheck size={16} /> Members ({memberCount})
+            </button>
+            <button aria-pressed={hasSubscription} onClick={() => { setCurrentPage(1); setHasSubscription(!hasSubscription); }}>
+              <i /> Active plan
+            </button>
+          </div>
+          <div className="player-groups" role="group" aria-label="Customer segment">
+            {segments.map(key => (
+              <button key={key} data-segment={key} aria-pressed={segment === key}
+                onClick={() => { setCurrentPage(1); setSegment(key); }}>
+                {SEGMENT_META[key].label} <span>{segmentCounts[key]}</span>
+              </button>
+            ))}
+            {filtered && <button className="player-reset" onClick={reset}>Clear filters</button>}
+          </div>
+          <div className="player-sort">
+            <select aria-label="Sort customers by" value={customerSortBy} onChange={e => handleSort(e.target.value as CustomerSortBy)}>
+              {sortOptions.map(({ key, label }) => <option key={key} value={key}>{label}</option>)}
+            </select>
+            <button aria-label="Reverse sort order" onClick={() => handleSort(customerSortBy)}>
+              {sortIcon(customerSortBy)} {customerSortOrder === 'asc' ? 'Ascending' : 'Descending'}
+            </button>
           </div>
         </div>
-      )}
+
+        <div className="player-head">
+          {sortOptions.map(({key,label}) => (
+            <button key={key} data-col={key} onClick={() => handleSort(key)}>{label}{sortIcon(key)}</button>
+          ))}
+          <span>Segment</span><span>Avg. bill</span><span>Actions</span>
+        </div>
+        {!customers.length && <div className="player-empty">
+          <Users size={28} />
+          <h2>{filtered ? 'No matching customers' : 'No customers yet'}</h2>
+          {filtered ? <button onClick={reset}>Clear filters</button> : 'Bookings and membership purchases will appear here.'}
+        </div>}
+        {pagedCustomers.map(customer => {
+          const key = getSegment(customer);
+          const initials = customer.name.trim().split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase();
+          return (
+            <article key={customer.id} className="player-row" data-segment={key} onClick={() => handleViewCustomer(customer)}>
+              <div className="player-name">
+                <i aria-hidden>{initials}</i>
+                <div>
+                  <strong>{customer.name}
+                    {customer.hasMembership && <BadgeCheck size={15} aria-label={customer.hasActiveSubscription ? 'Active plan' : 'Member'} color={customer.hasActiveSubscription ? '#d8ff3c' : '#b7a3ff'} />}
+                  </strong>
+                  <small>{customer.phone || customer.email || 'No contact details'}
+                    {customer.firstVisit && ` · since ${new Date(customer.firstVisit).toLocaleDateString('en-IN', { month: 'short', year: '2-digit' })}`}
+                  </small>
+                </div>
+              </div>
+              <span className="player-tier">{key === 'vip' && <Crown size={13} />}{SEGMENT_META[key].label}</span>
+              <div><small>Visits</small>{customer.sessions}</div>
+              <div className="player-spend"><small>Lifetime</small>{money(customer.totalSpent)}
+                <div aria-hidden><i style={{ width: (customer.totalSpent / biggestSpend * 100) + '%' }} /></div>
+              </div>
+              <div><small>Avg. bill</small>{money(customer.sessions ? Math.round(customer.totalSpent / customer.sessions) : 0)}</div>
+              <div className="player-last"><small>Last seen</small>{getLastVisitDisplay(customer.lastVisit)}</div>
+              <div className="player-actions" onClick={e => e.stopPropagation()}>
+                {customer.phone && <WhatsAppBtn phone={customer.phone} name={customer.name} />}
+                <button aria-label={`Open profile for ${customer.name}`} onClick={() => handleViewCustomer(customer)}><ChevronRight size={18} /></button>
+              </div>
+            </article>
+          );
+        })}
+        {customers.length > PAGE_SIZE && (
+          <footer>
+            <span>{(safeCurrentPage - 1) * PAGE_SIZE + 1}–{Math.min(safeCurrentPage * PAGE_SIZE, customers.length)} of {customers.length}</span>
+            <button onClick={() => setCurrentPage(safeCurrentPage - 1)} disabled={safeCurrentPage === 1}><ChevronLeft size={16} /> Previous</button>
+            <button onClick={() => setCurrentPage(safeCurrentPage + 1)} disabled={safeCurrentPage === totalPages}>Next <ChevronRight size={16} /></button>
+          </footer>
+        )}
+      </section>
+
+      <div className="player-insights">
+        <section>
+          <h2><ChartColumn size={18} /> Revenue by segment</h2>
+          {segmentRevenue.map(row => (
+            <div key={row.key} className="player-share" data-segment={row.key}>
+              <span>{row.label} · {row.people}</span>
+              <div><i style={{width: row.share + '%'}} /></div>
+              <span>{row.share}%</span><b>{money(row.revenue)}</b>
+            </div>
+          ))}
+        </section>
+        {winBack.length > 0 && <section>
+          <h2><MessageCircle size={17} /> Reconnect with players</h2>
+          {winBack.map(c => (
+            <a key={c.id} href={buildWhatsAppUrl(c.phone || '', `Hi ${c.name}, it’s been a while since your last visit. Fancy another game this week?`)}
+              target="_blank" rel="noopener noreferrer">
+              <strong>{c.name}</strong><span>{getLastVisitDisplay(c.lastVisit)}</span> WhatsApp
+            </a>
+          ))}
+        </section>}
+      </div>
+      <WhatToFix items={insights} />
     </div>
   );
 }

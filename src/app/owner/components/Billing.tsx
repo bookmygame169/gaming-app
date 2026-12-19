@@ -34,6 +34,7 @@ interface MembershipPlan {
 }
 
 interface BillingProps {
+    initialCustomer?: { name: string; phone: string; mode: 'gaming' | 'membership' };
     cafeId: string;
     cafes: CafeRow[];
     isMobile?: boolean;
@@ -191,6 +192,7 @@ function newBillingItemId(): string {
 }
 
 export function Billing({
+    initialCustomer,
     cafeId,
     cafes,
     isMobile = false,
@@ -202,7 +204,7 @@ export function Billing({
     membershipPlans = [],
 }: BillingProps) {
     // Mode: walk-in gaming, advance payment-link booking, or membership checkout.
-    const [mode, setMode] = useState<'gaming' | 'advance' | 'membership'>('gaming');
+    const [mode, setMode] = useState<'gaming' | 'advance' | 'membership'>(initialCustomer?.mode ?? 'gaming');
 
     // Membership cart state
     type MemItem = { id: string; planId: string; quantity: number };
@@ -221,8 +223,8 @@ export function Billing({
     }, [cafes, cafeId]);
 
     // Shared customer state
-    const [customerName, setCustomerName] = useState('');
-    const [customerPhone, setCustomerPhone] = useState('');
+    const [customerName, setCustomerName] = useState(initialCustomer?.name ?? '');
+    const [customerPhone, setCustomerPhone] = useState(initialCustomer?.phone ?? '');
     const [bookingDate, setBookingDate] = useState(getLocalDateString());
     const [startTime, setStartTime] = useState(() => getCurrentIndiaTimeInput());
     // Until staff type a start time themselves, a walk-in starts when START

@@ -177,6 +177,12 @@ function useOwnerDashboardValue({ activeTab }: { activeTab: OwnerRouteTab }) {
   const [viewingSubscription, setViewingSubscription] = useState<any>(null);
   const [subscriptionUsageHistory, setSubscriptionUsageHistory] = useState<any[]>([]);
   const [loadingUsageHistory, setLoadingUsageHistory] = useState(false);
+  const [billingPrefill, setBillingPrefill] = useState<{
+    cafeId: string;
+    name: string;
+    phone: string;
+    mode: 'gaming' | 'membership';
+  } | null>(null);
   const [viewingCustomer, setViewingCustomer] = useState<any>(null);
   const [customerBookings, setCustomerBookings] = useState<any[]>([]);
   const [, setLoadingCustomerData] = useState(false);
@@ -215,6 +221,7 @@ function useOwnerDashboardValue({ activeTab }: { activeTab: OwnerRouteTab }) {
   const [summaryTick, setSummaryTick] = useState(0);
   const [summaryTab, setSummaryTab] = useState(activeTab);
   if (summaryTab !== activeTab) {
+    if (activeTab !== 'billing') setBillingPrefill(null);
     setSummaryTab(activeTab);
     setSummaryTick((tick) => tick + 1);
   }
@@ -2429,6 +2436,8 @@ function useOwnerDashboardValue({ activeTab }: { activeTab: OwnerRouteTab }) {
       setSubscriptionUsageHistory,
       loadingUsageHistory,
       setLoadingUsageHistory,
+      billingPrefill,
+      setBillingPrefill,
       viewingCustomer,
       setViewingCustomer,
       customerBookings,
@@ -2627,6 +2636,7 @@ function useOwnerDashboardValue({ activeTab }: { activeTab: OwnerRouteTab }) {
       viewingSubscription,
       subscriptionUsageHistory,
       loadingUsageHistory,
+      billingPrefill,
       viewingCustomer,
       customerBookings,
       selectedCafeId,

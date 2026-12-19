@@ -10,6 +10,7 @@ type CustomerDetailsModalProps = {
     customerBookings: any[];
     isMobile: boolean;
     onClose: () => void;
+    onPrepareBill: (mode: 'gaming' | 'membership') => void;
 };
 
 export default function CustomerDetailsModal({
@@ -17,6 +18,7 @@ export default function CustomerDetailsModal({
     customerBookings,
     isMobile,
     onClose,
+    onPrepareBill,
 }: CustomerDetailsModalProps) {
     const [nowMs] = React.useState(() => Date.now());
 
@@ -106,7 +108,9 @@ export default function CustomerDetailsModal({
             `}</style>
             <div
                 style={{
-                    background: '#0e0e10', // Slate 950
+                    background: '#15151d',
+                    borderRadius: 24,
+                    boxShadow: '0 26px 90px #0009',
                     border: '1px solid rgba(242,240,234,0.1)',
                     maxWidth: 1000,
                     width: "100%",
@@ -120,10 +124,11 @@ export default function CustomerDetailsModal({
                 {/* Close Button */}
                 <button
                     onClick={onClose}
+                    aria-label="Close customer profile"
                     style={{
                         position: 'absolute',
-                        top: 20,
-                        right: 20,
+                        top: 10,
+                        right: 10,
                         background: 'rgba(242,240,234,0.1)',
                         border: 'none',
                         borderRadius: '50%',
@@ -147,7 +152,9 @@ export default function CustomerDetailsModal({
                     {/* Left Sidebar - Profile & Actions */}
                     <div style={{
                         width: isMobile ? '100%' : '320px',
-                        background: '#111113',
+                        flexShrink: 0,
+                        overflowWrap: 'anywhere',
+                        background: 'radial-gradient(ellipse at top, #372e50, transparent 42%), #1c1b25',
                         borderRight: isMobile ? 'none' : '1px solid rgba(242,240,234,0.05)',
                         borderBottom: isMobile ? '1px solid rgba(242,240,234,0.05)' : 'none',
                         padding: isMobile ? 24 : 32,
@@ -161,14 +168,15 @@ export default function CustomerDetailsModal({
                                 width: 100,
                                 height: 100,
                                 margin: '0 auto 16px',
-                                borderRadius: '50%',
-                                background: '#111113',
+                                borderRadius: 26,
+                                background: 'repeating-linear-gradient(115deg, transparent 0 12px, #0001 12px 22px), #d8ff3c',
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'center',
                                 fontSize: 36,
-                                fontWeight: 700,
-                                color: '#f2f0ea',
+                                fontStyle: 'italic',
+                                fontWeight: 900,
+                                color: '#121409',
                                 border: '4px solid rgba(242,240,234,0.1)'
                             }}>
                                 {initials}
@@ -177,11 +185,11 @@ export default function CustomerDetailsModal({
                                 {customer.name}
                             </h2>
                             <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'center' }}>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'rgba(242,240,234,.45)', fontSize: 14 }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#bab9c7', fontSize: 14 }}>
                                     <Phone size={14} /> {customer.phone || 'No phone'}
                                 </div>
                                 {customer.email && (
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'rgba(242,240,234,.45)', fontSize: 14 }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#bab9c7', fontSize: 14 }}>
                                         <Mail size={14} /> {customer.email}
                                     </div>
                                 )}
@@ -191,20 +199,21 @@ export default function CustomerDetailsModal({
                         {/* Quick Stats Rows */}
                         <div style={{
                             background: 'rgba(242,240,234,0.03)',
+                            borderRadius: 16,
                             padding: 16,
                             display: 'flex',
                             flexDirection: 'column',
                             gap: 16
                         }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: 'rgba(242,240,234,.45)', fontSize: 13 }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: '#bab9c7', fontSize: 13 }}>
                                     <History size={16} /> Sessions
                                 </div>
                                 <div style={{ color: '#f2f0ea', fontWeight: 600 }}>{customerBookings.length}</div>
                             </div>
                             <div style={{ width: '100%', height: 1, background: 'rgba(242,240,234,0.05)' }} />
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: 'rgba(242,240,234,.45)', fontSize: 13 }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: '#bab9c7', fontSize: 13 }}>
                                     <Clock size={16} /> Playtime
                                 </div>
                                 <div style={{ color: '#d8ff3c', fontWeight: 600 }}>
@@ -213,7 +222,7 @@ export default function CustomerDetailsModal({
                             </div>
                             <div style={{ width: '100%', height: 1, background: 'rgba(242,240,234,0.05)' }} />
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: 'rgba(242,240,234,.45)', fontSize: 13 }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: '#bab9c7', fontSize: 13 }}>
                                     <Award size={16} /> Total Spent
                                 </div>
                                 <div style={{ color: '#d8ff3c', fontWeight: 600 }}>₹{totalSpent.toLocaleString()}</div>
@@ -222,7 +231,7 @@ export default function CustomerDetailsModal({
                             <div style={{ width: '100%', height: 1, background: 'rgba(242,240,234,0.05)' }} />
                             {/* Visit frequency */}
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: 'rgba(242,240,234,.45)', fontSize: 13 }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: '#bab9c7', fontSize: 13 }}>
                                     <Clock size={16} /> Visits every
                                 </div>
                                 <div style={{ color: '#f2f0ea', fontWeight: 600, fontSize: 13 }}>
@@ -234,7 +243,7 @@ export default function CustomerDetailsModal({
                                 <>
                                     <div style={{ width: '100%', height: 1, background: 'rgba(242,240,234,0.05)' }} />
                                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: 'rgba(242,240,234,.45)', fontSize: 13 }}>
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: '#bab9c7', fontSize: 13 }}>
                                             <History size={16} /> Last seen
                                         </div>
                                         <div style={{
@@ -252,7 +261,7 @@ export default function CustomerDetailsModal({
                                 <>
                                     <div style={{ width: '100%', height: 1, background: 'rgba(242,240,234,0.05)' }} />
                                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: 'rgba(242,240,234,.45)', fontSize: 13 }}>
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: '#bab9c7', fontSize: 13 }}>
                                             <Play size={16} /> Plays most
                                         </div>
                                         <div style={{ color: 'rgba(242,240,234,.6)', fontWeight: 600, fontSize: 13 }}>{favoriteConsole}</div>
@@ -261,75 +270,43 @@ export default function CustomerDetailsModal({
                             )}
                         </div>
 
-                        {/* Action Buttons */}
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 'auto' }}>
-                            <button style={{
-                                width: '100%',
-                                padding: '14px',
-                                background: '#d8ff3c',
-                                border: 'none',
-                                color: '#f2f0ea',
-                                fontWeight: 600,
-                                fontSize: 14,
-                                cursor: 'pointer',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                gap: 10,
-                                transition: 'transform 0.2s',
-                            }}
-                                onMouseEnter={e => e.currentTarget.style.transform = 'translateY(-2px)'}
-                                onMouseLeave={e => e.currentTarget.style.transform = 'translateY(0)'}
-                            >
-                                <Play size={16} fill="currentColor" /> START SESSION
+                        <div className="mt-auto grid gap-3">
+                            <button type="button" onClick={() => onPrepareBill('gaming')}
+                                className="flex items-center justify-center gap-2 rounded-xl bg-[#d8ff3c] px-3 py-3.5 text-sm font-bold text-[#141609] hover:bg-[#e4ff7a]">
+                                <Play size={16} fill="currentColor" /> New session bill
                             </button>
-                            <button style={{
-                                width: '100%',
-                                padding: '14px',
-                                background: 'rgba(216, 255, 60, 0.1)',
-                                border: '1px solid rgba(216, 255, 60, 0.2)',
-                                color: 'rgba(242,240,234,.6)',
-                                fontWeight: 600,
-                                fontSize: 14,
-                                cursor: 'pointer',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                gap: 10,
-                                transition: 'all 0.2s'
-                            }}
-                                onMouseEnter={e => { e.currentTarget.style.background = 'rgba(216, 255, 60, 0.2)'; }}
-                                onMouseLeave={e => { e.currentTarget.style.background = 'rgba(216, 255, 60, 0.1)'; }}
-                            >
-                                <Star size={16} /> NEW MEMBERSHIP
+                            <button type="button" onClick={() => onPrepareBill('membership')}
+                                className="flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-3 py-3.5 text-sm font-semibold text-white hover:bg-white/10">
+                                <Star size={16} /> New membership
                             </button>
                         </div>
                     </div>
 
                     {/* Right Content */}
-                    <div style={{ flex: 1, padding: isMobile ? 24 : 32, overflowY: 'auto' }}>
+                    <div style={{ flex: 1, minWidth: 0, padding: isMobile ? 16 : 32, overflowY: 'auto' }}>
 
                         {/* Active Subscription Banner */}
                         {activeSubscription ? (
                             <div style={{
-                                background: '#111113',
+                                background: 'linear-gradient(120deg,#24281d,#171a18)',
+                                borderRadius: 16,
                                 border: '1px solid rgba(216, 255, 60, 0.2)',
-                                padding: 24,
-                                marginBottom: 32,
+                                padding: isMobile ? 14 : 20,
+                                marginBottom: 22,
                                 position: 'relative',
                                 overflow: 'hidden'
                             }}>
-                                <div style={{ position: 'absolute', top: 0, right: 0, padding: 16 }}>
-                                    <span style={{ fontSize: 12, fontWeight: 700, color: '#d8ff3c', background: 'rgba(216,255,60,0.10)', padding: '4px 12px' }}>
+                                <div style={{ position: 'absolute', top: 0, right: 0, padding: 10 }}>
+                                    <span style={{ fontSize: 12, fontWeight: 700, color: '#d8ff3c', background: 'rgba(216,255,60,0.10)', borderRadius: 9, padding: '4px 8px' }}>
                                         ACTIVE
                                     </span>
                                 </div>
-                                <div style={{ display: 'flex', gap: 16, marginBottom: 20 }}>
+                                <div style={{ display: 'flex', gap: 12, marginBottom: 20, paddingRight: 62, overflowWrap: 'anywhere' }}>
                                     <div style={{
                                         width: 48, height: 48,
-                                        background: '#111113',
+                                        background: '#d8ff3c15', borderRadius: 13, flexShrink: 0,
                                         display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                        color: '#0b0b0c'
+                                        color: '#d8ff3c'
                                     }}>
                                         <CreditCard size={24} />
                                     </div>
@@ -337,7 +314,7 @@ export default function CustomerDetailsModal({
                                         <h3 style={{ fontSize: 18, fontWeight: 700, color: '#f2f0ea', marginBottom: 4 }}>
                                             {activeSubscription.membership_plans?.name || 'Membership'}
                                         </h3>
-                                        <p style={{ fontSize: 13, color: 'rgba(242,240,234,.45)' }}>
+                                        <p style={{ fontSize: 13, color: '#bab9c7' }}>
                                             Expires {expiryLabel}
                                         </p>
                                     </div>
@@ -347,7 +324,7 @@ export default function CustomerDetailsModal({
                                 <div style={{ marginBottom: 16 }}>
                                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 8 }}>
                                         <span style={{ color: '#e2e8f0' }}>Usage</span>
-                                        <span style={{ color: 'rgba(242,240,234,.45)' }}>
+                                        <span style={{ color: '#bab9c7' }}>
                                             {purchasedHours > 0
                                                 ? `${usedHours.toFixed(1)}h used / ${purchasedHours}h`
                                                 : 'Active pass'}
@@ -365,9 +342,9 @@ export default function CustomerDetailsModal({
                         ) : (
                             <div style={{
                                 background: 'rgba(242,240,234,0.02)',
-                                border: '1px dashed rgba(242,240,234,0.1)',
-                                padding: 24,
-                                marginBottom: 32,
+                                border: '1px dashed rgba(242,240,234,0.1)', borderRadius: 16,
+                                padding: isMobile ? 14 : 20,
+                                marginBottom: 22,
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'space-between'
@@ -387,20 +364,20 @@ export default function CustomerDetailsModal({
 
                         {/* Recent Sessions */}
                         <div style={{ marginBottom: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                            <h3 style={{ margin: 0, fontFamily: "var(--font-plex-mono), monospace", fontSize: 10, letterSpacing: '0.2em', textTransform: 'uppercase', color: 'rgba(242,240,234,.5)', fontWeight: 500 }}>Recent history</h3>
+                            <h3 className="text-base font-bold text-white">Recent sessions</h3>
                         </div>
 
                         <div style={{
                             background: 'rgba(242,240,234,0.02)',
                             border: '1px solid rgba(242,240,234,0.05)',
-                            overflow: 'hidden'
+                            borderRadius: 16, overflowX: 'auto'
                         }}>
                             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                                 <thead>
                                     <tr style={{ background: 'rgba(242,240,234,0.02)', borderBottom: '1px solid rgba(242,240,234,0.05)' }}>
-                                        <th style={{ padding: '16px', textAlign: 'left', fontSize: 12, fontWeight: 600, color: 'rgba(242,240,234,.45)', textTransform: 'uppercase' }}>Date</th>
-                                        <th style={{ padding: '16px', textAlign: 'left', fontSize: 12, fontWeight: 600, color: 'rgba(242,240,234,.45)', textTransform: 'uppercase' }}>Details</th>
-                                        <th style={{ padding: '16px', textAlign: 'right', fontSize: 12, fontWeight: 600, color: 'rgba(242,240,234,.45)', textTransform: 'uppercase' }}>Amount</th>
+                                        <th style={{ padding: '16px', textAlign: 'left', fontSize: 12, fontWeight: 600, color: '#bab9c7', textTransform: 'uppercase' }}>Date</th>
+                                        <th style={{ padding: '16px', textAlign: 'left', fontSize: 12, fontWeight: 600, color: '#bab9c7', textTransform: 'uppercase' }}>Details</th>
+                                        <th style={{ padding: '16px', textAlign: 'right', fontSize: 12, fontWeight: 600, color: '#bab9c7', textTransform: 'uppercase' }}>Amount</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -423,7 +400,7 @@ export default function CustomerDetailsModal({
                                                         }}>
                                                             {booking.source === 'membership' ? 'Membership' : stationName}
                                                         </span>
-                                                        <span style={{ color: 'rgba(242,240,234,.45)' }}>
+                                                        <span style={{ color: '#bab9c7' }}>
                                                             {booking.source === 'membership'
                                                               ? (customer.activeSubscription?.membership_plans?.name || 'Plan')
                                                               : booking.duration ? `${Math.floor(booking.duration / 60)}h ${booking.duration % 60}m` : 'N/A'}

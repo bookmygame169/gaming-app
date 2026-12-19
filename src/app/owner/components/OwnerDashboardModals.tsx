@@ -1577,6 +1577,16 @@ export function OwnerDashboardModals() {
           <CustomerDetailsModal
             customer={viewingCustomer}
             customerBookings={customerBookings}
+            onPrepareBill={(mode) => {
+              ctx.setBillingPrefill({
+                cafeId: currentCafeId,
+                mode,
+                name: viewingCustomer.name || '',
+                phone: viewingCustomer.phone || '',
+              });
+              setViewingCustomer(null);
+              ctx.handleTabChange('billing');
+            }}
             isMobile={isMobile}
             onClose={() => setViewingCustomer(null)}
           />
