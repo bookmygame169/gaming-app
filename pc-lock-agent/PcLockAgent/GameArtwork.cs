@@ -179,6 +179,9 @@ internal static class GameArtwork
     /// only there found nothing for exactly the games Steam itself created a
     /// shortcut for, which is most of a café's library.
     /// </remarks>
+    /// <summary>The Steam app id, sent to the kiosk so it can fetch the cover from Steam.</summary>
+    public static string? SteamAppIdFor(GameEntry game) => ReadAppId(game);
+
     private static string? ReadAppId(GameEntry game)
     {
         foreach (var candidate in new[] { game.Arguments, game.ExePath })

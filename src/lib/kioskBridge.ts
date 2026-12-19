@@ -16,6 +16,8 @@ export type KioskGame = {
   category: string;
   /** Times started on this PC, for "Popular on this PC". */
   plays: number;
+  /** The Steam app id, from agents new enough to send it. */
+  steamAppId?: string | null;
 };
 
 /**

@@ -499,6 +499,10 @@ internal sealed class KioskGameMessage
 
     /// <summary>Times started on this PC, for "Popular on this PC".</summary>
     public int Plays { get; init; }
+
+    /// <summary>The Steam app id, so the page can show Steam's cover even when
+    /// this PC has not cached it.</summary>
+    public string? SteamAppId { get; init; }
 }
 
 /// <summary>Pictures for the page, keyed by game name, as data: addresses.</summary>

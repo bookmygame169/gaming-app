@@ -129,6 +129,15 @@ internal static class GameDiscovery
         "discord", "spotify", "browse the internet",
     };
 
+    private static readonly HashSet<string> MoreApps = new(StringComparer.Ordinal)
+    {
+        "ea", "ea desktop", "epic games store", "battle.net launcher", "ubisoft", "uplay",
+        "rockstar launcher", "xbox app", "microsoft store", "whatsapp", "telegram",
+        "obs studio", "obs", "nvidia app", "geforce experience", "faceit", "faceit ac", "medal",
+        "brave", "opera gx", "youtube", "netflix", "prime video", "instagram", "chrome",
+        "riot client", "google play games", "bluestacks", "bluestacks 5",
+    };
+
     /// <summary>Whether this tile belongs in the applications group.</summary>
     /// <remarks>
     /// Asks the name as well as the stored category, because the café's own
@@ -137,7 +146,43 @@ internal static class GameDiscovery
     /// </remarks>
     public static bool IsApp(GameEntry game) =>
         string.Equals(game.Category, "app", StringComparison.OrdinalIgnoreCase)
-        || string.Equals(CategoryFor(game.Name ?? string.Empty), "app", StringComparison.Ordinal);
+        || string.Equals(CategoryFor(game.Name ?? string.Empty), "app", StringComparison.Ordinal)
+        || LaunchesAnApp(game);
+
+    // A shortcut that starts a game through its launcher is the game, whatever
+    // program it runs: steam.exe -applaunch 730, Riot Client --launch-product.
+    private static readonly Regex LaunchesAGame = new(
+        @"-applaunch|rungameid|--launch-product|launch-patchline|com\.epicgames\.launcher://apps|origin2?://launch|uplay://launch|battlenet://",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    // Programs that are apps whatever the shortcut is called ("Steam (2)",
+    // "Opera GX Browser", "EA") - matching on names alone put them in Games.
+    private static readonly HashSet<string> AppPrograms = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "steam.exe", "epicgameslauncher.exe", "eadesktop.exe", "ealauncher.exe", "origin.exe",
+        "battle.net.exe", "battle.net launcher.exe", "upc.exe", "ubisoftconnect.exe",
+        "riotclientservices.exe", "riot client.exe", "galaxyclient.exe", "xboxpcapp.exe",
+        "discord.exe", "spotify.exe", "chrome.exe", "msedge.exe", "firefox.exe", "opera.exe",
+        "brave.exe", "whatsapp.exe", "telegram.exe", "obs64.exe", "nvidia app.exe",
+        "faceit.exe", "medal.exe", "playgames.exe",
+    };
+
+    private static bool LaunchesAnApp(GameEntry game)
+    {
+        var exe = game.ExePath ?? string.Empty;
+        if (exe.Length == 0
+            || LaunchesAGame.IsMatch(game.Arguments ?? string.Empty)
+            || LaunchesAGame.IsMatch(exe)
+            || exe.EndsWith(".url", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        var file = Path.GetFileName(exe);
+        return AppPrograms.Contains(file)
+            || (file.Equals("launcher.exe", StringComparison.OrdinalIgnoreCase)
+                && exe.Contains("rockstar games", StringComparison.OrdinalIgnoreCase));
+    }
 
     /// <summary>Whether a name should never appear on the menu at all.</summary>
     private static bool IsJunk(string name)
@@ -219,8 +264,17 @@ internal static class GameDiscovery
 
     private static string CategoryFor(string name)
     {
-        var lower = name.ToLowerInvariant().Trim();
+        // "Steam (2)", "Discord - Shortcut", "Opera GX Browser™" are the same
+        // apps as their plain names.
+        var lower = Regex.Replace(name.ToLowerInvariant(), @"[™®©]", string.Empty);
+        lower = Regex.Replace(lower, @"\s*\(\d+\)\s*$|\s*-\s*shortcut\s*$|\.exe$", string.Empty).Trim();
+
         if (IsAnApp.Any(app => lower == app))
+        {
+            return "app";
+        }
+
+        if (MoreApps.Contains(lower) || lower.EndsWith(" browser") || lower.EndsWith(" launcher"))
         {
             return "app";
         }

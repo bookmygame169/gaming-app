@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseHostMessage, type KioskGame } from "./kioskBridge";
-import { buildTiles, filterTiles, ownerCoverFor, genreOf, makeGameArt, matchesSearch, popularTiles, gameAliases } from "./kioskLibrary";
+import { buildTiles, filterTiles, ownerCoverFor, genreOf, makeGameArt, matchesSearch, popularTiles, gameAliases, looksLikeApp } from "./kioskLibrary";
 
 const game = (name: string, plays = 0, category = "game"): KioskGame => ({ id: name, name, category, plays });
 
@@ -158,12 +158,13 @@ describe("cover fallbacks", () => {
       "https://example.com/gta.jpg",
       "data:image/jpeg;base64,AAA",
       "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/271590/library_600x900.jpg",
+      "/api/kiosk/cover?name=Grand%20Theft%20Auto%20V",
     ]);
     expect(tile.cover).toBe("https://example.com/gta.jpg");
     expect(tile.hero).toContain("/271590/library_hero.jpg");
   });
 
-  it("gives a game installed outside Steam its known cover, and an unknown one none", () => {
+  it("gives a game installed outside Steam its known cover, and an unknown one a lookup by name", () => {
     const tiles = buildTiles(
       [
         { id: "1", name: "EA SPORTS FC 24", category: "game", plays: 0 } as never,
@@ -174,7 +175,7 @@ describe("cover fallbacks", () => {
       {}
     );
     expect(tiles[0].cover).toContain("/2195250/");
-    expect(tiles[1].covers).toEqual([]);
+    expect(tiles[1].covers).toEqual(["/api/kiosk/cover?name=Some%20Indie%20Game"]);
     expect(tiles[2].covers).toEqual([]);
   });
 });
@@ -183,4 +184,31 @@ it("matches genre queries within the selected station library", () => {
   const tiles = buildTiles([game("VALORANT"), game("Dota 2"), game("Discord", 0, "app")], null, {});
   expect(filterTiles(tiles, "games", "TACTICAL").map(t=>t.name)).toEqual(["VALORANT"]);
   expect(filterTiles(tiles, "apps", "tactical")).toEqual([]);
+});
+
+describe("apps the PC reports as games", () => {
+  it("are recognised by name, shortcut copies included", () => {
+    for (const name of ["Steam (2)", "Opera GX Browser", "EA", "NVIDIA App", "WhatsApp", "Riot Client", "Epic Games Launcher"]) {
+      expect(looksLikeApp(name)).toBe(true);
+    }
+    for (const name of ["Counter-Strike 2", "VALORANT", "Grand Theft Auto V Enhanced", "Phasmophobia", "EA SPORTS FC 25"]) {
+      expect(looksLikeApp(name)).toBe(false);
+    }
+  });
+
+  it("go to Apps and get no cover lookup", () => {
+    const [tile] = buildTiles([{ id: "s", name: "Steam (2)", category: "game", plays: 0 }], null, {});
+    expect(tile.isApp).toBe(true);
+    expect(tile.covers).toEqual([]);
+  });
+});
+
+describe("covers for games the PC has no picture of", () => {
+  it("use the Steam id, then a lookup by name", () => {
+    const [tile] = buildTiles([{ id: "p", name: "Phasmophobia", category: "game", plays: 0, steamAppId: "739630" }], null, {});
+    expect(tile.covers).toEqual([
+      "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/739630/library_600x900.jpg",
+      "/api/kiosk/cover?name=Phasmophobia",
+    ]);
+  });
 });

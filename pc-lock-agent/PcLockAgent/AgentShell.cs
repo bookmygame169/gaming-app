@@ -322,6 +322,7 @@ internal sealed class AgentShell : ApplicationContext
                     Name = item.Name,
                     Category = GameDiscovery.IsApp(item) ? "app" : "game",
                     Plays = LaunchStats.CountFor(item.Name),
+                    SteamAppId = GameDiscovery.IsApp(item) ? null : GameArtwork.SteamAppIdFor(item),
                 })
                 .ToList(),
             Prices = _lockedScreen.PriceRows

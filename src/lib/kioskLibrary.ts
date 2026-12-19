@@ -4,7 +4,7 @@
  */
 
 import type { KioskGame, KioskMedia } from "./kioskBridge";
-import { normalizeGameName, steamHeroFor } from "./gameCovers";
+import { normalizeGameName, steamHeroFor, steamTallCover } from "./gameCovers";
 import { knownGameCover } from "./knownGameCovers";
 
 export type LibraryTab = "all" | "games" | "apps";
@@ -75,6 +75,22 @@ export function ownerCoverFor(name: string, ownerCovers: Record<string, string>)
   return extends_.length === 1 ? extends_[0][1] : null;
 }
 
+/**
+ * Apps a PC may still report as games: older agents matched app names
+ * exactly, so "Steam (2)" or "Opera GX Browser" landed among the games.
+ */
+const APP_NAMES =
+  /^(steam|epic games( launcher| store)?|ea( app| desktop)?|origin|battle net( launcher)?|ubisoft( connect)?|uplay|riot client|rockstar games launcher|rockstar launcher|gog galaxy|xbox( app)?|microsoft store|discord|spotify|whatsapp|telegram|obs( studio)?|nvidia app|geforce experience|faceit( ac)?|medal|google chrome|chrome|microsoft edge|edge|firefox|opera( gx)?|brave|youtube|netflix|prime video|instagram|google play games|bluestacks( 5)?)( \d+)?$|( browser| launcher)$/;
+
+export function looksLikeApp(name: string): boolean {
+  return APP_NAMES.test(normalizeGameName(name).replace(/ shortcut$/, ""));
+}
+
+/** Steam's cover by the game's name, looked up by our own server. */
+export function coverByNameUrl(name: string): string {
+  return `/api/kiosk/cover?name=${encodeURIComponent(name)}`;
+}
+
 export function buildTiles(
   games: KioskGame[],
   media: KioskMedia | null,
@@ -83,11 +99,15 @@ export function buildTiles(
   return games
     .filter((game) => game.category !== "launcher")
     .map((game) => {
-      const isApp = game.category === "app";
+      const isApp = game.category === "app" || looksLikeApp(game.name);
+      const steamId = game.steamAppId && /^\d+$/.test(game.steamAppId) ? Number(game.steamAppId) : null;
+      // Best first; the tile moves to the next when one fails to load.
       const covers = [
         ownerCoverFor(game.name, ownerCovers),
         media?.covers[game.name] ?? null,
+        isApp || steamId === null ? null : steamTallCover(steamId),
         isApp ? null : knownGameCover(game.name),
+        isApp ? null : coverByNameUrl(game.name),
       ].filter((url, index, all): url is string => !!url && all.indexOf(url) === index);
       const cover = covers[0] ?? null;
       return {
@@ -197,7 +217,9 @@ export function gameAliases(name: string): string[] {
 export function makeGameArt(tiles: LibraryTile[]) {
   // Spaces and punctuation out, so "Counter-Strike 2" and "counter strike 2" meet.
   const key = (name: string) => normalizeForSearch(name.replace(/[-_:]/g, " ")).replace(/ /g, "");
-  const withArt = tiles.filter((t) => !t.isApp && (t.cover || t.hero));
+  // A lookup by name is only a maybe, so it does not count as having art.
+  const sure = (url: string | null) => !!url && !url.startsWith("/api/kiosk/cover");
+  const withArt = tiles.filter((t) => !t.isApp && (sure(t.cover) || t.hero));
   const art = (tile: LibraryTile) => ({ cover: tile.cover, hero: tile.hero });
   /**
    * A game's name, or any text that mentions one ("Friday night CS2
