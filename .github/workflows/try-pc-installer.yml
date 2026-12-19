@@ -1,0 +1,25 @@
+# Temporary, for the pc-setup-link branch: builds the installer to prove the
+# Inno Setup script compiles, without publishing a release the café PCs would
+# install. Delete before merging.
+name: Try PC installer build (no release)
+on:
+  push:
+    branches: [pc-setup-link]
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Install Inno Setup
+        shell: pwsh
+        run: choco install innosetup -y --no-progress
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          Set-Location pc-lock-agent/tools
+          ./build-installer.ps1 -Version "1.1.9999"
+          Get-Item ../installer/Output/BookMyGame-PC-Lock-Setup.exe | Format-List FullName, Length
