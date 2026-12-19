@@ -1,6 +1,8 @@
 'use client';
 
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import './billing.css';
+import { Monitor, BadgeCheck, CupSoda, Search, ReceiptText, Banknote, CircleDot, Headset } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { getCafePayee, buildUpiPaymentUrl } from '@/lib/upi';
 import { CONSOLE_LABELS } from '@/lib/constants';
@@ -85,6 +87,18 @@ type StationPricingRecord = {
     updated_at?: string | null;
 };
 
+function ConsoleChoice({ type, count }: { type: string; count: number }) {
+    const Icon = type === 'pc' ? Monitor : type === 'vr' ? Headset :
+        ['pool', 'snooker'].includes(type) ? CircleDot : Gamepad2;
+    return (
+        <>
+            <Icon size={21} aria-hidden />
+            <strong>{CONSOLE_LABELS[type as keyof typeof CONSOLE_LABELS] || type.toUpperCase()}</strong>
+            <span>{count} {count === 1 ? 'station' : 'stations'}</span>
+        </>
+    );
+}
+
 const DURATION_OPTIONS = [30, 60, 90, 120, 150, 180, 240, 300];
 const PLAYER_OPTIONS = [1, 2, 3, 4];
 
@@ -96,7 +110,7 @@ const CONTROL_LABEL_CLASS = 'font-mono text-[9.5px] uppercase tracking-[0.16em] 
 
 /** The design's control row: a fixed label column, then the control. */
 const CONTROL_ROW_CLASS =
-    'grid grid-cols-1 items-start gap-2 border-b border-[#f2f0ea]/[0.05] px-[15px] py-[11px] last:border-b-0 sm:grid-cols-[74px_minmax(0,1fr)] sm:gap-2.5 sm:items-center';
+    'bill-row grid grid-cols-1 items-start gap-2 border-b border-[#f2f0ea]/[0.05] px-[15px] py-[11px] last:border-b-0 sm:grid-cols-[74px_minmax(0,1fr)] sm:gap-2.5 sm:items-center';
 
 function normalizePhone(phone: string | null | undefined) {
     return (phone || '').replace(/\D/g, '').slice(-10);
@@ -526,7 +540,6 @@ export function Billing({
     const snackLines = snackStock
         .map((item) => ({ item, qty: snackQty[item.id] || 0 }))
         .filter((line) => line.qty > 0);
-    const snackUnits = snackLines.reduce((sum, line) => sum + line.qty, 0);
     const snackTotal = snackLines.reduce((sum, line) => sum + line.item.price * line.qty, 0);
     const gamingTotal = items.reduce((sum, i) => sum + i.price, 0);
     const calculatedTotal = gamingTotal + snackTotal;
@@ -888,9 +901,7 @@ export function Billing({
     const customerInfoCard = (
         <Card className={`overflow-visible space-y-5 ${SECTION_CARD_CLASS}`}>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                <span className="font-mono text-[9.5px] uppercase tracking-[0.18em] text-[#f2f0ea]/[0.42]">
-                    {customerCardTitle}
-                </span>
+                <h2><User size={17} />{customerCardTitle}</h2>
 
                 {matchedCustomer && (
                     <div className="flex flex-wrap items-center gap-2">
@@ -963,7 +974,7 @@ export function Billing({
                                     searchCustomers(event.target.value, 'name');
                                 }}
                                 onBlur={() => setTimeout(closeSuggestions, 150)}
-                                placeholder="Walk-in customer"
+                                placeholder="Member name" aria-label="Member name"
                                 maxLength={100}
                                 className="w-full bg-transparent text-sm text-[#f2f0ea] placeholder:text-[#4b5060] focus:outline-none"
                             />
@@ -1000,53 +1011,23 @@ export function Billing({
     );
 
     return (
-        <div className={`space-y-6 ${isMobile && isGamingFlow && !lastBooking && items.length > 0 ? 'pb-24' : isMobile ? 'pb-20' : ''}`}>
-            {/* The design's header: a label, a rule that eats the middle, and
-                the four modes as one segmented control on hairlines. */}
-            <div className="flex flex-wrap items-center gap-2.5">
-                <span className="whitespace-nowrap font-mono text-[10px] tracking-[0.2em] text-[#f2f0ea]/50">
-                    COUNTER BILLING
-                </span>
-                <span className="h-px min-w-[20px] flex-1 bg-[#f2f0ea]/10" />
-
-                {/* Two by two on a phone, so SNACK ONLY is not cut off the edge. */}
-                <div className="grid w-full grid-cols-2 gap-px border border-[#f2f0ea]/[0.12] bg-[#f2f0ea]/[0.12] sm:flex sm:w-auto">
-                    {([
-                        { id: 'gaming', label: 'WALK-IN' },
-                        { id: 'advance', label: 'ADVANCE' },
-                        { id: 'membership', label: 'MEMBERSHIP' },
-                    ] as const).map((option) => {
-                        const on = mode === option.id;
-                        return (
-                            <button
-                                key={option.id}
-                                type="button"
-                                onClick={() => {
-                                    setMode(option.id);
-                                    // Advance bookings are paid online, so default them to UPI.
-                                    if (option.id === 'advance') setPaymentMode('upi');
-                                }}
-                                className="whitespace-nowrap px-3.5 py-2.5 font-mono text-[10.5px] tracking-[0.12em] transition-colors"
-                                style={
-                                    on
-                                        ? { background: 'rgba(216,255,60,.14)', color: '#d8ff3c' }
-                                        : { background: '#111113', color: 'rgba(242,240,234,.5)' }
-                                }
-                            >
-                                {option.label}
-                            </button>
-                        );
-                    })}
-                    {onSnackOnlySale && (
-                        <button
-                            type="button"
-                            onClick={onSnackOnlySale}
-                            className="whitespace-nowrap bg-[#111113] px-3.5 py-2.5 font-mono text-[10.5px] tracking-[0.12em] text-[#f2f0ea]/50 transition-colors hover:text-[#f2f0ea]"
-                        >
-                            SNACK ONLY
-                        </button>
-                    )}
-                </div>
+        <div className={`bill-desk ${isMobile && isGamingFlow && !lastBooking && items.length > 0 ? 'pb-24' : isMobile ? 'pb-20' : ''}`}>
+            <div className="bill-modes" role="group" aria-label="Billing mode">
+                {([
+                    { id: 'gaming', label: 'Walk-in', Icon: Gamepad2 },
+                    { id: 'advance', label: 'Advance', Icon: CalendarDays },
+                    { id: 'membership', label: 'Membership', Icon: BadgeCheck },
+                ] as const).map(({ id, label, Icon }) => (
+                    <button key={id} type="button" aria-pressed={mode === id} onClick={() => {
+                        setMode(id);
+                        if (id === 'advance') setPaymentMode('upi');
+                    }}>
+                        <Icon size={18} />{label}
+                    </button>
+                ))}
+                {onSnackOnlySale && (
+                    <button type="button" onClick={onSnackOnlySale}><CupSoda size={18} />Snack only</button>
+                )}
             </div>
 
             {isGamingFlow && lastBooking ? (
@@ -1158,18 +1139,12 @@ export function Billing({
                     </div>
                 </div>
             ) : isGamingFlow ? (
-                <div className="grid grid-cols-1 gap-[22px] xl:grid-cols-[minmax(0,1fr)_372px] xl:items-start">
+                <div className="bill-layout">
                     <div className="flex flex-col gap-3.5">
-                        {/* Name, phone, lookup — one row, as the design draws
-                            it. This was a card with an icon chip and a title
-                            above two fields. */}
-                        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_150px]">
-                            {/* Wrapped, because a suggestion list needs
-                                something to hang off. The row that replaced
-                                the old customer card put the two inputs
-                                straight into the grid, and the lookup-as-you-
-                                type they used to carry did not come with
-                                them. */}
+                        <div className="bill-customer">
+                            <h2><User size={17} /> Customer
+                                <span><Search size={14} />{customerInsight ? 'Known customer' : 'Auto lookup'}</span>
+                            </h2>
                             <div className="relative">
                                 <input
                                     value={customerName}
@@ -1178,7 +1153,7 @@ export function Billing({
                                         searchCustomers(e.target.value, 'name');
                                     }}
                                     onBlur={() => setTimeout(closeSuggestions, 150)}
-                                    placeholder="Customer name"
+                                    placeholder="Customer name" aria-label="Customer name"
                                     className="w-full border border-[#f2f0ea]/[0.14] bg-[#111113] px-3.5 py-3 text-sm font-semibold text-[#f2f0ea] outline-none transition-colors placeholder:font-normal placeholder:text-[#f2f0ea]/30 focus:border-[#d8ff3c]"
                                 />
                                 {renderSuggestions('name')}
@@ -1191,84 +1166,34 @@ export function Billing({
                                         searchCustomers(e.target.value, 'phone');
                                     }}
                                     onBlur={() => setTimeout(closeSuggestions, 150)}
-                                    placeholder="Phone"
+                                    placeholder="Phone number" aria-label="Phone number"
                                     inputMode="tel"
                                     className="w-full border border-[#f2f0ea]/[0.14] bg-[#111113] px-3.5 py-3 font-mono text-[13px] text-[#f2f0ea] outline-none transition-colors placeholder:text-[#f2f0ea]/30 focus:border-[#d8ff3c]"
                                 />
                                 {renderSuggestions('phone')}
                             </div>
-                            {/* The design's third column is a LOOKUP button.
-                                This app already looks the number up as it is
-                                typed, so a button that does it again would do
-                                nothing - the column reports the result
-                                instead, which is what the button was for. */}
-                            <div
-                                className="flex items-center justify-center gap-2 border border-dashed px-3 py-3 font-mono text-[10.5px] tracking-[0.12em]"
-                                style={
-                                    customerInsight
-                                        ? { borderColor: '#d8ff3c', color: '#d8ff3c' }
-                                        : { borderColor: 'rgba(242,240,234,.18)', color: 'rgba(242,240,234,.4)' }
-                                }
-                            >
-                                {customerInsight ? '◍ KNOWN CUSTOMER' : '◍ LOOKUP'}
-                            </div>
                         </div>
 
                         <div className="flex flex-col gap-3.5">
                             {items.length === 0 ? (
-                                /* No line yet: the console chips are the whole
-                                   empty state. Five cards saying "tap to add
-                                   first line" said the same thing five times. */
-                                <div className="border border-[#f2f0ea]/10 bg-[#111113]">
-                                    <div className="flex items-center gap-3 border-b border-[#f2f0ea]/[0.08] px-4 py-3">
-                                        <span className="font-mono text-[9.5px] tracking-[0.16em] text-[#f2f0ea]/[0.38]">
-                                            LINE 1
-                                        </span>
-                                        <span className="text-[15px] font-extrabold tracking-[-0.01em] text-[#f2f0ea]/40">
-                                            Pick a console
-                                        </span>
-                                        <span className="flex-1" />
-                                        <span className="font-mono text-[11px] text-[#f2f0ea]/[0.42]">
-                                            {availableConsoles.length} type{availableConsoles.length === 1 ? '' : 's'}
-                                        </span>
+                                <section className="bill-picker">
+                                    <h2><Gamepad2 size={19} /> Choose a console</h2>
+                                    <div>
+                                        {availableConsoles.map(type => (
+                                            <button key={type} type="button" onClick={() => setItems([createItem(type)])}>
+                                                <ConsoleChoice type={type} count={stationOptions(type).length} />
+                                            </button>
+                                        ))}
                                     </div>
-
-                                    <div className="grid grid-cols-1 items-start gap-2.5 px-4 py-3.5 sm:grid-cols-[74px_minmax(0,1fr)] sm:items-center sm:gap-4">
-                                        <span className="font-mono text-[9.5px] tracking-[0.16em] text-[#f2f0ea]/[0.38]">
-                                            CONSOLE
-                                        </span>
-                                        <div className="flex flex-wrap gap-1.5">
-                                            {availableConsoles.map((consoleType) => {
-                                                const freeCount = stationOptions(consoleType).length;
-                                                const busy = freeCount === 0;
-
-                                                return (
-                                                    <button
-                                                        key={consoleType}
-                                                        type="button"
-                                                        onClick={() => setItems([createItem(consoleType)])}
-                                                        className="flex items-center gap-[7px] border border-[#f2f0ea]/[0.14] px-[11px] py-2 font-mono text-[11px] text-[#f2f0ea]/60 transition-colors hover:border-[#d8ff3c] hover:text-[#d8ff3c]"
-                                                    >
-                                                        {CONSOLE_LABELS[consoleType as keyof typeof CONSOLE_LABELS] || consoleType.toUpperCase()}
-                                                        <span
-                                                            className="text-[9.5px]"
-                                                            style={{ color: busy ? '#ff5c2b' : 'inherit', opacity: busy ? 1 : 0.5 }}
-                                                        >
-                                                            {busy ? 'busy' : `${freeCount} free`}
-                                                        </span>
-                                                    </button>
-                                                );
-                                            })}
-                                        </div>
-                                    </div>
-                                </div>
+                                    {!availableConsoles.length && <p>Add a station in Stations to start billing.</p>}
+                                </section>
                             ) : (
                                 <div className="space-y-3">
                                     {items.map((item, index) => {
                                         return (
                                             <div
                                                 key={item.id}
-                                                className="border border-[#f2f0ea]/10 bg-[#111113]"
+                                                className="bill-line"
                                             >
                                                 {/* The design's line header: the
                                                     whole line as one sentence,
@@ -1283,7 +1208,7 @@ export function Billing({
                                                             <span className="ml-1.5 text-[#ff5c2b]">· {item.game}</span>
                                                         )}
                                                     </span>
-                                                    <span className="truncate font-mono text-[11px] text-[#f2f0ea]/[0.42]">
+                                                    <span className="truncate font-mono text-[11px] text-[#b7b5c5]">
                                                         {item.quantity}P · {formatDurationLabel(item.duration)} ·{' '}
                                                         {item.station ? item.station.toUpperCase() : 'auto station'}
                                                     </span>
@@ -1305,38 +1230,14 @@ export function Billing({
                                                 <div className={CONTROL_ROW_CLASS}>
                                                     <div className={CONTROL_LABEL_CLASS}>CONSOLE</div>
                                                         <div className="flex flex-wrap gap-1.5">
-                                                        {availableConsoles.map((consoleType) => {
-                                                            const selected = item.console === consoleType;
-                                                            // How many of this kind are free right now. The
-                                                            // design puts it on the chip because picking a
-                                                            // console nobody can sit at is the mistake this
-                                                            // screen makes most.
-                                                            const freeCount = stationOptions(consoleType).length;
-                                                            const busy = freeCount === 0;
-
-                                                            return (
-                                                                <button
-                                                                    key={consoleType}
-                                                                    type="button"
-                                                                    onClick={() => updateItem(item.id, 'console', consoleType)}
-                                                                    className="flex items-center gap-[7px] border px-[11px] py-2 font-mono text-[11px] transition-colors"
-                                                                    style={
-                                                                        selected
-                                                                            ? { borderColor: '#d8ff3c', background: 'rgba(216,255,60,.12)', color: '#d8ff3c' }
-                                                                            : { borderColor: 'rgba(242,240,234,.14)', background: 'transparent', color: 'rgba(242,240,234,.6)' }
-                                                                    }
-                                                                >
-                                                                    {CONSOLE_LABELS[consoleType as keyof typeof CONSOLE_LABELS] || consoleType.toUpperCase()}
-                                                                    <span
-                                                                        className="text-[9.5px]"
-                                                                        style={{ color: busy ? '#ff5c2b' : 'inherit', opacity: busy ? 1 : 0.5 }}
-                                                                    >
-                                                                        {busy ? 'busy' : `${freeCount} free`}
-                                                                    </span>
-                                                                </button>
-                                                            );
-                                                        })}
-                                                        </div>
+                                                        {availableConsoles.map(type => (
+                                                            <button key={type} type="button" className="bill-console"
+                                                                aria-pressed={item.console === type}
+                                                                onClick={() => updateItem(item.id, 'console', type)}>
+                                                                <ConsoleChoice type={type} count={stationOptions(type).length} />
+                                                            </button>
+                                                        ))}
+                                                    </div>
                                                 </div>
 
                                                 {/* Game - only for a console that has a game priced
@@ -1384,12 +1285,12 @@ export function Billing({
                                                                     <button
                                                                         key={players}
                                                                         type="button"
-                                                                        onClick={() => updateItem(item.id, 'quantity', players)}
+                                                                        aria-pressed={selected} onClick={() => updateItem(item.id, 'quantity', players)}
                                                                         className="min-w-[42px] px-2.5 py-2 text-center font-mono text-[11px] transition-colors"
                                                                         style={{
                                                                             background: selected ? 'rgba(216,255,60,.12)' : 'transparent',
                                                                             border: selected ? '1px solid #d8ff3c' : '1px solid rgba(242,240,234,.14)',
-                                                                            color: selected ? '#d8ff3c' : 'rgba(242,240,234,.5)',
+                                                                            color: selected ? '#d8ff3c' : '#c1bfce',
                                                                         }}
                                                                     >
                                                                         {players}P
@@ -1409,12 +1310,12 @@ export function Billing({
                                                                 <button
                                                                     key={dur}
                                                                     type="button"
-                                                                    onClick={() => updateItem(item.id, 'duration', dur)}
+                                                                    aria-pressed={selected} onClick={() => updateItem(item.id, 'duration', dur)}
                                                                     className="min-w-[52px] px-2.5 py-2 text-center font-mono text-[11px] transition-colors"
                                                                     style={{
                                                                         background: selected ? 'rgba(216,255,60,0.12)' : 'transparent',
                                                                         border: selected ? '1px solid #d8ff3c' : '1px solid rgba(242,240,234,0.14)',
-                                                                        color: selected ? '#d8ff3c' : 'rgba(242,240,234,.5)',
+                                                                        color: selected ? '#d8ff3c' : '#c1bfce',
                                                                     }}
                                                                 >
                                                                     {formatDurationLabel(dur)}
@@ -1437,12 +1338,12 @@ export function Billing({
                                                                     <button
                                                                         key={station ?? 'any'}
                                                                         type="button"
-                                                                        onClick={() => updateItem(item.id, 'station', station)}
+                                                                        aria-pressed={selected} onClick={() => updateItem(item.id, 'station', station)}
                                                                         className="px-[11px] py-2 font-mono text-[11px] transition-colors"
                                                                         style={{
                                                                             background: selected ? 'rgba(216,255,60,0.12)' : 'transparent',
                                                                             border: selected ? '1px solid #d8ff3c' : '1px solid rgba(242,240,234,0.14)',
-                                                                            color: selected ? '#d8ff3c' : 'rgba(242,240,234,.5)',
+                                                                            color: selected ? '#d8ff3c' : '#c1bfce',
                                                                         }}
                                                                     >
                                                                         {(station ?? 'Any').toUpperCase()}
@@ -1450,9 +1351,8 @@ export function Billing({
                                                                 );
                                                             })}
                                                         </div>
-                                                            <div className="mt-2 font-mono text-[10.5px] leading-[1.6] text-[#f2f0ea]/[0.38]">
-                                                                Any picks the first machine free for this time. Choosing one
-                                                                fails the booking rather than moving the customer if it is taken.
+                                                            <div className="mt-2 font-mono text-[10.5px] leading-[1.6] text-[#b7b5c5]">
+                                                                Any assigns the first available station. A specific station must be free at the selected time.
                                                             </div>
                                                         </div>
                                                     </div>
@@ -1472,23 +1372,23 @@ export function Billing({
                                     <button
                                         type="button"
                                         onClick={addItem}
-                                        className="whitespace-nowrap border border-dashed border-[#f2f0ea]/[0.22] px-4 py-3 font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/70 transition-colors hover:border-[#d8ff3c] hover:text-[#d8ff3c]"
+                                        className="bill-add whitespace-nowrap border border-dashed border-[#f2f0ea]/[0.22] px-4 py-3 font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/70 transition-colors hover:border-[#d8ff3c] hover:text-[#d8ff3c]"
                                     >
-                                        + ADD CONSOLE LINE
+                                        <Plus size={15} /> Add console
                                     </button>
                                     <span className="min-w-[10px] flex-1" />
-                                    <span className="self-center font-mono text-[10.5px] text-[#f2f0ea]/[0.38]">
-                                        One customer bill · same start time
+                                    <span className="self-center font-mono text-[10.5px] text-[#b7b5c5]">
+                                        Same bill and start time
                                     </span>
                                 </div>
                             )}
 
                             {/* ── snacks, billed onto the same tab ── */}
                             {snackStock.length > 0 && (
-                                <div className="border border-[#f2f0ea]/10 bg-[#111113]">
+                                <div className="bill-snacks">
                                     <div className="flex items-center gap-3 border-b border-[#f2f0ea]/[0.08] px-[15px] py-3">
-                                        <span className="font-mono text-[9.5px] tracking-[0.16em] text-[#f2f0ea]/[0.38]">
-                                            SNACKS &amp; DRINKS
+                                        <span className="font-mono text-[9.5px] tracking-[0.16em] text-[#b7b5c5]">
+                                            <CupSoda size={17} /> Snacks &amp; drinks
                                         </span>
                                         <span className="flex-1" />
                                         <span
@@ -1513,7 +1413,7 @@ export function Billing({
                                                     : 'in stock';
                                             return (
                                                 <div
-                                                    key={snack.id}
+                                                    key={snack.id} data-picked={qty > 0}
                                                     className="flex items-center gap-2.5 border-b border-r border-[#f2f0ea]/[0.05] px-[15px] py-[11px]"
                                                 >
                                                     <div className="flex min-w-0 flex-col gap-0.5">
@@ -1522,7 +1422,7 @@ export function Billing({
                                                         </span>
                                                         <span
                                                             className="font-mono text-[10px]"
-                                                            style={{ color: out || low ? '#ff5c2b' : 'rgba(242,240,234,.42)' }}
+                                                            style={{ color: out || low ? '#ff5c2b' : '#bbb9c7' }}
                                                         >
                                                             ₹{snack.price} · {stockLabel}
                                                         </span>
@@ -1531,7 +1431,7 @@ export function Billing({
                                                     <div className="flex items-center gap-px bg-[#f2f0ea]/10">
                                                         <button
                                                             type="button"
-                                                            onClick={() => setSnack(snack.id, qty - 1)}
+                                                            aria-label={`Remove ${snack.name}`} onClick={() => setSnack(snack.id, qty - 1)}
                                                             disabled={qty === 0}
                                                             className="flex h-7 w-7 items-center justify-center bg-[#17171a] font-mono text-[13px] text-[#f2f0ea]/70 transition-colors hover:bg-[#232328] hover:text-[#f2f0ea] disabled:opacity-30"
                                                         >
@@ -1545,7 +1445,7 @@ export function Billing({
                                                         </span>
                                                         <button
                                                             type="button"
-                                                            onClick={() => setSnack(snack.id, qty + 1)}
+                                                            aria-label={`Add ${snack.name}`} onClick={() => setSnack(snack.id, qty + 1)}
                                                             // Stock is the cap: the sale decrements it, so selling
                                                             // past it would drive the count negative.
                                                             disabled={qty >= snack.stock_quantity}
@@ -1565,11 +1465,11 @@ export function Billing({
 
                     <div className="space-y-5">
                         {/* ── the design's summary: one panel, hairline sections ── */}
-                        <div className="sticky top-[82px] flex flex-col border border-[#f2f0ea]/[0.12] bg-[#111113]">
+                        <div className="bill-ticket">
                             <div className="flex items-end gap-2.5 border-b border-[#f2f0ea]/[0.08] px-[18px] pb-3.5 pt-[18px]">
                                 <div className="flex min-w-0 flex-col gap-1.5">
                                     <span className="font-mono text-[9.5px] tracking-[0.2em] text-[#f2f0ea]/[0.42]">
-                                        {isAdvanceMode ? 'PAYABLE BY CUSTOMER' : payWhen === 'now' ? 'TAKE NOW' : 'TO TAKE AT THE END'}
+                                        <ReceiptText size={17} />{isAdvanceMode ? 'Customer pays' : payWhen === 'now' ? 'Collect now' : 'Collect at session end'}
                                     </span>
                                     <span className="text-[40px] font-black leading-[0.85] tracking-[-0.03em] text-[#f2f0ea]">
                                         ₹{totalAmount}
@@ -1581,18 +1481,22 @@ export function Billing({
                                 </span>
                             </div>
 
-                            <div className="flex flex-col gap-2 border-b border-[#f2f0ea]/[0.08] px-[18px] py-3.5">
-                                {[
-                                    { k: `GAMING · ${items.length} line${items.length === 1 ? '' : 's'}`, v: `₹${gamingTotal}`, c: '#f2f0ea' },
-                                    { k: `SNACKS · ${snackUnits} item${snackUnits === 1 ? '' : 's'}`, v: `₹${snackTotal}`, c: snackTotal > 0 ? '#f2f0ea' : 'rgba(242,240,234,.35)' },
-                                    { k: 'CALCULATED', v: `₹${calculatedTotal}`, c: 'rgba(242,240,234,.55)' },
-                                ].map((line) => (
-                                    <div key={line.k} className="flex items-center gap-2.5 font-mono text-[11.5px]">
-                                        <span className="min-w-0 truncate text-[#f2f0ea]/55">{line.k}</span>
-                                        <span className="flex-1" />
-                                        <span className="whitespace-nowrap" style={{ color: line.c }}>{line.v}</span>
+                            <div className="bill-breakdown" aria-live="polite">
+                                {!items.length && <p>Choose a console to start a session.</p>}
+                                {items.map(item => (
+                                    <div key={item.id}>
+                                        <span>{CONSOLE_LABELS[item.console as keyof typeof CONSOLE_LABELS] || item.console.toUpperCase()}
+                                            {item.station && ' · ' + item.station.toUpperCase()}
+                                            {item.game && ' · ' + item.game}
+                                            <small>{item.quantity} {item.quantity === 1 ? 'player' : 'players'} · {formatDurationLabel(item.duration)}</small>
+                                        </span>
+                                        <b>₹{item.price}</b>
                                     </div>
                                 ))}
+                                {snackLines.map(({ item, qty }) => (
+                                    <div key={item.id}><span>{qty} × {item.name}</span><b>₹{qty * item.price}</b></div>
+                                ))}
+                                <div><span>Calculated total</span><b>₹{calculatedTotal}</b></div>
                             </div>
 
                             {/* START and ENDS, as the design pairs them. The date and
@@ -1664,15 +1568,15 @@ export function Billing({
                                                 <button
                                                     key={option}
                                                     type="button"
-                                                    onClick={() => setPaymentMode(option)}
+                                                    aria-pressed={on} onClick={() => setPaymentMode(option)}
                                                     className="py-[11px] text-center font-mono text-[11px] tracking-[0.12em] transition-colors"
                                                     style={
                                                         on
                                                             ? { background: 'rgba(216,255,60,.14)', color: '#d8ff3c' }
-                                                            : { background: '#111113', color: 'rgba(242,240,234,.5)' }
+                                                            : { background: '#111113', color: '#c3bfd1' }
                                                     }
                                                 >
-                                                    {option.toUpperCase()}
+                                                    {option === 'cash' ? <Banknote size={16} /> : <Smartphone size={16} />}{option.toUpperCase()}
                                                 </button>
                                             );
                                         })}
@@ -1690,12 +1594,12 @@ export function Billing({
                                                 <button
                                                     key={option.id}
                                                     type="button"
-                                                    onClick={() => setPayWhen(option.id)}
+                                                    aria-pressed={on} onClick={() => setPayWhen(option.id)}
                                                     className="py-[11px] text-center font-mono text-[11px] tracking-[0.12em] transition-colors"
                                                     style={
                                                         on
                                                             ? { background: 'rgba(216,255,60,.14)', color: '#d8ff3c' }
-                                                            : { background: '#111113', color: 'rgba(242,240,234,.5)' }
+                                                            : { background: '#111113', color: '#c3bfd1' }
                                                     }
                                                 >
                                                     {option.label}
@@ -1712,7 +1616,7 @@ export function Billing({
                                     <input
                                         type="number"
                                         min={0}
-                                        value={manualAmount !== null ? manualAmount : calculatedTotal}
+                                        aria-label="Charge amount" value={manualAmount !== null ? manualAmount : calculatedTotal}
                                         onChange={(event) => {
                                             const value = parseFloat(event.target.value) || 0;
                                             setManualAmount(value === calculatedTotal ? null : value);
@@ -1781,7 +1685,7 @@ export function Billing({
                                     type="button"
                                     onClick={handleSubmit}
                                     disabled={submitting || items.length === 0}
-                                    className="w-full bg-[#d8ff3c] py-[15px] font-mono text-[11.5px] font-semibold tracking-[0.16em] text-[#0b0b0c] transition-transform hover:-translate-y-px disabled:cursor-not-allowed disabled:opacity-40"
+                                    className="bill-submit w-full bg-[#d8ff3c] py-[15px] font-mono text-[11.5px] font-semibold tracking-[0.16em] text-[#0b0b0c] transition-transform hover:-translate-y-px disabled:cursor-not-allowed disabled:opacity-40"
                                 >
                                     {submitting
                                         ? 'CREATING…'
@@ -1821,15 +1725,13 @@ export function Billing({
                     </div>
                 </div>
             ) : (
-                <div className="grid grid-cols-1 gap-[22px] xl:grid-cols-[minmax(0,1fr)_372px] xl:items-start">
+                <div className="bill-layout">
                     <div className="space-y-5">
                         {customerInfoCard}
 
                         <Card className={`space-y-6 ${SECTION_CARD_CLASS}`}>
                             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                                <span className="whitespace-nowrap font-mono text-[10px] tracking-[0.2em] text-[#f2f0ea]/50">
-                                    MEMBERSHIP CART
-                                </span>
+                                <h2><BadgeCheck size={17} />Membership cart</h2>
                                 {membershipPlans.length > 0 && (
                                     <Button size="sm" variant="secondary" onClick={addMemItem} className="">
                                         <Plus size={14} /> Add Plan
@@ -1883,7 +1785,7 @@ export function Billing({
                                         const plan = membershipPlans.find((entry) => entry.id === item.planId);
                                         const lineTotal = plan ? plan.price * item.quantity : 0;
                                         return (
-                                            <div key={item.id} className=" border border-[#f2f0ea]/10 bg-[#111113] p-4">
+                                            <div key={item.id} className="bill-plan border border-[#f2f0ea]/10 bg-[#111113] p-4">
                                                 <div className="flex items-start justify-between gap-3">
                                                     <div className="min-w-0 flex-1">
                                                         <label className="mb-1.5 block font-mono text-[9.5px] uppercase tracking-[0.18em] text-[var(--dim)]">Plan</label>
@@ -1962,10 +1864,10 @@ export function Billing({
 
                     <div className="space-y-5">
                         {/* ── the same one-panel summary the walk-in bill uses ── */}
-                        <div className="sticky top-[82px] flex flex-col border border-[#f2f0ea]/[0.12] bg-[#111113]">
+                        <div className="bill-ticket">
                             <div className="flex items-end gap-2.5 border-b border-[#f2f0ea]/[0.08] px-[18px] pb-3.5 pt-[18px]">
                                 <div className="flex min-w-0 flex-col gap-1.5">
-                                    <span className="font-mono text-[9.5px] tracking-[0.2em] text-[#f2f0ea]/[0.42]">DUE NOW</span>
+                                    <span className="font-mono text-[9.5px] tracking-[0.2em] text-[#f2f0ea]/[0.42]"><ReceiptText size={17} />Due now</span>
                                     <span className="text-[40px] font-black leading-[0.85] tracking-[-0.03em] text-[#f2f0ea]">
                                         ₹{memTotalAmount}
                                     </span>
@@ -1976,22 +1878,18 @@ export function Billing({
                                 </span>
                             </div>
 
-                            <div className="flex flex-col gap-2 border-b border-[#f2f0ea]/[0.08] px-[18px] py-3.5">
-                                {[
-                                    {
-                                        k: `PLANS · ${memItems.length} line${memItems.length === 1 ? '' : 's'}`,
-                                        v: `₹${memCalculatedTotal}`,
-                                        c: '#f2f0ea',
-                                    },
-                                    { k: 'CALCULATED', v: `₹${memCalculatedTotal}`, c: 'rgba(242,240,234,.55)' },
-                                    { k: 'PAYMENT', v: memPaymentMode.toUpperCase(), c: '#d8ff3c' },
-                                ].map((line) => (
-                                    <div key={line.k} className="flex items-center gap-2.5 font-mono text-[11.5px]">
-                                        <span className="min-w-0 truncate text-[#f2f0ea]/55">{line.k}</span>
-                                        <span className="flex-1" />
-                                        <span className="whitespace-nowrap" style={{ color: line.c }}>{line.v}</span>
-                                    </div>
-                                ))}
+                            <div className="bill-breakdown" aria-live="polite">
+                                {memItems.length === 0 && <p>Choose a plan to start your bill.</p>}
+                                {memItems.map(item => {
+                                    const plan = membershipPlans.find(entry => entry.id === item.planId);
+                                    return (
+                                        <div key={item.id}>
+                                            <span>{item.quantity} × {plan?.name || 'Plan unavailable'}</span>
+                                            <b>{plan ? '₹' + plan.price * item.quantity : '—'}</b>
+                                        </div>
+                                    );
+                                })}
+                                <div><span>Calculated total</span><b>₹{memCalculatedTotal}</b></div>
                             </div>
 
                             <div className="flex flex-col gap-2.5 border-b border-[#f2f0ea]/[0.08] px-[18px] py-3.5">
@@ -2003,15 +1901,15 @@ export function Billing({
                                             <button
                                                 key={option}
                                                 type="button"
-                                                onClick={() => setMemPaymentMode(option)}
+                                                aria-pressed={on} onClick={() => setMemPaymentMode(option)}
                                                 className="py-[11px] text-center font-mono text-[11px] tracking-[0.12em] transition-colors"
                                                 style={
                                                     on
                                                         ? { background: 'rgba(216,255,60,.14)', color: '#d8ff3c' }
-                                                        : { background: '#111113', color: 'rgba(242,240,234,.5)' }
+                                                        : { background: '#111113', color: '#c3bfd1' }
                                                 }
                                             >
-                                                {option.toUpperCase()}
+                                                {option === 'cash' ? <Banknote size={16} /> : <Smartphone size={16} />}{option.toUpperCase()}
                                             </button>
                                         );
                                     })}
@@ -2090,7 +1988,7 @@ export function Billing({
                                     type="button"
                                     onClick={handleMemSubmit}
                                     disabled={memSubmitting || memItems.length === 0 || !customerName.trim() || !customerPhone.trim()}
-                                    className="w-full bg-[#d8ff3c] py-[15px] font-mono text-[11.5px] font-semibold tracking-[0.16em] text-[#0b0b0c] transition-transform hover:-translate-y-px disabled:cursor-not-allowed disabled:opacity-40"
+                                    className="bill-submit w-full bg-[#d8ff3c] py-[15px] font-mono text-[11.5px] font-semibold tracking-[0.16em] text-[#0b0b0c] transition-transform hover:-translate-y-px disabled:cursor-not-allowed disabled:opacity-40"
                                 >
                                     {memSubmitting ? 'SELLING…' : `SELL PASS · ₹${memTotalAmount}`}
                                 </button>
@@ -2106,7 +2004,7 @@ export function Billing({
 
             {/* Sticky mobile confirm bar */}
             {isMobile && isGamingFlow && !lastBooking && items.length > 0 && (
-                <div className="fixed bottom-0 left-0 right-0 z-50 flex items-center gap-3 border-t border-[#f2f0ea]/10 bg-[#0d0d14]/95 px-4 py-3 backdrop-blur-md">
+                <div className="bill-mobile fixed left-0 right-0 z-50 flex items-center gap-3 border-t border-[#f2f0ea]/10 bg-[#0d0d14]/95 px-4 py-3 backdrop-blur-md">
                     <div className="flex-1 min-w-0">
                         <p className="text-[10px] text-[#f2f0ea]/40 font-medium">Total</p>
                         <p className="text-xl font-bold text-[#f2f0ea] leading-none">₹{totalAmount}</p>
