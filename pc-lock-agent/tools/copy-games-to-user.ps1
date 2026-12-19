@@ -87,19 +87,19 @@ if ($sourceDesktops.Count -eq 0) {
 }
 
 $targetProfile = Join-Path "C:\Users" $GamingUser
-if (-not (Test-Path -LiteralPath $targetProfile)) {
-    Say "There is no Windows account folder at $targetProfile." "Yellow"
-    Say "That account has to sign in to Windows once before its desktop exists." "Yellow"
+$targetDesktop = Join-Path $targetProfile "Desktop"
 
-    # Quiet when the scheduled task runs it. Before the customer account's first
-    # sign-in there is nothing to copy to, and that is a state to wait through
-    # rather than a failure to record every thirty minutes. Run by a person, it
-    # still reports a failure so the installer can say what to do.
-    if ($FromAllUsers) { exit 0 }
-    exit 1
+# A brand-new account has no profile until it first signs in, and Windows
+# builds that profile itself - making the folder here would push the real one
+# to C:\Users\<name>.<PC>. So the games wait in a shared folder instead, and
+# the lock copies them onto its own desktop when the account first starts.
+if (-not (Test-Path -LiteralPath $targetProfile)) {
+    $targetDesktop = Join-Path $env:ProgramData "BookMyGame\games-for-new-account"
+    $waitingForSignIn = $true
+    Say "$GamingUser has not signed in yet. The games will be put on its desktop" "Cyan"
+    Say "when it does; until then they wait in $targetDesktop." "Cyan"
 }
 
-$targetDesktop = Join-Path $targetProfile "Desktop"
 if (-not (Test-Path -LiteralPath $targetDesktop)) {
     New-Item -ItemType Directory -Path $targetDesktop -Force | Out-Null
 }
@@ -367,6 +367,11 @@ if (Test-Path -LiteralPath $agentExe) {
     Say ""
     Say "No agent at $agentExe, so no 'Lock this PC' shortcut was made." "Yellow"
     Say "   Pass -InstallDir if the lock is installed somewhere else." "DarkGray"
+}
+
+if ($waitingForSignIn) {
+    Say ""
+    Say "They go on the $GamingUser desktop the first time it signs in." "Cyan"
 }
 
 Say ""

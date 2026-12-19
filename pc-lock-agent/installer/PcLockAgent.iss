@@ -640,9 +640,9 @@ begin
   // "Lock this PC" shortcut there, which is the way back after quitting with
   // the password.
   //
-  // Never fatal. The customer profile folder does not exist until that account
-  // has signed in once, so on a brand new account this cannot work yet and
-  // says so rather than failing the install.
+  // Never fatal. On a brand new account, which has no profile until it first
+  // signs in, the games wait in ProgramData and the lock puts them on its own
+  // desktop at that first sign-in.
   RunViaCmd(
     '"' + ExpandConstant('{sysnative}\WindowsPowerShell\v1.0\powershell.exe') +
     '" -ExecutionPolicy Bypass -NoProfile -File "' +
@@ -651,14 +651,12 @@ begin
     '" -InstallDir "' + ExpandConstant('{app}') +
     '" >> "' + SetupLogPath + '" 2>&1', CopyResult);
 
+  // A new account is no longer a failure here: its games wait and go on its
+  // desktop at its first sign-in. Only a real error is worth a box, and even
+  // then the scheduled copy tries again every 30 minutes.
   if CopyResult <> 0 then
-    MsgBox('The games were not copied to the ' + GamingUser + ' desktop yet.' + #13#10 + #13#10 +
-           'That account needs to sign in to Windows once before its desktop' + #13#10 +
-           'exists. Sign in as ' + GamingUser + ', sign out, then run this from' + #13#10 +
-           'the install folder as an administrator:' + #13#10 + #13#10 +
-           'copy-games-to-user.ps1 -GamingUser ' + GamingUser + #13#10 + #13#10 +
-           'The lock works either way - its menu will just be empty until then.',
-           mbInformation, MB_OK);
+    Log('Copying the games reported code ' + IntToStr(CopyResult) +
+        '; the scheduled copy will try again. Details in ' + SetupLogPath);
 end;
 
 // Makes the install folder read-only to customers.

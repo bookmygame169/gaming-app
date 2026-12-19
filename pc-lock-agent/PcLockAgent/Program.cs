@@ -135,6 +135,10 @@ internal static class Program
             // Steam title that is steam.exe, so "does this file exist?" proved
             // Steam was installed and let two games nobody could play onto the
             // menu of every PC in the room.
+            // A new account's games wait in ProgramData until it first signs
+            // in; this is that first sign-in.
+            WaitingGames.CopyToDesktop();
+
             config = GameDiscovery.MenuFromDesktop(config);
 
             // The other half of this feature — clearing the profile between
