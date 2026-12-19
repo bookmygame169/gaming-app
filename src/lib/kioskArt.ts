@@ -23,6 +23,8 @@ export function artworkId(name: string): number | null {
     case "residentevilvillagebiohazardvillage":
     case "residentevilvillage":
       return 1196590;
+    case "thebloodofdawnwalker":
+      return 3751260;
     case "silenthilltownfall":
       return 1636440;
     case "chaintogether":

@@ -1,5 +1,10 @@
 export const release = process.env.NEXT_PUBLIC_KIOSK_RELEASE || "development";
-export type ArtCheck = { name: string; cover: boolean; icon: "native" | "store" | "crop" | "missing" };
+export type ArtCheck = {
+  steamAppId?: string;
+  name: string;
+  cover: boolean;
+  icon: "native" | "store" | "crop" | "missing";
+};
 export type HealthReport = {
   release: string;
   screen: "lock" | "menu" | "legacy";
@@ -32,7 +37,9 @@ export function parseReport(input: unknown, now: number): HealthReport | null {
       !["native", "store", "crop", "missing"].includes(g.icon)
     )
       return null;
-    games.push({ name: g.name, cover: g.cover, icon: g.icon });
+    const steamAppId =
+      typeof g.steamAppId === "string" && /^\d{1,10}$/.test(g.steamAppId) ? g.steamAppId : undefined;
+    games.push({ name: g.name, cover: g.cover, icon: g.icon, ...(steamAppId ? { steamAppId } : {}) });
   }
   return { release: v.release, screen: v.screen, checkedAt: now, games, total: v.total };
 }

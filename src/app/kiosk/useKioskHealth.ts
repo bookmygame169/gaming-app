@@ -33,6 +33,7 @@ async function inspect(tile: ReturnType<typeof buildTiles>[number], signal: Abor
   }
   const icon = tile.icon && !signal.aborted && (await decodes(tile.icon, signal));
   return {
+    steamAppId: tile.covers?.find(url=>url.startsWith("/api/kiosk/cover?appId="))?.split("=")[1],
     name: tile.name.slice(0, 120),
     cover,
     icon: icon
@@ -115,6 +116,7 @@ export function useKioskHealth(
         k.covers,
         Object.keys(media?.icons ?? {}),
         Object.keys(media?.covers ?? {}),
+        Object.keys(media?.repairs ?? {}),
       ]);
       if (previous === signature && Date.now() - lastCheck < 120000) return;
       checking = true;

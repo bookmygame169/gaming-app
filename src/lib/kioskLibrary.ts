@@ -146,6 +146,7 @@ export function buildTiles(
         owner && throughOurSite(owner),
         owner,
         media?.covers[game.name] ?? null,
+        isApp ? null : media?.repairs?.[game.name.toLowerCase()],
         isApp || steamId === null ? null : coverBySteamIdUrl(steamId),
         known && throughOurSite(known),
         known,

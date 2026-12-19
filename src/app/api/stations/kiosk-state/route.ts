@@ -1,3 +1,4 @@
+import { loadRepairs } from "@/lib/kioskCoverRepair";
 import { release } from "@/lib/kioskHealth";
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
@@ -36,12 +37,17 @@ export async function POST(request: NextRequest) {
     if (unknown) return unknown;
 
     const [
+      repairs,
       { data: cafe },
       booking,
       { data: subscription, error: planError },
       { data: station },
       { data: coverRows },
     ] = await Promise.all([
+      Promise.race([
+        loadRepairs(identity.cafeId, identity.stationName).catch(() => null),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 1500)),
+      ]),
       supabase.from("cafes").select("name").eq("id", identity.cafeId).maybeSingle(),
       findLiveBookingForStation(supabase, identity.cafeId, identity.stationName, true),
       supabase
@@ -97,7 +103,17 @@ export async function POST(request: NextRequest) {
       });
     }
 
+    // Older pages only read "covers". Send repairs there so even an open
+    // session can recover without restarting. Updated pages retain each
+    // revision in memory, independently of owner settings and native media.
+    if (repairs && typeof body.artVersion !== "string") {
+      for (const [name, uri] of Object.entries(repairs.images)) covers[name] ??= uri;
+    }
     const state: KioskState = {
+      repairs:
+        typeof body.artVersion === "string" && repairs && body.artVersion !== repairs.version
+          ? repairs
+          : undefined,
       release,
       idle:
         !booking &&

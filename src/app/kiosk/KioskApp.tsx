@@ -442,12 +442,17 @@ export default function KioskApp() {
   const [hasBridge, setHasBridge] = useState<boolean | null>(null);
   const [hello, setHello] = useState<KioskHello | null>(null);
   const [host, setHost] = useState<KioskHostState | null>(null);
-  const [media, setMedia] = useState<KioskMedia | null>(null);
+  const [nativeMedia, setMedia] = useState<KioskMedia | null>(null);
+  const artVersion = useRef("");
   const [settings, setSettings] = useState<KioskSettings | null>(null);
   const [kiosk, setKiosk] = useState<KioskState | null>(null);
   const [now, setNow] = useState(() => Date.now());
   /** When the agent's last state arrived, so the clocks can run on from it. */
   const [hostAt, setHostAt] = useState(() => Date.now());
+  const repairs = kiosk?.repairs?.images;
+  const media = useMemo<KioskMedia | null>(() => repairs
+    ? { type: "media", icons: nativeMedia?.icons ?? {}, covers: nativeMedia?.covers ?? {}, repairs }
+    : nativeMedia, [repairs, nativeMedia]);
   useKioskHealth(hello, host, hostAt, kiosk, media);
 
   const generation = useRef(0);
@@ -486,6 +491,7 @@ export default function KioskApp() {
         // Invalidate pending requests before React renders the next occupant.
         generation.current++;
         setSession(generation.current);
+        artVersion.current = "";
         setKiosk(null);
       }
       if (message.type === "hello") {
@@ -526,7 +532,7 @@ export default function KioskApp() {
       const response = await fetch("/api/stations/kiosk-state", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${hello.token}` },
-        body: JSON.stringify({ cafeId: hello.cafeId, stationName: hello.stationName }),
+        body: JSON.stringify({ cafeId: hello.cafeId, stationName: hello.stationName, artVersion: artVersion.current }),
         cache: "no-store",
       });
       if (!response.ok) return;
@@ -536,11 +542,13 @@ export default function KioskApp() {
         data.customer = null;
         data.bookingId = null;
       }
+      if (data.repairs) artVersion.current = data.repairs.version;
       setKiosk((prev) => {
+        const next = { ...data, repairs: data.repairs ?? prev?.repairs };
         if (prev?.customer && data.customer && prev.bookingId === data.bookingId && version !== walletVersion.current) {
-          return { ...data, customer: { ...data.customer, walletBalance: prev.customer.walletBalance } };
+          return { ...next, customer: { ...data.customer, walletBalance: prev.customer.walletBalance } };
         }
-        return data;
+        return next;
       });
     } catch {
       // Offline: keep showing what we had. The agent still controls the PC.

@@ -29,6 +29,7 @@ export type KioskMedia = {
   icons: Record<string, string>;
   /** Steam's tall covers, for games that have one cached on the PC. */
   covers: Record<string, string>;
+  repairs?: Record<string,string>;
 };
 
 export type KioskPrice = { label: string; price: string };

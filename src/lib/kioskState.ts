@@ -20,7 +20,9 @@ export type KioskCustomer = {
   plan: KioskPlan | null;
 };
 
+export type CoverRepairs = { version:string; images: Record<string,string> };
 export type KioskState = {
+  repairs?: CoverRepairs;
   release?: string;
   idle?: boolean;
   bookingId: string | null;

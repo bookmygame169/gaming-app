@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse } from "next/server";
+import { repairMissing } from "@/lib/kioskCoverRepair";
+import { after, NextRequest, NextResponse } from "next/server";
 import { readStationIdentity, requireKnownStation, requireStationToken } from "@/lib/stationAgentAuth";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { parseReport } from "@/lib/kioskHealth";
@@ -16,5 +17,14 @@ export async function POST(req: NextRequest) {
   const unknown = await requireKnownStation(getSupabaseAdmin(), id);
   if (unknown) return unknown;
   const { error } = await saveReport(id.cafeId, id.stationName, report);
+  if (report.games.some((game) => !game.cover)) {
+    after(async () => {
+      try {
+        await repairMissing(id.cafeId, id.stationName, report.games);
+      } catch {
+        console.warn("Kiosk artwork recovery deferred until the next scan.");
+      }
+    });
+  }
   return new NextResponse(null, { status: error ? 503 : 204 });
 }
