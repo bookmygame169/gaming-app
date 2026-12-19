@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseHostMessage, type KioskGame } from "./kioskBridge";
-import { buildTiles, filterTiles, ownerCoverFor, genreOf, makeGameArt, matchesSearch, popularTiles, gameAliases, looksLikeApp } from "./kioskLibrary";
+import { buildTiles, filterTiles, ownerCoverFor, genreOf, makeGameArt, matchesSearch, popularTiles, gameAliases, looksLikeApp, throughOurSite } from "./kioskLibrary";
 
 const game = (name: string, plays = 0, category = "game"): KioskGame => ({ id: name, name, category, plays });
 
@@ -91,7 +91,8 @@ describe("game art for news", () => {
     );
     const art = makeGameArt(tiles);
     expect(art("counter strike 2")?.hero).toBe(
-      "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/730/library_hero.jpg"
+      "/api/kiosk/cover?src=" +
+        encodeURIComponent("https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/730/library_hero.jpg")
     );
     // On this PC, but no art for it.
     expect(art("Valorant")).toBeNull();
@@ -154,14 +155,18 @@ describe("cover fallbacks", () => {
       { covers: { "Grand Theft Auto V": "data:image/jpeg;base64,AAA" }, icons: {} } as never,
       { "grand theft auto v": "https://example.com/gta.jpg" }
     );
+    const steam = "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/271590/library_600x900.jpg";
     expect(tile.covers).toEqual([
+      // Not a host we pass through, so only as it is.
       "https://example.com/gta.jpg",
       "data:image/jpeg;base64,AAA",
-      "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/271590/library_600x900.jpg",
+      // Through our site first, then straight from Steam.
+      `/api/kiosk/cover?src=${encodeURIComponent(steam)}`,
+      steam,
       "/api/kiosk/cover?name=Grand%20Theft%20Auto%20V",
     ]);
     expect(tile.cover).toBe("https://example.com/gta.jpg");
-    expect(tile.hero).toContain("/271590/library_hero.jpg");
+    expect(decodeURIComponent(tile.hero ?? "")).toContain("/271590/library_hero.jpg");
   });
 
   it("gives a game installed outside Steam its known cover, and an unknown one a lookup by name", () => {
@@ -174,7 +179,7 @@ describe("cover fallbacks", () => {
       null,
       {}
     );
-    expect(tiles[0].cover).toContain("/2195250/");
+    expect(decodeURIComponent(tiles[0].cover ?? "")).toContain("/2195250/");
     expect(tiles[1].covers).toEqual(["/api/kiosk/cover?name=Some%20Indie%20Game"]);
     expect(tiles[2].covers).toEqual([]);
   });
@@ -188,7 +193,7 @@ it("matches genre queries within the selected station library", () => {
 
 describe("apps the PC reports as games", () => {
   it("are recognised by name, shortcut copies included", () => {
-    for (const name of ["Steam (2)", "Opera GX Browser", "EA", "NVIDIA App", "WhatsApp", "Riot Client", "Epic Games Launcher", "LuaTools", "MSI App Player", "MSI App Player Engine", "noLag", "FastClient"]) {
+    for (const name of ["Steam (2)", "Opera GX Browser", "EA", "NVIDIA App", "WhatsApp", "Riot Client", "Epic Games Launcher", "LuaTools", "SKlauncher", "MSI App Player", "MSI App Player Engine", "noLag", "FastClient"]) {
       expect(looksLikeApp(name)).toBe(true);
     }
     for (const name of ["Counter-Strike 2", "VALORANT", "Grand Theft Auto V Enhanced", "Phasmophobia", "EA SPORTS FC 25"]) {
@@ -235,5 +240,21 @@ describe("reading the PC's game list", () => {
       prices: [],
     });
     expect(message && "games" in message ? message.games[0].steamAppId : null).toBe("739630");
+  });
+});
+
+describe("covers through our own site", () => {
+  it("passes Steam, Epic, Microsoft Store and uploaded pictures through, nothing else", () => {
+    for (const url of [
+      "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/730/library_600x900.jpg",
+      "https://cdn2.unrealengine.com/fortnite-1200x1600.jpg",
+      "https://store-images.s-microsoft.com/image/apps.1.2",
+      "https://abc.supabase.co/storage/v1/object/public/uploads/cover.jpg",
+    ]) {
+      expect(throughOurSite(url)).toBe(`/api/kiosk/cover?src=${encodeURIComponent(url)}`);
+    }
+    for (const url of ["https://example.com/a.jpg", "data:image/png;base64,AA", "http://cdn2.unrealengine.com/a.jpg"]) {
+      expect(throughOurSite(url)).toBe(url);
+    }
   });
 });

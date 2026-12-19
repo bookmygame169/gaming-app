@@ -80,7 +80,7 @@ export function ownerCoverFor(name: string, ownerCovers: Record<string, string>)
  * exactly, so "Steam (2)" or "Opera GX Browser" landed among the games.
  */
 const APP_NAMES =
-  /^(steam|epic games( launcher| store)?|ea( app| desktop)?|origin|battle net( launcher)?|ubisoft( connect)?|uplay|riot client|rockstar games launcher|rockstar launcher|gog galaxy|xbox( app)?|microsoft store|discord|spotify|whatsapp|telegram|obs( studio)?|nvidia app|geforce experience|faceit( ac)?|medal|google chrome|chrome|microsoft edge|edge|firefox|opera( gx)?|brave|youtube|netflix|prime video|instagram|google play games|bluestacks( 5)?|msi app player( engine)?|luatools|nolag|fastclient|exitlag|gearup|ldplayer|noxplayer)( \d+)?$|( browser| launcher)$/;
+  /^(steam|epic games( launcher| store)?|ea( app| desktop)?|origin|battle net( launcher)?|ubisoft( connect)?|uplay|riot client|rockstar games launcher|rockstar launcher|gog galaxy|xbox( app)?|microsoft store|discord|spotify|whatsapp|telegram|obs( studio)?|nvidia app|geforce experience|faceit( ac)?|medal|google chrome|chrome|microsoft edge|edge|firefox|opera( gx)?|brave|youtube|netflix|prime video|instagram|google play games|bluestacks( 5)?|msi app player( engine)?|luatools|nolag|fastclient|exitlag|gearup|ldplayer|noxplayer|sklauncher|tlauncher)( \d+)?$|( browser| launcher)$/;
 
 export function looksLikeApp(name: string): boolean {
   return APP_NAMES.test(normalizeGameName(name).replace(/ shortcut$/, ""));
@@ -94,6 +94,18 @@ export function coverByNameUrl(name: string): string {
 /** Steam's cover by its app id, at the exact address our server looks up. */
 export function coverBySteamIdUrl(appId: string): string {
   return `/api/kiosk/cover?appId=${appId}`;
+}
+
+const PROXIED_HOSTS =
+  /^https:\/\/(shared\.akamai\.steamstatic\.com|cdn\.akamai\.steamstatic\.com|steamcdn-a\.akamaihd\.net|cdn\.cloudflare\.steamstatic\.com|cdn2\.unrealengine\.com|store-images\.s-microsoft\.com|[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public)\//i;
+
+/**
+ * A cover from Steam, Epic, the Microsoft Store or an owner's upload, loaded
+ * through our own site: café PCs reach it but not, it seems, those servers.
+ * Anything else is left as it is.
+ */
+export function throughOurSite(url: string): string {
+  return PROXIED_HOSTS.test(url) ? `/api/kiosk/cover?src=${encodeURIComponent(url)}` : url;
 }
 
 /** Shortcuts that are part of a game but not something to play. */
@@ -111,13 +123,20 @@ export function buildTiles(
       const isApp = game.category === "app" || looksLikeApp(game.name);
       const steamId = game.steamAppId && /^\d+$/.test(game.steamAppId) ? game.steamAppId : null;
       // Best first; the tile moves to the next when one fails to load.
+      const owner = ownerCoverFor(game.name, ownerCovers);
+      const known = isApp ? null : knownGameCover(game.name);
+      // Each picture from another site through ours first, then straight from
+      // that site in case ours cannot fetch it.
       const covers = [
-        ownerCoverFor(game.name, ownerCovers),
+        owner && throughOurSite(owner),
+        owner,
         media?.covers[game.name] ?? null,
         isApp || steamId === null ? null : coverBySteamIdUrl(steamId),
-        isApp ? null : knownGameCover(game.name),
+        known && throughOurSite(known),
+        known,
         isApp ? null : coverByNameUrl(game.name),
       ].filter((url, index, all): url is string => !!url && all.indexOf(url) === index);
+      const hero = [owner, media?.covers[game.name], known].map(steamHeroFor).find(Boolean) ?? null;
       const cover = covers[0] ?? null;
       return {
         id: game.id,
@@ -126,7 +145,7 @@ export function buildTiles(
         plays: game.plays,
         cover,
         covers,
-        hero: covers.map(steamHeroFor).find(Boolean) ?? null,
+        hero: hero && throughOurSite(hero),
         icon: media?.icons[game.name] ?? null,
       };
     });

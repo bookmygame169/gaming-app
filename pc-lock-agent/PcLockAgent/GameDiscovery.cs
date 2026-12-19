@@ -137,7 +137,7 @@ internal static class GameDiscovery
         "brave", "opera gx", "youtube", "netflix", "prime video", "instagram", "chrome",
         "riot client", "google play games", "bluestacks", "bluestacks 5",
         "msi app player", "msi app player engine", "luatools", "nolag", "fastclient",
-        "exitlag", "gearup", "ldplayer", "noxplayer",
+        "exitlag", "gearup", "ldplayer", "noxplayer", "sklauncher", "tlauncher",
     };
 
     /// <summary>Whether this tile belongs in the applications group.</summary>

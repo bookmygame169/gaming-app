@@ -63,11 +63,58 @@ async function appIdByName(name: string): Promise<number | null> {
   return bestCoverMatch(name, candidates)?.appId ?? null;
 }
 
+/** Picture hosts the kiosk may load through us, and nothing else. */
+function isCoverHost(url: URL): boolean {
+  if (url.protocol !== "https:") return false;
+  const host = url.hostname.toLowerCase();
+  return (
+    host === "shared.akamai.steamstatic.com" ||
+    host === "cdn.akamai.steamstatic.com" ||
+    host === "steamcdn-a.akamaihd.net" ||
+    host === "cdn.cloudflare.steamstatic.com" ||
+    host === "cdn2.unrealengine.com" ||
+    host === "store-images.s-microsoft.com" ||
+    (host.endsWith(".supabase.co") && url.pathname.startsWith("/storage/v1/object/public/"))
+  );
+}
+
+const MAX_BYTES = 8 * 1024 * 1024;
+
 /**
+ * The picture itself, from our own address. Café PCs show covers they hold
+ * on disk but none fetched from Steam's or Epic's servers, while they always
+ * reach this site, so the kiosk loads every cover through here.
+ */
+async function sendPicture(address: string): Promise<NextResponse | null> {
+  let url: URL;
+  try {
+    url = new URL(address);
+  } catch {
+    return null;
+  }
+  if (!isCoverHost(url)) return null;
+
+  const res = await steamFetch(url.toString());
+  const type = res?.headers.get("content-type") ?? "";
+  if (!res || !type.startsWith("image/")) return null;
+  const bytes = await res.arrayBuffer();
+  if (bytes.byteLength === 0 || bytes.byteLength > MAX_BYTES) return null;
+  return new NextResponse(bytes, {
+    status: 200,
+    headers: {
+      "Content-Type": type,
+      "Cache-Control": `public, s-maxage=${7 * DAY}, max-age=${DAY}`,
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+}
+
+/**
+ * GET /api/kiosk/cover?src=https://cdn2.unrealengine.com/...
  * GET /api/kiosk/cover?appId=739630
  * GET /api/kiosk/cover?name=Phasmophobia
  *
- * Sends the kiosk to Steam's tall cover for a game: by its Steam id when the
+ * Steam's tall cover for a game, sent from our own address: by its Steam id when the
  * PC knows it, else found by name. A fallback for tiles with no picture from
  * the PC. Only a clear name match counts (see bestCoverMatch), since a wrong
  * cover is worse than none; anything else is a 404 and the tile keeps its
@@ -85,6 +132,9 @@ export async function GET(request: NextRequest) {
     new NextResponse(null, { status: 404, headers: { "Cache-Control": `public, s-maxage=${DAY}` } });
 
   try {
+    const src = params.get("src");
+    if (src) return (await sendPicture(src)) ?? notFound();
+
     let appId = /^\d{1,10}$/.test(rawId) ? Number(rawId) : null;
     if (appId === null) {
       if (!normalizeGameName(name)) return notFound();
@@ -93,10 +143,7 @@ export async function GET(request: NextRequest) {
     }
 
     const cover = (await exactCover(appId)) ?? steamTallCover(appId);
-    return NextResponse.redirect(cover, {
-      status: 302,
-      headers: { "Cache-Control": `public, s-maxage=${DAY}, max-age=${DAY}` },
-    });
+    return (await sendPicture(cover)) ?? notFound();
   } catch {
     return new NextResponse(null, { status: 502 });
   }
