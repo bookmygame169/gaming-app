@@ -15,6 +15,7 @@ import { extendLiveSession } from "@/lib/sessionExtension";
 import { getWalletBalance, isMissingWalletTable } from "@/lib/wallet";
 import { phoneKey } from "@/lib/phone";
 import { purchaseKey, timeLabel, timePackOptions } from "@/lib/kioskTime";
+import { checkWalletPin } from "@/lib/walletPin";
 
 export const dynamic = "force-dynamic";
 
@@ -104,6 +105,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Price changed. Reopen Add Time to review the new price." }, { status: 409 });
     }
     const label = timeLabel(minutes);
+
+    // Only the wallet's owner spends it: anyone at the PC can tap, only they
+    // know the PIN. A retry of a payment already made is answered below.
+    const pin = await checkWalletPin(supabase, cafeId, phone, body);
+    if (!pin.ok) return NextResponse.json({ error: pin.error, pin: pin.pin }, { status: pin.status });
 
     // Paid first. The unique key turns a double tap or a retry into "already
     // done", and the trigger refuses a spend the balance cannot cover even if

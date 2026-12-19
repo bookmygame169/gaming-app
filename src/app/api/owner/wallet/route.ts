@@ -9,6 +9,7 @@ import {
   type WalletReason,
 } from "@/lib/wallet";
 import { summariseWalletLedger } from "@/lib/ledgerTotals";
+import { hasWalletPin, resetWalletPin } from "@/lib/walletPin";
 
 export const dynamic = "force-dynamic";
 
@@ -65,6 +66,8 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({
       phone: key,
+      // Whether PC wallet payments ask for a PIN yet, so staff can reset it.
+      hasPin: await hasWalletPin(supabase, cafeId, key),
       balance: rows.reduce((sum, row) => sum + toRupees(row.amount), 0),
       history: rows.map((row) => ({
         id: row.id,
@@ -180,6 +183,14 @@ export async function POST(request: NextRequest) {
   const key = phoneKey(body.phone);
   if (!key) {
     return NextResponse.json({ error: "Enter a valid 10-digit phone number" }, { status: 400 });
+  }
+
+  // A forgotten PIN: cleared here, and the customer sets a new one the next
+  // time they pay from their wallet on a PC.
+  if (body.action === "reset-pin") {
+    const failed = await resetWalletPin(supabase, cafeId, key);
+    if (failed) return NextResponse.json({ error: "Could not reset the PIN. Try again." }, { status: 500 });
+    return NextResponse.json({ ok: true, hasPin: false });
   }
 
   const reason: WalletReason = ["topup", "spend", "refund", "correction"].includes(body.reason)

@@ -56,3 +56,17 @@ self.addEventListener("notificationclick", (event) => {
     })
   );
 });
+
+// next-pwa loads this listener before Workbox. Keep Steam library artwork
+// on the browser's normal image path (img-src). Re-fetching it from the
+// worker uses connect-src and fails under the production policy.
+self.addEventListener("fetch", (event) => {
+  if (event.request.destination !== "image") return;
+  const url = new URL(event.request.url);
+  if (
+    url.origin === "https://shared.akamai.steamstatic.com" &&
+    url.pathname.startsWith("/store_item_assets/steam/apps/")
+  ) {
+    event.stopImmediatePropagation();
+  }
+});

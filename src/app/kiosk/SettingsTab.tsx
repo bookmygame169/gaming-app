@@ -71,21 +71,21 @@ export const SETUPS: Setup[] = [
   {
     id: "aim",
     name: "Competitive",
-    detail: "No mouse acceleration, full brightness",
+    detail: "Full brightness, no acceleration",
     icon: Crosshair,
     values: { pointerPrecision: false, mouseSpeed: 10, brightness: 100, nightLight: 0 },
   },
   {
     id: "night",
     name: "Late night",
-    detail: "Dimmer, warmer screen and quieter sound",
+    detail: "Warmer screen, softer sound",
     icon: Moon,
     values: { brightness: 65, nightLight: 80, volume: 35 },
   },
   {
     id: "default",
     name: "Café default",
-    detail: "Everything back to how the café set it",
+    detail: "Restore display and mouse defaults",
     icon: RotateCcw,
     values: { brightness: 100, nightLight: 0, mouseSpeed: 10, pointerPrecision: true, swapButtons: false, doubleClickMs: 500, scrollLines: 3 },
   },
@@ -164,9 +164,11 @@ function splitName(name: string): { name: string; detail: string | null } {
  * was asked for, so a change that did not take is never shown as done.
  */
 export function SettingsTab({
+  station,
   settings,
   change,
 }: {
+  station: string;
   settings: KioskSettings | null;
   change: (message: SettingMessage) => void;
 }) {
@@ -175,20 +177,21 @@ export function SettingsTab({
     change({ type: "getSettings" });
   }, [change]);
 
-  if (!settings) return <p className="py-20 text-center text-[#9b9a94]">Reading this PC&apos;s settings…</p>;
+  if (!settings) return <p className="py-20 text-center text-[#b2b5c5]">Reading this PC&apos;s settings…</p>;
 
   const displayOk = settings.brightness !== null;
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-[clamp(2.2rem,2.7vw,3.25rem)] uppercase leading-none" style={{ fontStretch: "120%" }}>Settings</h1>
-        <p className="text-[#9b9a94]">Set this PC up the way you play. Everything goes back to the café&apos;s settings when your session ends.</p>
+    <div className="bmg-settings">
+      <div className="bmg-library-heading flex flex-wrap items-end justify-between gap-3">
+        <h1><span className="bmg-station">{station} / BookMyGame</span>Station <em>settings</em></h1>
+        <p className="flex items-center gap-2 text-sm text-[#c0bfd0]">
+          <RotateCcw size={15} /> Settings reset when your session ends.
+        </p>
       </div>
 
-      <section>
-        <h2 className="mb-3 k-display k-h2 text-[1.4rem] uppercase leading-none text-[#f2f0ea]">Quick setups</h2>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+      <section aria-label="Quick setups">
+        <div className="bmg-settings-grid">
           {SETUPS.map((setup) => {
             const on = setupIsOn(setup, settings);
             const Icon = setup.icon;
@@ -197,34 +200,23 @@ export function SettingsTab({
                 key={setup.id}
                 type="button"
                 onClick={() => setupMessages(setup, settings).forEach(change)}
-                className="group flex items-center gap-4 border p-5 text-left transition-all hover:-translate-y-0.5 hover:border-[#d8ff3c]/50"
-                style={{
-                  borderColor: on ? "rgba(216,255,60,0.6)" : "rgba(242,240,234,0.1)",
-                  background: on ? "radial-gradient(120% 120% at 0% 0%, rgba(216,255,60,0.12), #111113 60%)" : "#111113",
-                }}
+                aria-pressed={on}
+                data-mode={setup.id}
+                className="bmg-mode"
               >
-                <span
-                  className="flex h-12 w-12 shrink-0 items-center justify-center transition-transform group-hover:scale-105"
-                  style={on ? { background: LIME, color: "#0b0b0c" } : { background: "rgba(216,255,60,0.1)", color: LIME }}
-                >
-                  <Icon size={22} />
+                <Icon size={30} strokeWidth={1.7} />
+                <span>
+                  <strong className="block text-lg">{setup.name}</strong>
+                  <span className="text-sm">{setup.detail}</span>
                 </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-lg font-bold">{setup.name}</span>
-                  <span className="block text-sm text-[#9b9a94]">{setup.detail}</span>
-                </span>
-                {on && (
-                  <span className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider" style={{ color: LIME }}>
-                    <Check size={13} strokeWidth={3} /> On
-                  </span>
-                )}
+                <span className="bmg-mode-check">{on && <Check size={13} strokeWidth={3} />}</span>
               </button>
             );
           })}
         </div>
       </section>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 xl:grid-cols-3">
+      <div className="bmg-settings-grid">
         <Panel icon={<Monitor size={18} color={LIME} />} title="Display" subtitle="Brightness and night light">
           {displayOk ? (
             <>
@@ -234,6 +226,7 @@ export function SettingsTab({
                   return (
                     <button
                       key={preset.name}
+                      aria-pressed={on}
                       type="button"
                       onClick={() => {
                         change({ type: "setBrightness", value: preset.brightness });
@@ -246,7 +239,7 @@ export function SettingsTab({
                         color: on ? LIME : "rgba(242,240,234,0.7)",
                       }}
                     >
-                      <span className="h-5 w-8 border border-white/20" style={{ background: preset.swatch }} />
+                      <span className="h-5 w-8 rounded-md border border-white/20" style={{ background: preset.swatch }} />
                       {preset.name}
                     </button>
                   );
@@ -283,14 +276,14 @@ export function SettingsTab({
               )}
             </>
           ) : (
-            <p className="mt-4 text-sm text-[#9b9a94]">This screen does not allow brightness changes. Use the buttons on the monitor.</p>
+            <p className="mt-4 text-sm text-[#b2b5c5]">This screen does not allow brightness changes. Use the buttons on the monitor.</p>
           )}
         </Panel>
 
         <Panel icon={<Headphones size={18} color={LIME} />} title="Sound" subtitle="Speakers, headset and mic">
-          <p className="mt-5 text-xs font-semibold uppercase tracking-[0.2em] text-[#9b9a94]">Play sound through</p>
+          <p className="mt-5 text-xs font-semibold uppercase tracking-[0.1em] text-[#b2b5c5]">Play sound through</p>
           {settings.outputs.length === 0 ? (
-            <p className="mt-2 text-[#9b9a94]">No speakers or headphones found. Ask at the counter.</p>
+            <p className="mt-2 text-[#b2b5c5]">No speakers or headphones found. Ask at the counter.</p>
           ) : (
             <div className="mt-2 space-y-2">
               {settings.outputs.map((output) => {
@@ -298,6 +291,7 @@ export function SettingsTab({
                 return (
                   <button
                     key={output.id}
+                    aria-pressed={output.isDefault}
                     type="button"
                     onClick={() => !output.isDefault && change({ type: "setOutput", id: output.id })}
                     className="flex w-full items-center justify-between border px-4 py-3 text-left transition-colors hover:border-[#d8ff3c]/40"
@@ -308,7 +302,7 @@ export function SettingsTab({
                   >
                     <span className="min-w-0">
                       <span className="font-semibold">{label.name}</span>
-                      {label.detail && <span className="ml-2 truncate text-xs text-[#9b9a94]">{label.detail}</span>}
+                      {label.detail && <span className="ml-2 truncate text-xs text-[#b2b5c5]">{label.detail}</span>}
                     </span>
                     {output.isDefault && <Check size={16} color={LIME} className="shrink-0" />}
                   </button>
@@ -426,12 +420,12 @@ export function SettingsTab({
 
 function Panel({ icon, title, subtitle, children }: { icon: React.ReactNode; title: string; subtitle: string; children: React.ReactNode }) {
   return (
-    <section className="border border-[#232327] bg-[#111113] p-6">
+    <section className="bmg-device">
       <div className="flex items-center gap-3">
-        <span className="flex h-10 w-10 items-center justify-center bg-[#d8ff3c]/10">{icon}</span>
+        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#d8ff3c]/10">{icon}</span>
         <div>
           <h2 className="text-lg font-bold leading-tight">{title}</h2>
-          <p className="text-xs text-[#9b9a94]">{subtitle}</p>
+          <p className="text-xs text-[#b2b5c5]">{subtitle}</p>
         </div>
       </div>
       {children}
@@ -477,15 +471,15 @@ function Slider({
   return (
     <div className="mt-6">
       <div className="flex items-center justify-between">
-        <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.2em] text-[#9b9a94]">
+        <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.1em] text-[#b2b5c5]">
           {icon}
           {label}
         </p>
-        <span className="font-mono text-sm font-bold" style={{ color: muted ? ORANGE : "#f2f0ea" }}>
+        <span className="rounded-md bg-white/5 px-2 font-mono text-sm font-bold" style={{ color: muted ? ORANGE : "#f2f0ea" }}>
           {show(shown)}
         </span>
       </div>
-      <div className="mt-3 flex items-center gap-3">
+      <div className="mt-3 min-h-4 flex items-center gap-3">
         {button && (
           <button
             type="button"
@@ -517,12 +511,12 @@ function Slider({
         />
       </div>
       {ends && (
-        <div className="mt-1.5 flex justify-between text-[11px] text-[#9b9a94]">
+        <div className="mt-1.5 flex justify-between text-[11px] text-[#b2b5c5]">
           <span>{ends[0]}</span>
           <span>{ends[1]}</span>
         </div>
       )}
-      {hint && <p className="mt-1.5 text-xs text-[#9b9a94]">{hint}</p>}
+      {hint && <p className="mt-1.5 text-xs text-[#b2b5c5]">{hint}</p>}
     </div>
   );
 }
@@ -532,10 +526,10 @@ function Toggle({ label, hint, on, onChange }: { label: string; hint: string; on
     <button type="button" role="switch" aria-checked={on} onClick={() => onChange(!on)} className="mt-6 flex w-full items-center justify-between gap-4 text-left">
       <span>
         <span className="block font-semibold">{label}</span>
-        <span className="mt-0.5 block text-xs text-[#9b9a94]">{hint}</span>
+        <span className="mt-0.5 block text-xs text-[#b2b5c5]">{hint}</span>
       </span>
-      <span className="relative h-6 w-11 shrink-0 transition-colors" style={{ background: on ? LIME : "rgba(242,240,234,0.15)" }}>
-        <span className="absolute top-1 h-4 w-4 transition-all" style={{ left: on ? "1.5rem" : "0.25rem", background: on ? "#0b0b0c" : "#f2f0ea" }} />
+      <span className="relative rounded-full h-6 w-11 shrink-0 transition-colors" style={{ background: on ? LIME : "rgba(242,240,234,0.15)" }}>
+        <span className="absolute rounded-full top-1 h-4 w-4 transition-all" style={{ left: on ? "1.5rem" : "0.25rem", background: on ? "#0b0b0c" : "#f2f0ea" }} />
       </span>
     </button>
   );
@@ -543,7 +537,7 @@ function Toggle({ label, hint, on, onChange }: { label: string; hint: string; on
 
 function ResetLink({ onClick, label = "Back to normal" }: { onClick: () => void; label?: string }) {
   return (
-    <button type="button" onClick={onClick} className="mt-5 flex items-center gap-1.5 text-xs font-semibold text-[#9b9a94] hover:text-[#f2f0ea]">
+    <button type="button" onClick={onClick} className="mt-5 flex items-center gap-1.5 text-xs font-semibold text-[#b2b5c5] hover:text-[#f2f0ea]">
       <RotateCcw size={12} />
       {label}
     </button>
@@ -598,7 +592,7 @@ function TestSound({ muted }: { muted: boolean }) {
         <Volume2 size={15} className={playing ? "animate-pulse" : ""} />
         {playing ? "Playing…" : "Play a test sound"}
       </button>
-      <span className="text-xs text-[#9b9a94]">{muted ? "Sound is muted: unmute to hear it." : "Hear it? You are set."}</span>
+      <span className="text-xs text-[#b2b5c5]">{muted ? "Sound is muted: unmute to hear it." : "Hear it? You are set."}</span>
     </div>
   );
 }

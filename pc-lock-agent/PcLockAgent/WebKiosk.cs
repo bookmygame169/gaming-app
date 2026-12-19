@@ -448,6 +448,8 @@ internal sealed class KioskStateMessage
     public int? SecondsLeft { get; init; }
     public int? SecondsPlayed { get; init; }
     public bool OpenEnded { get; init; }
+    /// <summary>A guest session from the dashboard: no end, paid when they leave.</summary>
+    public bool PayLater { get; init; }
     public string? ScanUrl { get; init; }
     public bool CanPayHere { get; init; } = true;
     public string? RunningGame { get; init; }

@@ -12,6 +12,9 @@ vi.mock("@/lib/stationAgentAuth", () => ({
   requireStationToken: () => null,
   requireKnownStation: () => null,
 }));
+// The wallet PIN has its own tests (walletPin.test.ts); here it is taken as
+// typed correctly, so these reach the price, session and duplicate checks.
+vi.mock("@/lib/walletPin", () => ({ checkWalletPin: async () => ({ ok: true }) }));
 vi.mock("@/lib/stationLiveSession", () => ({
   findLiveBookingForStation: () => ({ id: "current", customerPhone: "9876543210" }),
 }));

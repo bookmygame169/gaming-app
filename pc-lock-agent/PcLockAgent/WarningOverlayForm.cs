@@ -1,6 +1,7 @@
 namespace PcLockAgent;
 
 using System.Runtime.InteropServices;
+using System.Drawing.Drawing2D;
 
 /// <summary>
 /// A small card in the top-right corner saying how long is left.
@@ -65,8 +66,10 @@ internal sealed class WarningOverlayForm : Form
         BackColor = Palette.Background;
         DoubleBuffered = true;
 
-        Width = 300;
-        Height = 150;
+        Width = 370;
+        Height = 158;
+        using var outline = Rounded(ClientRectangle, 17);
+        Region = new Region(outline);
         PlaceInCorner();
 
         _hideTimer = new System.Windows.Forms.Timer { Interval = VisibleSeconds * 1000 };
@@ -293,68 +296,57 @@ internal sealed class WarningOverlayForm : Form
         return ($"{minutes} MIN LEFT", "Add more time at the counter if you need it", Palette.Cyan);
     }
 
+    private static GraphicsPath Rounded(Rectangle bounds, int radius)
+    {
+        var path = new GraphicsPath();
+        int d = radius * 2;
+        path.AddArc(bounds.Left, bounds.Top, d, d, 180, 90);
+        path.AddArc(bounds.Right - d, bounds.Top, d, d, 270, 90);
+        path.AddArc(bounds.Right - d, bounds.Bottom - d, d, d, 0, 90);
+        path.AddArc(bounds.Left, bounds.Bottom - d, d, d, 90, 90);
+        path.CloseFigure();
+        return path;
+    }
+
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics;
-        g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
         g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+        using var gradient = new LinearGradientBrush(ClientRectangle,
+            Color.FromArgb(48, 39, 70), Color.FromArgb(18, 21, 32), 22f);
+        g.FillRectangle(gradient, ClientRectangle);
+        using var outline = Rounded(new Rectangle(0, 0, Width - 1, Height - 1), 17);
+        using var border = new Pen(Color.FromArgb(38, 255, 255, 255));
+        g.DrawPath(border, outline);
 
-        var body = new Rectangle(0, 0, Width, Height);
+        using var art = Rounded(new Rectangle(12, 12, 62, 84), 10);
+        using var dark = new SolidBrush(Color.FromArgb(17, 19, 30));
+        g.FillPath(dark, art);
+        using var clock = new Pen(Palette.Accent, 2.3f);
+        g.DrawEllipse(clock, 30, 41, 26, 26);
+        g.DrawLines(clock, new[] { new Point(43, 46), new Point(43, 54), new Point(49, 58) });
 
-        using (var fill = new SolidBrush(Color.FromArgb(10, 14, 24)))
+        using var accent = new SolidBrush(_accent);
+        for (int i = 0; i < 3; i++)
         {
-            g.FillRectangle(fill, body);
+            int x = 91 + 8 * i;
+            g.FillPolygon(accent, new[] { new Point(x, 17), new Point(x + 5, 17),
+                new Point(x + 1, 27), new Point(x - 4, 27) });
         }
+        using var label = new Font("Segoe UI", 11, FontStyle.Bold, GraphicsUnit.Pixel);
+        using var title = new Font("Segoe UI", 18, FontStyle.Bold, GraphicsUnit.Pixel);
+        using var copy = new Font("Segoe UI", 13, FontStyle.Regular, GraphicsUnit.Pixel);
+        using var detail = new SolidBrush(Color.FromArgb(209, 212, 227));
+        g.DrawString("SESSION TIME", label, accent, 115, 14);
+        g.DrawString(_headline, title, Brushes.White, new RectangleF(86, 32, Width - 98, 26));
+        g.DrawString(_detail, copy, detail, new RectangleF(87, 59, Width - 99, 40));
 
-        // The accent runs down the left edge rather than around the card: at
-        // this size a full border is a box, and a bar is a signal.
-        using (var edge = new SolidBrush(_accent))
-        {
-            g.FillRectangle(edge, 0, 0, 4, Height);
-        }
-
-        using (var border = new Pen(Color.FromArgb(46, 255, 255, 255)))
-        {
-            g.DrawRectangle(border, 0, 0, Width - 1, Height - 1);
-        }
-
-        var headlineFont = Arena.Mono(19f);
-        var detailFont = Arena.Sans(9.5f);
-
-        using (var headline = new SolidBrush(Palette.TextPrimary))
-        {
-            g.DrawString(_headline, headlineFont, headline, 22, 20);
-        }
-
-        using (var detail = new SolidBrush(Palette.TextMuted))
-        {
-            g.DrawString(_detail, detailFont, detail, new RectangleF(23, 52, Width - 40, 34));
-        }
-
-        // The way out of the thing the card is warning about. Without it the
-        // card is only bad news: it tells somebody their time is nearly up and
-        // leaves them to get out of their chair to do anything about it, which
-        // in the middle of a match means they do not, and the session ends
-        // rather than being extended.
-        var button = AddTimeButton;
-
-        using (var fill = new SolidBrush(Palette.Accent))
-        {
-            g.FillRectangle(fill, button);
-        }
-
-        var buttonFont = Arena.Heavy(10f);
-        var label = "+ ADD TIME";
-        var width = Theme.MeasureTracked(g, label, buttonFont, 3.4f);
-
-        Theme.DrawTracked(
-            g,
-            label,
-            buttonFont,
-            Palette.Ink,
-            button.Left + (button.Width - width) / 2f,
-            button.Top + (button.Height - buttonFont.Height) / 2f,
-            3.4f);
+        using var button = Rounded(AddTimeButton, 10);
+        using var lime = new SolidBrush(Palette.Accent);
+        g.FillPath(lime, button);
+        using var center = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+        g.DrawString("+  ADD TIME", label, dark, AddTimeButton, center);
     }
 
     protected override void Dispose(bool disposing)

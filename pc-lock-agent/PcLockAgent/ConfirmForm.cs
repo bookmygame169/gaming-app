@@ -1,3 +1,5 @@
+using System.Drawing.Drawing2D;
+
 namespace PcLockAgent;
 
 /// <summary>
@@ -17,106 +19,129 @@ namespace PcLockAgent;
 /// </remarks>
 internal sealed class ConfirmForm : Form
 {
-    private ConfirmForm(string headline, string detail, string confirmText)
+    internal enum Action { Restart, ShutDown }
+
+    private readonly bool _restart;
+    private readonly Color _accent;
+    private readonly Font _heading = new("Segoe UI Black", 30, FontStyle.Italic, GraphicsUnit.Pixel);
+    private readonly Font _copy = new("Segoe UI", 16, FontStyle.Regular, GraphicsUnit.Pixel);
+    private readonly Font _button = new("Segoe UI", 16, FontStyle.Bold, GraphicsUnit.Pixel);
+    private readonly Font _brand = new("Segoe UI", 12, FontStyle.Bold, GraphicsUnit.Pixel);
+
+    private ConfirmForm(string station, Action action)
     {
+        _restart = action == Action.Restart;
+        _accent = _restart ? Palette.Accent : Color.FromArgb(255, 134, 103);
+        var verb = _restart ? "Restart" : "Shut down";
+        Text = $"{verb} PC?";
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.CenterParent;
         ShowInTaskbar = false;
         TopMost = true;
-        KeyPreview = true;
-        BackColor = Palette.Surface;
+        BackColor = Color.FromArgb(19, 22, 33);
         DoubleBuffered = true;
-        Size = new Size(520, 260);
-        Padding = new Padding(36, 32, 36, 28);
+        ClientSize = new Size(460, 368);
+        Round(this, 24);
 
-        var title = new Label
-        {
-            Text = headline,
-            Font = Arena.Display(20f, FontStyle.Bold),
-            ForeColor = Palette.TextPrimary,
-            AutoSize = false,
-            Dock = DockStyle.Top,
-            Height = 44,
-        };
+        var stationTag = Caption($"///   BOOKMYGAME   /   {station.ToUpperInvariant()}", _brand, Palette.Accent, 17, 26);
+        stationTag.BackColor = Color.Transparent;
+        stationTag.AutoEllipsis = true;
+        Caption(Text.ToUpperInvariant(), _heading, Color.White, 155, 48);
+        Caption(_restart
+            ? "This PC will restart and return to the lock screen."
+            : "This PC will turn off. Press the power button to turn it back on.",
+            _copy, Color.FromArgb(199, 204, 221), 205, 62);
 
-        var body = new Label
-        {
-            Text = detail,
-            Font = Arena.Sans(11.5f),
-            ForeColor = Palette.TextMuted,
-            AutoSize = false,
-            Dock = DockStyle.Top,
-            Height = 64,
-        };
-
-        var cancel = new Button
-        {
-            Text = "CANCEL",
-            DialogResult = DialogResult.Cancel,
-            Font = Arena.Display(12f, FontStyle.Bold),
-            ForeColor = Palette.TextPrimary,
-            BackColor = Palette.Background,
-            FlatStyle = FlatStyle.Flat,
-            Size = new Size(170, 56),
-            Cursor = Cursors.Hand,
-            FlatAppearance = { BorderSize = 1, BorderColor = Color.FromArgb(60, 242, 240, 234) },
-        };
-
-        var confirm = new Button
-        {
-            Text = confirmText.ToUpperInvariant(),
-            DialogResult = DialogResult.OK,
-            Font = Arena.Display(12f, FontStyle.Bold),
-            ForeColor = Palette.Ink,
-            BackColor = Palette.Accent,
-            FlatStyle = FlatStyle.Flat,
-            Size = new Size(200, 56),
-            Cursor = Cursors.Hand,
-            FlatAppearance = { BorderSize = 0 },
-        };
-
-        // Big, and side by side at the bottom: these get pressed with a mouse
-        // somebody has just picked up, and sometimes with a finger.
-        var buttons = new FlowLayoutPanel
-        {
-            Dock = DockStyle.Bottom,
-            Height = 60,
-            FlowDirection = FlowDirection.RightToLeft,
-            WrapContents = false,
-            BackColor = Color.Transparent,
-            Margin = Padding.Empty,
-        };
-        confirm.Margin = new Padding(12, 0, 0, 0);
-        cancel.Margin = Padding.Empty;
-        buttons.Controls.Add(confirm);
-        buttons.Controls.Add(cancel);
-
-        Controls.Add(buttons);
-        Controls.Add(body);
-        Controls.Add(title);
-
-        AcceptButton = confirm;
+        var cancel = Choice("Cancel", DialogResult.Cancel, 28, Color.FromArgb(40, 46, 61), Color.White);
+        Choice(verb, DialogResult.OK, 236, _accent, Palette.Ink);
+        // A repeated Enter from the lock screen must not confirm a power action.
         CancelButton = cancel;
+        Shown += (_, _) => cancel.Focus();
+    }
 
-        // The person pressed Restart on purpose; Enter finishing that is what
-        // they expect. Esc and Cancel are both there for a slip.
-        Shown += (_, _) => confirm.Focus();
+    private Label Caption(string text, Font font, Color color, int top, int height)
+    {
+        var label = new Label
+        {
+            Text = text, Font = font, ForeColor = color, UseMnemonic = false,
+            Bounds = new Rectangle(28, top, ClientSize.Width - 56, height),
+            TextAlign = ContentAlignment.MiddleCenter,
+        };
+        Controls.Add(label);
+        return label;
+    }
+
+    private Button Choice(string text, DialogResult result, int left, Color background, Color ink)
+    {
+        var button = new Button
+        {
+            Text = text, DialogResult = result, Font = _button, Cursor = Cursors.Hand,
+            BackColor = background, ForeColor = ink, FlatStyle = FlatStyle.Flat,
+            FlatAppearance = { BorderSize = 0, MouseOverBackColor = ControlPaint.Light(background, .15f) },
+            Bounds = new Rectangle(left, 288, 196, 52),
+        };
+        Round(button, 13);
+        Controls.Add(button);
+        return button;
+    }
+
+    private static void Round(Control control, int radius)
+    {
+        using var path = new GraphicsPath();
+        int d = radius * 2;
+        path.AddArc(0, 0, d, d, 180, 90);
+        path.AddArc(control.Width - d, 0, d, d, 270, 90);
+        path.AddArc(control.Width - d, control.Height - d, d, d, 0, 90);
+        path.AddArc(0, control.Height - d, d, d, 90, 90);
+        path.CloseFigure();
+        control.Region = new Region(path);
     }
 
     protected override void OnPaint(PaintEventArgs e)
     {
         base.OnPaint(e);
+        var g = e.Graphics;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        var banner = new Rectangle(0, 0, ClientSize.Width, 155);
+        using var wash = new LinearGradientBrush(banner, Color.FromArgb(36, 37, 53), BackColor, 90f);
+        g.FillRectangle(wash, banner);
+        using var stripe = new Pen(Color.FromArgb(5, Color.White), 10);
+        for (int x = 0; x < ClientSize.Width + 80; x += 27)
+            g.DrawLine(stripe, x, 0, x - 72, 150);
 
-        // A thin accent edge so the card reads as part of the lock screen, not
-        // a window that wandered in from somewhere else.
-        using var edge = new Pen(Color.FromArgb(70, Palette.Accent), 1);
-        e.Graphics.DrawRectangle(edge, 0, 0, Width - 1, Height - 1);
+        int x0 = ClientSize.Width / 2;
+        using var glow = new SolidBrush(Color.FromArgb(30, _accent));
+        using var face = new SolidBrush(BackColor);
+        using var ring = new Pen(Color.FromArgb(140, _accent));
+        g.FillEllipse(glow, x0 - 44, 55, 88, 88);
+        g.FillEllipse(face, x0 - 36, 63, 72, 72);
+        g.DrawEllipse(ring, x0 - 36, 63, 72, 72);
+        using var ink = new Pen(_accent, 3.5f) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+        if (_restart)
+        {
+            g.DrawArc(ink, x0 - 14, 85, 28, 28, 176, 305);
+            g.DrawLines(ink, new[] { new Point(x0 - 15, 90), new Point(x0 - 15, 99), new Point(x0 - 6, 99) });
+        }
+        else
+        {
+            g.DrawArc(ink, x0 - 14, 85, 28, 28, -52, 284);
+            g.DrawLine(ink, x0, 82, x0, 98);
+        }
     }
 
-    /// <summary>Asks, and says whether the answer was yes.</summary>
-    public static bool Ask(IWin32Window owner, string headline, string detail, string confirmText)
+    protected override void Dispose(bool disposing)
     {
-        using var form = new ConfirmForm(headline, detail, confirmText);
+        base.Dispose(disposing);
+        if (!disposing) return;
+        _heading.Dispose();
+        _copy.Dispose();
+        _button.Dispose();
+        _brand.Dispose();
+    }
+
+    public static bool Ask(IWin32Window owner, string station, Action action)
+    {
+        using var form = new ConfirmForm(station, action);
         return form.ShowDialog(owner) == DialogResult.OK;
     }
 }

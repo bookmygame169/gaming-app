@@ -1,7 +1,10 @@
 "use client";
 
+import { Notice } from "./Notice";
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  Search,
   Candy,
   Check,
   Clock,
@@ -24,6 +27,8 @@ import {
   X,
   Zap,
 } from "lucide-react";
+import type { TimeApi } from "./AddTimeSheet";
+import { checkoutPack } from "@/lib/shopPack";
 import type { KioskPrice } from "@/lib/kioskBridge";
 import { itemArt, timePacks, type ItemArt } from "@/lib/kioskShopLook";
 
@@ -81,7 +86,12 @@ export type ShopQuote = {
 };
 
 /** Calls /api/stations/kiosk-shop (or the demo). Throws with the server's message. */
-export type ShopApi = (action: "menu" | "quote" | "order" | "cancel", body?: Record<string, unknown>) => Promise<unknown>;
+export type ShopApi = (
+  action: "menu" | "quote" | "order" | "cancel",
+  body?: Record<string, unknown>,
+) => Promise<unknown>;
+
+type CartPack = { label: string; requestId: string };
 
 export type Cart = Record<string, number>;
 
@@ -96,17 +106,26 @@ export function ShopTab({
   stationLabel,
   cart,
   setCart,
+  setCheckingOut,
   gameTime,
 }: {
   api: ShopApi;
   stationLabel: string;
   cart: Cart;
   setCart: (update: (prev: Cart) => Cart) => void;
-  /** The café's time prices. Buying opens the lock app's own pay-for-time window. */
-  gameTime?: { prices: KioskPrice[]; walletBalance: number | null; onBuy: () => void };
+  setCheckingOut: (busy: boolean) => void;
+  gameTime: {
+    selected: CartPack | null;
+    select: (pack: CartPack | null) => void;
+    api: TimeApi;
+    prices: KioskPrice[];
+    walletBalance: number | null;
+    onBuy: (label: string) => void;
+  };
 }) {
   const [menu, setMenu] = useState<ShopMenu | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
   const [couponInput, setCouponInput] = useState("");
   const [coupon, setCoupon] = useState<string | null>(null);
@@ -142,7 +161,11 @@ export function ShopTab({
     .filter(([id, qty]) => qty > 0 && itemsById.has(id))
     .map(([id, quantity]) => ({ item: itemsById.get(id)!, quantity }));
   const localSubtotal = lines.reduce((sum, line) => sum + line.item.price * line.quantity, 0);
-  const cartKey = JSON.stringify([revision, coupon, lines.map(({ item, quantity }) => [item.id, item.price, quantity])]);
+  const cartKey = JSON.stringify([
+    revision,
+    coupon,
+    lines.map(({ item, quantity }) => [item.id, item.price, quantity]),
+  ]);
   const quote = priced?.key === cartKey ? priced.quote : null;
 
   // The server's price for the cart, with the coupon. Our own sum shows
@@ -172,7 +195,10 @@ export function ShopTab({
         setQuoteError(err instanceof Error ? err.message : "Could not price your order.");
       }
     }, 350);
-    return () => { current = false; window.clearTimeout(timer); };
+    return () => {
+      current = false;
+      window.clearTimeout(timer);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- cartKey stands in for lines
   }, [cartKey, coupon, api]);
 
@@ -183,17 +209,29 @@ export function ShopTab({
       return next;
     });
 
-  const walletBalance = menu?.walletBalance === null ? null : gameTime?.walletBalance ?? menu?.walletBalance ?? null;
-  const orderTotal = quote?.total ?? localSubtotal;
+  const walletBalance = menu?.walletBalance === null ? null : (gameTime?.walletBalance ?? menu?.walletBalance ?? null);
+  const tickets = timePacks(gameTime.prices);
+  const ticket = tickets.find((item) => item.label === gameTime.selected?.label);
+  const timeCost = ticket ? Number(ticket.price.replace(/[^0-9.]/g, "")) : 0;
+  const mixed = !!ticket && lines.length > 0;
+  const orderTotal = (quote?.total ?? localSubtotal) + timeCost;
   const walletCovers = walletBalance !== null && orderTotal > 0 && walletBalance >= orderTotal;
-  const payWith: "wallet" | "bill" = walletCovers && payChoice !== "bill" ? "wallet" : "bill";
+  const payWith: "wallet" | "bill" = mixed || (walletCovers && payChoice !== "bill") ? "wallet" : "bill";
 
   const send = async () => {
     if (!quote || !menu?.canOrder || lines.length === 0 || sending || quoteError || quote.coupon?.ok === false) return;
+    if ((gameTime.selected && !ticket) || (mixed && !walletCovers)) return;
+    let timeAdded = false;
+    setCheckingOut(true);
     setSending(true);
     setOrderError(null);
     setQuoteError(null);
     try {
+      if (ticket && gameTime.selected) {
+        await checkoutPack(gameTime.api, ticket.label, timeCost, orderTotal, gameTime.selected.requestId);
+        timeAdded = true;
+        gameTime.select(null);
+      }
       const { order } = (await api("order", {
         expectedTotal: quote.total,
         items: lines.map((line) => ({ id: line.item.id, quantity: line.quantity })),
@@ -206,18 +244,22 @@ export function ShopTab({
       setCouponInput("");
       setRequestId(newRequestId());
       setSentMessage(
-        order.paidFromWallet
-          ? `Paid ₹${order.total} from your wallet. Staff will bring it to you.`
-          : "Order sent. Staff will confirm it and bring it to you."
+        timeAdded
+          ? `${ticket?.label} added. Food order sent to staff. Paid ₹${orderTotal} from your wallet.`
+          : order.paidFromWallet
+            ? `Paid ₹${order.total} from your wallet. Staff will bring it to you.`
+            : "Order sent. Staff will confirm it and bring it to you.",
       );
       setPayChoice(null);
       window.setTimeout(() => setSentMessage(null), 6000);
       void loadMenu();
     } catch (err) {
-      setOrderError(err instanceof Error ? err.message : "Could not confirm your order.");
+      const reason = err instanceof Error ? err.message : "Could not confirm your order.";
+      setOrderError(timeAdded ? `Time added. Check your food orders before retrying. ${reason}` : reason);
       setRevision((value) => value + 1);
       void loadMenu();
     } finally {
+      setCheckingOut(false);
       setSending(false);
     }
   };
@@ -234,78 +276,82 @@ export function ShopTab({
   };
 
   if (!menu) {
-    return (
-      <p className="py-20 text-center text-[#9b9a94]">{loadError ?? "Loading the menu…"}</p>
-    );
+    if (loadError) return <Notice label="Shop unavailable" error>{loadError}</Notice>;
+    return <p className="py-20 text-center text-[#9b9a94]">Loading the menu…</p>;
   }
 
   const categories = ["All", ...Array.from(new Set(menu.items.map((item) => item.category))).sort()];
-  const shown = category === "All" ? menu.items : menu.items.filter((item) => item.category === category);
-  const total = quote?.total ?? localSubtotal;
+  const shown = menu.items.filter(
+    (item) =>
+      (category === "All" || item.category === category) &&
+      item.name.toLowerCase().includes(search.trim().toLowerCase()),
+  );
+  const total = orderTotal;
+  const count = lines.reduce((sum, line) => sum + line.quantity, ticket ? 1 : 0);
 
   return (
-    <div inert={sending} aria-busy={sending} className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,30%)]">
+    <div inert={sending} aria-busy={sending} className="bmg-shop">
       <section className="min-w-0">
-        <div className="mb-6 flex flex-wrap items-center gap-x-7 gap-y-2">
-          <h1 className="text-[clamp(2.2rem,2.7vw,3.25rem)] uppercase leading-none" style={{ fontStretch: "120%" }}>Shop</h1>
-          <span className="k-label flex items-center gap-2.5 text-[0.82rem] text-[#b5b3ac]">
-            <ShoppingBag size={18} /> Brought to {stationLabel} · pay now or on your bill
-          </span>
+        <div className="bmg-library-heading shop-heading">
+          <h1>
+            <span className="bmg-station">{stationLabel} / Station delivery</span>Café <em>Shop</em>
+          </h1>
         </div>
 
         {gameTime && gameTime.prices.length > 0 && (
-          <div className="mb-10">
-            <h2 className="k-display mb-3.5 text-[1.4rem] uppercase leading-none" style={{ fontStretch: "112%" }}>More game time</h2>
-            <div className={`grid grid-cols-2 gap-4 md:grid-cols-3 ${gameTime.prices.length === 3 ? "" : "xl:grid-cols-4"}`}>
-              {timePacks(gameTime.prices).map((pack) => (
+          <div className="shop-time">
+            <h2>Time packs</h2>
+            <div className="shop-packs">
+              {tickets.map((pack) => (
                 <button
                   key={pack.label}
                   type="button"
-                  onClick={gameTime.onBuy}
-                  className="group relative flex h-[9.5rem] flex-col p-[1.3rem] text-left transition-colors hover:border-[#d8ff3c]"
-                  style={{ background: pack.bestValue ? "rgba(216,255,60,0.07)" : "#111113", border: pack.bestValue ? `2px solid ${LIME}` : "1px solid #232327" }}
+                  onClick={() => {
+                    gameTime.select(ticket === pack ? null : { label: pack.label, requestId: newRequestId() });
+                    setOrderError(null);
+                    setSentMessage(null);
+                  }}
+                  className="shop-ticket"
+                  aria-pressed={ticket === pack}
                 >
-                  <span className="k-display text-[2.6rem] uppercase leading-[0.9]" style={{ fontStretch: "115%" }}>
-                    {pack.amount ? `${pack.amount} ${pack.unit?.startsWith("H") ? "H" : pack.unit?.startsWith("M") ? "M" : (pack.unit ?? "")}` : pack.label}
+                  <span className="shop-ticket-top">
+                    <Clock size={15} /> {pack.bestValue ? "Best rate" : "Game time"}{" "}
+                    {ticket === pack ? <Check size={18} /> : <Plus size={18} />}
                   </span>
-                  <span className="mt-2 text-[0.9rem] font-semibold text-[#9b9a94]">
-                    {pack.perHour ? `₹${pack.perHour} / hour` : pack.label}
+                  <strong className="k-display">{pack.label}</strong>
+                  <span className="shop-ticket-price">
+                    <b>{pack.price}</b>
+                    {pack.perHour !== null && <span>₹{pack.perHour} / hr</span>}
                   </span>
-                  <span className="mt-auto flex items-baseline justify-between gap-2">
-                    <span className="k-display text-[1.75rem] leading-none">{pack.price}</span>
-                    {gameTime.walletBalance != null && rupeesOf(pack.price) !== null && (rupeesOf(pack.price) ?? Infinity) <= gameTime.walletBalance ? (
-                      <span className="k-label flex items-center gap-1 text-[0.65rem]" style={{ color: LIME }}>
-                        <Zap size={11} fill={LIME} /> Instant
-                      </span>
-                    ) : null}
-                  </span>
-                  {pack.bestValue && (
-                    <span className="k-label absolute right-0 top-0 px-2.5 py-1.5 text-[0.65rem] text-[#0b0b0c]" style={{ background: LIME }}>
-                      Best value
-                    </span>
-                  )}
                 </button>
               ))}
             </div>
-            <p className="mt-3 flex items-start gap-1.5 text-sm text-[#9b9a94]">
-              <Zap size={12} className="mt-px shrink-0" color={LIME} fill={LIME} />
-              <span>Instant means your wallet covers it: the time is added the moment you pay. By UPI or at the counter, once the café confirms it.</span>
+            <p className="shop-tip">
+              <Zap size={14} /> Select one pack to pay with food and drinks from your wallet. Tap again to remove.
             </p>
           </div>
         )}
 
-        <h2 className="k-display mb-3.5 text-[1.4rem] uppercase leading-none" style={{ fontStretch: "112%" }}>Food &amp; drinks</h2>
-        <div role="group" aria-label="Category" className="flex flex-wrap gap-2">
+        <div className="shop-tools">
+          <h2>Food &amp; drinks</h2>
+          <label>
+            <Search size={17} />
+            <input
+              aria-label="Search menu"
+              type="search"
+              placeholder="Search the menu…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </label>
+        </div>
+        <div role="group" aria-label="Category" className="shop-categories">
           {categories.map((name) => (
-            <button
-              key={name}
-              type="button"
-              aria-pressed={category === name}
-              onClick={() => setCategory(name)}
-              className="k-label h-12 border px-[1.2rem] text-[0.82rem] transition-colors hover:border-[#55545a]"
-              style={category === name ? { background: LIME, color: "#0b0b0c", borderColor: LIME } : { color: "#d6d4cc", borderColor: "#2f2f34" }}
-            >
-              {name}
+            <button key={name} type="button" aria-pressed={category === name} onClick={() => setCategory(name)}>
+              {name}{" "}
+              <span>
+                {name === "All" ? menu.items.length : menu.items.filter((item) => item.category === name).length}
+              </span>
             </button>
           ))}
         </div>
@@ -313,7 +359,12 @@ export function ShopTab({
         {menu.items.length === 0 ? (
           <p className="py-16 text-center text-[#9b9a94]">Nothing on the menu right now. Ask at the counter.</p>
         ) : (
-          <div className="mt-6 grid grid-cols-2 gap-5 md:grid-cols-3 xl:grid-cols-4">
+          <div className="shop-products">
+            {!shown.length && (
+              <p role="status" className="col-span-full">
+                No matching items in this category.
+              </p>
+            )}
             {shown.map((item, index) => {
               const qty = cart[item.id] ?? 0;
               const art = ART[itemArt(item.name, item.category)];
@@ -321,45 +372,50 @@ export function ShopTab({
               return (
                 <div
                   key={item.id}
-                  className="k-up group flex flex-col overflow-hidden bg-[#111113]"
-                  style={{ border: qty > 0 ? `2px solid ${LIME}` : "1px solid #232327", animationDelay: `${Math.min(index, 12) * 30}ms` }}
+                  className="k-up group shop-product"
+                  data-added={qty > 0}
+                  style={{ animationDelay: `${Math.min(index, 12) * 30}ms` }}
                 >
-                  <div
-                    className="relative flex h-[10rem] items-center justify-center overflow-hidden"
-                    style={{ background: `radial-gradient(circle at 50% 70%, hsl(${art.hue} 70% 45% / 0.35), hsl(${art.hue} 40% 10%) 75%)` }}
-                  >
-                    {item.imageUrl ? (
-                      <>
-                        <img src={item.imageUrl} alt="" className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
-                        <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/50 to-transparent" />
-                      </>
-                    ) : (
-                      <Icon size={52} strokeWidth={1.6} className="text-white/85 drop-shadow-[0_8px_20px_rgba(0,0,0,0.5)] transition-transform duration-300 group-hover:scale-110" />
+                  <div className="shop-art" style={{ "--food-hue": art.hue } as React.CSSProperties}>
+                    <Icon size={54} strokeWidth={1.65} aria-hidden="true" />
+                    {item.imageUrl && (
+                      <img
+                        key={item.imageUrl}
+                        loading="lazy"
+                        src={item.imageUrl}
+                        onError={(e) => (e.currentTarget.hidden = true)}
+                        alt=""
+                      />
                     )}
                     {item.lowStock && (
-                      <span className="k-label absolute left-3 top-3 px-2 py-1.5 text-[0.65rem] text-[#0b0b0c]" style={{ background: ORANGE }}>
+                      <span
+                        className="k-label absolute left-3 top-3 px-2 py-1.5 text-[0.65rem] text-[#0b0b0c]"
+                        style={{ background: ORANGE }}
+                      >
                         Few left
                       </span>
                     )}
                     {qty > 0 && (
-                      <span className="absolute right-0 top-0 flex h-9 min-w-9 items-center justify-center px-2 text-sm font-extrabold text-[#0b0b0c]" style={{ background: LIME }}>
+                      <span
+                        className="absolute right-0 top-0 flex h-9 min-w-9 items-center justify-center px-2 text-sm font-extrabold text-[#0b0b0c]"
+                        style={{ background: LIME }}
+                      >
                         ×{qty}
                       </span>
                     )}
                   </div>
-                  <div className="flex flex-1 flex-col justify-between gap-2 py-4 pl-[1.05rem] pr-4">
-                    <div className="flex flex-col gap-2">
-                      <div className="text-[1.1rem] font-extrabold leading-tight">{item.name}</div>
-                      <div className="text-sm text-[#9b9a94]">{item.category}</div>
-                    </div>
-                    <div className="mt-2 flex items-center justify-between">
-                      <span className="k-display text-[1.5rem] leading-none">₹{item.price}</span>
+                  <div className="shop-info">
+                    <small>{item.category}</small>
+                    <strong>{item.name}</strong>
+                    <div className="shop-price">
+                      <b>₹{item.price.toLocaleString("en-IN")}</b>
                       {qty === 0 ? (
                         <button
                           type="button"
                           disabled={!menu.canOrder}
                           onClick={() => change(item.id, 1)}
-                          className="k-label flex h-11 items-center gap-1.5 border border-[#3a3a40] px-4 text-[0.82rem] transition-colors hover:border-[#d8ff3c] hover:text-[#d8ff3c] active:scale-95 disabled:opacity-30"
+                          className="shop-add"
+                          aria-label={`Add ${item.name}`}
                         >
                           <Plus size={14} strokeWidth={3} /> Add
                         </button>
@@ -375,38 +431,63 @@ export function ShopTab({
         )}
       </section>
 
-      <aside className="space-y-4 lg:sticky lg:top-0 lg:self-start">
+      <aside className="shop-side">
         {walletBalance !== null && (
-          <div className="flex items-center justify-between border border-[#232327] bg-[#111113] px-[1.3rem] py-5">
-            <div className="flex flex-col gap-2">
-              <p className="k-label" style={{ color: ORANGE }}>Wallet</p>
-              <p className="k-display text-[2rem] leading-none">₹{walletBalance.toLocaleString("en-IN")}</p>
+          <div className="shop-wallet">
+            <Wallet size={21} />
+            <div>
+              <small>Wallet balance</small>
+              <strong className="k-display">₹{walletBalance.toLocaleString("en-IN")}</strong>
             </div>
-            <p className="max-w-[10rem] text-right text-sm text-[#9b9a94]">Top up at the counter or on the BookMyGame app.</p>
+            <span>Top up at the counter or in the app</span>
           </div>
         )}
-        <div className="border border-[#232327] bg-[#111113] p-[1.3rem]">
-          <div className="flex items-baseline justify-between">
-            <h2 className="k-display text-[1.4rem] uppercase leading-none" style={{ fontStretch: "112%" }}>Your cart</h2>
-            {orderError && <p role="alert" style={{ color: ORANGE }}>{orderError}</p>}
-            {lines.length > 0 && (
-              <span className="k-label text-[#9b9a94]">
-                {lines.reduce((n, line) => n + line.quantity, 0)} items
-              </span>
-            )}
+        <div className="shop-cart" id="shop-cart" tabIndex={-1}>
+          <div className="shop-cart-head">
+            <ShoppingBag size={19} />
+            <h2>Your cart</h2>
+            <span>
+              {count} {count === 1 ? "item" : "items"}
+            </span>
           </div>
-
-          {!menu.canOrder ? (
+          {orderError && (
+            <Notice label="Order update" error dismiss={() => setOrderError(null)}>{orderError}</Notice>
+          )}
+          {gameTime.selected && !ticket && (
+            <button className="shop-time-only" onClick={() => gameTime.select(null)}>
+              Pack unavailable · Remove {gameTime.selected.label}
+            </button>
+          )}
+          {ticket && (
+            <div className="shop-cart-time">
+              <Clock size={17} />
+              <strong>{ticket.label}</strong>
+              <b>{ticket.price}</b>
+              <button aria-label="Remove time pack" onClick={() => gameTime.select(null)}>
+                <X size={16} />
+              </button>
+            </div>
+          )}
+          {ticket && !mixed ? (
+            <button type="button" className="shop-time-only" onClick={() => gameTime.onBuy(ticket.label)}>
+              Continue with {ticket.label}
+            </button>
+          ) : !menu.canOrder ? (
             <p className="mt-4 text-sm text-[#9b9a94]">
               Ordering from this PC needs a booking on it. Please order at the counter.
             </p>
           ) : lines.length === 0 ? (
-            <div className="mt-4 flex flex-col items-center gap-2 border border-dashed border-[#232327] px-4 py-8 text-center">
-              {sentMessage ? <Check size={28} color={LIME} /> : <ShoppingBag size={28} className="text-[#f2f0ea]/20" />}
-              <p className="text-sm" style={{ color: sentMessage ? LIME : "rgba(242,240,234,0.45)" }}>
-                {sentMessage ?? "Your order is empty. Add something and staff bring it to your PC."}
-              </p>
-            </div>
+            sentMessage ? (
+              <Notice label="Café shop" title="Order sent" dismiss={() => setSentMessage(null)}>
+                {sentMessage}
+              </Notice>
+            ) : (
+              <div className="shop-empty" role="status">
+                <ShoppingBag size={32} />
+                <strong>Your cart is empty</strong>
+                <p className="text-sm">Pick a snack or drink. We’ll bring it to {stationLabel}.</p>
+              </div>
+            )
           ) : (
             <>
               <ul className="mt-4 space-y-3">
@@ -439,7 +520,7 @@ export function ShopTab({
                       if (couponInput.trim()) setCoupon(couponInput.trim().toUpperCase());
                     }}
                   >
-                    <label className="flex flex-1 items-center gap-2 border border-[#2a2a2e] px-3 py-2">
+                    <label className="flex min-w-0 flex-1 items-center gap-2 border border-[#2a2a2e] px-3 py-2">
                       <Tag size={14} className="text-[#9b9a94]" />
                       <input
                         value={couponInput}
@@ -457,17 +538,21 @@ export function ShopTab({
                   </form>
                 )}
                 {coupon && quote?.coupon && !quote.coupon.ok && (
-                  <p className="mt-2 text-xs" style={{ color: ORANGE }}>
-                    {quote.coupon.message}
-                  </p>
+                  <Notice label="Coupon unavailable" error icon={<Tag />}>{quote.coupon.message}</Notice>
                 )}
               </div>
 
               <dl className="mt-5 space-y-1 text-sm">
                 <div className="flex justify-between text-[#b5b3ac]">
-                  <dt>Items</dt>
+                  <dt>Food &amp; drinks</dt>
                   <dd className="font-mono">₹{quote?.subtotal ?? localSubtotal}</dd>
                 </div>
+                {ticket && (
+                  <div className="flex justify-between">
+                    <dt>Game time</dt>
+                    <dd className="font-mono">{ticket.price}</dd>
+                  </div>
+                )}
                 {(quote?.discount ?? 0) > 0 && (
                   <div className="flex justify-between" style={{ color: LIME }}>
                     <dt>Discount</dt>
@@ -481,54 +566,92 @@ export function ShopTab({
               </dl>
 
               {quoteError && (
-                <p className="mt-3 text-sm" style={{ color: ORANGE }}>
+                <Notice label="Pricing unavailable" error>
                   {quoteError}{" "}
-                  <button type="button" className="underline" onClick={() => setRevision((value) => value + 1)}>Retry pricing</button>
+                  <button type="button" className="underline" onClick={() => setRevision((value) => value + 1)}>
+                    Retry pricing
+                  </button>
+                </Notice>
+              )}
+
+              {mixed ? (
+                <p className="mt-3 text-sm">
+                  {walletCovers
+                    ? `Wallet after checkout · ₹${walletBalance - total}`
+                    : "Combined checkout needs enough wallet balance. Remove the pack to order food separately."}
+                </p>
+              ) : (
+                walletBalance !== null && (
+                  <div className="mt-4 grid grid-cols-2 gap-2" role="radiogroup" aria-label="How to pay">
+                    <PayOption
+                      on={payWith === "wallet"}
+                      disabled={!walletCovers}
+                      onClick={() => setPayChoice("wallet")}
+                      icon={<Wallet size={16} />}
+                      title="Wallet"
+                      detail={
+                        walletCovers
+                          ? `₹${walletBalance.toLocaleString("en-IN")} · paid now`
+                          : `₹${Math.max(0, orderTotal - walletBalance)} short`
+                      }
+                    />
+                    <PayOption
+                      on={payWith === "bill"}
+                      onClick={() => setPayChoice("bill")}
+                      icon={<Receipt size={16} />}
+                      title="On my bill"
+                      detail="Pay at the end"
+                    />
+                  </div>
+                )
+              )}
+
+              {mixed && (
+                <p className="mt-2 text-xs text-[#bcc1d2]">
+                  Two wallet charges. Time is added first and stays active if the food order fails. Coupons apply to
+                  food and drinks only.
                 </p>
               )}
-
-              {walletBalance !== null && (
-                <div className="mt-4 grid grid-cols-2 gap-2" role="radiogroup" aria-label="How to pay">
-                  <PayOption
-                    on={payWith === "wallet"}
-                    disabled={!walletCovers}
-                    onClick={() => setPayChoice("wallet")}
-                    icon={<Wallet size={16} />}
-                    title="Wallet"
-                    detail={walletCovers ? `₹${walletBalance.toLocaleString("en-IN")} · paid now` : `₹${Math.max(0, orderTotal - walletBalance)} short`}
-                  />
-                  <PayOption
-                    on={payWith === "bill"}
-                    onClick={() => setPayChoice("bill")}
-                    icon={<Receipt size={16} />}
-                    title="On my bill"
-                    detail="Pay at the end"
-                  />
-                </div>
-              )}
-
               <button
                 type="button"
                 onClick={send}
-                disabled={!quote || !menu.canOrder || sending || !!quoteError || (!!coupon && quote?.coupon?.ok === false)}
+                disabled={
+                  (!!gameTime.selected && !ticket) ||
+                  (mixed && !walletCovers) ||
+                  !quote ||
+                  !menu.canOrder ||
+                  sending ||
+                  !!quoteError ||
+                  (!!coupon && quote?.coupon?.ok === false)
+                }
                 className="k-display mt-4 flex h-[3.8rem] w-full items-center justify-center gap-2 px-5 text-[1.2rem] uppercase text-[#0b0b0c] transition-[filter,transform] hover:brightness-105 active:scale-[0.99] disabled:opacity-40"
                 style={{ background: LIME, fontStretch: "110%" }}
               >
                 {payWith === "wallet" && !sending && <Zap size={16} fill="#0b0b0c" />}
-                {sending ? "Sending…" : !quote ? "Checking price…" : payWith === "wallet" ? `Pay ₹${total} from wallet` : `Order · ₹${total} on your bill`}
+                {sending
+                  ? "Sending…"
+                  : !quote
+                    ? "Checking price…"
+                    : mixed && !walletCovers
+                      ? "Wallet balance too low"
+                      : payWith === "wallet"
+                        ? `Pay ₹${total} from wallet`
+                        : `Order · ₹${total} on your bill`}
               </button>
-              <p className="mt-2 text-center text-xs text-[#9b9a94]">
-                {payWith === "wallet"
-                  ? `Paid now, nothing to pay at the end. If staff can't bring it, it goes straight back to your wallet.`
-                  : `Staff confirm it and bring it to ${stationLabel}. Pay with the rest of your bill.`}
-              </p>
+              {!mixed && (
+                <p className="mt-2 text-center text-xs text-[#9b9a94]">
+                  {payWith === "wallet"
+                    ? `Paid now, nothing to pay at the end. If staff can't bring it, it goes straight back to your wallet.`
+                    : `Staff confirm it and bring it to ${stationLabel}. Pay with the rest of your bill.`}
+                </p>
+              )}
             </>
           )}
         </div>
 
         {menu.orders.length > 0 && (
           <div className="border border-[#232327] border-l-4 bg-[#111113] p-5" style={{ borderLeftColor: LIME }}>
-            <h2 className="k-label text-[#9b9a94]">Your orders this visit</h2>
+            <h2>Your orders this visit</h2>
             <ul className="mt-3 space-y-3">
               {menu.orders.map((order) => (
                 <li key={order.id} className="text-sm">
@@ -544,9 +667,9 @@ export function ShopTab({
                       <Wallet size={11} /> Paid from wallet
                     </div>
                   )}
-                  {!order.paidFromWallet && (order.status === "cancelled" || order.status === "rejected") && order.total > 0 && (
-                    <div className="mt-1 text-xs text-[#9b9a94]">Nothing to pay for this</div>
-                  )}
+                  {!order.paidFromWallet &&
+                    (order.status === "cancelled" || order.status === "rejected") &&
+                    order.total > 0 && <div className="mt-1 text-xs text-[#9b9a94]">Nothing to pay for this</div>}
                   {order.status === "pending" && (
                     <button
                       type="button"
@@ -595,10 +718,14 @@ function PayOption({
         background: on ? "rgba(216,255,60,0.08)" : "transparent",
       }}
     >
-      <span className="mt-0.5" style={{ color: on ? LIME : "rgba(242,240,234,0.55)" }}>{icon}</span>
+      <span className="mt-0.5" style={{ color: on ? LIME : "rgba(242,240,234,0.55)" }}>
+        {icon}
+      </span>
       <span className="min-w-0">
         <span className="block text-sm font-bold">{title}</span>
-        <span className="block text-[11px]" style={{ color: on ? LIME : "rgba(242,240,234,0.45)" }}>{detail}</span>
+        <span className="block text-[11px]" style={{ color: on ? LIME : "rgba(242,240,234,0.45)" }}>
+          {detail}
+        </span>
       </span>
     </button>
   );
@@ -606,12 +733,24 @@ function PayOption({
 
 function Stepper({ qty, onMinus, onPlus }: { qty: number; onMinus: () => void; onPlus: () => void }) {
   return (
-    <div className="flex h-11 items-center border" style={{ borderColor: LIME }}>
-      <button type="button" onClick={onMinus} className="flex h-full w-10 items-center justify-center" style={{ color: LIME }} aria-label="One less">
+    <div className="shop-stepper flex h-11 items-center border" style={{ borderColor: LIME }}>
+      <button
+        type="button"
+        onClick={onMinus}
+        className="flex h-full w-10 items-center justify-center"
+        style={{ color: LIME }}
+        aria-label="One less"
+      >
         <Minus size={16} strokeWidth={3} />
       </button>
       <span className="w-7 text-center font-extrabold">{qty}</span>
-      <button type="button" onClick={onPlus} className="flex h-full w-10 items-center justify-center text-[#0b0b0c]" style={{ background: LIME }} aria-label="One more">
+      <button
+        type="button"
+        onClick={onPlus}
+        className="flex h-full w-10 items-center justify-center text-[#0b0b0c]"
+        style={{ background: LIME }}
+        aria-label="One more"
+      >
         <Plus size={16} strokeWidth={3} />
       </button>
     </div>
@@ -632,11 +771,4 @@ function OrderStatus({ status }: { status: string }) {
       {shown.label}
     </span>
   );
-}
-
-/** "₹1,250" → 1250; null when the label has no number. */
-function rupeesOf(price: string): number | null {
-  const digits = price.replace(/[^0-9.]/g, "");
-  const value = Number(digits);
-  return digits && Number.isFinite(value) ? value : null;
 }

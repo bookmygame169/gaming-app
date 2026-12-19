@@ -219,7 +219,7 @@ internal sealed class LockedScreenForm : Form
             Bounds.Height / (float)DesignHeight);
 
         // The clock only shows hours and minutes, so twenty seconds is plenty.
-        _clockTimer = new System.Windows.Forms.Timer { Interval = 20_000 };
+        _clockTimer = new System.Windows.Forms.Timer { Interval = 1_000 };
         _clockTimer.Tick += (_, _) => Invalidate(FootArea());
         _clockTimer.Start();
 
@@ -391,10 +391,10 @@ internal sealed class LockedScreenForm : Form
 
         Controls.Add(_payButton);
 
-        _restartButton = PowerButton("RESTART");
+        _restartButton = PowerButton(restart: true);
         _restartButton.Click += (_, _) => RestartRequested?.Invoke(this, EventArgs.Empty);
 
-        _shutDownButton = PowerButton("SHUT DOWN");
+        _shutDownButton = PowerButton(restart: false);
         _shutDownButton.Click += (_, _) => ShutDownRequested?.Invoke(this, EventArgs.Empty);
 
         Controls.Add(_restartButton);
@@ -403,18 +403,51 @@ internal sealed class LockedScreenForm : Form
         PlacePowerButtons();
     }
 
-    private Button PowerButton(string text) => new()
+    private Button PowerButton(bool restart)
     {
-        Text = text,
-        Font = Arena.Mono(FS(12f), FontStyle.Regular),
-        ForeColor = Palette.TextFaint,
-        BackColor = Palette.Background,
-        FlatStyle = FlatStyle.Flat,
-        Width = S(text.Length > 8 ? 150 : 118),
-        Height = S(32),
-        Cursor = Cursors.Hand,
-        FlatAppearance = { BorderSize = 1, BorderColor = Color.FromArgb(46, 242, 240, 234) },
-    };
+        var accent = restart ? Palette.Accent : Color.FromArgb(255, 144, 117);
+        var background = restart ? Color.FromArgb(33, 38, 36) : Color.FromArgb(42, 32, 38);
+        var button = new Button
+        {
+            Text = restart ? "Restart" : "Shut down",
+            Font = Arena.Sans(FS(14f), FontStyle.Bold),
+            ForeColor = Palette.TextPrimary,
+            BackColor = background,
+            FlatStyle = FlatStyle.Flat,
+            Padding = new Padding(S(34), 0, 0, 0),
+            Width = S(restart ? 118 : 150),
+            Height = S(42),
+            Cursor = Cursors.Hand,
+            FlatAppearance = { BorderSize = 0, MouseOverBackColor = ControlPaint.Light(background, .12f) },
+        };
+        using var shape = new System.Drawing.Drawing2D.GraphicsPath();
+        int d = S(24);
+        shape.AddArc(0, 0, d, d, 180, 90);
+        shape.AddArc(button.Width - d, 0, d, d, 270, 90);
+        shape.AddArc(button.Width - d, button.Height - d, d, d, 0, 90);
+        shape.AddArc(0, button.Height - d, d, d, 90, 90);
+        shape.CloseFigure();
+        button.Region = new Region(shape);
+        button.Paint += (_, e) =>
+        {
+            bool active = button.Focused || button.ClientRectangle.Contains(button.PointToClient(Cursor.Position));
+            var g = e.Graphics;
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            using var tint = new SolidBrush(active ? accent : Color.FromArgb(32, accent));
+            g.FillEllipse(tint, S(6), S(6), S(30), S(30));
+            using var pen = new Pen(active ? Palette.Ink : accent, SF(2))
+            {
+                StartCap = System.Drawing.Drawing2D.LineCap.Round,
+                EndCap = System.Drawing.Drawing2D.LineCap.Round,
+            };
+            g.DrawArc(pen, SF(13), SF(13), SF(16), SF(16), restart ? 176 : -52, restart ? 305 : 284);
+            if (restart)
+                g.DrawLines(pen, new[] { new Point(S(13), S(16)), new Point(S(13), S(21)), new Point(S(18), S(21)) });
+            else
+                g.DrawLine(pen, SF(21), SF(11), SF(21), SF(20));
+        };
+        return button;
+    }
 
     private void PlacePowerButtons()
     {
@@ -504,11 +537,6 @@ internal sealed class LockedScreenForm : Form
     /// <summary>
     /// The lime rail down the left edge, carrying the café's name.
     /// </summary>
-    /// <remarks>
-    /// The café's own name, set the largest thing on it, turned on its side.
-    /// bookmygame appears once, small, on the ticket - a customer is sitting in
-    /// PlayTime, not in a platform.
-    /// </remarks>
     private void PaintRail(Graphics g)
     {
         var rail = Rail();
@@ -524,29 +552,49 @@ internal sealed class LockedScreenForm : Form
 
         Theme.DrawTracked(g, tag, tagFont, Palette.Ink, rail.Left + (rail.Width - tagWidth) / 2f, S(22), SF(3.9f));
 
-        using (var dot = new SolidBrush(Palette.Ink))
-        {
-            g.FillEllipse(dot, rail.Left + (rail.Width - S(26)) / 2f, Height - S(48), S(26), S(26));
-        }
-
-        var cafe = (_config.CafeName ?? string.Empty).Trim().ToUpperInvariant();
-        if (cafe.Length == 0)
-        {
-            return;
-        }
-
-        // Rotated a quarter turn and read bottom to top, which is the way a
-        // spine is set and the way this reads from a chair.
-        var nameFont = Arena.Heavy(FS(24f));
-        var nameWidth = Theme.MeasureTracked(g, cafe, nameFont, SF(8.2f));
-
+        // Match the B/play symbol in the web launcher, using a 28-unit view box.
         var saved = g.Save();
-
         try
         {
-            g.TranslateTransform(rail.Left + rail.Width / 2f, Height / 2f + nameWidth / 2f);
+            g.TranslateTransform(rail.Left + rail.Width / 2f - SF(21), Height - SF(67));
+            g.ScaleTransform(SF(1.5f), SF(1.5f));
+            using var mark = new System.Drawing.Drawing2D.GraphicsPath();
+            mark.AddLine(6, 3, 20, 3);
+            mark.AddBezier(20, 3, 26, 3, 28, 11, 23, 14);
+            mark.AddBezier(23, 14, 28, 17, 25, 25, 19, 25);
+            mark.AddLines(new[] { new PointF(19,25), new PointF(2,25), new PointF(3.6f,16),
+                new PointF(8,16), new PointF(8.7f,12), new PointF(4.4f,12) });
+            mark.CloseFigure();
+            mark.AddPolygon(new[] { new Point(12,8), new Point(10,20), new Point(20,14) });
+            using var ink = new SolidBrush(Palette.Ink);
+            g.FillPath(ink, mark);
+        }
+        finally
+        {
+            g.Restore(saved);
+        }
+
+        var cafe = (_config.CafeName ?? string.Empty).Trim();
+        saved = g.Save();
+        try
+        {
+            g.TranslateTransform(rail.Left + rail.Width / 2f, Height / 2f);
             g.RotateTransform(-90f);
-            Theme.DrawTracked(g, cafe, nameFont, Palette.Ink, 0, -nameFont.Height / 2f, SF(8.2f));
+            using var ink = new SolidBrush(Palette.Ink);
+            using var format = new StringFormat
+            {
+                Alignment = StringAlignment.Center,
+                LineAlignment = StringAlignment.Center,
+                Trimming = StringTrimming.EllipsisCharacter,
+                FormatFlags = StringFormatFlags.NoWrap,
+            };
+            var length = Height - S(180);
+            var wordmark = Arena.Heavy(FS(18f));
+            g.DrawString("BOOKMYGAME", wordmark, ink,
+                new RectangleF(-length / 2f, cafe.Length == 0 ? -SF(13) : -SF(30), length, SF(26)), format);
+            if (cafe.Length > 0)
+                g.DrawString(cafe, Arena.Sans(FS(23f), FontStyle.Bold), ink,
+                    new RectangleF(-length / 2f, -SF(3), length, SF(34)), format);
         }
         finally
         {
@@ -564,34 +612,31 @@ internal sealed class LockedScreenForm : Form
         }
 
         var statusFont = Arena.Mono(FS(13f), FontStyle.Bold);
-        var status = _passthrough ? "PASSTHROUGH" : _connected ? "READY" : "OFFLINE";
+        var status = _passthrough ? "PASSTHROUGH" : _connected ? "AVAILABLE TO PLAY" : "OFFLINE";
         var statusWidth = Theme.MeasureTracked(g, status, statusFont, SF(3.6f));
         var chipWidth = S(22) + S(8) + S(10) + (int)statusWidth + S(22);
 
         var chip = new Rectangle(bar.Left, bar.Top, chipWidth, bar.Height);
 
-        using (var lime = new SolidBrush(Palette.Accent))
+        var signal = _connected || _passthrough ? Palette.Accent : Color.FromArgb(255, 149, 120);
+        var badge = Rectangle.Inflate(chip, -S(6), -S(5));
+        using (var outline = Theme.RoundedRect(badge, badge.Height / 2))
+        using (var tint = new SolidBrush(Color.FromArgb(22, signal)))
+        using (var edge = new Pen(Color.FromArgb(62, signal)))
         {
-            g.FillRectangle(lime, chip);
+            g.FillPath(tint, outline);
+            g.DrawPath(edge, outline);
         }
 
-        // The blink, which is the whole reason this bar redraws at all: a
-        // screen with one thing moving on it reads as a machine that is awake.
-        var blink = _blinkPhase < 0.5f ? 255 : 70;
-
-        using (var dot = new SolidBrush(Color.FromArgb(blink, Palette.Ink)))
+        var centerY = chip.Top + chip.Height / 2;
+        using (var glow = new SolidBrush(Color.FromArgb(_blinkPhase < 0.5f ? 44 : 24, signal)))
+        using (var dot = new SolidBrush(signal))
         {
-            g.FillEllipse(dot, chip.Left + S(22), chip.Top + (chip.Height - S(8)) / 2f, S(8), S(8));
+            g.FillEllipse(glow, chip.Left + S(18), centerY - S(8), S(16), S(16));
+            g.FillEllipse(dot, chip.Left + S(22), centerY - S(4), S(8), S(8));
         }
-
-        Theme.DrawTracked(
-            g,
-            status,
-            statusFont,
-            Palette.Ink,
-            chip.Left + S(22) + S(8) + S(10),
-            chip.Top + (chip.Height - statusFont.Height) / 2f,
-            SF(3.6f));
+        Theme.DrawTracked(g, status, statusFont, signal, chip.Left + S(40),
+            chip.Top + (chip.Height - statusFont.Height) / 2f, SF(3.6f));
 
         // The ticker. Clipped to what is left of the bar so it cannot run over
         // the chip, and drawn twice end to end so the loop has no gap in it.
@@ -657,25 +702,38 @@ internal sealed class LockedScreenForm : Form
     {
         var column = LeftColumn();
 
-        // The number, and the word that says what it is.
-        var numberFont = Arena.Heavy(FS(176f));
-        var number = NumberOf(_config.StationId);
-        var numeral = g.MeasureString(number, numberFont);
-
-        using (var cream = new SolidBrush(Palette.TextPrimary))
+        var signal = _connected || _passthrough ? Palette.Accent : Color.FromArgb(255, 149, 120);
+        var station = _config.StationId.ToUpperInvariant().Replace('-', ' ');
+        if (station.All(char.IsDigit)) station = "PC " + station;
+        var split = station.Length;
+        while (split > 0 && char.IsDigit(station[split - 1])) split--;
+        var prefix = station[..split].TrimEnd();
+        var number = station[split..];
+        var numberFont = Arena.Heavy(FS(148f));
+        var area = new Rectangle(column.Left, column.Top, column.Width, S(184));
+        using (var shape = Theme.RoundedRect(area, S(22)))
+        using (var fill = new SolidBrush(Color.FromArgb(26, 31, 46)))
+        using (var stripe = new SolidBrush(Color.FromArgb(35, signal)))
+        using (var ink = new SolidBrush(signal))
         {
-            g.DrawString(number, numberFont, cream, column.Left - S(10), column.Top - S(14));
+            var saved = g.Save();
+            g.SetClip(shape, System.Drawing.Drawing2D.CombineMode.Intersect);
+            g.FillPath(fill, shape);
+            for (int i = 0; i < 3; i++)
+            {
+                int x = area.Right - S(128) + i * S(58);
+                g.FillPolygon(stripe, new[] { new Point(x, area.Top), new Point(x + S(42), area.Top),
+                    new Point(x - S(36), area.Bottom), new Point(x - S(78), area.Bottom) });
+            }
+            var prefixSize = g.MeasureString(prefix, numberFont);
+            var total = prefixSize.Width + g.MeasureString(number, numberFont).Width;
+            var scale = Math.Min(1f, Math.Min((area.Width - S(36)) / Math.Max(1, total), area.Height / (float)numberFont.Height));
+            g.TranslateTransform(area.Left + S(16), area.Top + (area.Height - numberFont.Height * scale) / 2f);
+            g.ScaleTransform(scale, scale);
+            g.DrawString(prefix, numberFont, Brushes.White, 0, 0);
+            g.DrawString(number, numberFont, ink, prefixSize.Width, 0);
+            g.Restore(saved);
         }
-
-        var labelFont = Arena.Mono(FS(12.5f), FontStyle.Bold);
-        Theme.DrawTracked(
-            g,
-            "STATION",
-            labelFont,
-            Palette.Accent,
-            column.Left + numeral.Width - S(4),
-            column.Top + S(12),
-            SF(4.5f));
 
         // The headline sits above the button, and the paragraph above that,
         // both measured so neither can land on top of anything.
@@ -890,21 +948,38 @@ internal sealed class LockedScreenForm : Form
         var left = (float)(S(RailWidth) + S(PadX));
         var middle = foot.Top + foot.Height / 2f;
 
-        var clockFont = Arena.Mono(FS(16f), FontStyle.Regular);
-        var clock = DateTime.Now.ToString("HH:mm");
-
-        using (var cream = new SolidBrush(Palette.TextPrimary))
+        var now = DateTime.Now;
+        var center = left + SF(18);
+        using var track = new Pen(Color.FromArgb(48, Color.White), SF(2.5f));
+        using var lime = new Pen(Palette.Accent, SF(2.5f));
+        using var hour = new Pen(Color.White, SF(2.5f));
+        var dial = new RectangleF(left + SF(1), middle - SF(17), SF(34), SF(34));
+        g.DrawEllipse(track, dial);
+        g.DrawArc(lime, dial, -90, now.Second * 6);
+        void Hand(Pen pen, double degrees, float length)
         {
-            g.DrawString(clock, clockFont, cream, left, middle - clockFont.Height / 2f);
+            var angle = degrees * Math.PI / 180;
+            g.DrawLine(pen, center, middle, center + length * (float)Math.Sin(angle),
+                middle - length * (float)Math.Cos(angle));
         }
-
-        left += g.MeasureString(clock, clockFont).Width + S(29);
-
+        Hand(hour, now.Hour * 30 + now.Minute / 2.0, SF(7));
+        Hand(lime, now.Minute * 6, SF(11));
+        left += SF(49);
+        var culture = System.Globalization.CultureInfo.InvariantCulture;
+        var clockFont = Arena.Sans(FS(21), FontStyle.Bold | FontStyle.Italic);
         var smallFont = Arena.Mono(FS(12.5f), FontStyle.Regular);
-        var date = DateTime.Now.ToString("ddd dd MMM").ToUpperInvariant();
-
-        Theme.DrawTracked(g, date, smallFont, Palette.TextFaint, left, middle - smallFont.Height / 2f, SF(3.2f));
-        left += Theme.MeasureTracked(g, date, smallFont, SF(3.2f)) + S(29);
+        var dateFont = Arena.Sans(FS(11), FontStyle.Bold);
+        using var accent = new SolidBrush(Palette.Accent);
+        using var muted = new SolidBrush(Color.FromArgb(193, 199, 219));
+        var time = now.ToString("hh:mm", culture);
+        g.DrawString(time, clockFont, Brushes.White, left, middle - SF(23));
+        g.DrawString(now.ToString("tt", culture), dateFont, accent,
+            left + g.MeasureString(time, clockFont).Width, middle - SF(14));
+        var date = now.ToString("ddd, d MMM", culture).ToUpperInvariant();
+        g.DrawString(date, dateFont, muted, left, middle + SF(4));
+        left += SF(128);
+        g.DrawLine(track, left, middle - SF(13), left, middle + SF(13));
+        left += SF(21);
 
         var stateText = _passthrough ? "PASSTHROUGH" : _connected ? "ONLINE" : "OFFLINE";
         var stateColour = _passthrough ? Palette.Accent : _connected ? Palette.Accent : Palette.Warning;
@@ -914,20 +989,7 @@ internal sealed class LockedScreenForm : Form
             g.FillEllipse(dot, left, middle - S(3), S(7), S(7));
         }
 
-        Theme.DrawTracked(g, stateText, smallFont, Palette.TextFaint, left + S(15), middle - smallFont.Height / 2f, SF(3.2f));
-    }
-
-    /// <summary>
-    /// The digits out of a station id: pc-01 becomes 01.
-    /// </summary>
-    /// <remarks>
-    /// Falls back to the whole id when there are no digits in it, so a station
-    /// named something unexpected still shows something rather than a blank.
-    /// </remarks>
-    private static string NumberOf(string stationId)
-    {
-        var digits = new string(stationId.Where(char.IsDigit).ToArray());
-        return digits.Length > 0 ? digits : stationId.ToUpperInvariant();
+        Theme.DrawTracked(g, stateText, smallFont, stateColour, left + S(15), middle - smallFont.Height / 2f, SF(3.2f));
     }
 
     private void OnKeyDown(object? sender, KeyEventArgs e)

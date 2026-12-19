@@ -1,5 +1,7 @@
 "use client";
 
+import { Notice } from "./Notice";
+
 import { useCallback, useEffect, useState } from "react";
 import {
   Award,
@@ -27,7 +29,7 @@ const ORANGE = "#ff5c2b";
 
 export type AwardsApi = (action: "view" | "claim", body?: Record<string, unknown>) => Promise<unknown>;
 
-type Section = "overview" | "challenges" | "leaderboard" | "prizes";
+type Section = "overview" | "challenges" | "leaderboard" | "prizes" | "claims";
 
 function hours(minutes: number): string {
   const h = minutes / 60;
@@ -58,6 +60,7 @@ export function useAwardsView(api: AwardsApi, active: boolean) {
  * and the prize vault (the loyalty reward menu).
  */
 export function AwardsTab({
+  initial = "overview",
   api,
   view,
   reload,
@@ -65,6 +68,7 @@ export function AwardsTab({
   rewardsView,
   reloadRewards,
 }: {
+  initial?: Section;
   api: AwardsApi;
   view: KioskAwardsView | null;
   reload: () => Promise<void>;
@@ -72,7 +76,7 @@ export function AwardsTab({
   rewardsView: KioskRewardsView | null;
   reloadRewards: () => Promise<void>;
 }) {
-  const [section, setSection] = useState<Section>("overview");
+  const [section, setSection] = useState<Section>(initial);
   const [message, setMessage] = useState<{ text: string; good: boolean } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const loyaltyOn = rewardsView?.enabled === true;
@@ -97,7 +101,8 @@ export function AwardsTab({
     { id: "overview", label: "My level", icon: <Award size={15} />, show: true },
     { id: "challenges", label: "Challenges", icon: <Target size={15} />, show: true },
     { id: "leaderboard", label: "Leaderboard", icon: <Crown size={15} />, show: true },
-    { id: "prizes", label: "Prize vault", icon: <Gift size={15} />, show: loyaltyOn },
+    { id: "claims", label: "My rewards", icon: <Award size={15} />, show: loyaltyOn || section==="claims" },
+    { id: "prizes", label: "Prize vault", icon: <Gift size={15} />, show: loyaltyOn || section === "prizes" },
   ];
 
   return (
@@ -116,7 +121,7 @@ export function AwardsTab({
           <button
             key={s.id}
             type="button"
-            onClick={() => setSection(s.id)}
+            aria-pressed={s.id===section} onClick={() => setSection(s.id)}
             className="flex items-center gap-2 px-4 py-2.5 text-sm font-bold"
             style={section === s.id ? { background: LIME, color: "#0b0b0c" } : { background: "rgba(242,240,234,0.05)", color: "rgba(242,240,234,0.65)" }}
           >
@@ -127,9 +132,7 @@ export function AwardsTab({
       </nav>
 
       {message && (
-        <p className="text-sm font-semibold" style={{ color: message.good ? LIME : ORANGE }}>
-          {message.text}
-        </p>
+        <Notice label="Awards" error={!message.good} dismiss={() => setMessage(null)}>{message.text}</Notice>
       )}
 
       <div key={section} className="k-up">
@@ -146,7 +149,7 @@ export function AwardsTab({
 
       {section === "leaderboard" && <Leaderboard view={view} />}
 
-      {section === "prizes" && <RewardsTab api={rewardsApi} view={rewardsView} reload={reloadRewards} />}
+      {(section === "prizes" || section === "claims") && <RewardsTab historyOnly={section==="claims"} api={rewardsApi} view={rewardsView} reload={reloadRewards} />}
       </div>
     </div>
   );

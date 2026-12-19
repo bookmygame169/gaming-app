@@ -307,6 +307,8 @@ internal sealed class AgentShell : ApplicationContext
             SecondsLeft = locked ? null : (int)_session.TimeRemaining.TotalSeconds,
             SecondsPlayed = played,
             OpenEnded = !locked && _session.OpenEnded,
+            PayLater = !locked && _session.OpenEnded
+                && (_session.SessionId?.StartsWith("guest-", StringComparison.Ordinal) ?? false),
             ScanUrl = locked ? _scanUrl : null,
             CanPayHere = true,
             RunningGame = !locked && _gameMenu.IsGameRunning ? _gameMenu.CurrentGameName : null,
@@ -1335,11 +1337,7 @@ internal sealed class AgentShell : ApplicationContext
             return;
         }
 
-        if (ConfirmForm.Ask(
-                _lockedScreen,
-                "Restart this PC?",
-                "It will be back in a minute or two, locked and ready.",
-                "Restart"))
+        if (ConfirmForm.Ask(_lockedScreen, _config.StationId, ConfirmForm.Action.Restart))
         {
             PowerControl.Restart();
         }
@@ -1362,11 +1360,7 @@ internal sealed class AgentShell : ApplicationContext
             return;
         }
 
-        if (ConfirmForm.Ask(
-                _lockedScreen,
-                "Shut down this PC?",
-                "Somebody will need to press the power button to turn it back on.",
-                "Shut down"))
+        if (ConfirmForm.Ask(_lockedScreen, _config.StationId, ConfirmForm.Action.ShutDown))
         {
             PowerControl.ShutDown();
         }

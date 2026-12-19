@@ -107,7 +107,7 @@ export function buildTiles(
 export function filterTiles(tiles: LibraryTile[], tab: LibraryTab, query: string): LibraryTile[] {
   return tiles
     .filter((tile) => (tab === "games" ? !tile.isApp : tab === "apps" ? tile.isApp : true))
-    .filter((tile) => matchesSearch(tile.name, query))
+    .filter((tile) => matchesSearch(tile.name, query) || (!tile.isApp && matchesSearch(genreOf(tile.name) ?? "", query)))
     .sort((a, b) => b.plays - a.plays || a.name.localeCompare(b.name));
 }
 

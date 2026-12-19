@@ -20,6 +20,9 @@ export type KioskNewsItem = {
   time?: string | null;
   game?: string | null;
   prize?: string | null;
+  status?: string | null;
+  capacity?: number | null;
+  entered?: number | null;
 };
 
 export type KioskMessage = {

@@ -1,5 +1,7 @@
 "use client";
 
+import { Notice } from "./Notice";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CalendarDays, Megaphone, MessageCircle, Pin, Trophy, X } from "lucide-react";
 import { daysUntilLabel, eventDayParts, todayInIndiaIso, type KioskMessage, type KioskNewsItem } from "@/lib/kioskNews";
@@ -49,9 +51,19 @@ function postPicture(item: KioskNewsItem, art: GameArt | undefined): string | nu
 }
 
 /** "Sun 20 Dec · 6:00 PM", or what the café wrote when it cannot be read. */
+function seats(item: KioskNewsItem) {
+  if (item.capacity == null || item.entered == null || item.capacity <= 0) return item.status;
+  return `${item.status ?? "Tournament"} · ${Math.max(0,item.capacity-item.entered)} of ${item.capacity} seats left`;
+}
+
 function whenText(item: KioskNewsItem): string | null {
   const parts = eventDayParts(item.date);
-  if (!parts) return item.when;
+  if (!parts) {
+    const published = new Date(item.createdAt);
+    return item.when ?? (Number.isFinite(published.getTime())
+      ? published.toLocaleDateString("en-IN", {day:"numeric",month:"short",year:"numeric",timeZone:"Asia/Kolkata"})
+      : null);
+  }
   return [`${parts.weekday} ${parts.day} ${parts.month}`, item.time].filter(Boolean).join(" · ");
 }
 
@@ -141,6 +153,7 @@ function TournamentCard({
               <CalendarDays size={12} /> {item.time}
             </span>
           )}
+          {seats(item) && <span>{seats(item)}</span>}
           {!parts && item.when && <span className="text-white/60">{item.when}</span>}
         </div>
         {note && <p className={`mt-2 text-sm text-[#b5b3ac] ${large ? "line-clamp-3" : "line-clamp-2"}`}>{note}</p>}
@@ -227,17 +240,18 @@ export function NewsCards({
 
 /** Everything the café has posted: the top post large, what is coming up beside it, then the rest. */
 export function NewsPage({
-  items,
+  initialId=null, onRead, items,
   cafeName,
   newIds,
   art,
 }: {
-  items: KioskNewsItem[];
+  initialId?:string|null; onRead?:(id:string)=>void; items: KioskNewsItem[];
   cafeName: string | null;
   newIds?: ReadonlySet<string>;
   art?: GameArt;
 }) {
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(initialId);
+  useEffect(()=>{if(openId)onRead?.(openId)},[openId,onRead]);
   const openIndex = openId ? items.findIndex((item) => item.id === openId) : -1;
   const open = (item: KioskNewsItem) => setOpenId(item.id);
   if (items.length === 0) {
@@ -252,7 +266,10 @@ export function NewsPage({
     );
   }
   const today = todayInIndiaIso();
-  const tournaments = items.filter((item) => item.kind === "tournament");
+  // Soonest first: tomorrow's league above next week's cup.
+  const tournaments = items
+    .filter((item) => item.kind === "tournament")
+    .sort((a, b) => (a.date ?? "9999").localeCompare(b.date ?? "9999"));
   const posts = items.filter((item) => item.kind !== "tournament");
   const [lead, ...rest] = posts;
   const sideBySide = tournaments.length > 0 && posts.length > 0;
@@ -272,7 +289,7 @@ export function NewsPage({
         {lead && (
           <div className="space-y-6">
             <article
-              onClick={() => open(lead)}
+              role="button" tabIndex={0} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();open(lead)}}} onClick={() => open(lead)}
               className="group relative flex min-h-[22rem] cursor-pointer flex-col justify-end overflow-hidden border border-[#232327] transition-colors hover:border-[#d8ff3c]/40"
               style={{ background: "radial-gradient(120% 120% at 100% 0%, #2c3410, #111113 60%)" }}
             >
@@ -361,16 +378,22 @@ function NewsDetail({
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose, onPrev, onNext]);
 
+  const dialog=useRef<HTMLDialogElement>(null);
+  useEffect(()=>{
+    const node=dialog.current;
+    node?.showModal();
+    return ()=>node?.close();
+  },[]);
   const tournament = item.kind === "tournament";
   return (
-    <div className="k-fade fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-[4vw] backdrop-blur-sm" onClick={onClose}>
+    <dialog ref={dialog} aria-label={item.title} onCancel={onClose} className="m-auto h-dvh max-h-none w-screen max-w-none text-white k-fade fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-[4vw] backdrop-blur-sm" onClick={onClose}>
       <div
         key={item.id}
-        className="k-up grid w-full max-w-5xl overflow-hidden border border-[#2a2a2e] bg-[#111113] shadow-2xl md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
+        className="k-up grid h-[min(36rem,90dvh)] w-full max-w-5xl overflow-hidden border border-[#2a2a2e] bg-[#111113] shadow-2xl md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
         onClick={(event) => event.stopPropagation()}
       >
         {picture ? (
-          <img src={picture} alt="" className="h-full max-h-[60vh] w-full object-cover" />
+          <img src={picture} alt="" className="h-full w-full object-cover" />
         ) : (
           <div
             className="flex min-h-56 items-center justify-center"
@@ -379,7 +402,7 @@ function NewsDetail({
             {tournament ? <Trophy size={88} color={ORANGE} strokeWidth={1.4} /> : <Megaphone size={88} color={LIME} strokeWidth={1.4} />}
           </div>
         )}
-        <div className="flex flex-col p-8">
+        <div className="flex min-h-0 flex-col overflow-y-auto p-8">
           <div className="flex items-start justify-between gap-4">
             <Label item={item} />
             <button type="button" onClick={onClose} aria-label="Close" className="flex h-9 w-9 items-center justify-center border border-[#2a2a2e] text-[#b5b3ac] hover:text-[#f2f0ea]">
@@ -405,24 +428,27 @@ function NewsDetail({
           {(tournament ? tournamentNote(item) : item.body) && (
             <p className="mt-4 whitespace-pre-line leading-relaxed text-[#b5b3ac]">{tournament ? tournamentNote(item) : item.body}</p>
           )}
-          {tournament && <p className="mt-4 text-sm text-[#9b9a94]">Ask at the counter to sign up.</p>}
+          {tournament && <>
+            <p className="mt-4 capitalize">{seats(item)}</p>
+            <p className="mt-2 text-sm text-[#9b9a94]">Contact the counter for entry, fees and rules.</p>
+          </>}
           <div className="mt-auto flex items-center justify-between gap-3 pt-8">
-            <button type="button" onClick={onClose} className="px-6 py-3 font-black text-[#0b0b0c]" style={{ background: LIME }}>
+            <button type="button" onClick={onClose} className="px-6 py-3 font-black uppercase tracking-wide text-[#0b0b0c]" style={{ background: LIME }}>
               Got it
             </button>
             <div className="flex items-center gap-2 text-sm text-[#9b9a94]">
-              <button type="button" disabled={!onPrev} onClick={() => onPrev?.()} aria-label="Previous" className="flex h-9 w-9 items-center justify-center border border-[#2a2a2e] disabled:opacity-25">
+              <button type="button" disabled={!onPrev} onClick={() => onPrev?.()} aria-label="Previous" className="flex h-11 w-11 items-center justify-center border border-[#2a2a2e] disabled:opacity-25">
                 ‹
               </button>
               <span className="font-mono">{position}</span>
-              <button type="button" disabled={!onNext} onClick={() => onNext?.()} aria-label="Next" className="flex h-9 w-9 items-center justify-center border border-[#2a2a2e] disabled:opacity-25">
+              <button type="button" disabled={!onNext} onClick={() => onNext?.()} aria-label="Next" className="flex h-11 w-11 items-center justify-center border border-[#2a2a2e] disabled:opacity-25">
                 ›
               </button>
             </div>
           </div>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }
 
@@ -443,7 +469,7 @@ function Label({ item }: { item: KioskNewsItem }) {
  * This session's chat with the counter. Polls fast while the drawer is open,
  * slowly otherwise; empty while locked, so a new customer starts clean.
  */
-export function useKioskChat(api: FeedApi, secondsPlayed: number | null, active: boolean, open: boolean) {
+export function useKioskChat(api: FeedApi, secondsPlayed: () => number | null, active: boolean, open: boolean) {
   const [messages, setMessages] = useState<KioskMessage[]>([]);
   const [seenStaff, setSeenStaff] = useState(0);
   // Read when a request goes out; it changes every second.
@@ -455,7 +481,7 @@ export function useKioskChat(api: FeedApi, secondsPlayed: number | null, active:
   const load = useCallback(
     async (markRead: boolean) => {
       try {
-        const data = (await api("messages", { secondsPlayed: played.current, markRead })) as { messages?: KioskMessage[] };
+        const data = (await api("messages", { secondsPlayed: played.current(), markRead })) as { messages?: KioskMessage[] };
         setMessages(data.messages ?? []);
       } catch {
         // Keep what we had.
@@ -484,7 +510,7 @@ export function useKioskChat(api: FeedApi, secondsPlayed: number | null, active:
 
   const send = useCallback(
     async (text: string) => {
-      const data = (await api("send", { body: text, secondsPlayed: played.current })) as { messages?: KioskMessage[] };
+      const data = (await api("send", { body: text, secondsPlayed: played.current() })) as { messages?: KioskMessage[] };
       setMessages(data.messages ?? []);
     },
     [api]
@@ -517,15 +543,11 @@ export function ChatButton({ unread, onClick }: { unread: number; onClick: () =>
 /** A staff reply that arrived while the drawer was shut. */
 export function ReplyToast({ message, onOpen }: { message: KioskMessage; onOpen: () => void }) {
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className="fixed right-[2vw] top-[11vh] z-30 max-w-sm border border-[#d8ff3c]/40 bg-[#111113]/95 px-5 py-4 text-left shadow-2xl"
-    >
-      <div className="text-[11px] font-bold uppercase tracking-wider" style={{ color: LIME }}>
-        Staff replied
-      </div>
-      <div className="mt-1 line-clamp-3 text-sm">{message.body}</div>
-    </button>
+    <Notice label="Café counter" title="Staff replied" icon={<MessageCircle size={24} />}>
+      <button type="button" className="bmg-notice-reply" onClick={onOpen}>
+        <span className="line-clamp-3">{message.body}</span>
+        <span>Open chat →</span>
+      </button>
+    </Notice>
   );
 }

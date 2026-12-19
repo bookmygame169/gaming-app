@@ -9,6 +9,7 @@ import { checkShopCoupon } from "@/lib/kioskShopCoupon";
 import { firstNameOf } from "@/lib/kioskState";
 import { orderWalletKey, refundOrderWallet, walletPaidRequestIds } from "@/lib/kioskOrderWallet";
 import { getWalletBalance, isMissingWalletTable } from "@/lib/wallet";
+import { checkWalletPin } from "@/lib/walletPin";
 import { phoneKey } from "@/lib/phone";
 
 export const dynamic = "force-dynamic";
@@ -176,6 +177,8 @@ export async function POST(request: NextRequest) {
         if (!phone) {
           return reply({ error: "This session has no phone number, so there is no wallet to pay from. Put it on your bill." }, 409);
         }
+        const pin = await checkWalletPin(supabase, identity.cafeId, phone, body);
+        if (!pin.ok) return reply({ error: pin.error, pin: pin.pin }, pin.status);
         const { error: spendError } = await supabase.from("wallet_ledger").insert({
           cafe_id: identity.cafeId,
           customer_phone: phone,

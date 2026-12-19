@@ -1,5 +1,7 @@
 "use client";
 
+import { Notice } from "./Notice";
+
 import { useCallback, useEffect, useState } from "react";
 import { Check, Clock, CupSoda, Gift, Percent, Sparkles, X } from "lucide-react";
 import type { KioskRewardsView } from "@/lib/kioskRewards";
@@ -36,10 +38,12 @@ export function useRewardsView(api: RewardsApi, poll: boolean) {
 }
 
 export function RewardsTab({
+  historyOnly=false,
   api,
   view,
   reload,
 }: {
+  historyOnly?:boolean;
   api: RewardsApi;
   view: KioskRewardsView | null;
   reload: () => Promise<void>;
@@ -97,7 +101,7 @@ export function RewardsTab({
   const progress = view.next ? Math.min(100, Math.round((view.available / view.next.pointsCost) * 100)) : 100;
 
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_360px]">
+    <div className="space-y-4">
       <section>
         <div className="border border-[#232327] bg-[#111113] p-6">
           <p className="text-sm uppercase tracking-[0.25em] text-[#9b9a94]">Your points</p>
@@ -127,11 +131,10 @@ export function RewardsTab({
         </div>
 
         {message && (
-          <p className="mt-4 text-sm" style={{ color: message.good ? LIME : ORANGE }}>
-            {message.text}
-          </p>
+          <Notice label="Rewards" error={!message.good} dismiss={() => setMessage(null)}>{message.text}</Notice>
         )}
 
+        {!historyOnly && <>
         <h2 className="mb-3 mt-8 k-display k-h2 text-[1.4rem] uppercase leading-none text-[#f2f0ea]">Rewards</h2>
         {view.rewards.length === 0 ? (
           <p className="text-[#9b9a94]">The café hasn&apos;t set up rewards yet. Ask at the counter.</p>
@@ -182,9 +185,12 @@ export function RewardsTab({
             ))}
           </div>
         )}
+        </>}
       </section>
 
-      <aside className="space-y-4">
+      {historyOnly && <aside className="grid gap-4 md:grid-cols-2">
+        {!view.claims.length && <p>No reward claims this visit.</p>}
+        {!view.history.length && <p>No recent points activity.</p>}
         {view.claims.length > 0 && (
           <div className="border border-[#232327] bg-[#111113] p-5">
             <h2 className="k-display k-h2 text-[1.4rem] uppercase leading-none text-[#f2f0ea]">This visit</h2>
@@ -227,7 +233,7 @@ export function RewardsTab({
             </ul>
           </div>
         )}
-      </aside>
+      </aside>}
     </div>
   );
 }

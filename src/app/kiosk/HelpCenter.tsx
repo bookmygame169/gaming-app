@@ -1,5 +1,7 @@
 "use client";
 
+import { Notice } from "./Notice";
+
 import { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
@@ -11,7 +13,7 @@ import {
   GlassWater,
   Hand,
   Headphones,
-  MessageCircle,
+  MessagesSquare,
   Pencil,
   Send,
   ShoppingBag,
@@ -103,18 +105,20 @@ export function HelpCenter({
   const [justSent, setJustSent] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [openFix, setOpenFix] = useState<number | null>(null);
-  const bottom = useRef<HTMLDivElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const history = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    bottom.current?.scrollIntoView({ block: "end", behavior: "smooth" });
-  }, [messages.length]);
+    const panel = dialog.current!;
+    panel.showModal();
+    return () => panel.close();
+  }, []);
 
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => event.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+    const log = history.current;
+    if (log) log.scrollTop = log.scrollHeight;
+  }, [messages.length]);
 
   // Ticks the "sent 2 min ago" line while a request waits.
   useEffect(() => {
@@ -135,7 +139,7 @@ export function HelpCenter({
     try {
       await onSend(text);
       setJustSent(text);
-      if (text === draft) setDraft("");
+      setDraft((current) => current === text ? "" : current);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not send. Please ask at the counter.");
     } finally {
@@ -155,39 +159,22 @@ export function HelpCenter({
   const replies = last?.sender === "staff" ? QUICK_REPLIES : [];
 
   return (
-    <div className="k-fade fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-[3vw] backdrop-blur-sm" onClick={onClose}>
-      <div
-        className="k-up flex h-[min(46rem,88vh)] w-full max-w-6xl flex-col overflow-hidden border border-[#2a2a2e] bg-[#0f0f11] shadow-2xl"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <header className="flex items-center justify-between border-b border-[#232327] px-7 py-5">
-          <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center" style={{ background: LIME }}>
-              <MessageCircle size={20} color="#0b0b0c" />
-            </span>
-            <div>
-              <h2 className="k-display k-h2 text-2xl uppercase">Help</h2>
-              <p className="text-sm text-[#9b9a94]">
-                Staff see your requests on the counter screen, next to{" "}
-                <span className="font-semibold text-[#f2f0ea]/80">{stationLabel}</span>.
-              </p>
-            </div>
+    <dialog ref={dialog} aria-labelledby="support-title" className="bmg-support"
+      onCancel={onClose} onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}>
+      <div className="bmg-support-body">
+        <header>
+          <div>
+            <span className="bmg-station">{stationLabel} / BookMyGame</span>
+            <h2 id="support-title" className="k-display">Feedback <em>&amp; support</em></h2>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="flex h-10 w-10 items-center justify-center border border-[#2a2a2e] text-[#b5b3ac] hover:text-[#f2f0ea]"
-          >
-            <X size={18} />
-          </button>
+          <button type="button" onClick={onClose} aria-label="Close support"><X size={19} /></button>
         </header>
-
-        <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-          {/* Ask and do */}
-          <div className="min-h-0 overflow-y-auto border-r border-[#232327] p-7">
-            <h3 className="k-label text-[#9b9a94]">Ask staff</h3>
-            <div className="mt-3 grid grid-cols-2 gap-2.5">
+        <div className="bmg-support-layout">
+          <div className="bmg-help-tools">
+            <h3>Quick requests <small>Tap to send to staff</small></h3>
+            <div className="bmg-requests">
               {REQUESTS.map(({ icon: Icon, label, text }, index) => {
                 const busy = sending === text;
                 const sent = justSent === text;
@@ -197,69 +184,35 @@ export function HelpCenter({
                     type="button"
                     disabled={sending !== null}
                     onClick={() => send(text)}
-                    className="k-up group flex items-center gap-3 border p-3.5 text-left transition-colors hover:border-[#d8ff3c]/60 disabled:cursor-wait"
-                    style={{
-                      animationDelay: `${index * 40}ms`,
-                      borderColor: sent ? LIME : "rgba(242,240,234,0.1)",
-                      background: sent ? "rgba(216,255,60,0.08)" : "rgba(255,255,255,0.02)",
-                    }}
+                    data-sent={sent}
+                    className="k-up"
+                    style={{ animationDelay: `${index * 35}ms` }}
                   >
-                    <span
-                      className="flex h-10 w-10 shrink-0 items-center justify-center transition-colors"
-                      style={{ background: sent ? LIME : "rgba(242,240,234,0.06)" }}
-                    >
-                      {sent ? <Check size={18} color="#0b0b0c" strokeWidth={3} /> : <Icon size={18} className="text-[#f2f0ea]/80 group-hover:text-[#d8ff3c]" />}
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block text-sm font-bold leading-tight">{label}</span>
-                      <span className="mt-0.5 block text-xs" style={{ color: sent ? LIME : "rgba(242,240,234,0.4)" }}>
-                        {busy ? "Sending…" : sent ? "Sent to the counter" : "Tap to send"}
-                      </span>
-                    </span>
+                    {sent ? <Check size={19} /> : <Icon size={19} />}
+                    {busy ? "Sending…" : sent ? "Sent to staff" : label}
                   </button>
                 );
               })}
-              <button
-                type="button"
-                onClick={() => input.current?.focus()}
-                className="k-up group flex items-center gap-3 border border-dashed border-[#2a2a2e] p-3.5 text-left hover:border-[#d8ff3c]/60"
-                style={{ animationDelay: `${REQUESTS.length * 40}ms` }}
-              >
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center bg-[#f2f0ea]/[0.06]">
-                  <Pencil size={17} className="text-[#f2f0ea]/70 group-hover:text-[#d8ff3c]" />
-                </span>
-                <span>
-                  <span className="block text-sm font-bold leading-tight">Something else</span>
-                  <span className="mt-0.5 block text-xs text-[#9b9a94]">Type your own message</span>
-                </span>
+              <button type="button" onClick={() => input.current?.focus()}>
+                <Pencil size={18} /> Write feedback
               </button>
             </div>
 
-            <h3 className="mt-8 k-label text-[#9b9a94]">Do it yourself</h3>
-            <div className="mt-3 divide-y divide-[#f2f0ea]/[0.07] border border-[#232327]">
+            <h3>Station shortcuts</h3>
+            <div className="bmg-shortcuts">
               {[
-                { icon: Clock, title: "Add more time", detail: "Pay from your wallet and keep playing", action: onAddTime },
-                { icon: ShoppingBag, title: "Order food and drinks", detail: "Brought to your seat", action: onOpenShop },
-                { icon: SlidersHorizontal, title: "Volume, brightness, mouse", detail: "Change this PC's settings", action: onOpenSettings },
-              ].map(({ icon: Icon, title, detail, action }) => (
-                <button
-                  key={title}
-                  type="button"
-                  onClick={() => goTo(action)}
-                  className="group flex w-full items-center gap-3 px-4 py-3.5 text-left hover:bg-[#f2f0ea]/[0.03]"
-                >
-                  <Icon size={18} className="shrink-0 text-[#b5b3ac] group-hover:text-[#d8ff3c]" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-bold">{title}</span>
-                    <span className="block text-xs text-[#9b9a94]">{detail}</span>
-                  </span>
-                  <ChevronRight size={16} className="text-[#f2f0ea]/30 transition-transform group-hover:translate-x-0.5 group-hover:text-[#d8ff3c]" />
+                { icon: Clock, title: "Add time", action: onAddTime },
+                { icon: ShoppingBag, title: "Shop", action: onOpenShop },
+                { icon: SlidersHorizontal, title: "Settings", action: onOpenSettings },
+              ].map(({ icon: Icon, title, action }) => (
+                <button key={title} type="button" onClick={() => goTo(action)}>
+                  <Icon size={17} /> {title}
                 </button>
               ))}
             </div>
 
-            <h3 className="mt-8 k-label text-[#9b9a94]">Quick fixes</h3>
-            <div className="mt-3 divide-y divide-[#f2f0ea]/[0.07] border border-[#232327]">
+            <h3>Quick fixes</h3>
+            <div className="bmg-fixes">
               {QUICK_FIXES.map((fix, index) => {
                 const open = openFix === index;
                 return (
@@ -271,10 +224,10 @@ export function HelpCenter({
                       className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-sm font-bold hover:bg-[#f2f0ea]/[0.03]"
                     >
                       {fix.title}
-                      <ChevronDown size={16} className={`shrink-0 text-[#9b9a94] transition-transform ${open ? "rotate-180" : ""}`} />
+                      <ChevronDown size={16} className={`shrink-0 text-[#b6bbcd] transition-transform ${open ? "rotate-180" : ""}`} />
                     </button>
                     {open && (
-                      <div className="k-up px-4 pb-4 text-sm leading-relaxed text-[#b5b3ac]">
+                      <div className="k-up px-4 pb-4 text-sm leading-relaxed text-[#c1c6d6]">
                         {fix.steps}
                         {fix.action === "settings" && (
                           <button
@@ -295,11 +248,11 @@ export function HelpCenter({
           </div>
 
           {/* Conversation */}
-          <div className="flex min-h-0 flex-col">
-            <div className="flex items-center justify-between border-b border-[#232327] px-7 py-3.5">
-              <h3 className="k-label text-[#9b9a94]">Chat with the counter</h3>
+          <div className="bmg-counter">
+            <div className="bmg-counter-title">
+              <h3><Headphones size={18} /> Café counter</h3>
               {status === "waiting" && (
-                <span className="flex items-center gap-2 text-xs text-[#b5b3ac]">
+                <span className="flex items-center gap-2 text-xs text-[#c1c6d6]">
                   <span className="h-2 w-2 animate-pulse rounded-full" style={{ background: ORANGE }} />
                   {waitedMinutes < 1 ? "Sent just now" : `Sent ${waitedMinutes} min ago`} · waiting for staff
                 </span>
@@ -311,16 +264,12 @@ export function HelpCenter({
               )}
             </div>
 
-            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-7 py-5">
+            <div ref={history} role="log" aria-label="Conversation with staff" className="bmg-conversation">
               {messages.length === 0 ? (
-                <div className="flex h-full flex-col items-center justify-center text-center">
-                  <span className="flex h-14 w-14 items-center justify-center border border-[#232327]">
-                    <MessageCircle size={24} className="text-[#f2f0ea]/30" />
-                  </span>
-                  <p className="mt-4 font-bold">No messages yet</p>
-                  <p className="mt-1 max-w-xs text-sm text-[#9b9a94]">
-                    Tap a request on the left, or type below. Replies from staff show up here.
-                  </p>
+                <div className="bmg-chat-intro">
+                  <MessagesSquare size={38} strokeWidth={1.7} />
+                  <strong>How can we help?</strong>
+                  <p>Send a request or share feedback. Café staff will see your message from <b>{stationLabel}</b> and reply here.</p>
                 </div>
               ) : (
                 messages.map((m, index) => {
@@ -329,19 +278,19 @@ export function HelpCenter({
                   return (
                     <div key={m.id} className={`k-up flex ${mine ? "justify-end" : "justify-start"} gap-2.5`}>
                       {!mine && (
-                        <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center text-xs font-black text-[#0b0b0c]" style={{ background: ORANGE }}>
+                        <span className="mt-0.5 rounded-full flex h-8 w-8 shrink-0 items-center justify-center text-xs font-black text-[#0b0b0c]" style={{ background: ORANGE }}>
                           S
                         </span>
                       )}
                       <div className={`max-w-[78%] ${mine ? "items-end" : "items-start"} flex flex-col`}>
                         <div
-                          className="whitespace-pre-wrap px-4 py-2.5 text-[15px] leading-snug"
+                          className="rounded-2xl whitespace-pre-wrap px-4 py-2.5 text-[15px] leading-snug"
                           style={mine ? { background: LIME, color: "#0b0b0c" } : { background: "rgba(242,240,234,0.08)" }}
                         >
                           {!mine && <div className="mb-0.5 text-[10px] font-bold uppercase tracking-wider" style={{ color: ORANGE }}>Staff</div>}
                           {m.body}
                         </div>
-                        <span className="mt-1 flex items-center gap-1 text-[11px] text-[#9b9a94]">
+                        <span className="mt-1 flex items-center gap-1 text-[11px] text-[#b6bbcd]">
                           {clock(m.createdAt)}
                           {mine && lastMine && (m.seen ? <CheckCheck size={12} style={{ color: LIME }} /> : <Check size={12} />)}
                         </span>
@@ -351,17 +300,14 @@ export function HelpCenter({
                 })
               )}
               {status === "waiting" && waitedMinutes >= 3 && (
-                <div className="k-up flex items-start gap-3 border border-[#ff5c2b]/30 bg-[#ff5c2b]/[0.07] px-4 py-3 text-sm">
-                  <Clock size={16} className="mt-0.5 shrink-0" color={ORANGE} />
-                  <span className="text-[#f2f0ea]/75">
-                    Staff may be busy. If it is urgent, wave at the counter. Your message stays here, and they will see it.
-                  </span>
-                </div>
+                <Notice label="Waiting for staff" icon={<Clock />}>
+                  Your message is still with the counter. If it’s urgent, wave to staff.
+                </Notice>
               )}
-              <div ref={bottom} />
+
             </div>
 
-            <div className="border-t border-[#232327] px-7 py-4">
+            <div className="bmg-composer">
               {replies.length > 0 && (
                 <div className="mb-3 flex flex-wrap gap-2">
                   {replies.map((reply) => (
@@ -389,32 +335,31 @@ export function HelpCenter({
                   value={draft}
                   onChange={(event) => setDraft(event.target.value)}
                   maxLength={MAX_MESSAGE_LENGTH}
-                  placeholder="Type a message to the counter…"
-                  className="flex-1 border border-[#2a2a2e] bg-[#111113] px-4 py-3 text-[15px] outline-none focus:border-[#d8ff3c]/60"
+                  aria-label="Message to café staff"
+                  placeholder="Message staff or share feedback…"
+                  className="min-w-0 flex-1 px-2 text-sm outline-none"
                 />
                 <button
-                  type="submit"
+                  type="submit" aria-label="Send"
                   disabled={!draft.trim() || sending !== null}
                   className="flex items-center gap-2 px-5 font-bold text-[#0b0b0c] disabled:opacity-35"
                   style={{ background: LIME }}
                 >
-                  <Send size={16} /> Send
+                  <Send size={16} /> <span>Send</span>
                 </button>
               </form>
               {draft.length > MAX_MESSAGE_LENGTH - 80 && (
-                <p className="mt-1.5 text-right font-mono text-[11px] text-[#9b9a94]">
+                <p className="mt-1.5 text-right font-mono text-[11px] text-[#b6bbcd]">
                   {draft.length} / {MAX_MESSAGE_LENGTH}
                 </p>
               )}
               {error && (
-                <p className="mt-2 text-sm" style={{ color: ORANGE }}>
-                  {error}
-                </p>
+                <Notice label="Message not sent" error dismiss={() => setError(null)}>{error}</Notice>
               )}
             </div>
           </div>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }

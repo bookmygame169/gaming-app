@@ -81,12 +81,33 @@ export function OwnerWallet({ cafeId }: OwnerWalletProps) {
     // Stored with the number and café it is for, and shown only while they
     // still match. Before, switching from one customer's number to another
     // kept showing the first balance until the second lookup came back.
-    const [balanceLookup, setBalanceLookup] = useState<{ phone: string; cafeId: string; balance: number } | null>(null);
+    const [balanceLookup, setBalanceLookup] = useState<{ phone: string; cafeId: string; balance: number; hasPin: boolean } | null>(null);
+    const [pinNote, setPinNote] = useState<string | null>(null);
     const lookupDigits = phone.replace(/\D/g, '');
     const lookedUpBalance =
         balanceLookup && cafeId && balanceLookup.cafeId === cafeId && balanceLookup.phone === lookupDigits
             ? balanceLookup.balance
             : null;
+    const lookedUpHasPin =
+        balanceLookup && balanceLookup.cafeId === cafeId && balanceLookup.phone === lookupDigits ? balanceLookup.hasPin : false;
+
+    // A customer who forgot their wallet PIN: cleared, and they set a new one
+    // the next time they pay from their wallet on a PC.
+    const resetPin = async () => {
+        if (!cafeId || lookupDigits.length < 10) return;
+        if (!window.confirm(`Reset the wallet PIN for ${lookupDigits}? They will set a new one the next time they pay on a PC.`)) return;
+        try {
+            await ownerApi('/api/owner/wallet', {
+                method: 'POST',
+                body: JSON.stringify({ cafeId, phone: lookupDigits, action: 'reset-pin' }),
+                fallbackMessage: 'Could not reset the PIN',
+            });
+            setBalanceLookup((prev) => (prev ? { ...prev, hasPin: false } : prev));
+            setPinNote('PIN reset. They set a new one on their next wallet payment on a PC.');
+        } catch (err) {
+            setPinNote(err instanceof Error ? err.message : 'Could not reset the PIN');
+        }
+    };
 
     const load = useCallback(async () => {
         if (!cafeId) return;
@@ -129,7 +150,7 @@ export function OwnerWallet({ cafeId }: OwnerWalletProps) {
                 );
                 if (!res.ok) return;
                 const data = await res.json();
-                if (!cancelled) setBalanceLookup({ phone: digits, cafeId, balance: Number(data.balance) || 0 });
+                if (!cancelled) setBalanceLookup({ phone: digits, cafeId, balance: Number(data.balance) || 0, hasPin: data.hasPin === true });
             } catch {
                 // A lookup problem must not stop the counter taking money.
             }
@@ -252,10 +273,20 @@ export function OwnerWallet({ cafeId }: OwnerWalletProps) {
                             BALANCE ₹{lookedUpBalance.toLocaleString('en-IN')}
                         </span>
                     )}
+                    {lookedUpHasPin && (
+                        <button
+                            type="button"
+                            onClick={resetPin}
+                            className="whitespace-nowrap border border-[#3a3a40] px-2 py-0.5 font-mono text-[10.5px] text-[#f2f0ea] hover:border-[#ff5c2b] hover:text-[#ff5c2b]"
+                        >
+                            RESET PC PIN
+                        </button>
+                    )}
+                    {pinNote && <span className="font-mono text-[10.5px] text-[#9b9a94]">{pinNote}</span>}
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                    <Field value={phone} onChange={setPhone} placeholder="10-DIGIT NUMBER" className="w-[170px]" />
+                    <Field value={phone} onChange={(value) => { setPhone(value); setPinNote(null); }} placeholder="10-DIGIT NUMBER" className="w-[170px]" />
                     <Field value={amount} onChange={setAmount} placeholder="AMOUNT" type="number" className="w-[120px]" />
                     <Chips
                         items={[

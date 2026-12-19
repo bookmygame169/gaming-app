@@ -1,24 +1,33 @@
 "use client";
 
+import { Notice } from "./Notice";
+
 import "./kiosk.css";
+import { PayOnPcDemo } from "./PayOnPcDemo";
+import { Spotlight } from "./Spotlight";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type SyntheticEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { QRCodeSVG } from "qrcode.react";
 import {
   AppWindow,
+  LoaderCircle,
+  ArrowUpRight,
   Clock,
   Globe,
   MessageSquare,
   Music,
   Tv,
-  Flame,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Eclipse,
+  Wallet,
   Gamepad2,
-  Gift,
-  Megaphone,
   SlidersHorizontal,
-  Trophy,
   LayoutGrid,
+  LockKeyhole,
+  MapPin,
   Library,
   Play,
   Plus,
@@ -26,7 +35,9 @@ import {
   RotateCcw,
   Search,
   ShoppingBag,
-  Square,
+  Megaphone,
+  Trophy,
+
   Wifi,
   WifiOff,
   X,
@@ -34,7 +45,6 @@ import {
 } from "lucide-react";
 import {
   formatClock,
-  formatTimeLeft,
   getHostBridge,
   parseHostMessage,
   sendToHost,
@@ -51,7 +61,7 @@ import {
   makeGameArt,
   genreOf,
   filterTiles,
-  popularTiles,
+
   type LibraryTab,
   type LibraryTile,
 } from "@/lib/kioskLibrary";
@@ -71,6 +81,7 @@ import { useRewardsView, type RewardsApi } from "./RewardsTab";
 import { AwardsTab, useAwardsView, type AwardsApi } from "./AwardsTab";
 import { AddTimeSheet, type TimeApi } from "./AddTimeSheet";
 import { HelpCenter } from "./HelpCenter";
+import { WalletPinError, WalletPinPad, kioskCallError, pinFields, type PinNeed } from "./WalletPin";
 import { badgesFor, challengeProgress, leaderboard, levelFor, playerStats, type PlayRow } from "@/lib/kioskAwards";
 import { buildRewardList, earnRuleText } from "@/lib/kioskRewards";
 import { steamTallCover } from "@/lib/gameCovers";
@@ -108,6 +119,7 @@ function demoHostState(mode: string): KioskHostState {
     secondsLeft: locked ? null : 5025,
     secondsPlayed: locked ? null : 2175,
     openEnded: false,
+    payLater: false,
     scanUrl: locked ? "https://www.bookmygame.co.in/play/demo-code" : null,
     canPayHere: true,
     games: DEMO_GAMES,
@@ -156,6 +168,23 @@ const DEMO_SHOP_ITEMS = [
   { id: "d8", name: "KitKat", category: "Snacks", price: 30, lowStock: false },
 ];
 
+/**
+ * The wallet PIN without a server, shared by the demo's time and shop, as the
+ * real server asks: none at first, so the first wallet payment sets one.
+ */
+const demoPin: { value: string | null } = { value: null };
+function demoPinCheck(body: Record<string, unknown>) {
+  if (demoPin.value === null) {
+    if (typeof body.newPin === "string" && /^\d{4}$/.test(body.newPin)) {
+      demoPin.value = body.newPin;
+      return;
+    }
+    throw new WalletPinError("Set a 4-digit PIN to pay from your wallet on this PC.", "create");
+  }
+  if (body.pin === undefined) throw new WalletPinError("Enter your wallet PIN.", "enter");
+  if (body.pin !== demoPin.value) throw new WalletPinError("Wrong PIN. 4 tries left.", "enter");
+}
+
 /** Buying time without a server: a ₹340 wallet, spent down by each purchase. */
 function makeDemoTimeApi(wallet: { balance: number }, extend: (seconds: number) => void): TimeApi {
   const packs = [
@@ -163,6 +192,7 @@ function makeDemoTimeApi(wallet: { balance: number }, extend: (seconds: number) 
     { minutes: 60, label: "1 hour", price: 60 },
     { minutes: 120, label: "2 hours", price: 110 },
     { minutes: 180, label: "3 hours", price: 160 },
+    { minutes: 300, label: "5 hours", price: 250 },
   ];
   const done = new Set<string>();
   return async (action, body = {}) => {
@@ -172,6 +202,7 @@ function makeDemoTimeApi(wallet: { balance: number }, extend: (seconds: number) 
     const key = String(body.requestId);
     if (!done.has(key)) {
       if (wallet.balance < pack.price) throw new Error(`Not enough in your wallet for ${pack.label} (₹${pack.price}).`);
+      demoPinCheck(body);
       wallet.balance -= pack.price;
       done.add(key);
       extend(pack.minutes * 60);
@@ -216,6 +247,7 @@ function makeDemoShopApi(wallet: { balance: number }): ShopApi {
     if (action === "order") {
       const fromWallet = body.payWith === "wallet" && quote.total > 0;
       if (fromWallet && quote.total > wallet.balance) throw new Error(`Not enough in your wallet for ₹${quote.total}.`);
+      if (fromWallet) demoPinCheck(body);
       if (fromWallet) wallet.balance -= quote.total;
       orders.unshift({
         paidFromWallet: fromWallet,
@@ -421,7 +453,7 @@ export default function KioskApp() {
   const stateRequest = useRef(0);
   const walletVersion = useRef(0);
   const previousSession = useRef<string | null>(null);
-  const [launchNotice, setLaunchNotice] = useState<{ error: boolean; text: string } | null>(null);
+  const [launchNotice, setLaunchNotice] = useState<{ error: boolean; text: string; tile?: LibraryTile } | null>(null);
   const [session, setSession] = useState(0);
 
   // Connect to the agent, or fall back to demo / explanation.
@@ -478,9 +510,10 @@ export default function KioskApp() {
 
   // A one-second tick so the clocks move between the agent's updates.
   useEffect(() => {
+    if (!host?.locked) return;
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [host?.locked]);
 
   // Who is playing: name, wallet and plan. Refreshed on unlock and every 30s.
   const locked = host?.locked ?? true;
@@ -542,7 +575,7 @@ export default function KioskApp() {
       const data = await response.json();
       if (!response.ok) {
         if (response.status === 409 || response.status === 402) void loadKioskState();
-        throw new Error(data.error || "Check your order and balance before retrying.");
+        throw kioskCallError(data, "Check your order and balance before retrying.");
       }
       result = data;
     } else if (demo) {
@@ -562,13 +595,60 @@ export default function KioskApp() {
     return result;
   }, [hello, demo, session, bookingId, loadKioskState]);
 
+  // The wallet PIN, asked for here once for every wallet payment: when the
+  // server answers that it needs one, the pad opens over whatever screen
+  // asked, and the same payment (same request id, so never charged twice) is
+  // sent again with it. A PIN that just worked is reused for a minute, so a
+  // checkout with game time and food is not asked twice; never longer.
+  const [pinAsk, setPinAsk] = useState<{
+    need: PinNeed;
+    message: string;
+    amount: number | null;
+    busy: boolean;
+    answer: (pin: string | null) => void;
+  } | null>(null);
+  const recentPin = useRef<{ pin: string; at: number } | null>(null);
+  useEffect(() => {
+    recentPin.current = null;
+  }, [session, bookingId]);
+  const withPin = useCallback(async (
+    endpoint: "shop" | "time", action: string, body: Record<string, unknown>,
+    simulate: (body: Record<string, unknown>) => Promise<unknown>
+  ) => {
+    const fresh = recentPin.current && Date.now() - recentPin.current.at < 60_000 ? recentPin.current.pin : null;
+    let extra: { pin?: string; newPin?: string } = fresh ? { pin: fresh } : {};
+    const amount = typeof body.expectedTotal === "number" ? body.expectedTotal : null;
+    try {
+      for (;;) {
+        const sent = { ...body, ...extra };
+        try {
+          const result = await walletRequest(endpoint, action, sent, () => simulate(sent));
+          const used = extra.pin ?? extra.newPin;
+          if (used) recentPin.current = { pin: used, at: Date.now() };
+          return result;
+        } catch (err) {
+          if (!(err instanceof WalletPinError)) throw err;
+          recentPin.current = null;
+          const typed = await new Promise<string | null>((answer) =>
+            setPinAsk({ need: err.need, message: err.message, amount, busy: false, answer })
+          );
+          if (typed === null) throw new Error(err.need === "locked" ? err.message : "Payment cancelled. Nothing was charged.");
+          setPinAsk((prev) => (prev ? { ...prev, busy: true } : prev));
+          extra = pinFields(err.need, typed);
+        }
+      }
+    } finally {
+      setPinAsk(null);
+    }
+  }, [walletRequest]);
+
   const shopApi = useCallback<ShopApi>(
-    (action, body = {}) => walletRequest("shop", action, body, () => demoShop(action, body)),
-    [walletRequest, demoShop]
+    (action, body = {}) => withPin("shop", action, body, (sent) => demoShop(action, sent)),
+    [withPin, demoShop]
   );
   const timeApi = useCallback<TimeApi>(
-    (action, body = {}) => walletRequest("time", action, body, () => demoTime(action, body)),
-    [walletRequest, demoTime]
+    (action, body = {}) => withPin("time", action, body, (sent) => demoTime(action, sent)),
+    [withPin, demoTime]
   );
 
   const demoFeed = useMemo(() => makeDemoFeedApi(), []);
@@ -637,9 +717,17 @@ export default function KioskApp() {
     return () => window.clearTimeout(timeout);
   }, [launchNotice]);
 
+  const launchAt = useRef(-Infinity);
   const send = useCallback(
     (message: PageMessage) => {
       if (message.type === "launch") {
+        if (!hasBridge) {
+          const tile = buildTiles(host?.games ?? [], media, kiosk?.covers ?? {}).find((t) => t.id === message.id);
+          setLaunchNotice({ error: true, tile, text: "Launch from the BookMyGame station app." });
+          return;
+        }
+        if (performance.now() - launchAt.current < 2500 || (launchNotice && !launchNotice.error)) return;
+        launchAt.current = performance.now();
         const game = host?.games.find((entry) => entry.id === message.id);
         setLaunchNotice(game && game.category !== "app" ? { error: false, text: game.name } : null);
       }
@@ -648,7 +736,7 @@ export default function KioskApp() {
         console.info("[kiosk demo] would send", message);
       }
     },
-    [demo, host?.games]
+    [demo, host?.games, media, kiosk?.covers, hasBridge, launchNotice]
   );
 
   // Settings go to the agent, which answers with what the PC is now set to.
@@ -687,33 +775,44 @@ export default function KioskApp() {
     );
   }
 
-  // Clocks run on between the agent's updates, from when the last one came.
-  const drift = Math.max(0, Math.floor((now - hostAt) / 1000));
-  const secondsLeft = host.secondsLeft === null ? null : Math.max(0, host.secondsLeft - drift);
-  const secondsPlayed = host.secondsPlayed === null ? null : host.secondsPlayed + drift;
   const stationName = kiosk?.stationName ?? hello?.stationName ?? DEMO_KIOSK.stationName;
 
   return (
     <Shell>
       {host.locked ? (
         <LockedView
+          previewOnly={Boolean(demo) && !hasBridge}
           host={host}
           cafeName={kiosk?.cafeName ?? null}
           stationName={stationName}
           now={now}
-          news={news}
           send={send}
           tiles={buildTiles(host.games, media, kiosk?.covers ?? {})}
         />
       ) : (
         <SessionView
           key={`${session}:${bookingId}`}
-          now={now}
+          launchCard={launchNotice && (
+            <Notice
+              label={launchNotice.error ? (hasBridge ? "Launch failed" : "Demo mode") : "Launching"}
+              title={launchNotice.tile?.name}
+              error={launchNotice.error}
+              dismiss={launchNotice.error ? () => setLaunchNotice(null) : undefined}
+              dismissLabel="Dismiss launch notification"
+              icon={launchNotice.tile?.cover ? (
+                <>
+                  <Gamepad2 size={25} />
+                  <img key={launchNotice.tile.id} src={launchNotice.tile.cover} alt="" onError={hideBrokenImage} />
+                </>
+              ) : launchNotice.error ? <AppWindow size={25} /> : <LoaderCircle size={23} className="animate-spin" />}
+            >
+              {launchNotice.text}
+            </Notice>
+          )}
+          hostAt={hostAt}
           host={host}
           kiosk={kiosk}
           stationName={stationName}
-          secondsLeft={secondsLeft}
-          secondsPlayed={secondsPlayed}
           media={media}
           shopApi={shopApi}
           feedApi={feedApi}
@@ -726,15 +825,16 @@ export default function KioskApp() {
           send={send}
         />
       )}
-      {!host.locked && launchNotice && (
-        <div className="pointer-events-none fixed inset-x-0 bottom-[6vh] z-30 flex justify-center">
-          <div role={launchNotice.error ? "alert" : "status"}
-            className="flex max-w-[85vw] items-center gap-3 border bg-[#111113]/95 px-6 py-4 font-semibold shadow-2xl"
-            style={{ borderColor: launchNotice.error ? ORANGE : LIME }}>
-            {!launchNotice.error && <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#d8ff3c] border-t-transparent" />}
-            {launchNotice.error ? launchNotice.text : `Starting ${launchNotice.text}…`}
-          </div>
-        </div>
+      {pinAsk && (
+        <WalletPinPad
+          key={`${pinAsk.need}:${pinAsk.message}`}
+          need={pinAsk.need}
+          message={pinAsk.message}
+          amount={pinAsk.amount}
+          busy={pinAsk.busy}
+          onSubmit={(pin) => pinAsk.answer(pin)}
+          onCancel={() => pinAsk.answer(null)}
+        />
       )}
     </Shell>
   );
@@ -790,12 +890,150 @@ function stationLabel(stationName: string): string {
 // Locked: which machine this is and how to get on it.
 // ---------------------------------------------------------------------------
 
+function BrandMark() {
+  return (
+    <span className="flex items-center justify-center rounded-[10px] bg-[#d8ff3c] size-[36px]">
+      <svg aria-hidden="true" width="26" height="26" viewBox="0 0 28 28" fill="#0b0d12">
+        <path fillRule="evenodd" d="M6 3h14a6 6 0 0 1 3 11 5.7 5.7 0 0 1-4 11H2l1.6-9H8l.7-4H4.4L6 3Zm6 5-2 12 10-6Z" />
+      </svg>
+    </span>
+  );
+}
+
+type PowerAction = "restart" | "shutDown";
+
+// Live stations use the owned Windows dialog in ConfirmForm.
+function PowerPreview({ action, station, close }: { action: PowerAction; station: string; close: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const restart = action === "restart";
+  const verb = restart ? "Restart" : "Shut down";
+  const Icon = restart ? RotateCcw : Power;
+  useEffect(() => {
+    const panel = dialog.current!;
+    panel.showModal();
+    return () => panel.close();
+  }, []);
+
+  return (
+    <dialog ref={dialog} className="bmg-end bmg-power" data-action={action}
+      aria-labelledby="power-title" aria-describedby="power-note" onCancel={close}>
+      <div className="bmg-end-banner">
+        <span className="bmg-station">BookMyGame / {station}</span>
+        <span className="bmg-end-emblem"><Icon size={34} strokeWidth={2.4} /></span>
+      </div>
+      <div className="bmg-end-content">
+        <h2 className="k-display" id="power-title">{verb} PC?</h2>
+        <div id="power-note">
+          <p>{restart ? "This PC will restart and return to the lock screen." :
+            "This PC will turn off. Press the power button to turn it back on."}</p>
+          <div className="bmg-end-lock"><LockKeyhole size={16} /> Demo only · No power commands will be sent</div>
+        </div>
+        <div className="bmg-end-actions">
+          <button type="button" onClick={close}>Cancel</button>
+          <button type="button" onClick={close}><Icon size={17} /> {verb}</button>
+        </div>
+      </div>
+    </dialog>
+  );
+}
+
+const stationTime = new Intl.DateTimeFormat("en-IN", {
+  timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: true,
+});
+const stationDate = new Intl.DateTimeFormat("en-IN", {
+  timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short",
+});
+
+function StationClock({ now, connected }: { now: number; connected: boolean }) {
+  const parts = stationTime.formatToParts(now);
+  const hour = parts.find((part) => part.type === "hour")!.value;
+  const minute = parts.find((part) => part.type === "minute")!.value;
+  const period = parts.find((part) => part.type === "dayPeriod")?.value;
+  const instant = new Date(now);
+  const Signal = connected ? Wifi : WifiOff;
+  return (
+    <div className="bmg-station-clock">
+      <svg className="bmg-dial" viewBox="0 0 40 40" aria-hidden="true" fill="none" strokeLinecap="round">
+        <circle cx="20" cy="20" r="17" stroke="#ffffff24" strokeWidth="2.5" />
+        <circle cx="20" cy="20" r="17" stroke="currentColor" strokeWidth="2.5" transform="rotate(-90 20 20)"
+          pathLength="60" strokeDasharray={`${instant.getSeconds()} 60`} />
+        <path d="M20 20V13" stroke="white" strokeWidth="2.6" transform={`rotate(${Number(hour)*30 + Number(minute)/2} 20 20)`} />
+        <path d="M20 20V9" stroke="currentColor" strokeWidth="2" transform={`rotate(${Number(minute)*6} 20 20)`} />
+        <circle cx="20" cy="20" r="2" fill="white" />
+      </svg>
+      <time dateTime={instant.toISOString()}>
+        <span>{hour}:{minute} <b>{period}</b></span>
+        <small>{stationDate.format(now)} · IST</small>
+      </time>
+      <span className="bmg-signal" role="img" aria-label={connected ? "Online" : "Offline"}>
+        <Signal size={17} color={connected ? LIME : ORANGE} />
+      </span>
+    </div>
+  );
+}
+
+function LockLibrary({ games }: { games: LibraryTile[] }) {
+  const rail = useRef<HTMLElement>(null);
+  const [size, setSize] = useState(5);
+  const [page, setPage] = useState(0);
+  const { coverOf, failed } = usePictures();
+
+  useEffect(() => {
+    const observer = new ResizeObserver(([entry]) => setSize(entry.contentRect.width < 560 ? 3 : 5));
+    observer.observe(rail.current!);
+    return () => observer.disconnect();
+  }, []);
+
+  const pages = Math.ceil(games.length / size);
+  const current = Math.min(page, pages - 1);
+  const start = current * size;
+  return (
+    <section ref={rail} className="bmg-lock-library" aria-label="Games on this PC">
+      <div className="bmg-lock-shelf">
+        <h2 className="bmg-station">On this PC</h2>
+        <span aria-live="polite">
+          {pages > 1 && `${start + 1}–${Math.min(start + size, games.length)} of `}
+          {games.length} {games.length === 1 ? "game" : "games"}
+        </span>
+        {pages > 1 && (
+          <>
+            <button type="button" aria-label="Previous games" onClick={() => setPage((current + pages - 1) % pages)}>
+              <ChevronLeft size={17} />
+            </button>
+            <button type="button" aria-label="Next games" onClick={() => setPage((current + 1) % pages)}>
+              <ChevronRight size={17} />
+            </button>
+          </>
+        )}
+      </div>
+      <ul className="bmg-lock-covers" style={{ gridTemplateColumns: `repeat(${size}, minmax(0, 1fr))` }}>
+        {games.slice(start, start + size).map((tile) => {
+          const cover = coverOf(tile);
+          return (
+            <li key={tile.id} title={tile.name} style={{ "--hue": hueFor(tile.name) } as React.CSSProperties}>
+              {cover ? (
+                <img src={cover} alt="" onError={failed(cover)} />
+              ) : (
+                <span className="k-display" aria-hidden="true">{tile.name.slice(0, 2).toUpperCase()}</span>
+              )}
+              <div>
+                <strong>{tile.name}</strong>
+                <small>{genreOf(tile.name) ?? "PC game"}</small>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
 function LockedView({
+  previewOnly,
   host,
   cafeName,
   stationName,
   now,
-  news,
   send,
   tiles,
 }: {
@@ -803,156 +1041,91 @@ function LockedView({
   cafeName: string | null;
   stationName: string;
   now: number;
-  news: KioskNewsItem[];
   send: (message: PageMessage) => void;
   tiles: LibraryTile[];
+  previewOnly: boolean;
 }) {
-  const wall = filterTiles(tiles, "games", "").slice(0, 12);
-  const time = new Date(now).toLocaleTimeString("en-IN", {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: true,
-    timeZone: "Asia/Kolkata",
-  });
-
-  const date = new Date(now).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
+  const [powerPreview, setPowerPreview] = useState<PowerAction | null>(null);
+  const requestPower = (type: PowerAction) => {
+    if (previewOnly) setPowerPreview(type);
+    else send({ type });
+  };
+  const [showPayment, setShowPayment] = useState(false);
+  const games = filterTiles(tiles, "games", "");
+  const { usable, failed } = usePictures();
+  const backdrop = games.map((game) => usable(game.hero)).find(Boolean);
   const label = stationLabel(stationName);
   // "PC 07" in two colours: the word, then the number in lime.
   const split = label.match(/^(.*?)(\d+)$/);
   const packs = timePacks(host.prices).slice(0, 3);
-  const post = news.find((item) => item.kind === "post") ?? null;
-  const today = todayInIndiaIso();
-  const cup =
-    news
-      .filter((item) => item.kind === "tournament" && (!item.date || item.date >= today))
-      .sort((a, b) => (a.date ?? "9999").localeCompare(b.date ?? "9999"))[0] ?? null;
-  const art = makeGameArt(tiles);
 
   return (
     <div className="k-lock relative flex h-full flex-col">
-      {wall.length >= 4 && (
-        // The PC's games behind everything on the right, tilted and dimmed: what you get once you pay.
-        <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
-          <div className="absolute -top-[28%] left-[42%] grid w-[90vw] -rotate-[10deg] grid-cols-6 gap-4 opacity-60">
-            {[...wall, ...wall, ...wall].slice(0, 24).map((t, i) => (
-              <div key={`${t.id}-${i}`} className="relative aspect-[2/3] overflow-hidden">
-                <Poster tile={t} />
-                {t.cover && <img src={t.cover} alt="" onError={hideBrokenImage} className="absolute inset-0 h-full w-full object-cover" />}
-              </div>
-            ))}
-          </div>
-          <div
-            className="absolute inset-0"
-            style={{ background: "linear-gradient(90deg, #0b0b0c 0%, #0b0b0c 46%, rgba(11,11,12,0.80) 64%, rgba(11,11,12,0.88) 100%)" }}
-          />
-        </div>
-      )}
-
       <header className="relative flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <span className="flex h-12 w-12 items-center justify-center" style={{ background: LIME }}>
-            <Play size={20} fill="#0b0b0c" color="#0b0b0c" />
-          </span>
-          <div className="flex flex-col gap-1.5">
-            <span className="k-display text-[1.3rem] leading-none" style={{ fontStretch: "125%" }}>
-              BOOKMYGAME
-            </span>
-            {cafeName && <span className="k-label text-[#9b9a94]">{cafeName}</span>}
-          </div>
+        <div className="bmg-lock-identity">
+          <BrandMark />
+          <span className="bmg-lock-wordmark k-display">BOOKMY<em>GAME</em></span>
+          {cafeName?.trim() && (
+            <div className="bmg-lock-venue">
+              <MapPin size={16} aria-hidden="true" />
+              <span title={cafeName}>{cafeName}</span>
+            </div>
+          )}
         </div>
         <div className="flex items-center gap-8">
-          <div className="flex flex-col items-end gap-1.5">
-            <span className="k-display text-[1.9rem] font-extrabold leading-none tabular-nums">{time.toUpperCase()}</span>
-            <span className="k-label flex items-center gap-2 text-[#9b9a94]">
-              {host.connected ? <Wifi size={13} color={LIME} /> : <WifiOff size={13} color={ORANGE} />}
-              {date} · IST
-            </span>
-          </div>
-          <div className="flex gap-2">
-            <SmallButton onClick={() => send({ type: "restart" })} icon={<RotateCcw size={16} />}>
-              Restart
-            </SmallButton>
-            <SmallButton onClick={() => send({ type: "shutDown" })} icon={<Power size={16} />}>
-              Shut down
-            </SmallButton>
+          <StationClock now={now} connected={host.connected} />
+          <div className="bmg-power-controls" role="group" aria-label="Station power">
+            <button type="button" aria-haspopup="dialog" onClick={() => requestPower("restart")}>
+              <span><RotateCcw size={17} /></span> Restart
+            </button>
+            <button type="button" aria-haspopup="dialog" onClick={() => requestPower("shutDown")}>
+              <span><Power size={17} /></span> Shut down
+            </button>
           </div>
         </div>
       </header>
 
-      <main className="relative flex items-center justify-between gap-[3.3vw]">
-        <section className="k-welcome flex min-w-0 max-w-[49vw] flex-col gap-[3.3vh]">
-          <p className="k-label flex items-center gap-3 text-[0.9rem]" style={{ color: host.connected ? LIME : ORANGE }}>
-            <span className="inline-block h-3 w-3 bg-current" />
-            {host.connected ? "This PC is free · Ready to play" : "Offline · Please ask at the counter"}
-          </p>
-          <h1 className="k-station k-display tracking-[-0.045em]" style={{ fontSize: `min(14vw, 23vh, ${60 / Math.max(4, label.length)}vw)`, fontStretch: "100%" }}>
-            {split ? (
-              <>
-                {split[1].trim()}
-                <span className="ml-[0.08em]" style={{ color: LIME }}>{split[2]}</span>
-              </>
-            ) : (
-              label
-            )}
-          </h1>
-          <ol className="k-steps grid grid-cols-3 gap-3">
-            {[
-              { n: "01", title: "SCAN", text: "Scan with your phone camera." },
-              { n: "02", title: "PAY", text: "UPI or your BookMyGame wallet." },
-              { n: "03", title: "PLAY", text: "Wait for payment confirmation." },
-            ].map((step) => (
-              <li key={step.n} className="k-step flex flex-col gap-2.5 border border-[#232327] bg-[#111113]/90 px-[1.3rem] pb-6 pt-[1.3rem]">
-                <span className="k-label text-[0.85rem]" style={{ color: LIME }}>{step.n}</span>
-                <span className="k-display text-[2rem] leading-none" style={{ fontStretch: "112%" }}>{step.title}</span>
-                <span className="text-base leading-snug text-[#b5b3ac]">{step.text}</span>
-              </li>
-            ))}
-          </ol>
+      <main>
+        <section className="k-welcome">
+          <div className="bmg-station-plate" data-online={host.connected}>
+            {backdrop && <img className="bmg-station-art" src={backdrop} alt="" onError={failed(backdrop)} />}
+            <p role="status" className="bmg-availability">
+              {host.connected ? "Available to play" : "Offline · Ask at the counter"}
+            </p>
+            <h1 className="k-station" aria-label={label}
+              style={{ "--station-size": `${92 / Math.max(5, label.length)}cqw` } as React.CSSProperties}>
+              {split ? <>{split[1].trim()} <em>{split[2]}</em></> : label}
+            </h1>
+          </div>
+          {games.length > 0 && <LockLibrary games={games} />}
         </section>
 
-        <section aria-label="Start a session" className="k-checkout flex shrink-0 flex-col border border-[#26262a] bg-[#111113] shadow-[0_30px_80px_rgba(0,0,0,0.6)]">
-          <div className="flex items-end justify-between gap-3">
-            <div className="flex flex-col gap-2">
-              <span className="k-label text-[#9b9a94]">Scan · Pay · Play</span>
-              <h2 className="k-display text-[1.75rem] leading-none" style={{ fontStretch: "110%" }}>START ON {label}</h2>
-            </div>
-            <span className="shrink-0 text-sm font-semibold text-[#b5b3ac]">UPI · Wallet</span>
+        <section aria-label="Start a session" className="k-checkout">
+          <div className="bmg-lock-title">
+            <span className="bmg-station">{label} / Quick start</span>
+            <h2 className="k-display">Start <em>session</em></h2>
           </div>
-          <div className="flex items-center gap-6">
-            <div className="shrink-0 bg-[#f2f0ea] p-2">
-              {host.connected && host.scanUrl ? (
-                <QRCodeSVG value={host.scanUrl} size={200} level="M" bgColor="#f2f0ea" className="h-[min(200px,19vh)] w-[min(200px,19vh)]" />
-              ) : (
-                <div className="flex h-[min(200px,19vh)] w-[min(200px,19vh)] items-center justify-center px-5 text-center text-sm text-black/60">
-                  {host.connected ? "Getting a code…" : "No internet right now. Please pay at the counter."}
-                </div>
-              )}
-            </div>
-            <p className="text-[1.05rem] leading-relaxed text-[#d6d4cc]">
-              {host.connected && host.scanUrl ? "Scan with your camera. Choose your time, then pay by UPI or wallet." : "Ask staff for help starting your session."}
-            </p>
+          <div className="bmg-lock-scan">
+            {host.connected && host.scanUrl ? (
+              <>
+                <QRCodeSVG value={host.scanUrl} size={220} level="M" marginSize={4} title={`Scan to start on ${label}`} />
+                <p><strong>Scan with your phone</strong>Choose a pack and pay by UPI or wallet. Your session starts after confirmation.</p>
+              </>
+            ) : (
+              <Notice label={host.connected ? "Session QR" : "Station offline"} error={!host.connected}
+                icon={host.connected ? <LoaderCircle className="animate-spin" /> : <WifiOff />}>
+                {host.connected ? "Getting your QR code…" : "Please ask at the counter."}
+              </Notice>
+            )}
           </div>
           {packs.length > 0 && (
-            <div className="flex flex-col gap-2">
+            <div className="bmg-lock-packs">
               {packs.map((pack) => (
-                <div
-                  key={pack.label}
-                  className="k-pack flex h-[3.5rem] items-center"
-                  style={{
-                    background: pack.bestValue ? "rgba(216,255,60,0.07)" : "#161618",
-                    border: pack.bestValue ? `2px solid ${LIME}` : "1px solid #232327",
-                  }}
-                >
-                  <span className="k-display min-w-[3.5rem] text-[1.3rem]" style={{ fontStretch: "110%" }}>
-                    {pack.amount ? `${pack.amount} ${pack.unit?.startsWith("H") ? "H" : (pack.unit ?? "")}` : pack.label.toUpperCase()}
-                  </span>
-                  <span className="flex-1 text-[0.9rem] font-semibold text-[#9b9a94]">{pack.perHour ? `₹${pack.perHour} / hour` : ""}</span>
-                  {pack.bestValue && (
-                    <span className="k-label px-2.5 py-1.5 text-[0.7rem] text-[#0b0b0c]" style={{ background: LIME }}>
-                      Best value
-                    </span>
-                  )}
-                  <span className="k-display min-w-[4.5rem] text-right text-[1.5rem]">{pack.price}</span>
+                <div key={pack.label} data-best={pack.bestValue}>
+                  <strong>{pack.label}</strong>
+                  <b>{pack.price}</b>
+                  {pack.perHour && <small>₹{pack.perHour} / hr</small>}
+                  {pack.bestValue && <span>Best value</span>}
                 </div>
               ))}
             </div>
@@ -960,103 +1133,23 @@ function LockedView({
           {host.canPayHere && (
             <button
               type="button"
-              onClick={() => send({ type: "payNow" })}
-              className="k-display flex h-[4rem] items-center justify-between px-6 text-[1.3rem] tracking-[0.04em] text-[#0b0b0c] transition-[transform,filter] hover:brightness-105 active:scale-[0.98]"
-              style={{ background: LIME, fontStretch: "112%" }}
+              onClick={() => previewOnly ? setShowPayment(true) : send({ type: "payNow" })}
+              className="bmg-lock-pay"
             >
-              PAY ON THIS PC
+              Pay on this PC
               <ArrowRight size={26} strokeWidth={2.6} />
             </button>
           )}
         </section>
       </main>
 
-      {(post || cup) && (
-        <footer className="relative flex h-[8.2rem] gap-4">
-          {post && (
-            <article className="flex min-w-0 flex-1 border border-[#232327] bg-[#111113]/90">
-              <LockPostPicture item={post} art={art} />
-              <div className="flex min-w-0 flex-col justify-center gap-2.5 px-7 py-5">
-                <span className="k-label text-[#9b9a94]">Café news</span>
-                <span className="k-display truncate text-[1.5rem] font-extrabold leading-tight">{post.title}</span>
-                {post.body && <span className="truncate text-base text-[#b5b3ac]">{post.body}</span>}
-              </div>
-            </article>
-          )}
-          {cup && (
-            <article className="flex w-[40vw] shrink-0 items-center gap-7 px-7 text-[#0b0b0c]" style={{ background: ORANGE }}>
-              <LockDateTile date={cup.date ?? null} />
-              <div className="flex min-w-0 flex-1 flex-col gap-2.5">
-                <span className="k-label">Next tournament{cup.time ? ` · ${cup.time}` : ""}</span>
-                <span className="k-display truncate text-[1.75rem] uppercase leading-none" style={{ fontStretch: "110%" }}>{cup.title}</span>
-                <span className="flex gap-6 truncate text-base font-bold">
-                  {cup.prize && <span>Prize {cup.prize}</span>}
-                  {cup.game && <span>{cup.game}</span>}
-                </span>
-              </div>
-            </article>
-          )}
-        </footer>
+      {previewOnly && powerPreview && (
+        <PowerPreview action={powerPreview} station={label} close={() => setPowerPreview(null)} />
+      )}
+      {previewOnly && showPayment && (
+        <PayOnPcDemo station={label} prices={host.prices} close={() => setShowPayment(false)} />
       )}
     </div>
-  );
-}
-
-/** A post's picture on the lock screen, or a lime stripe when it has none. */
-function LockPostPicture({ item, art }: { item: KioskNewsItem; art: ReturnType<typeof makeGameArt> }) {
-  const found = item.imageUrl ? null : (art(item.game ?? "") ?? art(`${item.title} ${item.body ?? ""}`));
-  const pictures = usePictures();
-  const picture = pictures.usable(item.imageUrl) ?? pictures.usable(found?.hero) ?? pictures.usable(found?.cover);
-  return (
-    <div aria-hidden className="relative w-[8.2rem] shrink-0 overflow-hidden bg-[#1a1a1d]">
-      {picture ? (
-        <img src={picture} alt="" onError={pictures.failed(picture)} className="h-full w-full object-cover" />
-      ) : (
-        <>
-          <div className="absolute -left-8 top-8 h-14 w-52 -rotate-[24deg]" style={{ background: LIME }} />
-          <Megaphone size={34} className="absolute bottom-4 left-4" color="#f2f0ea" />
-        </>
-      )}
-    </div>
-  );
-}
-
-/** SAT / 19 / DEC in a black square on the orange card. */
-function LockDateTile({ date }: { date: string | null }) {
-  const d = date ? new Date(`${date}T12:00:00+05:30`) : null;
-  return (
-    <div className="flex h-24 w-24 shrink-0 flex-col items-center justify-center gap-1 bg-[#0b0b0c]" style={{ color: ORANGE }}>
-      {d ? (
-        <>
-          <span className="k-label">{d.toLocaleDateString("en-IN", { weekday: "short", timeZone: "Asia/Kolkata" })}</span>
-          <span className="k-display text-[2.6rem] leading-[0.9]">{d.toLocaleDateString("en-IN", { day: "numeric", timeZone: "Asia/Kolkata" })}</span>
-          <span className="k-label">{d.toLocaleDateString("en-IN", { month: "short", timeZone: "Asia/Kolkata" })}</span>
-        </>
-      ) : (
-        <Trophy size={36} />
-      )}
-    </div>
-  );
-}
-
-function SmallButton({
-  onClick,
-  icon,
-  children,
-}: {
-  onClick: () => void;
-  icon: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="k-label flex h-[3.05rem] items-center gap-2.5 border border-[#2a2a2e] px-5 text-[0.82rem] text-[#f2f0ea] transition-colors hover:bg-[#1c1c20]"
-    >
-      {icon}
-      {children}
-    </button>
   );
 }
 
@@ -1066,13 +1159,54 @@ function SmallButton({
 
 type SessionTab = "home" | "library" | "shop" | "news" | "rewards" | "settings";
 
+
+// Only the clock and an open purchase sheet need a local tick. The agent
+// remains authoritative and replaces this snapshot on every state message.
+type ClockSnapshot = { host: KioskHostState; hostAt: number };
+function driftSeconds(hostAt: number, now = Date.now()) {
+  return Math.max(0, Math.floor((now - hostAt) / 1000));
+}
+function useStationClock({ host, hostAt }: ClockSnapshot) {
+  const [now, tick] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => tick(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const drift = driftSeconds(hostAt, now);
+  return {
+    now,
+    secondsLeft: host.openEnded || host.secondsLeft === null ? null : Math.max(0, host.secondsLeft - drift),
+    secondsPlayed: host.secondsPlayed === null ? null : host.secondsPlayed + drift,
+  };
+}
+function LiveTimeSheet({ host, hostAt, ...props }: ClockSnapshot & React.ComponentProps<typeof AddTimeSheet>) {
+  const clock = useStationClock({ host, hostAt });
+  return <AddTimeSheet {...props} {...clock} />;
+}
+function SessionClock({ host, hostAt, openAddTime }: ClockSnapshot & { openAddTime: () => void }) {
+  const { secondsLeft, secondsPlayed } = useStationClock({ host, hostAt });
+  const lowTime = secondsLeft !== null && secondsLeft <= 300;
+  return (
+    <button className="bmg-clock" onClick={openAddTime} data-low={lowTime} title="Add time">
+      <span>
+        <i /> Session <b>{secondsPlayed === null ? "—" : formatClock(secondsPlayed)}</b>
+      </span>
+      <strong>
+        <Clock size={15} />
+        {host.openEnded ? "Plan" : secondsLeft === null ? "—" : formatClock(secondsLeft)}{" "}
+        {lowTime ? "left · Low" : "left"} <Plus size={14} />
+      </strong>
+    </button>
+  );
+}
+
 function SessionView({
-  now,
+  launchCard,
+  hostAt,
   host,
   kiosk,
   stationName,
-  secondsLeft,
-  secondsPlayed,
+
   media,
   shopApi,
   feedApi,
@@ -1084,12 +1218,12 @@ function SessionView({
   news,
   send,
 }: {
-  now: number;
+  launchCard: React.ReactNode;
+  hostAt: number;
   host: KioskHostState;
   kiosk: KioskState | null;
   stationName: string;
-  secondsLeft: number | null;
-  secondsPlayed: number | null;
+
   media: KioskMedia | null;
   shopApi: ShopApi;
   feedApi: FeedApi;
@@ -1102,35 +1236,45 @@ function SessionView({
   send: (message: PageMessage) => void;
 }) {
   const customer = kiosk?.customer ?? null;
-  const lowTime = !host.openEnded && secondsLeft !== null && secondsLeft <= 5 * 60;
+
   const [tab, setTab] = useState<SessionTab>("home");
+  const [quiet, setQuiet] = useState(() => localStorage.getItem("bmg-quiet") === "true");
+  const endDialog = useRef<HTMLDialogElement>(null);
   // News seen in this session: the count on the tab is what came in since.
   const [seenNews, setSeenNews] = useState<ReadonlySet<string>>(() => new Set());
-  // What was new when the page was opened, so it stays marked while it is read.
-  const [freshNews, setFreshNews] = useState<ReadonlySet<string>>(() => new Set());
-  const unreadNews = news.filter((item) => !seenNews.has(item.id)).length;
-  const openNews = () => {
+  const freshNews = new Set(news.filter((item) => !seenNews.has(item.id)).map((item) => item.id));
+  const markRead = useCallback((id: string) => {
+    setSeenNews((prev) => (prev.has(id) ? prev : new Set(prev).add(id)));
+  }, []);
+  const [story, setStory] = useState<string | null>(null);
+  const openNews = (id: string | null = null) => {
+    setStory(id);
     setTab("news");
-    setFreshNews(new Set(news.filter((item) => !seenNews.has(item.id)).map((item) => item.id)));
-    setSeenNews(new Set(news.map((item) => item.id)));
   };
   // Kept here so it survives a trip to the games and back.
   const [cart, setCart] = useState<Cart>({});
-  const cartCount = Object.values(cart).reduce((a, b) => a + b, 0);
+  const [cartPack, setCartPack] = useState<{ label: string; requestId: string } | null>(null);
+  const [checkingOut, setCheckingOut] = useState(false);
+  const cartCount = Object.values(cart).reduce((a, b) => a + b, cartPack ? 1 : 0);
   const [chatOpen, setChatOpen] = useState(false);
+  const [selectedPack, setSelectedPack] = useState<string | null>(null);
   const [addTimeOpen, setAddTimeOpen] = useState(false);
   const openAddTime = useCallback(() => setAddTimeOpen(true), []);
   // Stable, so the sheet's own timers are not restarted by every clock tick.
-  const closeAddTime = useCallback(() => setAddTimeOpen(false), []);
-  const chat = useKioskChat(feedApi, secondsPlayed, true, chatOpen);
+  const closeAddTime = useCallback(() => {
+    setAddTimeOpen(false);
+    setSelectedPack(null);
+  }, []);
+  const chat = useKioskChat(
+    feedApi,
+    () => (host.secondsPlayed === null ? null : host.secondsPlayed + driftSeconds(hostAt)),
+    true,
+    chatOpen,
+  );
   const rewards = useRewardsView(rewardsApi, tab === "rewards");
-  const points = rewards.view?.enabled && rewards.view.identified ? rewards.view.available : null;
   const awards = useAwardsView(awardsApi, tab === "rewards");
 
-  const tiles = useMemo(
-    () => buildTiles(host.games, media, kiosk?.covers ?? {}),
-    [host.games, media, kiosk?.covers]
-  );
+  const tiles = useMemo(() => buildTiles(host.games, media, kiosk?.covers ?? {}), [host.games, media, kiosk?.covers]);
   const gameArt = useMemo(() => makeGameArt(tiles), [tiles]);
 
   const running = host.runningGame;
@@ -1140,52 +1284,52 @@ function SessionView({
         send({ type: "returnToGame" });
         return;
       }
+      if (!host.openEnded && host.secondsLeft !== null && host.secondsLeft <= driftSeconds(hostAt)) {
+        openAddTime();
+        return;
+      }
       send({ type: "launch", id: tile.id });
     },
-    [running, send]
+    [running, send, host.openEnded, host.secondsLeft, hostAt, openAddTime],
   );
 
   return (
-    <div className="flex h-full flex-col">
-      {/* Top bar */}
-      {/* Fits on one line from 1024px wide (small café monitors are 1366x768):
-          nothing wraps, and less important bits drop out as it narrows. */}
-      <header className="k-session-bar relative z-10 flex h-[5.2rem] shrink-0 items-center gap-[1.7vw] whitespace-nowrap border-b border-[#1f1f23] bg-[#0b0b0c] px-[1.7vw]">
-        <button type="button" onClick={() => setTab("home")} aria-label="Home" className="flex shrink-0 items-center gap-3.5">
-          <span className="flex h-10 w-10 items-center justify-center" style={{ background: LIME }}>
-            <Play size={17} fill="#0b0b0c" color="#0b0b0c" />
-          </span>
-          <span className="hidden flex-col gap-1.5 text-left 2xl:flex">
-            <span className="k-display text-base leading-none" style={{ fontStretch: "125%" }}>BOOKMYGAME</span>
-            <span className="k-label text-[0.7rem]" style={{ color: LIME }}>{stationLabel(stationName)}</span>
+    <div className="bmg-shell flex h-full flex-col" data-quiet={quiet}>
+      <header className="k-session-bar" inert={checkingOut}>
+        <button type="button" onClick={() => setTab("home")} aria-label="BookMyGame home" className="bmg-brand">
+          <BrandMark />
+          <span className="flex flex-col gap-1.5 text-left text-[12px]">
+            <span className="k-display leading-none" style={{ fontStretch: "125%" }}>BOOKMY<span className="text-[#d8ff3c]">GAME</span></span>
+            <span className="k-label text-[12px] text-[#d8ff3c]">{stationLabel(stationName)}</span>
           </span>
         </button>
-
-        <nav className="flex h-full min-w-0 items-stretch">
+        <nav aria-label="Launcher">
           <TopTab active={tab === "home"} onClick={() => setTab("home")} icon={<LayoutGrid size={20} />} label="Home" />
-          <TopTab active={tab === "library"} onClick={() => setTab("library")} icon={<Library size={20} />} label="Games" />
+          <TopTab
+            active={tab === "library"}
+            onClick={() => setTab("library")}
+            icon={<Library size={20} />}
+            label="Games & Apps"
+          />
           <TopTab active={tab === "shop"} onClick={() => setTab("shop")} icon={<ShoppingBag size={20} />} label="Shop">
-            {cartCount > 0 && <span className="k-cart-count px-1.5 py-1 text-xs font-extrabold leading-none text-[#0b0b0c]" style={{ background: LIME }}>{cartCount}</span>}
-          </TopTab>
-          {news.length > 0 && (
-            <TopTab active={tab === "news"} onClick={openNews} icon={<Megaphone size={20} />} label="News">
-              {unreadNews > 0 && tab !== "news" && (
-                <span aria-label={`${unreadNews} unread`} className="px-1.5 py-1 text-xs font-extrabold leading-none text-[#0b0b0c]" style={{ background: ORANGE }}>
-                  {unreadNews}
-                </span>
-              )}
-            </TopTab>
-          )}
-          <TopTab active={tab === "rewards"} onClick={() => setTab("rewards")} icon={<Trophy size={20} />} label="Awards">
-            {points !== null && (
-              <span className="hidden border px-1.5 py-1 text-xs font-extrabold leading-none tracking-[0.06em] xl:inline" style={{ borderColor: LIME, color: LIME }}>
-                {points.toLocaleString("en-IN")}
+            {cartCount > 0 && (
+              <span
+                className="k-cart-count px-1.5 py-1 text-xs font-extrabold leading-none text-[#0b0b0c]"
+                style={{ background: LIME }}
+              >
+                {cartCount}
               </span>
             )}
           </TopTab>
+          {/* News and Awards had screens but no way in: News only through
+              "View all" on Home, Awards not at all. */}
+          <TopTab active={tab === "news"} onClick={() => openNews()} icon={<Megaphone size={20} />} label="News">
+            {freshNews.size > 0 && <span className="k-tab-count">{freshNews.size}</span>}
+          </TopTab>
+          <TopTab active={tab === "rewards"} onClick={() => setTab("rewards")} icon={<Trophy size={20} />} label="Awards" />
         </nav>
 
-        <div className="ml-auto flex shrink-0 items-center gap-3">
+        <div className="bmg-player">
           <button
             type="button"
             onClick={() => setTab("settings")}
@@ -1196,126 +1340,171 @@ function SessionView({
           >
             <SlidersHorizontal size={21} />
           </button>
-          <ChatButton unread={chat.unread} onClick={() => setChatOpen(true)} />
-
-          {/* One clock: time left. Tapping it is the quickest way to more time. */}
-          <button
-            type="button"
-            onClick={openAddTime}
-            aria-label={`Time left ${host.openEnded ? "on your plan" : secondsLeft !== null ? formatTimeLeft(secondsLeft) : "unknown"}. Add time`}
-            className="k-mini-clock ml-1 flex h-[3.55rem] items-center gap-3.5 pl-4 pr-[1.05rem] text-[#0b0b0c] transition-[filter] hover:brightness-105"
-            style={{ background: lowTime ? ORANGE : LIME }}
-          >
-            <Clock size={22} strokeWidth={2.4} />
-            <span className="flex flex-col items-start gap-1">
-              <span className="k-display text-[1.65rem] leading-[0.9] tabular-nums tracking-[-0.01em]">
-                {host.openEnded ? "PLAN" : secondsLeft !== null ? formatClock(secondsLeft) : "—"}
-              </span>
-              <span className="k-label text-[0.65rem]">{lowTime ? "Running out" : secondsPlayed !== null ? `Left · played ${formatClock(secondsPlayed)}` : "Time left"}</span>
-            </span>
-            <span className="ml-1 flex h-7 w-7 items-center justify-center bg-[#0b0b0c]" style={{ color: lowTime ? ORANGE : LIME }}>
-              <Plus size={16} strokeWidth={3} />
-            </span>
+          <SessionClock host={host} hostAt={hostAt} openAddTime={openAddTime} />
+          <button popoverTarget="player-menu" aria-label="Player profile" className="bmg-profile">
+            <b>{customer?.initials || stationName.slice(0, 2)}</b>
+            <ChevronDown size={16} />
           </button>
-
-          {customer && (
-            <button
-              type="button"
-              onClick={() => setTab("shop")}
-              aria-label={`Wallet balance ₹${customer.walletBalance}`}
-              className="hidden h-[3.55rem] flex-col justify-center gap-1.5 border border-[#2a2a2e] px-[1.05rem] text-left transition-colors hover:bg-[#1c1c20] lg:flex"
-            >
-              <span className="k-label text-[0.65rem]" style={{ color: ORANGE }}>Wallet</span>
-              <span className="k-display text-[1.3rem] leading-none">₹{customer.walletBalance.toLocaleString("en-IN")}</span>
+          <div
+            popover="auto"
+            id="player-menu"
+            className="bmg-menu"
+            onClickCapture={(e) => {
+              if ((e.target as Element).closest("button:not([aria-pressed])")) e.currentTarget.hidePopover();
+            }}
+          >
+            <div className="bmg-player-card">
+              <b aria-hidden="true">{customer?.initials || stationName.slice(0, 2)}</b>
+              <div>
+                <span className="bmg-station">{stationLabel(stationName)}</span>
+                <strong>{customer?.firstName || "Guest"}</strong>
+              </div>
+              {customer?.plan && (
+                <p>
+                  {customer.plan.name}
+                  <span>{customer.plan.hoursRemaining === null ? "Unlimited" : customer.plan.hoursRemaining + "h left"}</span>
+                </p>
+              )}
+            </div>
+            {customer && (
+              <button className="bmg-player-wallet" onClick={() => setTab("shop")}>
+                <Wallet size={18} /> Wallet
+                <strong>₹{customer.walletBalance.toLocaleString("en-IN")}</strong>
+              </button>
+            )}
+            <button onClick={() => setTab("settings")}>
+              <SlidersHorizontal size={18} /> Station settings <ChevronRight size={16} />
             </button>
-          )}
-
-          <span className="k-avatar flex items-center gap-3 pl-1">
-            <span
-              aria-hidden
-              className="k-display flex h-12 w-12 items-center justify-center border-2 bg-[#1c1c20] text-[1.05rem]"
-              style={{ borderColor: LIME }}
+            <button
+              aria-pressed={quiet}
+              onClick={() => {
+                localStorage.setItem("bmg-quiet", String(!quiet));
+                setQuiet(!quiet);
+              }}
             >
-              {customer?.initials || stationName.slice(0, 2).toUpperCase()}
-            </span>
-            <span className="k-profile hidden flex-col gap-1.5 xl:flex">
-              <span className="text-base font-bold leading-none">{customer?.firstName ?? stationLabel(stationName)}</span>
-              <span className="k-label text-[0.65rem] text-[#9b9a94]">{stationLabel(stationName)}</span>
-            </span>
-          </span>
+              <Eclipse size={18} /> Dim artwork
+              <span className="bmg-art-switch" aria-hidden="true" />
+            </button>
+            <button onClick={() => setChatOpen(true)}>
+              <MessageSquare size={18} /> Feedback &amp; support <ChevronRight size={16} />
+            </button>
+            <button className="bmg-signout" onClick={() => endDialog.current?.showModal()}>
+              <Power size={18} /> End session
+            </button>
+            <p><kbd>Win + D</kbd> Return to BookMyGame during play.</p>
+            <p>Manage your account and password on your personal device.</p>
+          </div>
         </div>
       </header>
 
-      {!host.connected && (
-        <div role="status" className="flex items-center justify-center gap-3 bg-[#42251b] px-4 py-2 text-base font-semibold text-[#ffcab5]">
-          <WifiOff size={17} /> Station offline · Check with staff before paying or adding time.
+      <dialog className="bmg-end" ref={endDialog} aria-labelledby="end-title" aria-describedby="end-note">
+        <div className="bmg-end-banner">
+          <span className="bmg-station">BookMyGame</span>
+          <span className="bmg-end-emblem" aria-hidden="true"><Power size={34} strokeWidth={2.4} /></span>
+        </div>
+        <div className="bmg-end-content">
+          <h2 className="k-display" id="end-title">End <em>session?</em></h2>
+          <div id="end-note">
+            <p>Save your progress{running ? <> in <strong>{running}</strong></> : null} before you leave.</p>
+            <div className="bmg-end-lock">
+              <LockKeyhole size={17} />
+              <span><strong>{stationLabel(stationName)}</strong> will lock when you end this session.</span>
+            </div>
+          </div>
+          <div className="bmg-end-actions">
+            <button type="button" onClick={() => endDialog.current?.close()}>Keep playing</button>
+            <button
+              type="button"
+              onClick={() => {
+                endDialog.current?.close();
+                send({ type: "endSession" });
+              }}
+            >
+              <Power size={17} /> End session
+            </button>
+          </div>
+        </div>
+      </dialog>
+      {!checkingOut && !chatOpen && !addTimeOpen && (
+        <div className="bmg-help" data-shop={tab === "shop"}>
+          {tab === "shop" && (
+            <button className="shop-jump" onClick={() => document.getElementById("shop-cart")?.focus()}>
+              <ShoppingBag size={16} /> View cart · {cartCount}
+            </button>
+          )}
+          <ChatButton unread={chat.unread} onClick={() => setChatOpen(true)} />
         </div>
       )}
-      <main key={tab} className="flex-1 overflow-y-auto px-[2.5vw] pb-[4vh] pt-[3.5vh]">
+      <main data-page={tab} key={tab} className="flex-1 overflow-y-auto px-[2.5vw] pb-[4vh] pt-[3.5vh]">
         {/* Keyed by tab: each screen slides in when opened. */}
         <div className="k-up">
-        {tab === "home" ? (
-          <HomeTab
-            now={now}
-            host={host}
-            kiosk={kiosk}
-            stationName={stationName}
-            secondsLeft={secondsLeft}
-            lowTime={lowTime}
-            tiles={tiles}
-            running={running}
-            onLaunch={launch}
-            onShowLibrary={() => setTab("library")}
-            onShowShop={() => setTab("shop")}
-            onShowRewards={() => setTab("rewards")}
-            onShowNews={openNews}
-            onAddTime={openAddTime}
-            points={points}
-            news={news}
-            send={send}
-          />
-        ) : tab === "library" ? (
-          <LibraryTab tiles={tiles} running={running} onLaunch={launch} />
-        ) : tab === "shop" ? (
-          <ShopTab
-            api={shopApi}
-            stationLabel={stationLabel(stationName)}
-            cart={cart}
-            setCart={setCart}
-            gameTime={{
-              prices: host.prices,
-              walletBalance: customer?.walletBalance ?? null,
-              onBuy: openAddTime,
-            }}
-          />
-        ) : tab === "news" ? (
-          <NewsPage items={news} cafeName={kiosk?.cafeName ?? null} newIds={freshNews} art={gameArt} />
-        ) : tab === "rewards" ? (
-          <AwardsTab
-            api={awardsApi}
-            view={awards.view}
-            reload={awards.reload}
-            rewardsApi={rewardsApi}
-            rewardsView={rewards.view}
-            reloadRewards={rewards.reload}
-          />
-        ) : (
-          <SettingsTab settings={settings} change={changeSetting} />
-        )}
+          {tab === "home" ? (
+            <Spotlight
+              games={filterTiles(tiles, "games", "")}
+              running={running}
+              launch={launch}
+              library={() => setTab("library")}
+              station={stationLabel(stationName)}
+              news={news}
+              gameArt={gameArt}
+              read={openNews}
+              prices={host.prices}
+              buy={openAddTime}
+            />
+          ) : tab === "library" ? (
+            <LibraryTab station={stationLabel(stationName)} tiles={tiles} running={running} onLaunch={launch} />
+          ) : tab === "shop" ? (
+            <ShopTab
+              api={shopApi}
+              stationLabel={stationLabel(stationName)}
+              cart={cart}
+              setCart={setCart}
+              setCheckingOut={setCheckingOut}
+              gameTime={{
+                prices: host.prices,
+                selected: cartPack,
+                select: setCartPack,
+                api: timeApi,
+                walletBalance: customer?.walletBalance ?? null,
+                onBuy: (label) => {
+                  setSelectedPack(label);
+                  openAddTime();
+                },
+              }}
+            />
+          ) : tab === "news" ? (
+            <NewsPage
+              initialId={story}
+              onRead={markRead}
+              items={news}
+              cafeName={kiosk?.cafeName ?? null}
+              newIds={freshNews}
+              art={gameArt}
+            />
+          ) : tab === "rewards" ? (
+            <AwardsTab
+              api={awardsApi}
+              view={awards.view}
+              reload={awards.reload}
+              rewardsApi={rewardsApi}
+              rewardsView={rewards.view}
+              reloadRewards={rewards.reload}
+            />
+          ) : (
+            <SettingsTab station={stationLabel(stationName)} settings={settings} change={changeSetting} />
+          )}
         </div>
-
-        <p className="mt-10 text-center text-xs text-[#f2f0ea]/30">
-          Press Win+D any time to come back to this screen.
-        </p>
       </main>
 
       {addTimeOpen && (
-        <AddTimeSheet
+        <LiveTimeSheet
+          selectedPack={selectedPack}
+          onBought={() => { if (selectedPack) setCartPack(null); }}
+          host={host}
+          hostAt={hostAt}
           api={timeApi}
           onClose={closeAddTime}
           onOtherWay={() => send({ type: "addTime" })}
-          secondsLeft={host.openEnded ? null : secondsLeft}
-          now={now}
           station={stationLabel(stationName)}
         />
       )}
@@ -1331,10 +1520,17 @@ function SessionView({
           onOpenSettings={() => setTab("settings")}
         />
       )}
-      {!chatOpen && chat.unread > 0 && chat.latestStaff && (
-        <ReplyToast message={chat.latestStaff} onOpen={() => setChatOpen(true)} />
-      )}
-
+      <div className="bmg-notice-stack">
+        {!host.connected && (
+          <Notice label="Station offline" icon={<WifiOff size={23} />} error>
+            Check with staff before paying or adding time.
+          </Notice>
+        )}
+        {launchCard}
+        {!checkingOut && !chatOpen && chat.unread > 0 && chat.latestStaff && (
+          <ReplyToast message={chat.latestStaff} onOpen={() => setChatOpen(true)} />
+        )}
+      </div>
     </div>
   );
 }
@@ -1359,476 +1555,41 @@ function TopTab({
       onClick={onClick}
       aria-label={label}
       aria-current={active ? "page" : undefined}
-      className="relative flex shrink-0 items-center gap-2.5 px-[1.1vw] text-[0.88rem] font-extrabold uppercase tracking-[0.14em] transition-colors hover:text-[#f2f0ea]"
-      style={{ color: active ? "#f2f0ea" : "#9b9a94" }}
+      className="bmg-tab"
     >
       {icon}
       <span>{label}</span>
       {children}
-      {active && <span className="absolute inset-x-[1.1vw] bottom-0 h-1" style={{ background: LIME }} />}
     </button>
   );
 }
 
-function HomeTab({
-  now,
-  host,
-  kiosk,
-  stationName,
-  secondsLeft,
-  lowTime,
-  tiles,
-  running,
-  onLaunch,
-  onShowLibrary,
-  onShowShop,
-  onShowRewards,
-  onShowNews,
-  onAddTime,
-  points,
-  news,
-  send,
-}: {
-  host: KioskHostState;
-  kiosk: KioskState | null;
-  stationName: string;
-  secondsLeft: number | null;
-  lowTime: boolean;
-  tiles: LibraryTile[];
-  running: string | null;
-  onLaunch: (tile: LibraryTile) => void;
-  onShowLibrary: () => void;
-  onShowShop: () => void;
-  onShowRewards: () => void;
-  onShowNews: () => void;
-  onAddTime: () => void;
-  now: number;
-  /** Spendable loyalty points, or null when the café has none or the customer is unknown. */
-  points: number | null;
-  news: KioskNewsItem[];
-  send: (message: PageMessage) => void;
-}) {
-  const customer = kiosk?.customer ?? null;
-  const popular = popularTiles(tiles);
-  // Before anything has been played here, the first games on the list.
-  const featured = popular.length > 0 ? popular : filterTiles(tiles, "games", "").slice(0, 6);
-  const apps = filterTiles(tiles, "apps", "");
-
-  // The big banner: the running game if there is one, else the most played,
-  // turning over every few seconds so the screen does not sit still.
-  const spotlight = featured.slice(0, 5);
-  const [spot, setSpot] = useState(0);
-  useEffect(() => {
-    if (running || spotlight.length < 2) return;
-    const timer = window.setInterval(() => setSpot((i) => (i + 1) % spotlight.length), 8000);
-    return () => window.clearInterval(timer);
-  }, [running, spotlight.length]);
-  const runningTile = running ? tiles.find((t) => t.name === running) ?? null : null;
-  const hero = runningTile ?? spotlight[spot % Math.max(1, spotlight.length)] ?? null;
-
-  const games = filterTiles(tiles, "games", "");
-  // Popular on this PC: the most played here; then more games, not repeated.
-  const topGames = popular.slice(0, 3);
-  const more = games.filter((t) => !topGames.some((c) => c.id === t.id)).slice(0, 6);
-  const art = makeGameArt(tiles);
-  const pictures = usePictures();
-  const endsAt =
-    !host.openEnded && secondsLeft !== null
-      ? new Date(now + secondsLeft * 1000).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" }).toUpperCase()
-      : null;
-
-  return (
-    <div className="grid grid-cols-1 gap-[1.7vw] xl:grid-cols-[minmax(0,1fr)_minmax(0,0.43fr)]">
-      <div className="flex min-w-0 flex-col gap-8">
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-[minmax(20rem,24rem)_minmax(0,1fr)]">
-          <section
-            aria-label="Your session"
-            className="flex min-h-[17.6rem] flex-col border bg-[#111113] p-7"
-            style={{ borderColor: lowTime ? ORANGE : "#232327" }}
-          >
-            <div className="flex items-center justify-between gap-3">
-              <span className="k-label min-w-0 truncate text-[#b5b3ac]">
-                {customer ? customer.firstName : stationLabel(stationName)} · {host.openEnded ? "Plan" : "Time left"}
-              </span>
-              <button
-                type="button"
-                onClick={() => send({ type: "endSession" })}
-                title="End my session"
-                className="k-label flex min-h-10 shrink-0 items-center gap-2 border border-[#734437] px-3 text-[#ffac90] hover:bg-[#42251b]"
-              >
-                <Square size={12} />
-                End session
-              </button>
-            </div>
-            <span
-              className="k-countdown k-display mt-4 leading-[0.86] tracking-[-0.03em] tabular-nums"
-              style={{ color: lowTime ? ORANGE : LIME }}
-            >
-              {host.openEnded ? "PLAN" : secondsLeft !== null ? formatClock(secondsLeft) : "—"}
-            </span>
-            {endsAt && <span className="mt-3 text-base font-bold text-[#f2f0ea]">Ends at {endsAt} IST</span>}
-            <span className="mt-2 text-base font-semibold text-[#b5b3ac]">
-              {lowTime
-                ? "Running low. Add time so you are not cut off."
-                : customer?.plan
-                  ? `${customer.plan.name}${customer.plan.hoursRemaining !== null ? ` · ${customer.plan.hoursRemaining}h left on plan` : " · unlimited"}`
-                  : stationLabel(stationName)}
-            </span>
-            <div className="mt-auto flex gap-2.5 pt-6">
-              <button
-                type="button"
-                onClick={onAddTime}
-                className="k-label flex h-[3.3rem] flex-1 items-center justify-center gap-2 text-[0.88rem] text-[#0b0b0c] transition-[filter,transform] hover:brightness-105 active:scale-[0.98]"
-                style={{ background: lowTime ? ORANGE : LIME }}
-              >
-                <Plus size={18} strokeWidth={3} />
-                Add time
-              </button>
-              <button
-                type="button"
-                onClick={onShowShop}
-                className="k-label flex h-[3.3rem] flex-1 items-center justify-center border border-[#3a3a40] text-[0.88rem] transition-colors hover:bg-[#1c1c20]"
-              >
-                Order food
-              </button>
-            </div>
-          </section>
-
-          <HeroBanner
-            tile={hero}
-            isRunning={!!runningTile}
-            greeting={customer ? `Hi ${customer.firstName}` : stationLabel(stationName)}
-            spotlight={runningTile ? [] : spotlight}
-            spot={spot % Math.max(1, spotlight.length)}
-            onPick={setSpot}
-            onPlay={() => (runningTile ? send({ type: "returnToGame" }) : hero && onLaunch(hero))}
-            onShowLibrary={onShowLibrary}
-          />
-        </div>
-
-        {topGames.length > 0 && (
-          <section aria-label="Popular on this PC" className="flex flex-col gap-3.5">
-            <SectionHead title="Popular on this PC" action="All games" onAction={onShowLibrary} />
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-              {topGames.map((tile) => {
-                const isRunning = tile.name === running;
-                return (
-                  <div key={tile.id} className="border border-[#232327] bg-[#111113]">
-                    <button type="button" onClick={() => onLaunch(tile)} aria-label={tile.name} className="relative block h-[9.4rem] w-full overflow-hidden">
-                      {(() => {
-                        const picture = pictures.usable(tile.hero) ?? pictures.coverOf(tile);
-                        return picture ? (
-                          <img src={picture} alt="" onError={pictures.failed(picture)} className="h-full w-full object-cover transition-transform duration-500 hover:scale-105" />
-                        ) : (
-                          <Poster tile={tile} />
-                        );
-                      })()}
-                    </button>
-                    <div className="flex h-16 items-center justify-between gap-3 pl-[1.05rem] pr-3">
-                      <div className="flex min-w-0 flex-col gap-1.5">
-                        <span className="truncate font-bold leading-none">{tile.name}</span>
-                        <span className="text-sm font-semibold leading-none text-[#9b9a94]">
-                          {isRunning ? "Running now" : `Played ${tile.plays} times here`}
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => onLaunch(tile)}
-                        aria-label={`${isRunning ? "Back to" : "Play"} ${tile.name}`}
-                        className="k-label flex h-11 shrink-0 items-center gap-2 px-[1.05rem] text-[0.82rem] text-[#0b0b0c] transition-[filter] hover:brightness-105"
-                        style={{ background: LIME }}
-                      >
-                        <Play size={14} fill="#0b0b0c" />
-                        {isRunning ? "Back" : "Play"}
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-        )}
-
-        {more.length > 0 && (
-          <section aria-label="More games" className="flex flex-col gap-3.5">
-            <SectionHead
-              title={topGames.length > 0 ? "More on this PC" : "Games on this PC"}
-              action={`All ${games.length}`}
-              onAction={onShowLibrary}
-            />
-            <TileGrid tiles={more} running={running} onLaunch={onLaunch} columns="grid-cols-3 md:grid-cols-4 lg:grid-cols-6" />
-          </section>
-        )}
-
-        {tiles.length === 0 && (
-          <p className="border border-dashed border-[#2a2a2e] p-10 text-center text-[#9b9a94]">
-            No games are set up for this PC yet. Please ask at the counter.
-          </p>
-        )}
-      </div>
-
-      <aside className="flex min-w-0 flex-col gap-8">
-        {news.length > 0 && (
-          <section aria-label="Latest news" className="flex flex-col gap-3.5">
-            <SectionHead title="Latest news" action="All news" onAction={onShowNews} />
-            {news.slice(0, 2).map((item) => {
-              const found = item.imageUrl ? null : (art(item.game ?? "") ?? art(`${item.title} ${item.body ?? ""}`));
-              const picture =
-                pictures.usable(item.imageUrl) ?? pictures.usable(found?.hero) ?? pictures.usable(found?.cover);
-              const cup = item.kind === "tournament";
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={onShowNews}
-                  className="flex items-center gap-4 border border-[#232327] bg-[#111113] p-3 text-left transition-colors hover:border-[#3a3a40]"
-                >
-                  <span
-                    aria-hidden
-                    className="relative flex h-[4.25rem] w-[4.25rem] shrink-0 items-end overflow-hidden p-2 text-[0.65rem] font-extrabold tracking-[0.12em] text-[#0b0b0c]"
-                    style={{ background: cup ? ORANGE : LIME }}
-                  >
-                    {picture && <img src={picture} alt="" onError={pictures.failed(picture)} className="absolute inset-0 h-full w-full object-cover" />}
-                    <span className={`relative ${picture ? "bg-[#0b0b0c] px-1 py-0.5" : ""}`} style={picture ? { color: cup ? ORANGE : LIME } : undefined}>
-                      {cup ? "CUP" : "NEWS"}
-                    </span>
-                  </span>
-                  <span className="flex min-w-0 flex-col gap-2">
-                    <span className="line-clamp-2 text-[1.05rem] font-bold leading-tight">{item.title}</span>
-                    <span className="truncate text-sm font-semibold text-[#9b9a94]">
-                      {cup
-                        ? [
-                            item.date
-                              ? new Date(`${item.date}T12:00:00+05:30`).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kolkata" })
-                              : null,
-                            item.time,
-                            item.prize ? `Prize ${item.prize}` : null,
-                          ]
-                            .filter(Boolean)
-                            .join(" · ")
-                        : item.body}
-                    </span>
-                  </span>
-                </button>
-              );
-            })}
-          </section>
-        )}
-
-        {points !== null && (
-          <section aria-label="Awards" className="flex flex-col gap-3.5">
-            <SectionHead title="Awards" action="Rewards" onAction={onShowRewards} />
-            <button
-              type="button"
-              onClick={onShowRewards}
-              className="flex items-center justify-between gap-4 border border-[#232327] bg-[#111113] p-[1.05rem] text-left transition-colors hover:border-[#3a3a40]"
-            >
-              <span className="flex flex-col gap-2">
-                <span className="k-label text-[#9b9a94]">Your points</span>
-                <span className="k-display text-[2rem] leading-none" style={{ color: LIME }}>{points.toLocaleString("en-IN")}</span>
-              </span>
-              <span className="flex items-center gap-2 text-sm font-bold text-[#b5b3ac]">
-                <Gift size={18} color={LIME} />
-                Spend on drinks and time
-              </span>
-            </button>
-          </section>
-        )}
-
-        {apps.length > 0 && (
-          <section aria-label="Apps" className="flex flex-col gap-3.5">
-            <SectionHead title="Apps" />
-            <AppRow tiles={apps} onLaunch={onLaunch} compact />
-          </section>
-        )}
-      </aside>
-    </div>
-  );
-}
-
-/** A section heading in the display face, with a lime link at the right. */
-function SectionHead({ title, action, onAction }: { title: string; action?: string; onAction?: () => void }) {
-  return (
-    <div className="flex items-baseline justify-between gap-4">
-      <h2 className="k-display text-[1.4rem] uppercase leading-none" style={{ fontStretch: "112%" }}>
-        {title}
-      </h2>
-      {action && onAction && (
-        <button type="button" onClick={onAction} className="k-label shrink-0 text-[0.78rem] hover:text-[#f2f0ea]" style={{ color: LIME }}>
-          {action} →
-        </button>
-      )}
-    </div>
-  );
-}
-
-/** The wide banner at the top of Home: one game, big, with a Play button. */
-function HeroBanner({
-  tile,
-  isRunning,
-  greeting,
-  spotlight,
-  spot,
-  onPick,
-  onPlay,
-  onShowLibrary,
-}: {
-  tile: LibraryTile | null;
-  isRunning: boolean;
-  greeting: string;
-  spotlight: LibraryTile[];
-  spot: number;
-  onPick: (index: number) => void;
-  onPlay: () => void;
-  onShowLibrary: () => void;
-}) {
-  const hue = hueFor(tile?.name ?? greeting);
-  const genre = tile ? genreOf(tile.name) : null;
-  const pictures = usePictures();
-  const heroPicture = pictures.usable(tile?.hero);
-  const heroCover = pictures.coverOf(tile);
-  return (
-    <div className="k-feature relative flex min-h-[17.6rem] flex-col justify-end overflow-hidden bg-[#17171a]">
-      {/* The backdrop crossfades with the game: keyed so it animates in afresh. */}
-      <div
-        key={`bg-${tile?.id ?? "none"}`}
-        className="k-fade absolute inset-0"
-        style={{ background: `radial-gradient(120% 90% at 80% 20%, hsl(${hue} 60% 24%), hsl(${(hue + 50) % 360} 45% 8%) 60%, #0b0b0c)` }}
-      >
-        {heroPicture ? (
-          <img src={heroPicture} alt="" onError={pictures.failed(heroPicture)} className="k-hero-pan absolute inset-0 h-full w-full object-cover opacity-80" />
-        ) : heroCover ? (
-          <img src={heroCover} alt="" onError={pictures.failed(heroCover)} className="absolute inset-0 h-full w-full scale-110 object-cover opacity-35 blur-2xl" />
-        ) : (
-          tile && <TitleArt name={tile.name} hue={hue} />
-        )}
-      </div>
-
-      {tile && heroCover && (
-        <div key={`art-${tile.id}`} className="k-feature-cover k-zoom absolute bottom-6 right-6 top-6 hidden aspect-[2/3] md:block">
-          <div className="absolute -inset-3 opacity-60 blur-2xl" style={{ background: `hsl(${hue} 80% 50% / 0.35)` }} />
-          <div className="relative h-full w-full overflow-hidden border border-white/15 shadow-[0_30px_80px_rgba(0,0,0,0.7)]">
-            <img src={heroCover} alt="" onError={pictures.failed(heroCover)} className="h-full w-full object-cover" />
-          </div>
-          <span className="absolute -left-1.5 -top-1.5 h-6 w-6 border-l-4 border-t-4" style={{ borderColor: LIME }} />
-          <span className="absolute -bottom-1.5 -right-1.5 h-6 w-6 border-b-4 border-r-4" style={{ borderColor: LIME }} />
-        </div>
-      )}
-      <div className="absolute inset-0" style={{ background: "linear-gradient(90deg, rgba(11,11,12,0.92) 0%, rgba(11,11,12,0.6) 55%, rgba(11,11,12,0) 100%)" }} />
-
-      <div key={`text-${tile?.id ?? "none"}`} className={`k-feature-copy k-up relative flex flex-1 flex-col p-[2.1rem] ${heroCover ? "md:max-w-[64%]" : "md:max-w-[84%]"}`}>
-        <span className="k-label self-start px-2.5 py-1.5 text-[0.7rem] text-[#0b0b0c]" style={{ background: isRunning ? LIME : ORANGE }}>
-          {isRunning ? "Now playing" : tile ? "Featured game" : `${greeting} · Welcome`}
-        </span>
-        <h1
-          className={`mt-3.5 text-balance [overflow-wrap:anywhere] uppercase leading-[0.95] ${
-            (tile?.name.length ?? 0) > 22 ? "text-[1.9rem]" : (tile?.name.length ?? 0) > 12 ? "text-[2.4rem]" : "text-[3rem]"
-          }`}
-          style={{ fontStretch: "110%" }}
-        >
-          {tile ? tile.name : "Ready when you are"}
-        </h1>
-        {tile && (genre || tile.plays >= 2) && (
-          <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-bold uppercase tracking-wider">
-            {genre && <span className="border border-white/20 bg-black/30 px-2.5 py-1 text-white/75">{genre}</span>}
-            {tile.plays >= 2 && (
-              <span className="flex items-center gap-1.5 border border-white/10 bg-black/30 px-2.5 py-1 text-white/60">
-                <Flame size={12} color={ORANGE} />
-                Played {tile.plays} times on this PC
-              </span>
-            )}
-          </div>
-        )}
-        <div className="mt-auto flex flex-wrap items-center gap-2.5 pt-5">
-          {tile && (
-            <button
-              type="button"
-              onClick={onPlay}
-              className="k-label flex h-[3.05rem] items-center gap-2.5 px-[1.3rem] text-[0.82rem] text-[#0b0b0c] transition-[filter,transform] hover:brightness-105 active:scale-[0.98]"
-              style={{ background: "#f2f0ea" }}
-            >
-              <Play size={15} fill="#0b0b0c" />
-              {isRunning ? "Back to game" : "Play now"}
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={onShowLibrary}
-            className="k-label flex h-[3.05rem] items-center border border-white/25 bg-black/30 px-[1.3rem] text-[0.82rem] transition-colors hover:border-white/60"
-          >
-            All games
-          </button>
-        </div>
-      </div>
-
-      {spotlight.length > 1 && (
-        // Which game is showing, as bars; the lit one fills until it turns over.
-        <div className="absolute right-6 top-6 z-10 flex gap-1.5 md:right-auto md:left-[2.1rem] md:top-auto md:bottom-3">
-          {spotlight.map((t, i) => (
-            <button key={t.id} type="button" onClick={() => onPick(i)} aria-label={t.name} className="h-3 w-8 py-1">
-              <span className="block h-1 w-full bg-white/20">
-                {i === spot && <span key={`p-${spot}-${t.id}`} className="k-progress block h-full" style={{ background: LIME }} />}
-              </span>
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-/**
- * The banner for a game the café has no art for: its name set huge in
- * outline, drifting slowly over a faint grid and a glow in its own colour,
- * so it reads as a title card rather than a missing picture.
- */
-function TitleArt({ name, hue }: { name: string; hue: number }) {
-  return (
-    <div className="absolute inset-0 overflow-hidden" aria-hidden>
-      <div
-        className="absolute inset-0 opacity-[0.07]"
-        style={{
-          backgroundImage: "linear-gradient(#fff 1px, transparent 1px), linear-gradient(90deg, #fff 1px, transparent 1px)",
-          backgroundSize: "56px 56px",
-          maskImage: "radial-gradient(70% 80% at 75% 40%, #000, transparent)",
-          WebkitMaskImage: "radial-gradient(70% 80% at 75% 40%, #000, transparent)",
-        }}
-      />
-      <div className="absolute right-[8%] top-[12%] h-[70%] w-[45%] rounded-full blur-3xl" style={{ background: `hsl(${hue} 85% 55% / 0.28)` }} />
-      <div
-        className="k-drift absolute left-[30%] top-1/2 whitespace-nowrap font-black uppercase leading-none tracking-tight"
-        style={{ fontSize: "clamp(10rem, 20vw, 22rem)", color: "transparent", WebkitTextStroke: `2px hsl(${hue} 90% 70% / 0.22)` }}
-      >
-        {name} · {name}
-      </div>
-      <div
-        className="absolute bottom-[14%] right-[6%] whitespace-nowrap font-black uppercase leading-none tracking-tight"
-        style={{ fontSize: "clamp(5rem, 9vw, 10rem)", color: `hsl(${hue} 90% 65% / 0.10)` }}
-      >
-        {initialOf(name)}
-      </div>
-    </div>
-  );
-}
-
 function LibraryTab({
+  station,
   tiles,
   running,
   onLaunch,
 }: {
+  station: string;
   tiles: LibraryTile[];
   running: string | null;
   onLaunch: (tile: LibraryTile) => void;
 }) {
-  const [tab, setTab] = useState<LibraryTab>("games");
+  const [tab, setTab] = useState<Exclude<LibraryTab, "all">>("games");
   const [query, setQuery] = useState("");
   const [genre, setGenre] = useState<string | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
   // Typing anywhere goes into the search box: no need to click it first.
   useEffect(() => {
-    searchRef.current?.focus();
     const onKey = (event: KeyboardEvent) => {
+      if (
+        document.querySelector("dialog[open], :popover-open") ||
+        (event.target instanceof HTMLElement &&
+          event.target.closest("button,input,textarea,select") &&
+          event.target !== searchRef.current)
+      )
+        return;
       if (event.ctrlKey || event.altKey || event.metaKey) return;
       if (event.key === "Escape") {
         setQuery("");
@@ -1842,160 +1603,147 @@ function LibraryTab({
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const listed = filterTiles(tiles, query ? "all" : tab, query);
-  // Genre chips only for genres this PC has, and only when there is a choice.
-  const genres = Array.from(new Set(listed.map((t) => genreOf(t.name)).filter((g): g is string => !!g))).sort();
+  const listed = filterTiles(tiles, tab, query);
+  // Keep the genre selection stable while the player types.
+  const genres =
+    tab === "apps"
+      ? []
+      : Array.from(
+          new Set(
+            tiles
+              .filter((t) => !t.isApp)
+              .map((t) => genreOf(t.name))
+              .filter((g): g is string => !!g),
+          ),
+        ).sort();
   const activeGenre = genre && genres.includes(genre) ? genre : null;
   const shown = activeGenre ? listed.filter((t) => genreOf(t.name) === activeGenre) : listed;
   const counts = {
-    all: tiles.length,
     games: tiles.filter((t) => !t.isApp).length,
     apps: tiles.filter((t) => t.isApp).length,
   };
 
   return (
-    <section className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center gap-x-8 gap-y-4">
-        <h1 className="text-[clamp(2.2rem,2.7vw,3.25rem)] uppercase leading-none" style={{ fontStretch: "120%" }}>
-          {tab === "apps" && !query ? "Apps" : "Games"}
+    <section className="bmg-library">
+      <div className="bmg-library-heading">
+        <h1>
+          <span className="bmg-station">{station} / Station library</span>
+          Games <em>&amp;</em> Apps
         </h1>
-        <div role="tablist" aria-label="Library" className="flex border border-[#2a2a2e]">
-          {(["games", "apps", "all"] as const).map((key) => {
-            const on = !query && tab === key;
+      </div>
+      <div className="bmg-tools">
+        <div role="tablist" aria-label="Library">
+          {(["games", "apps"] as const).map((key) => {
+            const on = tab === key;
             return (
               <button
                 key={key}
                 type="button"
                 role="tab"
+                tabIndex={on ? 0 : -1}
+                onKeyDown={(event) => {
+                  if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+                    event.preventDefault();
+                    const other =
+                      event.currentTarget.parentElement?.querySelector<HTMLButtonElement>('[aria-selected="false"]');
+                    other?.focus();
+                    other?.click();
+                  }
+                }}
                 aria-selected={on}
                 onClick={() => {
                   setTab(key);
+                  setGenre(null);
                   setQuery("");
                 }}
-                className="k-label h-12 px-[1.3rem] text-[0.82rem] transition-colors"
-                style={on ? { background: "#f2f0ea", color: "#0b0b0c" } : { color: "#9b9a94" }}
+                aria-controls="station-catalogue"
               >
-                {key} · {counts[key]}
+                {key === "games" ? <Gamepad2 size={18} /> : <AppWindow size={17} />}
+                {key} <b>{counts[key]}</b>
               </button>
             );
           })}
         </div>
-        <label className="relative ml-auto block w-full max-w-[33rem]">
-          <span className="sr-only">Search games</span>
-          <Search size={21} className="pointer-events-none absolute left-[1.05rem] top-1/2 -translate-y-1/2 text-[#9b9a94]" />
+        <div className="bmg-search">
+          <span className="sr-only">Search games and apps</span>
+          <Search
+            size={21}
+            className="pointer-events-none absolute left-[1.05rem] top-1/2 -translate-y-1/2 text-[#9b9a94]"
+          />
           <input
+            aria-label="Search library"
             ref={searchRef}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search — try cs2 or gta"
+            placeholder={tab === "games" ? "Search games…" : "Search apps…"}
             className="h-[3.55rem] w-full border border-[#2a2a2e] bg-[#111113] pl-[3.3rem] pr-12 text-[1.05rem] font-semibold outline-none placeholder:text-[#8a8984] focus:border-[#d8ff3c]"
             spellCheck={false}
             autoComplete="off"
           />
           {query && (
-            <button type="button" onClick={() => setQuery("")} aria-label="Clear search" className="absolute right-3 top-1/2 -translate-y-1/2 p-1">
-              <X size={18} className="text-[#9b9a94]" />
-            </button>
-          )}
-        </label>
-      </div>
-
-      {genres.length >= 2 && (
-        <div role="group" aria-label="Genre" className="flex flex-wrap items-center gap-2">
-          {[null, ...genres].map((g) => {
-            const on = g === activeGenre;
-            return (
-              <button
-                key={g ?? "all"}
-                type="button"
-                aria-pressed={on}
-                onClick={() => setGenre(g)}
-                className="k-label h-12 border px-[1.2rem] text-[0.82rem] transition-colors hover:border-[#55545a]"
-                style={on ? { background: LIME, color: "#0b0b0c", borderColor: LIME } : { color: "#d6d4cc", borderColor: "#2f2f34" }}
-              >
-                {g ?? "All"}
-              </button>
-            );
-          })}
-          <span className="k-label ml-auto text-[0.82rem] text-[#9b9a94]">
-            {shown.length} {shown.length === 1 ? "title" : "titles"}
-          </span>
-        </div>
-      )}
-
-      {shown.length > 0 ? (
-        <TileGrid tiles={shown} running={running} onLaunch={onLaunch} />
-      ) : (
-        <div className="flex min-h-[22rem] flex-col items-center justify-center gap-4 border border-dashed border-[#2f2f34] p-10 text-center">
-          <span className="k-display text-[2.3rem] uppercase leading-none" style={{ fontStretch: "115%" }}>
-            {query ? `Nothing for “${query}”` : "Nothing here yet"}
-          </span>
-          <span className="text-[1.05rem] text-[#b5b3ac]">
-            {query ? "Check the spelling, or ask the counter to install it." : "The café has not set up any titles here yet."}
-          </span>
-          {query && (
             <button
               type="button"
               onClick={() => setQuery("")}
-              className="k-label mt-2 h-[3.05rem] px-[1.3rem] text-[0.82rem] text-[#0b0b0c]"
-              style={{ background: LIME }}
+              aria-label="Clear search"
+              className="absolute right-3 top-1/2 -translate-y-1/2 p-1"
             >
-              Clear search
+              <X size={18} className="text-[#9b9a94]" />
             </button>
           )}
         </div>
-      )}
+        {genres.length >= 2 && (
+          <div className="bmg-genre">
+            <select aria-label="Genre" value={activeGenre ?? ""} onChange={(e) => setGenre(e.target.value || null)}>
+              <option value="">All genres</option>
+              {genres.map((g) => (
+                <option key={g}>{g}</option>
+              ))}
+            </select>
+            <ChevronDown size={16} aria-hidden="true" />
+          </div>
+        )}
+      </div>
+
+      <div className="bmg-results" role="status">
+        {query || activeGenre ? "Matching titles" : tab === "apps" ? "Station apps" : "Most played first"}
+        <span>
+          {shown.length} {shown.length === 1 ? "title" : "titles"}
+        </span>
+      </div>
+      <div id="station-catalogue" role="tabpanel" aria-label={tab}>
+        {shown.length > 0 ? (
+          <TileGrid tiles={shown} running={running} onLaunch={onLaunch} />
+        ) : (
+          <div className="flex min-h-[22rem] flex-col items-center justify-center gap-4 border border-dashed border-[#2f2f34] p-10 text-center">
+            <span className="k-display text-[2.3rem] uppercase leading-none" style={{ fontStretch: "115%" }}>
+              {query ? `Nothing for “${query}”` : "Nothing here yet"}
+            </span>
+            <span className="text-[1.05rem] text-[#b5b3ac]">
+              {query
+                ? "Check the spelling, or ask the counter to install it."
+                : "The café has not set up any titles here yet."}
+            </span>
+            {query && (
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery("");
+                  setGenre(null);
+                }}
+                className="k-label mt-2 h-[3.05rem] px-[1.3rem] text-[0.82rem] text-[#0b0b0c]"
+                style={{ background: LIME }}
+              >
+                Clear search
+              </button>
+            )}
+          </div>
+        )}
+      </div>
     </section>
   );
 }
 
-/**
- * A designed stand-in for games with no cover art (anything outside Steam,
- * unless the café set a cover): the game's own colour, its icon if the PC
- * sent one, and its name set big like a poster.
- */
-function Poster({ tile, large = false }: { tile: LibraryTile; large?: boolean }) {
-  const hue = hueFor(tile.name);
-  const genre = genreOf(tile.name);
-  const length = tile.name.length;
-  const wide = length <= 9;
-  // Sized to the card: the longest word always fits on one line, never cut mid-word.
-  const longest = Math.max(...tile.name.split(/\s+/).map((word) => word.length));
-  const most = large ? 3.4 : length <= 5 ? 2.6 : length <= 9 ? 2.1 : length <= 14 ? 1.7 : 1.35;
-  const fontSize = `min(${most}rem, calc((100cqw - 1.9rem) / ${(longest * (wide ? 0.86 : 0.72)).toFixed(2)}))`;
-  return (
-    <div className="absolute inset-0 overflow-hidden text-[#f2f0ea]" style={{ background: `hsl(${hue} 42% 15%)`, containerType: "inline-size" }}>
-      {/* A tilted band, an outlined square and fine diagonal lines: a poster, not a gap. */}
-      <div aria-hidden className="absolute -left-1/4 -top-[16%] h-[62%] w-[150%] -rotate-[16deg]" style={{ background: `linear-gradient(110deg, hsl(${hue} 65% 22%), hsl(${(hue + 28) % 360} 80% 54%))` }} />
-      <div
-        aria-hidden
-        className="absolute -right-[8%] top-[30%] aspect-square w-[46%] rotate-[18deg]"
-        style={{ border: `${large ? 14 : 8}px solid hsl(${(hue + 180) % 360} 80% 60% / 0.55)` }}
-      />
-      <div aria-hidden className="absolute inset-0" style={{ background: "repeating-linear-gradient(135deg, rgba(255,255,255,0.045) 0 2px, transparent 2px 14px)" }} />
-      <div aria-hidden className="absolute inset-x-0 bottom-0 h-[60%]" style={{ background: "linear-gradient(180deg, rgba(11,11,12,0) 0%, rgba(11,11,12,0.72) 100%)" }} />
-      {genre && (
-        <span className={`absolute left-3.5 top-3.5 bg-[#f2f0ea]/90 font-extrabold uppercase leading-none tracking-[0.16em] text-[#0b0b0c] ${large ? "px-2.5 py-1.5 text-xs" : "px-[7px] py-[5px] text-[10px]"}`}>
-          {genre}
-        </span>
-      )}
-      {tile.icon && <img src={tile.icon} alt="" onError={hideBrokenImage} className={`absolute right-3.5 top-3.5 ${large ? "h-14 w-14" : "h-9 w-9"} object-contain drop-shadow-lg`} />}
-      <span
-        className="k-display absolute bottom-3.5 left-3.5 right-3.5 text-balance uppercase leading-[0.88] tracking-[-0.01em]"
-        style={{ fontStretch: wide ? "118%" : "100%", fontSize }}
-      >
-        {tile.name}
-      </span>
-    </div>
-  );
-}
-
-/** The first letter or digit of a name, for the big mark on a poster. */
-function initialOf(name: string): string {
-  return /[a-z0-9]/i.exec(name)?.[0]?.toUpperCase() ?? "?";
-}
-
-/** A colour of its own for each name, so tiles without art still look different. */
+/** Stable colour for titles without publisher artwork. */
 function hueFor(name: string): number {
   let hash = 0;
   for (const char of name) hash = (hash * 31 + char.charCodeAt(0)) | 0;
@@ -2006,141 +1754,138 @@ function TileGrid({
   tiles,
   running,
   onLaunch,
-  columns = "grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7",
 }: {
   tiles: LibraryTile[];
   running: string | null;
   onLaunch: (tile: LibraryTile) => void;
-  /** Home's row is fixed at six so it never ends in a gap. */
-  columns?: string;
 }) {
   const pictures = usePictures();
   return (
-    <div className={`grid gap-x-5 gap-y-6 ${columns}`}>
-      {tiles.map((tile, index) => {
-        const isRunning = tile.name === running;
-        const cover = pictures.coverOf(tile);
-        return (
-          <button
-            key={tile.id}
-            type="button"
-            onClick={() => onLaunch(tile)}
-            aria-label={`${isRunning ? "Back to" : "Launch"} ${tile.name}`}
-            className="k-up group relative flex aspect-[2/3] flex-col justify-end overflow-hidden bg-[#17171a] text-left outline-offset-4 transition-[transform,box-shadow] duration-200 hover:-translate-y-1 hover:shadow-[0_18px_50px_rgba(0,0,0,0.7)]"
-            style={{ outline: isRunning ? `2px solid ${LIME}` : undefined, animationDelay: `${Math.min(index, 14) * 35}ms` }}
-          >
-            {cover ? (
-              // Data URLs from the PC, or an https link the café set in its
-              // dashboard. A link that has gone dead is dropped and the tile
-              // redrawn as a poster, with no caption over the poster's title.
-              <>
-                <Poster tile={tile} />
-                <img
-                  src={cover}
-                  alt=""
-                  onError={pictures.failed(cover)}
-                  className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                />
-              </>
-            ) : (
-              <Poster tile={tile} />
-            )}
-
-            {cover && <div className="absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-black/95 via-black/60 to-transparent" />}
-
-            {isRunning && (
-              <span className="k-label absolute left-3 top-3 px-2 py-1.5 text-[0.65rem] text-[#0b0b0c]" style={{ background: LIME }}>
-                Playing
-              </span>
-            )}
-
-            {cover && (
-              <div className="relative p-3.5 transition-opacity group-hover:opacity-0 group-focus-visible:opacity-0">
-                <div className="truncate font-bold">{tile.name}</div>
-                {genreOf(tile.name) && <div className="truncate text-sm font-semibold text-[#b5b3ac]">{genreOf(tile.name)}</div>}
-              </div>
-            )}
-
-            {/* Hover or focus: a lime Launch bar across the foot of the cover. */}
-            <span
-              className="k-display absolute inset-x-0 bottom-0 flex h-[3.3rem] translate-y-full items-center justify-center gap-2.5 text-[1.15rem] tracking-[0.04em] text-[#0b0b0c] transition-transform duration-150 group-hover:translate-y-0 group-focus-visible:translate-y-0"
-              style={{ background: LIME }}
-            >
-              <Play size={17} fill="#0b0b0c" />
-              {isRunning ? "BACK" : "LAUNCH"}
-            </span>
-          </button>
-        );
-      })}
+    <div className="bmg-grid" data-apps={tiles[0]?.isApp}>
+      {tiles.map((tile) => (
+        <LibraryCard
+          key={tile.id}
+          tile={tile}
+          running={tile.name === running}
+          cover={pictures.coverOf(tile)}
+          failed={pictures.failed}
+          onLaunch={onLaunch}
+        />
+      ))}
     </div>
   );
 }
 
-function AppRow({ tiles, onLaunch, compact = false }: { tiles: LibraryTile[]; onLaunch: (tile: LibraryTile) => void; compact?: boolean }) {
-  if (compact) {
-    // In Home's side column: small square tiles, three across.
-    return (
-      <div className="grid grid-cols-2 gap-2 2xl:grid-cols-3">
-        {tiles.map((tile) => {
-          const Icon = appIconFor(tile.name);
-          const hue = hueFor(tile.name);
-          return (
-            <button
-              key={tile.id}
-              type="button"
-              onClick={() => onLaunch(tile)}
-              className="flex h-16 items-center gap-3 border border-[#232327] bg-[#111113] px-3.5 text-left text-[0.9rem] font-bold transition-colors hover:border-[#3a3a40]"
-            >
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center" style={{ background: `hsl(${hue} 60% 30%)` }}>
-                {tile.icon ? <img src={tile.icon} alt="" onError={hideBrokenImage} className="h-6 w-6 object-contain" /> : <Icon size={17} className="text-white/90" />}
-              </span>
-              <span className="line-clamp-2 leading-tight">{tile.name}</span>
-            </button>
-          );
-        })}
-      </div>
-    );
+function LibraryCard({
+  tile,
+  running,
+  cover,
+  failed,
+  onLaunch,
+}: {
+  tile: LibraryTile;
+  running: boolean;
+  cover: string | null;
+  failed: (url: string) => () => void;
+  onLaunch: (tile: LibraryTile) => void;
+}) {
+  if (tile.isApp) {
+    return <AppShortcut tile={tile} running={running} onLaunch={onLaunch} />;
   }
+  const hue =
+    ({ valorant: 352, fortnite: 268, minecraft: 145 } as Record<string, number>)[tile.name.toLowerCase()] ??
+    hueFor(tile.name);
+  const monogram = tile.name
+    .split(/\s+/)
+    .map((word) => word[0])
+    .join("")
+    .slice(0, 2);
   return (
-    <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5 2xl:grid-cols-6">
-      {tiles.map((tile, index) => {
-        const Icon = appIconFor(tile.name);
-        const hue = hueFor(tile.name);
-        return (
-          <button
-            key={tile.id}
-            type="button"
-            onClick={() => onLaunch(tile)}
-            className="k-up group flex items-center gap-4 border border-[#232327] bg-[#111113] p-4 text-left transition-all hover:-translate-y-0.5 hover:border-[#d8ff3c]/50"
-            style={{ animationDelay: `${index * 40}ms` }}
-          >
-            <span
-              className="flex h-12 w-12 shrink-0 items-center justify-center transition-transform group-hover:scale-105"
-              style={{ background: `linear-gradient(145deg, hsl(${hue} 60% 30%), hsl(${(hue + 40) % 360} 50% 14%))` }}
-            >
-              {tile.icon ? <img src={tile.icon} alt="" onError={hideBrokenImage} className="h-8 w-8 object-contain" /> : <Icon size={22} className="text-white/90" />}
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="line-clamp-2 font-bold leading-tight">{tile.name}</span>
-              <span className="block text-xs text-[#9b9a94]">Opens on this PC</span>
-            </span>
-            <Play size={14} className="shrink-0 text-[#f2f0ea]/25 transition-colors group-hover:text-[#d8ff3c]" />
-          </button>
-        );
-      })}
-    </div>
+    <button
+      type="button"
+      className="bmg-card"
+      data-playing={running}
+      onClick={() => onLaunch(tile)}
+      aria-label={`${running ? "Back to" : "Launch"} ${tile.name}`}
+    >
+      <span className="bmg-sleeve" aria-hidden="true" style={{ "--cover-hue": hue } as React.CSSProperties}>
+        <span data-pair={monogram.length > 1} className="bmg-monogram k-display">
+          {monogram}
+        </span>
+        {cover ? (
+          <img loading="lazy" src={cover} alt="" onError={failed(cover)} />
+        ) : (
+          tile.icon && <img className="bmg-app-icon" loading="lazy" src={tile.icon} alt="" onError={hideBrokenImage} />
+        )}
+        {running && <span className="bmg-playing">Now playing</span>}
+        <span className="bmg-launch-hint">{running ? "Return to game" : "Launch game"}</span>
+      </span>
+      <span className="bmg-caption">
+        <span>
+          <strong>{tile.name}</strong>
+          <small>{genreOf(tile.name) ?? "Game"}</small>
+        </span>
+        <span className="bmg-play-mark">
+          {running ? <RotateCcw size={15} /> : <Play size={14} fill="currentColor" />}
+        </span>
+      </span>
+    </button>
   );
 }
 
-/** A plain icon for an app with no icon of its own, picked from its name. */
-function appIconFor(name: string): typeof AppWindow {
+// Brand artwork is local so a station never needs a third-party icon service.
+const appMarks: Record<string, string> = {
+  discord: "discord",
+  spotify: "spotify",
+  steam: "steam",
+  "epic games launcher": "epicgames",
+  "riot client": "riotgames",
+};
+
+function AppShortcut({
+  tile,
+  running,
+  onLaunch,
+}: {
+  tile: LibraryTile;
+  running: boolean;
+  onLaunch: (tile: LibraryTile) => void;
+}) {
+  const [broken, setBroken] = useState<string[]>([]);
+  const mark = appMarks[tile.name.trim().toLowerCase()];
+  const native = tile.icon && !broken.includes(tile.icon) ? tile.icon : null;
+  const fallback = mark ? `/icons/station/${mark}.svg` : null;
+  const image = native || (fallback && !broken.includes(fallback) ? fallback : null);
+  return (
+    <button
+      type="button"
+      className="bmg-shortcut"
+      data-playing={running}
+      aria-label={`${running ? "Back to" : "Open"} ${tile.name}`}
+      onClick={() => onLaunch(tile)}
+    >
+      <span className="bmg-shortcut-icon" aria-hidden="true" data-mark={native ? "native" : mark}>
+        {image ? (
+          <img loading="lazy" src={image} alt="" onError={() => setBroken((prev) => [...prev, image])} />
+        ) : (
+          <AppGlyph name={tile.name} />
+        )}
+        <span className="bmg-shortcut-arrow">{running ? <RotateCcw size={15} /> : <ArrowUpRight size={17} />}</span>
+      </span>
+      <span>{tile.name}</span>
+    </button>
+  );
+}
+
+function AppGlyph({ name }: { name: string }) {
+  const props = { size: 54, strokeWidth: 1.5 };
   const n = name.toLowerCase();
-  if (/(browse|chrome|edge|firefox|internet|web)/.test(n)) return Globe;
-  if (/(discord|chat|whatsapp|telegram)/.test(n)) return MessageSquare;
-  if (/(spotify|music|audio)/.test(n)) return Music;
-  if (/(youtube|netflix|video|vlc|prime)/.test(n)) return Tv;
-  if (/(steam|epic|launcher|battle\.net|riot|ubisoft|ea app)/.test(n)) return Gamepad2;
-  return AppWindow;
+  if (/(browse|chrome|edge|firefox|internet|web)/.test(n)) return <Globe {...props} />;
+  if (/(discord|chat|whatsapp|telegram)/.test(n)) return <MessageSquare {...props} />;
+  if (/(spotify|music|audio)/.test(n)) return <Music {...props} />;
+  if (/(youtube|netflix|video|vlc|prime)/.test(n)) return <Tv {...props} />;
+  if (/(steam|epic|launcher|battle\.net|riot|ubisoft|ea app)/.test(n)) return <Gamepad2 {...props} />;
+  return <AppWindow {...props} />;
 }
 
 /**
@@ -2153,18 +1898,17 @@ function usePictures() {
   const [broken, setBroken] = useState<ReadonlySet<string>>(() => new Set());
   const usable = useCallback(
     (url: string | null | undefined): string | null => (url && !broken.has(url) ? url : null),
-    [broken]
+    [broken],
   );
   const failed = useCallback(
-    (url: string) => () =>
-      setBroken((previous) => (previous.has(url) ? previous : new Set(previous).add(url))),
-    []
+    (url: string) => () => setBroken((previous) => (previous.has(url) ? previous : new Set(previous).add(url))),
+    [],
   );
   /** The first of a tile's covers that has not failed, best first. */
   const coverOf = useCallback(
     (tile: Pick<LibraryTile, "cover" | "covers"> | null | undefined): string | null =>
       tile ? ((tile.covers ?? (tile.cover ? [tile.cover] : [])).map(usable).find(Boolean) ?? null) : null,
-    [usable]
+    [usable],
   );
   return { usable, failed, coverOf };
 }

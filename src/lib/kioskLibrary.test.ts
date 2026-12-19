@@ -178,3 +178,9 @@ describe("cover fallbacks", () => {
     expect(tiles[2].covers).toEqual([]);
   });
 });
+
+it("matches genre queries within the selected station library", () => {
+  const tiles = buildTiles([game("VALORANT"), game("Dota 2"), game("Discord", 0, "app")], null, {});
+  expect(filterTiles(tiles, "games", "TACTICAL").map(t=>t.name)).toEqual(["VALORANT"]);
+  expect(filterTiles(tiles, "apps", "tactical")).toEqual([]);
+});

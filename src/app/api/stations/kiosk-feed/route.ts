@@ -52,7 +52,7 @@ export async function POST(request: NextRequest) {
           .limit(20),
         supabase
           .from("tournaments")
-          .select("id, name, game, description, tournament_date, tournament_time, prize_amount, prize_currency, created_at")
+          .select("id, name, game, description, tournament_date, tournament_time, prize_amount, prize_currency, status, max_participants, current_participants, created_at")
           .eq("cafe_id", identity.cafeId)
           .in("status", ["upcoming", "ongoing"])
           .gte("tournament_date", todayInIndia())
@@ -79,6 +79,9 @@ export async function POST(request: NextRequest) {
           return {
             id: `t-${row.id}`,
             kind: "tournament" as const,
+            status: row.status,
+            capacity: row.max_participants,
+            entered: row.current_participants,
             title: row.name as string,
             body: details || null,
             imageUrl: null,

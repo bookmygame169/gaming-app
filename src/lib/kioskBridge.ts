@@ -55,6 +55,8 @@ export type KioskHostState = {
   secondsPlayed: number | null;
   /** An unlimited plan: the deadline is a backstop, not time being spent. */
   openEnded: boolean;
+  /** A guest session: no end, the clock counts up and they pay when they leave. */
+  payLater: boolean;
   /** The address the lock screen's QR should point at; null while there is none. */
   scanUrl: string | null;
   /** Whether "Pay on this PC" is offered. */
@@ -184,6 +186,7 @@ export function parseHostMessage(raw: unknown): HostMessage | null {
       secondsLeft: numberOrNull(message.secondsLeft),
       secondsPlayed: numberOrNull(message.secondsPlayed),
       openEnded: message.openEnded === true,
+      payLater: message.payLater === true,
       scanUrl: isString(message.scanUrl) && /^https:\/\//.test(message.scanUrl) ? message.scanUrl : null,
       canPayHere: message.canPayHere !== false,
       runningGame: isString(message.runningGame) ? message.runningGame : null,
