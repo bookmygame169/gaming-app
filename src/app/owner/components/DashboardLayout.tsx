@@ -209,9 +209,9 @@ export function DashboardLayout({
             >
                 {/* Set here rather than in a class so the two widths stay next
                     to the rail's own, and so it only applies from lg up. */}
-                <style>{`@media (min-width: 1024px) { .owner-bg { --owner-rail: ${collapsed ? '76px' : '248px'}; } }`}</style>
+                <style>{`@media (min-width: 1024px) { .owner-bg { --owner-rail: ${collapsed ? '90px' : '262px'}; } }`}</style>
 
-                <header className="bmg-console-bar sticky top-0 z-40 hidden h-[76px] items-center gap-4 border-b border-[#f2f0ea]/10 bg-[#0b0b0c]/[0.92] px-[clamp(18px,2.4vw,32px)] backdrop-blur-[14px] lg:flex">
+                <header className="bmg-console-bar sticky top-0 z-40 hidden h-[72px] items-center gap-4 border-b border-[#f2f0ea]/10 bg-[#0b0b0c]/[0.92] px-[clamp(18px,2.4vw,32px)] backdrop-blur-[14px] lg:flex">
                     <div className="flex min-w-0 flex-col gap-1">
                         {pageGroup && (
                             <span className="bmg-section-label">
@@ -225,8 +225,8 @@ export function DashboardLayout({
 
                     <span className="flex-1" />
 
-                    <span className="hidden min-w-0 truncate text-xs text-[#aaadba] xl:block">
-                        {[stamp, cafeName].filter(Boolean).join('   /   ')}
+                    <span className="bmg-venue hidden min-w-0 xl:block">
+                        <b className="block truncate">{cafeName}</b><span>{stamp}</span>
                     </span>
 
                     {floor.loaded && floor.summary.total > 0 && (

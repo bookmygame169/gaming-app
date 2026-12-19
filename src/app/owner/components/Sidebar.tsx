@@ -235,7 +235,7 @@ export function Sidebar({
                     <button
                         type="button"
                         onClick={onLogout}
-                        title={isCollapsed ? 'Logout' : undefined}
+                        title="Logout" aria-label="Logout"
                         className={`flex items-center gap-3.5 px-3 py-2.5 text-[#ff5c2b] transition-colors hover:bg-[#ff5c2b]/[0.09] ${
                             isCollapsed ? 'justify-center px-0' : ''
                         }`}
