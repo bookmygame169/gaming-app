@@ -2,7 +2,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Card, StatusBadge, Button } from './ui';
+import { Card, Button } from './ui';
 import { Search, ChevronLeft, ChevronRight, X, CheckCircle, ShoppingBag, CalendarX } from 'lucide-react';
 import { getBookingRevenueTotal } from '@/lib/ownerRevenue';
 import { CONSOLE_LABELS } from '@/lib/constants';
@@ -32,14 +32,23 @@ interface BookingsTableProps {
  */
 const BOOKING_COLUMNS = (selectable: boolean, withActions: boolean) =>
     [
-        selectable ? '34px' : null,
+        selectable ? 'var(--pick-width, 28px)' : null,
         'minmax(0,1.05fr)',
         'minmax(0,.95fr)',
         'minmax(0,.9fr)',
         'minmax(0,.62fr)',
-        '108px',
-        withActions ? '132px' : null,
+        'var(--status-width, 108px)',
+        withActions ? 'var(--action-width, 132px)' : null,
     ].filter(Boolean).join(' ');
+
+function BookingBadge({ status }: { status: string }) {
+    const key = status.toLowerCase();
+    return (
+        <span className="booking-badge" data-status={key}>
+            {key === 'in-progress' ? 'In progress' : key.replaceAll('_', ' ')}
+        </span>
+    );
+}
 
 export function BookingsTable({
     bookings,
@@ -206,7 +215,7 @@ export function BookingsTable({
             )}
 
             {/* ── the design's booking table: seven tracks, no chrome ── */}
-            <div className="hidden md:block">
+            <div className="booking-grid hidden md:block">
                 <div
                     className="grid items-center gap-3 border-b border-[#f2f0ea]/10 px-4 py-[11px] font-mono text-[9.5px] tracking-[0.16em] text-[#f2f0ea]/[0.38]"
                     style={{ gridTemplateColumns: BOOKING_COLUMNS(selectable, showActions) }}
@@ -300,7 +309,9 @@ export function BookingsTable({
                                     </button>
                                 )}
 
-                                <div className="flex min-w-0 flex-col gap-[3px]">
+                                <div className="booking-person">
+                                    <i aria-hidden>{String(name).trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase()}</i>
+                                    <div className="flex min-w-0 flex-col gap-[3px]">
                                     <span
                                         className={`truncate text-[13.5px] font-bold tracking-[-0.005em] text-[#f2f0ea] ${onViewCustomer ? 'cursor-pointer hover:text-[#d8ff3c]' : ''}`}
                                         onClick={(e) => {
@@ -318,6 +329,7 @@ export function BookingsTable({
                                     <span className="truncate font-mono text-[10.5px] text-[#f2f0ea]/[0.38]">
                                         {getCustomerContact(booking)}
                                     </span>
+                                    </div>
                                 </div>
 
                                 <div className="flex min-w-0 flex-col gap-[3px]">
@@ -374,7 +386,7 @@ export function BookingsTable({
                                 </div>
 
                                 <div className="min-w-0">
-                                    <StatusBadge status={booking.status || 'pending'} />
+                                    <BookingBadge status={booking.status || 'pending'} />
                                 </div>
 
                                 {showActions && (
@@ -386,7 +398,7 @@ export function BookingsTable({
                                                 title="Open this booking — status, items and delete live here"
                                                 className="border border-[#f2f0ea]/[0.16] px-2.5 py-1.5 font-mono text-[10px] tracking-[0.1em] text-[#f2f0ea]/75 transition-colors hover:border-[#d8ff3c] hover:text-[#d8ff3c]"
                                             >
-                                                EDIT
+                                                Edit
                                             </button>
                                         )}
                                         {onStatusChange && normalizedStatus === 'pending' ? (
@@ -396,7 +408,7 @@ export function BookingsTable({
                                                 title="Mark this booking paid"
                                                 className="border border-[#f2f0ea]/[0.16] px-2.5 py-1.5 font-mono text-[10px] tracking-[0.1em] text-[#f2f0ea]/50 transition-colors hover:border-[#d8ff3c] hover:text-[#d8ff3c]"
                                             >
-                                                ✓ PAID
+                                                ✓ Paid
                                             </button>
                                         ) : onStatusChange && (normalizedStatus === 'confirmed' || normalizedStatus === 'in-progress') ? (
                                             <button
@@ -405,7 +417,7 @@ export function BookingsTable({
                                                 title="Complete this booking"
                                                 className="border border-[#f2f0ea]/[0.16] px-2.5 py-1.5 font-mono text-[10px] tracking-[0.1em] text-[#f2f0ea]/50 transition-colors hover:border-[#d8ff3c] hover:text-[#d8ff3c]"
                                             >
-                                                ✓ DONE
+                                                ✓ Done
                                             </button>
                                         ) : whatsappUrl ? (
                                             <a
@@ -416,7 +428,7 @@ export function BookingsTable({
                                                 title="Send ticket on WhatsApp"
                                                 className="border border-[#f2f0ea]/[0.16] px-2.5 py-1.5 font-mono text-[10px] tracking-[0.1em] text-[#f2f0ea]/50 transition-colors hover:border-[#f2f0ea]/40 hover:text-[#f2f0ea]"
                                             >
-                                                ↗ TICKET
+                                                ↗ Ticket
                                             </a>
                                         ) : null}
                                     </div>
@@ -428,7 +440,7 @@ export function BookingsTable({
             </div>
 
             {/* Mobile View */}
-            <div className="md:hidden">
+            <div className="booking-cards md:hidden">
                 {loading ? (
                     <div className="divide-y divide-[#f2f0ea]/[0.05] border-t border-white/5 animate-pulse">
                         {Array.from({ length: 4 }).map((_, i) => (
@@ -454,7 +466,7 @@ export function BookingsTable({
                 ) : (
                     <div className="divide-y divide-[#f2f0ea]/[0.05] border-t border-white/5">
                         {paginatedBookings.map((booking) => (
-                            <div key={booking.id} className="p-3 space-y-2.5">
+                            <div key={booking.id} className="booking-slip p-3 space-y-2.5">
                                 {/* Header */}
                                 <div className="flex justify-between items-start">
                                     <div>
@@ -465,7 +477,7 @@ export function BookingsTable({
                                             {getCustomerContact(booking)}
                                         </div>
                                     </div>
-                                    <StatusBadge status={booking.status || 'pending'} />
+                                    <BookingBadge status={booking.status || 'pending'} />
                                 </div>
 
                                 {/* Info Row */}
@@ -488,7 +500,7 @@ export function BookingsTable({
                                 {/* Footer */}
                                 <div className="flex items-center justify-between text-[11px] text-[#f2f0ea]/40">
                                     <div className="truncate pr-2">
-                                        {formatDate(booking.booking_date)} • {formatTime(booking.start_time)}
+                                        {formatDate(booking.booking_date)} · {formatTime(booking.start_time)} ({formatDurationLabel(booking.duration)})
                                     </div>
                                     <div className="capitalize">
                                         {booking.source?.replace('_', ' ') || 'Online'}

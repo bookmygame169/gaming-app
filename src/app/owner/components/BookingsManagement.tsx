@@ -5,7 +5,8 @@ import { parseTimeToMinutes } from "@/lib/timeUtils";
 import { BookingsTable } from './BookingsTable';
 import { ActiveSessions } from './ActiveSessions';
 import { Card, Button } from './ui';
-import { Kpis } from './consoleUi';
+import './bookings.css';
+import { Ticket, Clock3, CircleCheck, Wallet, Radio, BadgeCheck, Layers } from 'lucide-react';
 import { RefreshCw, Search, Check, X, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, SlidersHorizontal } from 'lucide-react';
 import { DeletedBookingsPanel } from './DeletedBookingsPanel';
 import { subscribeToOwnerBookingsChanged } from '@/lib/ownerBookingsSync';
@@ -62,8 +63,8 @@ function getDateRange(range: string, customStart: string, customEnd: string): { 
     const fmt = (d: Date) => getLocalDateString(d);
 
     if (range === 'today') return { dateFrom: fmt(today), dateTo: fmt(today) };
-    if (range === 'yesterday') {
-        const t = new Date(today); t.setDate(t.getDate() - 1);
+    if (range === 'yesterday' || range === 'tomorrow') {
+        const t = new Date(today); t.setDate(t.getDate() + (range === 'tomorrow' ? 1 : -1));
         return { dateFrom: fmt(t), dateTo: fmt(t) };
     }
     if (range === 'week') {
@@ -135,7 +136,7 @@ export function BookingsManagement({ cafeId, loading: externalLoading, onUpdateS
     const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
     const [bulkLoading, setBulkLoading] = useState(false);
     const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
-    const [mobileSessionsOpen, setMobileSessionsOpen] = useState(true);
+
 
     // Membership sub-tab state
     const [subscriptions, setSubscriptions] = useState<any[]>([]);
@@ -415,69 +416,78 @@ export function BookingsManagement({ cafeId, loading: externalLoading, onUpdateS
     const dateRangeLabelMap: Record<string, string> = {
         today: 'Today',
         yesterday: 'Yesterday',
+        tomorrow: 'Tomorrow',
         week: 'This week',
         all: 'All time',
         custom: 'Custom range',
     };
-    const mobileFilterSummary = activeFilterCount > 0
-        ? `${activeFilterCount} active`
-        : `${dateRangeLabelMap[dateRange] || 'Today'} · all statuses`;
+    const rangeLabel = dateRange === 'custom' && customStart && customEnd
+        ? customStart + ' – ' + customEnd : dateRangeLabelMap[dateRange];
+    const statusLabel = statusFilter === 'all' ? 'All statuses' : statusFilter === 'in-progress' ? 'Active' : statusFilter;
+    const mobileFilterSummary = [rangeLabel, statusLabel,
+        searchTerm.trim()].filter(Boolean).join(' · ');
 
     // Reopen the sessions panel whenever the number of live sessions changes
     // and some are running. Noticed while rendering, React's "adjust state
     // when a value changes" pattern, rather than in an effect.
-    const [sessionCountSeen, setSessionCountSeen] = useState(activeSessionCount);
-    if (sessionCountSeen !== activeSessionCount) {
-        setSessionCountSeen(activeSessionCount);
-        if (activeSessionCount > 0) setMobileSessionsOpen(true);
+    const countNow = activeSessionCount + (pageSubscriptions || []).filter(sub => activeTimers?.has(sub.id)).length;
+    const [sessionsOpen, setSessionsOpen] = useState(countNow > 0);
+    const [sessionCountSeen, setSessionCountSeen] = useState(countNow);
+    if (sessionCountSeen !== countNow) {
+        setSessionCountSeen(countNow);
+        if (countNow > 0) setSessionsOpen(true);
     }
 
-    return (
-        <div className="space-y-3 md:space-y-4">
-            {/* The design opens on the day in four figures — how many bookings,
-                how many running, how many done, and what was taken. */}
-            <Kpis
-                items={[
-                    { label: 'BOOKINGS', value: total.toLocaleString() },
-                    {
-                        label: 'ACTIVE',
-                        value: String(activeSessionCount),
-                        tone: activeSessionCount > 0 ? 'lime' : 'ink',
-                    },
-                    { label: 'COMPLETED', value: String(summary.completed) },
-                    {
-                        label: `COLLECTED · ₹${summary.cashTotal.toLocaleString('en-IN')} CASH / ₹${summary.upiTotal.toLocaleString('en-IN')} UPI${(summary.walletTotal ?? 0) > 0 ? ` / ₹${summary.walletTotal.toLocaleString('en-IN')} WALLET` : ''}`,
-                        value: `₹${(summary.cashTotal + summary.upiTotal + (summary.walletTotal ?? 0)).toLocaleString('en-IN')}`,
-                        tone: summary.cashTotal + summary.upiTotal + (summary.walletTotal ?? 0) > 0 ? 'lime' : 'ink',
-                    },
-                ]}
-            />
+    const collected = summary.cashTotal + summary.upiTotal + (summary.walletTotal ?? 0);
+    const money = (n: number) => '₹' + n.toLocaleString('en-IN');
 
-            {/* Active Sessions */}
-            <section className="mb-2 border border-[#f2f0ea]/[0.07] bg-[#111113] p-2.5 md:border-0 md:bg-transparent md:p-0">
-                <div className="flex items-center justify-between gap-3 md:mb-4">
-                    <div className="flex min-w-0 flex-1 items-center gap-3">
-                        <span className="whitespace-nowrap font-mono text-[10px] tracking-[0.2em] text-[#f2f0ea]/50">
-                            ACTIVE SESSIONS
-                        </span>
-                        {activeSessionCount > 0 && (
-                            <span className="flex items-center gap-1.5 font-mono text-[9.5px] tracking-[0.14em] text-[#d8ff3c]">
-                                <span className="h-1.5 w-1.5 animate-pulse bg-[#d8ff3c]" />
-                                {activeSessionCount}
-                            </span>
-                        )}
-                        <span className="hidden h-px flex-1 bg-[#f2f0ea]/10 md:block" />
-                    </div>
-                    <button
-                        type="button"
-                        onClick={() => setMobileSessionsOpen((open) => !open)}
-                        className="inline-flex items-center gap-1.5 border border-[#f2f0ea]/10 bg-[#f2f0ea]/[0.04] px-3 py-1.5 text-[11px] font-semibold text-[#f2f0ea]/70 transition-colors hover:text-[#f2f0ea] md:hidden"
-                    >
-                        {mobileSessionsOpen ? 'Hide' : 'Show'}
-                        {mobileSessionsOpen ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-                    </button>
+
+    return (
+        <div className="booking-desk">
+            <div className="booking-heading">
+                <div className="booking-tabs" role="group" aria-label="Booking type">
+                    {([
+                        { id: 'all', label: 'All bookings', Icon: Layers },
+                        { id: 'normal', label: 'Standard', Icon: Ticket },
+                        { id: 'membership', label: 'Day pass', Icon: BadgeCheck },
+                    ] as const).map(({ id, label, Icon }) => (
+                        <button key={id} type="button" aria-pressed={bookingSubTab === id}
+                            onClick={() => setBookingSubTab(id)}>
+                            <Icon size={16} />{label}
+                        </button>
+                    ))}
                 </div>
-                <div className={`${mobileSessionsOpen ? 'mt-4 md:mt-0' : 'hidden md:block'}`}>
+                {bookingSubTab !== 'membership' && <span>{rangeLabel} · {statusLabel}</span>}
+            </div>
+            {bookingSubTab !== 'membership' && (
+                <section className="booking-metrics" aria-label="Filtered booking totals" aria-busy={fetching}>
+                    {[
+                        { label: 'Bookings', value: total, Icon: Ticket },
+                        { label: 'Pending', value: summary.pending, Icon: Clock3 },
+                        { label: 'Completed', value: summary.completed, Icon: CircleCheck },
+                    ].map(({ label, value, Icon }) => (
+                        <div key={label}>
+                            <h3><Icon size={17} />{label}</h3>
+                            <strong>{value.toLocaleString('en-IN')}</strong>
+                        </div>
+                    ))}
+                    <div className="booking-receipt">
+                        <div><h3><Wallet size={17} />Collected</h3><strong>{money(collected)}</strong></div>
+                        <dl>
+                            <dt>Cash</dt><dd>{money(summary.cashTotal)}</dd>
+                            <dt>UPI</dt><dd>{money(summary.upiTotal)}</dd>
+                            {!!summary.walletTotal && <><dt>Wallet</dt><dd>{money(summary.walletTotal)}</dd></>}
+                        </dl>
+                    </div>
+                </section>
+            )}
+            <section className="booking-live">
+                <button type="button" aria-expanded={sessionsOpen} onClick={() => setSessionsOpen(open => !open)}>
+                    <Radio size={18} /> Live sessions <span>{countNow}</span>
+                    <small>{sessionsOpen ? 'Hide' : 'Show'}</small>
+                    {sessionsOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                </button>
+                <div hidden={!sessionsOpen}>
                     <ActiveSessions
                         bookings={activeSessionBookings}
                         subscriptions={pageSubscriptions || []}
@@ -495,28 +505,9 @@ export function BookingsManagement({ cafeId, loading: externalLoading, onUpdateS
                 </div>
             </section>
 
-            {/* Sub-tabs */}
-            <div className="overflow-x-auto -mx-1 px-1">
-            <div className="flex w-fit gap-px border border-[#f2f0ea]/10 bg-[#f2f0ea]/10">
-                {([
-                    { id: 'all', label: 'All Bookings' },
-                    { id: 'normal', label: 'Normal' },
-                    { id: 'membership', label: 'Day Pass' },
-                ] as const).map(tab => (
-                    <button
-                        key={tab.id}
-                        onClick={() => setBookingSubTab(tab.id)}
-                        className={`px-3 py-1.5 font-mono text-[11px] font-semibold tracking-[0.12em] transition-colors md:px-4 md:py-2 ${bookingSubTab === tab.id ? 'bg-[#d8ff3c] text-[#0b0b0c]' : 'text-[#f2f0ea]/50 hover:bg-[#f2f0ea]/[0.04] hover:text-[#f2f0ea]'}`}
-                    >
-                        {tab.label}
-                    </button>
-                ))}
-            </div>
-            </div>
-
             {/* ── MEMBERSHIP SUB-TAB ── */}
             {bookingSubTab === 'membership' ? (
-                <div className="space-y-4">
+                <div className="booking-passes space-y-4">
                     {/* Search + refresh */}
                     <Card padding="md">
                         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -700,7 +691,7 @@ export function BookingsManagement({ cafeId, loading: externalLoading, onUpdateS
                     {/* The design's filter row: one line for the search and the
                         range, the statuses under it with their counts. This was
                         three stacked rows inside a card. */}
-                    <div className="space-y-2">
+                    <div className="booking-filters">
                         <div className="flex items-center justify-between gap-3 md:hidden">
                             <div className="min-w-0">
                                 <div className="flex items-center gap-2 font-mono text-[10px] tracking-[0.2em] text-[#f2f0ea]/50">
@@ -711,6 +702,7 @@ export function BookingsManagement({ cafeId, loading: externalLoading, onUpdateS
                             </div>
                             <button
                                 type="button"
+                                aria-expanded={mobileFiltersOpen}
                                 onClick={() => setMobileFiltersOpen((open) => !open)}
                                 className="inline-flex items-center gap-1.5 border border-[#f2f0ea]/[0.14] px-3 py-1.5 font-mono text-[10.5px] tracking-[0.12em] text-[#f2f0ea]/70 transition-colors hover:text-[#f2f0ea]"
                             >
@@ -720,35 +712,31 @@ export function BookingsManagement({ cafeId, loading: externalLoading, onUpdateS
                         </div>
 
                         <div className={`${mobileFiltersOpen ? 'space-y-2' : 'hidden'} md:block md:space-y-2`}>
-                            <div className="flex flex-wrap items-center gap-2">
+                            <div className="booking-controls">
+                                <label className="booking-search"><Search size={17} />
                                 <input
-                                    type="text"
+                                    type="search"
+                                    aria-label="Search name, phone or ID"
                                     placeholder="Search name, phone or ID"
                                     value={searchTerm}
                                     onChange={(e) => handleSearchChange(e.target.value)}
-                                    className="min-w-[190px] flex-1 border border-[#f2f0ea]/[0.14] bg-[#111113] px-[13px] py-[11px] font-mono text-[12px] text-[#f2f0ea] placeholder-[#f2f0ea]/30 transition-colors focus:border-[#d8ff3c] focus:outline-none"
                                 />
-                                <div className="flex gap-px border border-[#f2f0ea]/[0.12] bg-[#f2f0ea]/[0.12]">
+                                </label>
+                                <div className="booking-dates" role="group" aria-label="Date range">
                                     {([
-                                        { v: 'today', l: 'TODAY' },
-                                        { v: 'yesterday', l: 'YESTERDAY' },
-                                        { v: 'week', l: 'THIS WEEK' },
-                                        { v: 'all', l: 'ALL TIME' },
-                                        { v: 'custom', l: 'CUSTOM' },
+                                        { v: 'today', l: 'Today' },
+                                        { v: 'tomorrow', l: 'Tomorrow' },
+                                        { v: 'yesterday', l: 'Yesterday' },
+                                        { v: 'week', l: 'This week' },
+                                        { v: 'all', l: 'All time' },
+                                        { v: 'custom', l: 'Custom' },
                                     ] as const).map(({ v, l }) => {
                                         const on = dateRange === v;
                                         return (
                                             <button
                                                 key={v}
                                                 type="button"
-                                                onClick={() => setDateRange(v)}
-                                                className="whitespace-nowrap px-[13px] py-2.5 font-mono text-[10.5px] tracking-[0.1em] transition-colors"
-                                                style={
-                                                    on
-                                                        ? { background: 'rgba(216,255,60,.14)', color: '#d8ff3c' }
-                                                        : { background: '#111113', color: 'rgba(242,240,234,.5)' }
-                                                }
-                                            >
+                                                aria-pressed={on} onClick={() => setDateRange(v)}>
                                                 {l}
                                             </button>
                                         );
@@ -763,38 +751,32 @@ export function BookingsManagement({ cafeId, loading: externalLoading, onUpdateS
                                 </button>
                             </div>
 
-                            {/* Counts come from the server's summary for this range;
-                                a status it does not count goes without one rather
-                                than showing a number for the loaded page only. */}
-                            <div className="flex flex-wrap gap-1.5">
+                            <div className="booking-statuses" role="group" aria-label="Booking status">
                                 {([
-                                    { v: 'all', l: 'ALL', n: total },
-                                    { v: 'in-progress', l: 'ACTIVE', n: summary.inProgress },
-                                    { v: 'confirmed', l: 'CONFIRMED', n: null },
-                                    { v: 'pending', l: 'PENDING', n: summary.pending },
-                                    { v: 'completed', l: 'COMPLETED', n: summary.completed },
-                                    { v: 'cancelled', l: 'CANCELLED', n: null },
+                                    { v: 'all', l: 'All', n: total },
+                                    { v: 'in-progress', l: 'Active', n: summary.inProgress },
+                                    { v: 'confirmed', l: 'Confirmed', n: null },
+                                    { v: 'pending', l: 'Pending', n: summary.pending },
+                                    { v: 'completed', l: 'Completed', n: summary.completed },
+                                    { v: 'cancelled', l: 'Cancelled', n: null },
                                 ] as { v: string; l: string; n: number | null }[]).map(({ v, l, n }) => {
                                     const on = statusFilter === v;
                                     return (
                                         <button
                                             key={v}
                                             type="button"
-                                            onClick={() => setStatusFilter(v)}
-                                            className="whitespace-nowrap px-3 py-2.5 font-mono text-[10.5px] tracking-[0.1em] transition-colors"
-                                            style={
-                                                on
-                                                    ? { border: '1px solid #d8ff3c', background: 'rgba(216,255,60,.10)', color: '#d8ff3c' }
-                                                    : { border: '1px solid rgba(242,240,234,.14)', color: 'rgba(242,240,234,.5)' }
-                                            }
-                                        >
+                                            aria-pressed={on} onClick={() => setStatusFilter(v)}>
                                             {l}
-                                            {n !== null && <span className="opacity-50"> {n}</span>}
+                                            {statusFilter === 'all' && n !== null && <span>{n}</span>}
                                         </button>
                                     );
                                 })}
+                                {activeFilterCount > 0 && <button className="booking-reset" onClick={() => {
+                                    setDateRange('today');
+                                    setStatusFilter('all');
+                                    handleSearchChange('');
+                                }}>Reset filters</button>}
                             </div>
-
                             {dateRange === 'custom' && (
                                 <div className="flex flex-wrap gap-4 border-t border-[#f2f0ea]/[0.07] pt-2">
                                     <div className="space-y-1">
