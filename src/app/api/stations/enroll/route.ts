@@ -3,6 +3,7 @@ import { DEFAULT_CAFE_PC_GAMES, mapGameRowToAgentJson } from "@/lib/cafePcGames"
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { ownStationToken } from "@/lib/stationAgentAuth";
 import { stationBrokerSettings } from "@/lib/stationBroker";
+import { ANY_PC, pcStationName } from "@/lib/stationEnrollment";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +20,11 @@ type EnrollmentRow = {
  *
  * Exchanges a single-use pairing code for this station's settings.
  *
- * Body: { code, machineName? }
+ * Body: { code, pcNumber?, machineName? }
+ *
+ * A café-wide code works for any PC of the café until it expires, and the PC
+ * says which number it is: pcNumber 5 makes it pc-05. A code for one station
+ * is used up by the first PC that redeems it.
  *
  * Unauthenticated by design — the caller is a PC that has just been installed
  * and holds no credentials yet. The code IS the credential: single-use, expiring
@@ -34,6 +39,8 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const code = String(body?.code || "").trim().toUpperCase();
     const machineName = body?.machineName ? String(body.machineName).slice(0, 200) : null;
+    const pcNumber = Number(body?.pcNumber);
+    const pcStation = pcStationName(body?.pcNumber);
 
     if (!code) {
       return NextResponse.json({ error: "A setup code is required" }, { status: 400 });
@@ -81,28 +88,66 @@ export async function POST(request: NextRequest) {
     if (enrollment.redeemed_at) return rejection;
     if (new Date(enrollment.expires_at).getTime() < Date.now()) return rejection;
 
-    // Marked used before the settings are returned, and conditional on it still
-    // being unredeemed, so two machines racing on the same code cannot both be
-    // handed credentials.
-    const { data: claimed, error: claimError } = await supabase
-      .from("station_enrollments")
-      .update({
-        redeemed_at: new Date().toISOString(),
-        redeemed_machine: machineName,
-      })
-      .eq("id", enrollment.id)
-      .is("redeemed_at", null)
-      .select("id")
-      .maybeSingle();
+    const cafeWide = enrollment.station_name === ANY_PC;
+    let stationName = enrollment.station_name;
 
-    if (claimError) {
-      console.error("Failed to claim enrollment code:", claimError.message);
-      return NextResponse.json({ error: "Could not use that code" }, { status: 500 });
+    if (cafeWide) {
+      if (!pcStation) {
+        return NextResponse.json({ error: "Type this PC's number, from 1 to 99." }, { status: 400 });
+      }
+      stationName = pcStation;
+
+      // Two machines on one number would take turns knocking each other off
+      // the broker and both answer that station's unlocks.
+      const { data: live } = await supabase
+        .from("station_status")
+        .select("last_seen_at")
+        .eq("cafe_id", enrollment.cafe_id)
+        .eq("station_name", stationName)
+        .maybeSingle();
+      const seenAgo = live?.last_seen_at ? Date.now() - new Date(live.last_seen_at).getTime() : Infinity;
+      if (seenAgo < 90_000) {
+        return NextResponse.json(
+          { error: `PC ${pcNumber} is already running on another computer. Use a different number, or switch that one off first.` },
+          { status: 409 }
+        );
+      }
+
+      // The dashboard lists pc-01 up to the café's PC count, so a sixth PC
+      // raises it to six and shows up in Stations straight away.
+      const { data: cafeRow } = await supabase.from("cafes").select("pc_count").eq("id", enrollment.cafe_id).maybeSingle();
+      if (cafeRow && (Number(cafeRow.pc_count) || 0) < pcNumber) {
+        await supabase.from("cafes").update({ pc_count: pcNumber }).eq("id", enrollment.cafe_id);
+      }
     }
 
-    if (!claimed) {
-      // Another machine claimed it between the read and the update.
-      return rejection;
+    // A station's own code is marked used before the settings are returned,
+    // and only if still unredeemed, so two machines racing on the same code
+    // cannot both be handed credentials. A café-wide code is meant for every
+    // PC in the room and stays usable until it expires or is replaced.
+    if (!cafeWide) {
+      const { data: claimed, error: claimError } = await supabase
+        .from("station_enrollments")
+        .update({
+          redeemed_at: new Date().toISOString(),
+          redeemed_machine: machineName,
+        })
+        .eq("id", enrollment.id)
+        .is("redeemed_at", null)
+        .select("id")
+        .maybeSingle();
+
+      if (claimError) {
+        console.error("Failed to claim enrollment code:", claimError.message);
+        return NextResponse.json({ error: "Could not use that code" }, { status: 500 });
+      }
+
+      if (!claimed) {
+        // Another machine claimed it between the read and the update.
+        return rejection;
+      }
+    } else {
+      console.info(`Café-wide setup code used: ${stationName} on ${machineName ?? "an unnamed PC"}.`);
     }
 
     const origin = new URL(request.url).origin;
@@ -141,10 +186,10 @@ export async function POST(request: NextRequest) {
 
     // This station's own token, good for this station and nothing else. Never
     // the master token: that one would open every café's routes.
-    const heartbeatToken = ownStationToken(enrollment.cafe_id, enrollment.station_name);
+    const heartbeatToken = ownStationToken(enrollment.cafe_id, stationName);
 
     return NextResponse.json({
-      stationId: enrollment.station_name,
+      stationId: stationName,
       cafeName: cafe?.name ?? null,
       mqtt: {
         host: broker.host,

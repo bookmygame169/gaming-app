@@ -1,7 +1,3 @@
-using System.Net.Http;
-using System.Text;
-using System.Text.Json;
-
 namespace PcLockAgent;
 
 /// <summary>
@@ -18,8 +14,8 @@ namespace PcLockAgent;
 internal sealed class EnrollmentForm : Form
 {
     private readonly AgentConfig _config;
-    private readonly HttpClient _http;
 
+    private TextBox _pcBox = null!;
     private TextBox _codeBox = null!;
     private Button _connectButton = null!;
     private Label _statusLabel = null!;
@@ -27,15 +23,6 @@ internal sealed class EnrollmentForm : Form
     public EnrollmentForm(AgentConfig config)
     {
         _config = config;
-
-        // Redirects are not followed, for the same reason as the heartbeat: a
-        // host-changing redirect drops headers and produces failures that look
-        // like something else entirely.
-        _http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
-        {
-            Timeout = TimeSpan.FromSeconds(20),
-        };
-
         BuildLayout();
     }
 
@@ -46,7 +33,7 @@ internal sealed class EnrollmentForm : Form
         MaximizeBox = false;
         MinimizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
-        ClientSize = new Size(520, 330);
+        ClientSize = new Size(520, 410);
         BackColor = Palette.Background;
 
         var heading = new Label
@@ -61,12 +48,35 @@ internal sealed class EnrollmentForm : Form
         var explanation = new Label
         {
             Text =
-                "In your BookMyGame owner dashboard, open the Stations tab and\n" +
-                "choose \"Add a PC\". Type the setup code it gives you below.",
+                "Type this PC's number, and the setup code from the Stations tab\n" +
+                "of your BookMyGame owner dashboard. One code works on every PC.",
             Font = new Font("Segoe UI", 10f),
             ForeColor = Palette.TextMuted,
             AutoSize = true,
             Location = new Point(34, 70),
+        };
+
+        var pcLabel = new Label
+        {
+            Text = "PC number",
+            Font = new Font("Segoe UI", 9f, FontStyle.Bold),
+            ForeColor = Palette.TextMuted,
+            AutoSize = true,
+            Location = new Point(34, 128),
+        };
+
+        _pcBox = new TextBox
+        {
+            Font = new Font("Consolas", 18f, FontStyle.Bold),
+            TextAlign = HorizontalAlignment.Center,
+            BackColor = Palette.Surface,
+            ForeColor = Palette.TextPrimary,
+            BorderStyle = BorderStyle.FixedSingle,
+            Location = new Point(34, 150),
+            Width = 120,
+            MaxLength = 2,
+            // A guess from the Windows name, "PC5" → 5, to check rather than type.
+            Text = Enrollment.GuessPcNumber(Environment.MachineName)?.ToString() ?? string.Empty,
         };
 
         var codeLabel = new Label
@@ -75,7 +85,7 @@ internal sealed class EnrollmentForm : Form
             Font = new Font("Segoe UI", 9f, FontStyle.Bold),
             ForeColor = Palette.TextMuted,
             AutoSize = true,
-            Location = new Point(34, 128),
+            Location = new Point(34, 208),
         };
 
         _codeBox = new TextBox
@@ -86,7 +96,7 @@ internal sealed class EnrollmentForm : Form
             BackColor = Palette.Surface,
             ForeColor = Palette.TextPrimary,
             BorderStyle = BorderStyle.FixedSingle,
-            Location = new Point(34, 150),
+            Location = new Point(34, 230),
             Width = 452,
             MaxLength = 20,
         };
@@ -98,7 +108,7 @@ internal sealed class EnrollmentForm : Form
             BackColor = Palette.Accent,
             ForeColor = Palette.Ink,
             FlatStyle = FlatStyle.Flat,
-            Location = new Point(34, 208),
+            Location = new Point(34, 288),
             Size = new Size(452, 44),
         };
         _connectButton.FlatAppearance.BorderSize = 0;
@@ -110,27 +120,21 @@ internal sealed class EnrollmentForm : Form
             Font = new Font("Segoe UI", 9f),
             ForeColor = Palette.TextMuted,
             AutoSize = false,
-            Location = new Point(34, 262),
+            Location = new Point(34, 342),
             Size = new Size(452, 50),
         };
 
-        Controls.AddRange([heading, explanation, codeLabel, _codeBox, _connectButton, _statusLabel]);
+        Controls.AddRange([heading, explanation, pcLabel, _pcBox, codeLabel, _codeBox, _connectButton, _statusLabel]);
 
         AcceptButton = _connectButton;
     }
 
     private async Task EnrollAsync()
     {
-        var code = _codeBox.Text.Trim();
-        if (string.IsNullOrWhiteSpace(code))
+        var pcNumber = Enrollment.ParsePcNumber(_pcBox.Text);
+        if (pcNumber is null)
         {
-            SetStatus("Enter the setup code from your dashboard.", isError: true);
-            return;
-        }
-
-        if (string.IsNullOrWhiteSpace(_config.EnrollUrl))
-        {
-            SetStatus("No setup address is configured. Check enrollUrl in appsettings.json.", isError: true);
+            SetStatus("Type this PC's number, from 1 to 99 (PC 5 is 5).", isError: true);
             return;
         }
 
@@ -139,45 +143,15 @@ internal sealed class EnrollmentForm : Form
 
         try
         {
-            var payload = JsonSerializer.Serialize(new
+            var error = await Enrollment.RunAsync(_config, _codeBox.Text, pcNumber);
+            if (error is not null)
             {
-                code,
-                machineName = Environment.MachineName,
-            });
-
-            using var response = await _http.PostAsync(
-                _config.EnrollUrl,
-                new StringContent(payload, Encoding.UTF8, "application/json"));
-
-            var body = await response.Content.ReadAsStringAsync();
-
-            if ((int)response.StatusCode is >= 300 and < 400)
-            {
-                var target = response.Headers.Location?.ToString() ?? "(not given)";
-                SetStatus($"The setup address redirects to {target}. Use that address in appsettings.json.", isError: true);
+                SetStatus(error, isError: true);
                 return;
             }
 
-            if (!response.IsSuccessStatusCode)
-            {
-                SetStatus(ExtractError(body) ?? $"Setup failed (HTTP {(int)response.StatusCode}).", isError: true);
-                return;
-            }
-
-            if (!AgentConfig.SaveEnrollment(body, out var saveError))
-            {
-                SetStatus(saveError ?? "Could not save the settings.", isError: true);
-                return;
-            }
-
-            AgentLog.Info("Enrollment succeeded. Settings saved.");
             DialogResult = DialogResult.OK;
             Close();
-        }
-        catch (Exception ex)
-        {
-            AgentLog.Error($"Enrollment failed: {ex}");
-            SetStatus($"Could not reach the website. Check this PC's internet connection.\n{ex.Message}", isError: true);
         }
         finally
         {
@@ -185,38 +159,9 @@ internal sealed class EnrollmentForm : Form
         }
     }
 
-    /// <summary>Pulls the server's own message out, which is friendlier than a status code.</summary>
-    private static string? ExtractError(string body)
-    {
-        try
-        {
-            using var document = JsonDocument.Parse(body);
-            if (document.RootElement.TryGetProperty("error", out var error))
-            {
-                return error.GetString();
-            }
-        }
-        catch
-        {
-            // Not JSON; fall back to the caller's generic message.
-        }
-
-        return null;
-    }
-
     private void SetStatus(string message, bool isError)
     {
         _statusLabel.Text = message;
         _statusLabel.ForeColor = isError ? Palette.Accent : Palette.TextMuted;
-    }
-
-    protected override void Dispose(bool disposing)
-    {
-        if (disposing)
-        {
-            _http.Dispose();
-        }
-
-        base.Dispose(disposing);
     }
 }

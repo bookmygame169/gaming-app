@@ -9,6 +9,34 @@ internal static class Program
 
         AgentLog.Info("=== PcLockAgent starting ===");
 
+        // The installer's "Link this PC" page: it asked for the PC number and
+        // the setup code, and runs this to link the PC before setup finishes.
+        // Nothing is locked here; the result goes to a file the installer reads.
+        var enrollAt = Array.FindIndex(args, a => string.Equals(a, "--enroll", StringComparison.OrdinalIgnoreCase));
+        if (enrollAt >= 0)
+        {
+            var code = enrollAt + 1 < args.Length ? args[enrollAt + 1] : string.Empty;
+            var number = enrollAt + 2 < args.Length ? Enrollment.ParsePcNumber(args[enrollAt + 2]) : null;
+            var error = number is null
+                ? "Type this PC's number, from 1 to 99."
+                : await Enrollment.RunAsync(AgentConfig.Load(), code, number);
+
+            try
+            {
+                var folder = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "BookMyGame");
+                Directory.CreateDirectory(folder);
+                File.WriteAllText(Path.Combine(folder, "enroll-result.txt"), error ?? "OK");
+            }
+            catch (Exception ex)
+            {
+                AgentLog.Warn($"Could not write the setup result for the installer: {ex.Message}");
+            }
+
+            Environment.ExitCode = error is null ? 0 : 1;
+            return;
+        }
+
         // Staff who quit the lock get to keep the machine.
         //
         // The watchdog task runs every sixty seconds and starts the agent again
