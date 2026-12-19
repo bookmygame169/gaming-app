@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
-import { LucideIcon, Globe } from 'lucide-react';
+import './ownerNav.css';
+import { LucideIcon, Globe, X, ArrowUpRight } from 'lucide-react';
 import { ownerPathForTab } from '../navigation';
 import {
     LayoutDashboard,
@@ -27,63 +27,33 @@ import {
     Percent,
 } from 'lucide-react';
 
-/**
- * The owner console's rail, grouped by the job at hand.
- *
- * Four groups, always open: what is happening on the floor right now, the
- * people who play here, the money, and setting the café up. Nothing hides
- * behind a click, so the badges on Payments and Reviews stay visible from
- * anywhere (the reason an earlier collapsed "Manage" group was taken out).
- *
- * Stations has four parts of its own, listed under it while it is open, so
- * PC Lock or Games is one click from anywhere rather than two.
- */
 const GROUPS = [
-    {
-        title: 'RIGHT NOW',
-        items: [
-            { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-            { id: 'stations', label: 'Stations', icon: Gamepad2 },
-            { id: 'bookings', label: 'Bookings', icon: CalendarCheck },
-            { id: 'billing', label: 'Billing', icon: CreditCard },
-        ],
-    },
-    {
-        title: 'PLAYERS',
-        items: [
-            { id: 'customers', label: 'Customers', icon: Users },
-            { id: 'memberships', label: 'Memberships', icon: Ticket },
-            { id: 'wallet', label: 'Wallet', icon: Wallet },
-            { id: 'loyalty', label: 'Loyalty', icon: Sparkles },
-            { id: 'tournaments', label: 'Tournaments', icon: Trophy },
-            { id: 'reviews', label: 'Reviews', icon: Star },
-        ],
-    },
-    {
-        title: 'MONEY',
-        items: [
-            { id: 'payments', label: 'Payments', icon: IndianRupee },
-            { id: 'reports', label: 'Reports', icon: BarChart3 },
-            { id: 'coupons', label: 'Coupons', icon: Percent },
-            { id: 'inventory', label: 'Inventory', icon: Package },
-        ],
-    },
-    {
-        title: 'SETUP',
-        items: [
-            { id: 'cafe-details', label: 'Your website', icon: Globe },
-            { id: 'settings', label: 'Settings', icon: Settings },
-        ],
-    },
-] as const;
-
-/** The Stations page's own sections, as ?view= links. */
-export const STATION_VIEWS = [
-    { id: 'floor', label: 'Machines' },
-    { id: 'lock', label: 'PC Lock' },
-    { id: 'health', label: 'Kiosk Health' },
-    { id: 'games', label: 'Games' },
-    { id: 'earnings', label: 'Earnings' },
+    { title: 'Daily operations', items: [
+        { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+        { id: 'stations', label: 'Stations', icon: Gamepad2 },
+        { id: 'bookings', label: 'Bookings', icon: CalendarCheck },
+        { id: 'billing', label: 'Billing', icon: CreditCard },
+    ] },
+    { title: 'Players', items: [
+        { id: 'customers', label: 'Customers', icon: Users },
+        { id: 'memberships', label: 'Memberships', icon: Ticket },
+        { id: 'wallet', label: 'Wallet', icon: Wallet },
+        { id: 'loyalty', label: 'Loyalty', icon: Sparkles },
+    ] },
+    { title: 'Business', items: [
+        { id: 'payments', label: 'Payments', icon: IndianRupee },
+        { id: 'reports', label: 'Reports', icon: BarChart3 },
+        { id: 'inventory', label: 'Inventory', icon: Package },
+    ] },
+    { title: 'Promotions', items: [
+        { id: 'coupons', label: 'Coupons', icon: Percent },
+        { id: 'tournaments', label: 'Tournaments', icon: Trophy },
+        { id: 'reviews', label: 'Reviews', icon: Star },
+    ] },
+    { title: 'Setup', items: [
+        { id: 'cafe-details', label: 'Your website', icon: Globe },
+        { id: 'settings', label: 'Settings', icon: Settings },
+    ] },
 ] as const;
 
 /** The group a tab sits in, for the top bar's "RIGHT NOW ›" line. */
@@ -132,6 +102,8 @@ function NavItem({
         <Link
             href={href}
             onClick={onNavigate}
+            aria-current={isActive ? 'page' : undefined}
+            aria-label={item.label + (badge ? ' (' + badge + ')' : '')}
             title={collapsed ? item.label : undefined}
             className={`relative my-px flex items-center gap-3.5 transition-colors ${
                 collapsed ? 'justify-center px-0 py-2' : 'px-3 py-[7px]'
@@ -142,7 +114,7 @@ function NavItem({
             }`}
         >
             {isActive && (
-                <span className="absolute -left-3 bottom-2 top-2 w-[3px] bg-[#d8ff3c]" />
+                <span className="absolute left-0 bottom-2 top-2 w-[3px] rounded-full bg-[#d8ff3c]" />
             )}
 
             <Icon
@@ -163,7 +135,7 @@ function NavItem({
                 (collapsed ? (
                     <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[#ff5c2b]" />
                 ) : (
-                    <span className="ml-auto shrink-0 font-mono text-[10px] tracking-[0.06em] text-[#ff5c2b]">
+                    <span className="ml-auto rounded-md bg-orange-500/10 px-2 py-0.5 shrink-0 font-mono text-[10px] tracking-[0.06em] text-[#ff5c2b]">
                         {badge > 99 ? '99+' : badge}
                     </span>
                 ))}
@@ -206,32 +178,21 @@ export function Sidebar({
             )}
 
             <aside
-                className={`fixed left-0 top-0 z-50 flex h-screen flex-col overflow-hidden border-r border-[#f2f0ea]/10 bg-[#0e0e10] transition-all duration-200 ${sidebarWidth} ${
+                inert={isMobile && !isOpen}
+                data-mini={isCollapsed}
+                className={`bmg-rail fixed left-0 top-0 z-50 flex h-screen flex-col overflow-hidden border-r border-[#f2f0ea]/10 bg-[#0e0e10] transition-all duration-200 ${sidebarWidth} ${
                     isMobile ? (isOpen ? 'translate-x-0' : '-translate-x-full') : 'translate-x-0'
                 }`}
             >
-                <div
-                    className={`flex shrink-0 flex-nowrap items-center gap-[11px] px-3.5 pb-3.5 pt-5 ${
-                        isCollapsed ? 'flex-col gap-3' : ''
-                    }`}
-                >
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center bg-[#d8ff3c] text-sm font-black text-[#0b0b0c]">
-                        BG
-                    </span>
-
-                    {!isCollapsed && (
-                        <div className="flex min-w-0 flex-col gap-px overflow-hidden">
-                            <span className="whitespace-nowrap text-base font-extrabold leading-[1.15] tracking-[-0.02em] text-[#f2f0ea]">
-                                BookMyGame
-                            </span>
-                            <span className="whitespace-nowrap text-xs text-[#f2f0ea]/[0.42]">
-                                Owner Console
-                            </span>
-                        </div>
-                    )}
-
-                    {!isCollapsed && <span className="flex-1" />}
-
+                <div className="bmg-identity">
+                    <Link href="/owner" aria-label="BookMyGame dashboard" onClick={() => handleNav('dashboard')}>
+                        <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true">
+                            <rect width="36" height="36" rx="11" fill="#d8ff3c" />
+                            <path transform="translate(4 4)" fill="#101115" fillRule="evenodd" d="M6 3h14a6 6 0 0 1 3 11 5.7 5.7 0 0 1-4 11H2l1.6-9H8l.7-4H4.4L6 3Zm6 5-2 12 10-6Z"/>
+                        </svg>
+                        {!isCollapsed && <span>BOOKMY<i>GAME</i><small>Owner console</small></span>}
+                    </Link>
+                    {isMobile && <button aria-label="Close navigation" onClick={onClose}><X size={19}/></button>}
                     {!isMobile && (
                         <button
                             type="button"
@@ -244,13 +205,13 @@ export function Sidebar({
                     )}
                 </div>
 
-                <nav className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pb-2 pt-1">
+                <nav aria-label="Owner navigation" className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pb-2 pt-1">
                     {GROUPS.map((group, index) => (
                         <div key={group.title} className={index > 0 ? 'mt-3' : ''}>
                             {isCollapsed ? (
                                 index > 0 && <span className="mx-3 mb-2 block h-px bg-[#f2f0ea]/10" />
                             ) : (
-                                <span className="block px-2.5 pb-1.5 pt-1 font-mono text-[9.5px] tracking-[0.24em] text-[#f2f0ea]/[0.32]">
+                                <span className="block uppercase px-3 pb-1.5 pt-1 text-[10px] font-bold tracking-[0.14em] text-[#979ba7]">
                                     {group.title}
                                 </span>
                             )}
@@ -264,16 +225,13 @@ export function Sidebar({
                                         href={ownerPathForTab(item.id)}
                                         onNavigate={() => handleNav(item.id)}
                                     />
-                                    {item.id === 'stations' && activeTab === 'stations' && !isCollapsed && (
-                                        <StationSubLinks onNavigate={isMobile ? onClose : undefined} />
-                                    )}
                                 </div>
                             ))}
                         </div>
                     ))}
                 </nav>
 
-                <div className="flex shrink-0 flex-col gap-2.5 px-3 pb-4 pt-2.5">
+                <div className="bmg-rail-foot flex shrink-0 flex-col gap-2 px-3 py-3">
                     <button
                         type="button"
                         onClick={onLogout}
@@ -324,38 +282,15 @@ export function Sidebar({
                                     {cafeName}
                                 </span>
                                 <span className="truncate text-[11.5px] text-[#f2f0ea]/40">
-                                    Go to the customer site
+                                    Customer site
                                 </span>
                             </div>
                         )}
+                        {!isCollapsed && <ArrowUpRight size={16} className="ml-auto shrink-0 text-white/60" />}
                     </Link>
                 </div>
             </aside>
         </>
-    );
-}
-
-function StationSubLinks({ onNavigate }: { onNavigate?: () => void }) {
-    const params = useSearchParams();
-    const current = params.get('view') ?? 'floor';
-    return (
-        <div className="mb-1 ml-[22px] flex flex-col border-l border-[#f2f0ea]/10 pl-3">
-            {STATION_VIEWS.map((view) => {
-                const on = current === view.id;
-                return (
-                    <Link
-                        key={view.id}
-                        href={`${ownerPathForTab('stations')}?view=${view.id}`}
-                        onClick={onNavigate}
-                        className={`py-1.5 text-[13px] font-semibold transition-colors ${
-                            on ? 'text-[#d8ff3c]' : 'text-[#f2f0ea]/45 hover:text-[#f2f0ea]'
-                        }`}
-                    >
-                        {view.label}
-                    </Link>
-                );
-            })}
-        </div>
     );
 }
 

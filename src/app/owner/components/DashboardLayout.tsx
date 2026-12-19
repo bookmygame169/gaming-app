@@ -2,7 +2,7 @@
 
 import { ReactNode, useEffect, useState } from 'react';
 import {
-    RefreshCw,
+    RefreshCw, Play, Plus,
     LayoutDashboard,
     CreditCard,
     CalendarCheck,
@@ -211,22 +211,22 @@ export function DashboardLayout({
                     to the rail's own, and so it only applies from lg up. */}
                 <style>{`@media (min-width: 1024px) { .owner-bg { --owner-rail: ${collapsed ? '76px' : '248px'}; } }`}</style>
 
-                <header className="sticky top-0 z-40 hidden h-[66px] items-center gap-4 border-b border-[#f2f0ea]/10 bg-[#0b0b0c]/[0.92] px-[clamp(18px,2.4vw,32px)] backdrop-blur-[14px] lg:flex">
-                    <div className="flex min-w-0 flex-col gap-[3px]">
+                <header className="bmg-console-bar sticky top-0 z-40 hidden h-[76px] items-center gap-4 border-b border-[#f2f0ea]/10 bg-[#0b0b0c]/[0.92] px-[clamp(18px,2.4vw,32px)] backdrop-blur-[14px] lg:flex">
+                    <div className="flex min-w-0 flex-col gap-1">
                         {pageGroup && (
-                            <span className="font-mono text-[9.5px] tracking-[0.2em] text-[#f2f0ea]/[0.38]">
-                                {pageGroup} ›
+                            <span className="bmg-section-label">
+                                {pageGroup}
                             </span>
                         )}
-                        <span className="text-[19px] font-extrabold leading-none tracking-[-0.02em] text-[#f2f0ea]">
+                        <span className="truncate text-[21px] font-extrabold leading-none tracking-[-0.02em] text-[#f2f0ea]">
                             {pageTitle}
                         </span>
                     </div>
 
                     <span className="flex-1" />
 
-                    <span className="hidden truncate font-mono text-[10.5px] tracking-[0.1em] text-[#f2f0ea]/[0.42] xl:block">
-                        {[stamp, cafeName].filter(Boolean).join(' · ').toUpperCase()}
+                    <span className="hidden min-w-0 truncate text-xs text-[#aaadba] xl:block">
+                        {[stamp, cafeName].filter(Boolean).join('   /   ')}
                     </span>
 
                     {floor.loaded && floor.summary.total > 0 && (
@@ -234,16 +234,13 @@ export function DashboardLayout({
                             type="button"
                             onClick={() => onTabChange('stations')}
                             title={`${floor.summary.inUse} in use, ${floor.summary.free} free, ${floor.summary.offline} off`}
-                            className="flex h-[38px] items-center gap-2 border border-[#d8ff3c]/35 bg-[#d8ff3c]/[0.07] px-3 font-mono text-[11px] font-semibold tracking-[0.12em] text-[#d8ff3c] transition-colors hover:border-[#d8ff3c]"
+                            className="bmg-floor"
                         >
-                            <span className="h-1.5 w-1.5 animate-pulse bg-[#d8ff3c]" />
-                            LIVE
-                            <span className="text-[#f2f0ea]/70">
-                                {floor.summary.inUse}/{floor.summary.online} IN USE
+                            <span className="bmg-meter" aria-hidden="true">
+                                {Array.from({length:8},(_,i)=><i key={i} data-lit={i < Math.round(8*floor.summary.inUse/Math.max(1,floor.summary.online))}/>)}
                             </span>
-                            {floor.summary.offline > 0 && (
-                                <span className="text-[#ff5c2b]">· {floor.summary.offline} OFF</span>
-                            )}
+                            {floor.summary.inUse}/{floor.summary.online} playing
+                            {floor.summary.offline > 0 && <span className="text-orange-300">{floor.summary.offline} offline</span>}
                         </button>
                     )}
 
@@ -251,7 +248,7 @@ export function DashboardLayout({
                         {onRefresh && (
                             <button
                                 onClick={handleRefresh}
-                                title="Refresh"
+                                aria-label="Refresh" title="Refresh"
                                 className="flex h-[38px] w-[38px] items-center justify-center border border-[#f2f0ea]/[0.14] text-[#f2f0ea]/50 transition-colors hover:border-[#f2f0ea]/35 hover:text-[#f2f0ea]"
                             >
                                 <RefreshCw size={16} className={spinning ? 'animate-spin' : ''} />
@@ -268,23 +265,21 @@ export function DashboardLayout({
                         {onNewSnackSale && (
                             <button
                                 onClick={onNewSnackSale}
-                                className="h-[38px] shrink-0 whitespace-nowrap border border-[#f2f0ea]/[0.18] px-[15px] font-mono text-[11.5px] font-semibold tracking-[0.14em] text-[#f2f0ea]/[0.72] transition-colors hover:border-[#f2f0ea] hover:text-[#f2f0ea]"
-                            >
-                                + SNACK SALE
+                                className="bmg-action bmg-sale">
+                                <Plus size={16}/> Snack sale
                             </button>
                         )}
 
                         <button
                             onClick={() => onTabChange('billing')}
-                            className="h-[38px] shrink-0 whitespace-nowrap bg-[#d8ff3c] px-[17px] font-mono text-[11.5px] font-semibold tracking-[0.14em] text-[#0b0b0c] transition-transform hover:-translate-y-px"
-                        >
-                            ▶ START SESSION
+                            className="bmg-action bmg-start">
+                                <Play size={15} fill="currentColor"/> Start session
                         </button>
                     </div>
                 </header>
 
                 {/* ── MOBILE HEADER ── */}
-                <header className="sticky top-0 z-40 border-b border-[#f2f0ea]/10 bg-[#0b0b0c]/[0.92] backdrop-blur-[14px] lg:hidden">
+                <header className="bmg-console-bar sticky top-0 z-40 border-b border-[#f2f0ea]/10 bg-[#0b0b0c]/[0.92] backdrop-blur-[14px] lg:hidden">
                     <div className="flex items-center justify-between gap-3 px-4 py-3">
                         <div className="flex min-w-0 items-center gap-3">
                             <MobileMenuButton onClick={() => setMobileMenuOpen(true)} />
