@@ -1,9 +1,10 @@
 'use client';
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
+import './reports.css';
 import { GrowthIndicator } from './GrowthIndicator';
 import { Card, Button } from './ui';
-import { Chips, GhostButton, Kpis, WhatToFix, type Insight } from './consoleUi';
+import { WhatToFix, type Insight } from './consoleUi';
 import { CONSOLE_LABELS } from '@/lib/constants';
 import {
     getBookingGamingTotal,
@@ -22,7 +23,7 @@ import {
 } from '@/types/inventory';
 import {
     Download,
-    ArrowUpRight,
+    LayoutGrid, ChartColumn, Users, ChevronLeft, ChevronRight,
     CreditCard,
     Banknote,
     Gamepad2,
@@ -121,16 +122,6 @@ const parseLocalDate = (value: string): Date => {
     return new Date(year, month - 1, day);
 };
 
-/** The design's six tracks for the top-customers table. */
-const TOP_CUSTOMER_COLUMNS = '38px minmax(0,1.2fr) 74px 96px minmax(0,.8fr) 86px';
-
-/**
- * The periods this page can be read over.
- *
- * One list, because the chips and the profit strip both name the range and a
- * second copy would drift: the chips would say THIS MONTH while the sum below
- * them said something else.
- */
 const DATE_RANGES = [
     { id: 'today', label: 'TODAY' },
     { id: 'yesterday', label: 'YESTERDAY' },
@@ -143,7 +134,7 @@ const DATE_RANGES = [
 
 export function Reports({ cafeId, cafeName, isMobile, openingHours }: ReportsProps) {
     const [dateRange, setDateRange] = useState('7d');
-    const [nowMs] = useState(() => Date.now());
+
     const [customStart, setCustomStart] = useState('');
     const [customEnd, setCustomEnd] = useState('');
     const [showCustomPicker, setShowCustomPicker] = useState(false);
@@ -155,7 +146,7 @@ export function Reports({ cafeId, cafeName, isMobile, openingHours }: ReportsPro
     const [previousBookings, setPreviousBookings] = useState<PreviousBookingData[]>([]);
     const [peakHoursBookings, setPeakHoursBookings] = useState<BookingData[]>([]);
     const [cafeHours, setCafeHours] = useState<{ openHour: number; closeHour: number }>({ openHour: 10, closeHour: 23 });
-    const [expandedChart, setExpandedChart] = useState(false);
+
 
     // F&B / Snack analytics state (fetched directly from Supabase like InventoryAnalytics)
     const [snackOrders, setSnackOrders] = useState<EnrichedSnackOrder[]>([]);
@@ -250,14 +241,16 @@ export function Reports({ cafeId, cafeName, isMobile, openingHours }: ReportsPro
         return { startDate, endDate, prevStartDate, prevEndDate };
     }, [customStart, customEnd]);
 
-    const fetchReportsData = useCallback(async () => {
+    const [failed,setFailed]=useState(false);
+    const fetchReportsData = useCallback(async (signal:AbortSignal) => {
+        setFailed(false);
         if (!cafeId) return;
         setLoading(true);
         try {
             const { startDate, endDate, prevStartDate, prevEndDate } = getDateRange(dateRange);
 
             const res = await fetch('/api/owner/reports', {
-                method: 'POST',
+                method: 'POST', signal,
                 headers: { 'Content-Type': 'application/json' },
                 credentials: 'include',
                 body: JSON.stringify({ cafeId, startDate, endDate, prevStartDate, prevEndDate }),
@@ -266,17 +259,19 @@ export function Reports({ cafeId, cafeName, isMobile, openingHours }: ReportsPro
             if (!res.ok) throw new Error('Failed to fetch reports');
             const { currentBookings, previousBookings: prevBookings } = await res.json();
 
+            if(signal.aborted)return;
             setBookings(currentBookings || []);
             setPreviousBookings(prevBookings || []);
         } catch (error) {
+            if(signal.aborted)return;
+            setFailed(true);
             console.error('Error fetching reports:', error);
         } finally {
-            setLoading(false);
-            setLoadedOnce(true);
+            if(!signal.aborted){setLoading(false);setLoadedOnce(true);}
         }
     }, [cafeId, dateRange, getDateRange]);
 
-    const fetchSnackData = useCallback(async () => {
+    const fetchSnackData = useCallback(async (signal:AbortSignal) => {
         if (!cafeId) return;
         setSnackLoading(true);
         try {
@@ -285,6 +280,7 @@ export function Reports({ cafeId, cafeName, isMobile, openingHours }: ReportsPro
 
             // Step 1: get cafe's inventory items (for cost/category data)
             const inventoryRows = await fetchInventory<InventoryItem>(cafeId);
+            if(signal.aborted)return;
             setSnackInventoryItems(inventoryRows);
             const itemIds = inventoryRows.map((item) => item.id);
 
@@ -294,17 +290,16 @@ export function Reports({ cafeId, cafeName, isMobile, openingHours }: ReportsPro
             }
 
             // Step 2: get booking_orders for those item IDs in the date range
-            setSnackOrders(
-                await fetchOrdersInRange<EnrichedSnackOrder>(
+            const orders=await fetchOrdersInRange<EnrichedSnackOrder>(
                     cafeId,
                     `${startDate}T00:00:00.000${getTimezoneOffset(now)}`,
                     `${endDate}T23:59:59.999${getTimezoneOffset(now)}`
-                )
-            );
+                );
+            if(!signal.aborted)setSnackOrders(orders);
         } catch (err) {
             console.error('Error fetching snack data:', err);
         } finally {
-            setSnackLoading(false);
+            if(!signal.aborted)setSnackLoading(false);
         }
     }, [cafeId, dateRange, getDateRange]);
 
@@ -363,25 +358,20 @@ export function Reports({ cafeId, cafeName, isMobile, openingHours }: ReportsPro
 
     // --- Chart Data Preparation ---
 
-    // 1. Revenue over time — parse date string directly to avoid UTC-to-local timezone shift
-    //    e.g. new Date("2024-01-15") = Jan 14 at 18:30 IST (UTC midnight) → wrong day in charts
-    const revenueTrendData = useMemo(() => {
-        const daily: Record<string, number> = {};
-        billableBookings.forEach(b => {
-            // Parse YYYY-MM-DD directly without Date constructor to avoid timezone shift
-            const [year, month, day] = b.booking_date.split('-').map(Number);
-            const dateObj = new Date(year, month - 1, day); // local midnight, correct
-            const date = dateObj.toLocaleDateString('en-IN', {
-                weekday: 'short',
-                day: 'numeric',
-                month: 'short'
-            });
-            daily[date] = (daily[date] || 0) + getBookingRevenueTotal(b);
-        });
-        return Object.entries(daily).map(([date, amount]) => ({ date, amount }));
-    }, [billableBookings]);
 
-    const maxRevenue = Math.max(...revenueTrendData.map(d => d.amount), 100);
+    const revenueTrendData = useMemo(() => {
+        const {startDate,endDate}=getDateRange(dateRange);
+        const totals=new Map<string,number>();
+        for (const b of billableBookings) totals.set(b.booking_date,(totals.get(b.booking_date)??0)+getBookingRevenueTotal(b));
+        const days=[];
+        const cursor=parseLocalDate(startDate);
+        const end=parseLocalDate(endDate);
+        const fmt=new Intl.DateTimeFormat('en-IN',{day:'numeric',month:'short',year:'numeric'});
+        for(;cursor<=end;cursor.setDate(cursor.getDate()+1)){
+            days.push({date:fmt.format(cursor),day:cursor.getDate(),amount:totals.get(formatLocalDate(cursor))??0});
+        }
+        return days;
+    },[billableBookings,dateRange,getDateRange]);
 
     // Month-wise revenue analysis for the selected range
     const monthlyData = useMemo(() => {
@@ -530,11 +520,13 @@ export function Reports({ cafeId, cafeName, isMobile, openingHours }: ReportsPro
     // exactly the same changes.
     useEffect(() => {
         if (!cafeId) return;
+        const controller = new AbortController();
         // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on open: state is set from the response; the rule cannot see past `await`
-        fetchReportsData();
+        fetchReportsData(controller.signal);
         fetchCafeHours();
         fetchPeakHoursData();
-        fetchSnackData();
+        fetchSnackData(controller.signal);
+        return ()=>controller.abort();
     }, [cafeId, fetchReportsData, fetchCafeHours, fetchPeakHoursData, fetchSnackData]);
 
     // 3. Payment Method Breakdown
@@ -842,37 +834,47 @@ export function Reports({ cafeId, cafeName, isMobile, openingHours }: ReportsPro
         return nameMap[name.toLowerCase()] || name.charAt(0).toUpperCase() + name.slice(1);
     };
 
-    // Growth indicator component
-
-    // Apply custom date range
-    const applyCustomRange = () => {
-        if (customStart) {
-            setDateRange('custom');
-            setShowCustomPicker(false);
-        }
+    // Report navigation and unapplied picker dates
+    const [view,setView]=useState('Overview');
+    const [draftStart,setDraftStart]=useState('');
+    const [draftEnd,setDraftEnd]=useState('');
+    const [offset,setOffset]=useState(0);
+    const [showDays,setShowDays]=useState(false);
+    const change=(value:number|null)=>value===null?'No prior data':(value>0?'+':'')+Math.round(value)+'% vs prior period';
+    const rupees=(amount:number)=>'₹'+Math.round(amount).toLocaleString('en-IN');
+    const pending=loading||!loadedOnce;
+    const metrics=[
+        ['Revenue',rupees(stats.revenue),change(stats.revenueChange)],
+        ['Bookings',String(stats.count),change(stats.bookingsChange)],
+        ['Avg. checkout',rupees(stats.aov),change(stats.aovChange)],
+        ['Shop sales',rupees(snackStats.totalRevenue),snackStats.totalOrders+' orders']
+    ];
+    const today = formatLocalDate(new Date());
+    const invalidRange = !draftStart || draftStart < '2020-01-01' || draftStart > today ||
+        (!!draftEnd && (draftEnd < draftStart || draftEnd > today));
+    const applyCustomRange=()=>{
+        setCustomStart(draftStart);
+        setCustomEnd(draftEnd||draftStart);
+        setDateRange('custom');
+        setOffset(0);
+        setShowCustomPicker(false);
     };
-
-    return (
-        <div className="space-y-8 animate-in fade-in duration-500">
-            {/* The range is the whole page's argument, so it reads as chips
-                rather than hiding in a dropdown - and the one an owner is
-                looking at is lit. */}
-            <div className="flex flex-wrap items-center gap-[9px]">
-                <Chips
-                    items={DATE_RANGES.map((range) => ({ id: range.id, label: range.label }))}
-                    active={dateRange}
-                    onPick={setDateRange}
-                />
-                <span className="h-px min-w-[20px] flex-1 bg-[#f2f0ea]/10" />
-                <GhostButton onClick={() => setShowCustomPicker(true)}>CUSTOM RANGE</GhostButton>
-                <GhostButton onClick={exportToCSV} tone="lime">EXPORT CSV →</GhostButton>
-            </div>
-
-            {/* Custom Date Range Picker Modal */}
+    const pageEnd=Math.max(1,revenueTrendData.length-offset);
+    const days=revenueTrendData.slice(Math.max(0,pageEnd-7),pageEnd);
+    const maxDay=Math.max(1,...days.map(d=>d.amount));
+    const peak=peakHoursData.reduce((best,h)=>h.count>(best?.count??0)?h:best, null as typeof peakHoursData[number]|null);
+    const hourLabel=(hour:number)=>(hour%12||12)+(hour>=12?'pm':'am');
+    return (<div className="owner-reports">
+        <div className="rp-tools">
+            {DATE_RANGES.map(r=><button key={r.id} aria-pressed={dateRange===r.id} onClick={()=>{setDateRange(r.id);setShowCustomPicker(false);setOffset(0)}}>{r.label.toLowerCase()}</button>)}
+            <button aria-expanded={showCustomPicker} aria-pressed={dateRange==='custom'} onClick={()=>{setDraftStart(customStart);setDraftEnd(customEnd);setShowCustomPicker(!showCustomPicker)}}><Calendar/>Custom</button>
+            <button disabled={pending||snackLoading||failed} onClick={exportToCSV}><Download/>Export CSV</button>
+        </div>
+        {dateRange==='custom'&&<span>{customStart} — {customEnd}</span>}
             {showCustomPicker && (
                 <Card className="relative animate-in slide-in-from-top-2 duration-200">
                     <button
-                        onClick={() => setShowCustomPicker(false)}
+                        aria-label="Close date picker" onClick={() => setShowCustomPicker(false)}
                         className="absolute top-4 right-4 p-1 hover:bg-[#f2f0ea]/[0.06] transition-colors"
                     >
                         <X size={18} className="text-[#f2f0ea]/50" />
@@ -885,229 +887,298 @@ export function Reports({ cafeId, cafeName, isMobile, openingHours }: ReportsPro
                         <div className="flex-1">
                             <label className="block text-sm text-[#f2f0ea]/50 mb-2">Start Date</label>
                             <input
-                                type="date"
-                                value={customStart}
-                                onChange={(e) => setCustomStart(e.target.value)}
+                                type="date" min="2020-01-01" max={today}
+                                aria-label="Start date" value={draftStart}
+                                onChange={(e) => setDraftStart(e.target.value)}
                                 className="w-full px-4 py-2.5 bg-[#111113] border border-[#f2f0ea]/10 text-[#f2f0ea] focus:border-[#d8ff3c] focus:outline-none"
                             />
                         </div>
                         <div className="flex-1">
                             <label className="block text-sm text-[#f2f0ea]/50 mb-2">End Date</label>
                             <input
-                                type="date"
-                                value={customEnd}
-                                onChange={(e) => setCustomEnd(e.target.value)}
+                                type="date" min="2020-01-01" max={today}
+                                aria-label="End date" value={draftEnd}
+                                onChange={(e) => setDraftEnd(e.target.value)}
                                 className="w-full px-4 py-2.5 bg-[#111113] border border-[#f2f0ea]/10 text-[#f2f0ea] focus:border-[#d8ff3c] focus:outline-none"
                             />
                         </div>
                         <div className="flex items-end">
-                            <Button variant="primary" onClick={applyCustomRange} disabled={!customStart}>
+                            <Button variant="primary" onClick={applyCustomRange} disabled={invalidRange}>
                                 Apply Range
                             </Button>
                         </div>
                     </div>
                 </Card>
             )}
-
-            {/* The design's four across the top. Three gradient cards with a
-                growth pill each was the old layout; the figures are the same
-                ones, and the comparison rides on the sub-line instead. */}
-            <Kpis
-                items={([
-                    {
-                        label: 'REVENUE',
-                        value: `₹${stats.revenue.toLocaleString('en-IN')}`,
-                        tone: 'lime',
-                        sub: `${billableBookings.length} bookings · ${snackStats.totalOrders} F&B orders`,
-                    },
-                    {
-                        label: 'BOOKINGS',
-                        value: String(stats.count),
-                        sub:
-                            stats.bookingsChange == null
-                                ? 'no earlier period to compare'
-                                : `${stats.bookingsChange > 0 ? '+' : ''}${Math.round(stats.bookingsChange)}% on the period before`,
-                    },
-                    {
-                        label: 'AVERAGE CHECKOUT',
-                        value: `₹${Math.round(stats.aov).toLocaleString('en-IN')}`,
-                        sub:
-                            stats.aovChange == null
-                                ? 'per booking'
-                                : `${stats.aovChange > 0 ? '+' : ''}${Math.round(stats.aovChange)}% per booking`,
-                    },
-                    {
-                        label: 'SNACKS',
-                        value: `₹${Math.round(snackStats.totalRevenue).toLocaleString('en-IN')}`,
-                        tone: snackStats.totalRevenue > 0 ? 'lime' : 'ink',
-                        sub: `${snackStats.totalOrders} order${snackStats.totalOrders === 1 ? '' : 's'} alongside play`,
-                    },
-                ] as const).map((item) =>
-                    // Not ₹0 while the figures are still on their way: that
-                    // reads as "nothing sold" for the few seconds it takes.
-                    loading || !loadedOnce ? { ...item, value: '…', sub: 'Loading…' } : item
-                )}
-            />
-
-            {/* Charts Section - Row 1 */}
-            <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:items-start">
-                {/* Revenue Trend Chart */}
-                <div
-                    className={revenueTrendData.length > 7 ? "cursor-pointer" : ""}
-                    onClick={() => revenueTrendData.length > 7 && setExpandedChart(true)}
-                >
-                    <Card className="min-h-[300px] flex flex-col hover:ring-1 hover:ring-[#d8ff3c]/30 transition-all">
-                        <div className="flex items-center justify-between mb-6">
-                            <div>
-                                <h3 className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#f2f0ea]/50">REVENUE BY DAY</h3>
+        {failed?<p role="alert">Could not load this report. Select another period or refresh to retry.</p>:<>
+        <div className="rp-metrics">
+            {metrics.map(([label,value,sub],i)=><section key={label}><small>{label}</small><strong>{pending||(i===3&&snackLoading)?'…':value}</strong><span>{pending||(i===3&&snackLoading)?'Loading…':sub}</span></section>)}
+        </div>
+        <nav aria-label="Report sections">{([['Overview',LayoutGrid],['Revenue',ChartColumn],['Shop',Store],['Players',Users]] as const).map(([name,Icon])=><button key={name} aria-pressed={view===name} onClick={()=>setView(name)}><Icon/>{name}</button>)}</nav>
+        {pending?<p role="status">Loading report…</p>:<>
+        {view==='Overview'&&<>
+        <div className="rp-charts">
+            <section>
+                <header><h3>Daily revenue</h3>
+                {revenueTrendData.length>7&&<><button onClick={()=>setShowDays(true)}>All days</button><button aria-label="Earlier days" disabled={pageEnd<=7} onClick={()=>setOffset(offset+7)}><ChevronLeft/></button>
+                <button aria-label="Later days" disabled={!offset} onClick={()=>setOffset(offset-7)}><ChevronRight/></button></>}</header>
+                {showDays&&<dialog className="rp-detail" aria-label="All daily revenue" ref={el=>{if(el&&!el.open)el.showModal()}} onClose={()=>setShowDays(false)}>
+                    <header><h3>Daily revenue</h3><button aria-label="Close daily revenue" onClick={()=>setShowDays(false)}><X/></button></header>
+                    {revenueTrendData.map(d=><div key={d.date}><span>{d.date}</span><b>{rupees(d.amount)}</b></div>)}
+                </dialog>}
+                <p>{days[0]?.date} – {days.at(-1)?.date}</p>
+                <div className="rp-days">
+                {days.map(d=><div key={d.date} title={d.date+' · '+rupees(d.amount)}>
+                    <b>{rupees(d.amount)}</b><i style={{height:120*d.amount/maxDay+'px'}} data-max={d.amount===maxDay}/><span>{d.day}</span>
+                </div>)}
+                </div>
+            </section>
+            <section>
+                <header><h3>Peak hours</h3><small>Last 30 days</small></header>
+                <p>{peak?hourLabel(peak.hour)+' · '+peak.count+' booking starts':'No booking starts recorded'}</p>
+                <div className="rp-hours">
+                    {peakHoursData.map((h,i)=><div key={h.hour} title={hourLabel(h.hour)+' · '+h.count+' starts'}>
+                        <b>{h.count||''}</b><i style={{height:120*h.count/maxHourly+'px'}} data-max={h.count===peak?.count}/>
+                        <span>{i%Math.ceil(peakHoursData.length/5)===0?hourLabel(h.hour):''}</span>
+                    </div>)}
+                </div>
+            </section>
+        </div>
+            {/* Charts Section - Row 2 */}
+            <div className="rp-breakdowns">
+                {/* Console Popularity */}
+                <Card className="min-h-[280px]">
+                    <div className="flex items-center justify-between mb-6">
+                        <div>
+                            <h3 className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#f2f0ea]/50">Station performance</h3>
 </div>
-                            {revenueTrendData.length > 7 && (
-                                <span className="text-xs text-[#f2f0ea]/40 bg-[#f2f0ea]/[0.06] px-2 py-1">Click to expand</span>
+                        <div className="text-right">
+                            <p className="text-xs text-[#f2f0ea]/40">Gaming Revenue</p>
+                            <p className="text-base font-bold text-[#f2f0ea]">
+                                ₹{Math.round(stats.gamingRevenue).toLocaleString('en-IN')}
+                            </p>
+                        </div>
+                    </div>
+
+                    {loading ? (
+                        <div className="flex items-center justify-center h-40 text-[#f2f0ea]/40">Loading...</div>
+                    ) : consoleData.length === 0 ? (
+                        <div className="flex items-center justify-center h-40 text-[#f2f0ea]/40">No console data available</div>
+                    ) : (
+                        <div className="space-y-4">
+                            {consoleData.map((console, index) => {
+                                const colors = ['bg-pink-500', 'bg-[#d8ff3c]', 'bg-[#d8ff3c]', 'bg-[#ff5c2b]', 'bg-[#d8ff3c]', 'bg-[#ff5c2b]'];
+                                const bgColors = ['bg-pink-500/10', 'bg-[#d8ff3c]/10', 'bg-[#d8ff3c]/10', 'bg-[#ff5c2b]/10', 'bg-[#d8ff3c]/10', 'bg-[#ff5c2b]/10'];
+                                const textColors = ['text-pink-500', 'text-[#d8ff3c]', 'text-[#d8ff3c]', 'text-[#ff5c2b]', 'text-[#d8ff3c]', 'text-[#ff5c2b]'];
+                                const widthPercent = (console.count / maxConsoleCount) * 100;
+                                const isSnacks = console.name === 'Snacks & F&B';
+
+                                return (
+                                    <div key={console.name} className="flex items-center gap-4">
+                                        <div className={`p-2  ${bgColors[index % 6]} ${textColors[index % 6]}`}>
+                                            {isSnacks ? <Store size={18} /> : <Gamepad2 size={18} />}
+                                        </div>
+                                        <div className="flex-1">
+                                            <div className="flex justify-between items-center mb-1">
+                                                <span className="text-sm font-medium text-[#f2f0ea]">{formatConsoleName(console.name)}</span>
+                                                <span className="text-sm text-[#f2f0ea]/50">{console.count} bookings</span>
+                                            </div>
+                                            <div className="h-2 bg-[#f2f0ea]/[0.06] overflow-hidden">
+                                                <div
+                                                    className={`h-full ${colors[index % 6]}  transition-all duration-500`}
+                                                    style={{ width: `${widthPercent}%` }}
+                                                />
+                                            </div>
+                                            <p className="text-xs text-[#f2f0ea]/40 mt-1">₹{Math.round(console.revenue).toLocaleString()} revenue</p>
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    )}
+                </Card>
+
+
+
+                {/* Payment Methods Breakdown */}
+                <Card className="min-h-[280px]">
+                    <div className="flex items-center justify-between mb-6">
+                        <div>
+                            <h3 className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#f2f0ea]/50">How they pay</h3>
+</div>
+                    </div>
+
+                    {loading ? (
+                        <div className="flex items-center justify-center h-40 text-[#f2f0ea]/40">Loading...</div>
+                    ) : (
+                        <div className="space-y-4">
+                            {/* Cash */}
+                            <div className="flex items-center gap-4">
+                                <div className="p-2 bg-[#d8ff3c]/10 text-[#d8ff3c]">
+                                    <Banknote size={18} />
+                                </div>
+                                <div className="flex-1">
+                                    <div className="flex justify-between items-center mb-1">
+                                        <span className="text-sm font-medium text-[#f2f0ea]">Cash</span>
+                                        <span className="text-sm text-[#f2f0ea]/50">
+                                            {paymentData.cash.count} ({paymentData.cash.percent.toFixed(0)}%)
+                                        </span>
+                                    </div>
+                                    <div className="h-2 bg-[#f2f0ea]/[0.06] overflow-hidden">
+                                        <div
+                                            className="h-full bg-[#d8ff3c] transition-all duration-500"
+                                            style={{ width: `${paymentData.cash.percent}%` }}
+                                        />
+                                    </div>
+                                    <p className="text-xs text-[#f2f0ea]/40 mt-1">₹{paymentData.cash.amount.toLocaleString()}</p>
+                                </div>
+                            </div>
+
+                            {/* UPI / Online — all digital payment modes merged */}
+                            <div className="flex items-center gap-4">
+                                <div className="p-2 bg-[#d8ff3c]/10 text-[#d8ff3c]">
+                                    <CreditCard size={18} />
+                                </div>
+                                <div className="flex-1">
+                                    <div className="flex justify-between items-center mb-1">
+                                        <span className="text-sm font-medium text-[#f2f0ea]">UPI / Online</span>
+                                        <span className="text-sm text-[#f2f0ea]/50">
+                                            {paymentData.online.count} ({paymentData.online.percent.toFixed(0)}%)
+                                        </span>
+                                    </div>
+                                    <div className="h-2 bg-[#f2f0ea]/[0.06] overflow-hidden">
+                                        <div
+                                            className="h-full bg-[#d8ff3c] transition-all duration-500"
+                                            style={{ width: `${paymentData.online.percent}%` }}
+                                        />
+                                    </div>
+                                    <p className="text-xs text-[#f2f0ea]/40 mt-1">₹{paymentData.online.amount.toLocaleString()}</p>
+                                </div>
+                            </div>
+
+                            {/* Wallet: topped up earlier, so neither cash nor UPI taken that day */}
+                            {paymentData.wallet.count > 0 && (
+                                <div className="flex items-center gap-4">
+                                    <div className="p-2 bg-[#ff5c2b]/10 text-[#ff5c2b]">
+                                        <Wallet size={18} />
+                                    </div>
+                                    <div className="flex-1">
+                                        <div className="flex justify-between items-center mb-1">
+                                            <span className="text-sm font-medium text-[#f2f0ea]">Wallet</span>
+                                            <span className="text-sm text-[#f2f0ea]/50">
+                                                {paymentData.wallet.count} ({paymentData.wallet.percent.toFixed(0)}%)
+                                            </span>
+                                        </div>
+                                        <div className="h-2 bg-[#f2f0ea]/[0.06] overflow-hidden">
+                                            <div
+                                                className="h-full bg-[#ff5c2b] transition-all duration-500"
+                                                style={{ width: `${paymentData.wallet.percent}%` }}
+                                            />
+                                        </div>
+                                        <p className="text-xs text-[#f2f0ea]/40 mt-1">₹{paymentData.wallet.amount.toLocaleString()} · topped up earlier</p>
+                                    </div>
+                                </div>
                             )}
                         </div>
+                    )}
+                </Card>
 
-                        <div className="w-full relative pt-6 pb-2">
-                            {loading ? (
-                                <div className="h-[150px] flex items-center justify-center text-[#f2f0ea]/40">Loading chart...</div>
-                            ) : revenueTrendData.length === 0 ? (
-                                <div className="h-[150px] flex items-center justify-center text-[#f2f0ea]/40">No data available</div>
-                            ) : (() => {
-                                const displayData = revenueTrendData.slice(-7);
-                                const maxInView = Math.max(...displayData.map(x => x.amount), 100);
+
+                {/* Booking Source Breakdown */}
+                <Card className="min-h-[280px]">
+                    <div className="flex items-center justify-between mb-6">
+                        <div>
+                            <h3 className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#f2f0ea]/50">Where they book</h3>
+</div>
+                    </div>
+
+                    {loading ? (
+                        <div className="flex items-center justify-center h-40 text-[#f2f0ea]/40">Loading...</div>
+                    ) : (
+                        <div className="space-y-4">
+                            {(() => {
+                                const sourceStats = billableBookings.reduce((acc, curr) => {
+                                    // Skip pending bookings (abandoned checkouts)
+                                    if (curr.status === 'pending') return acc;
+
+                                    // Strict check + exclude test anomalies
+                                    const source = (curr.source || '').toLowerCase();
+                                    const payment = (curr.payment_mode || '').toLowerCase();
+                                    const isTest = curr.customer_name?.toLowerCase().includes('test');
+
+                                    // Count as Online only if source is online AND text is not test AND payment is not cash (Pay at Venue = Walk-in)
+                                    if ((source === 'online' || source === 'online_booking') && !isTest && payment !== 'cash') {
+                                        acc.online++;
+                                    } else {
+                                        acc.walkIn++;
+                                    }
+                                    return acc;
+                                }, { online: 0, walkIn: 0 });
+
+                                const total = sourceStats.online + sourceStats.walkIn || 1;
+                                const onlinePercent = (sourceStats.online / total) * 100;
+                                const walkInPercent = (sourceStats.walkIn / total) * 100;
+
                                 return (
-                                    <div className="flex items-end justify-between px-2 gap-1" style={{ height: '150px' }}>
-                                        {displayData.map((d, i) => {
-                                            const barHeight = Math.max((d.amount / maxInView) * 100, 8);
-                                            // Format date: "Thu, 15 Jan" -> "Thu 15"
-                                            const parts = d.date.split(' ');
-                                            const shortDate = `${parts[0].replace(',', '')} ${parts[1]}`;
-                                            return (
-                                                <div key={i} className="flex flex-col items-center gap-2 group flex-1">
-                                                    <div className="w-full flex flex-col items-center h-full justify-end relative">
-                                                        <div className="w-full max-w-[60px] relative flex items-end h-[120px]">
-                                                            <div
-                                                                className="w-full bg-[#d8ff3c]/20 border-t-2 border-[#d8ff3c] hover:bg-[#d8ff3c]/40 transition-all relative"
-                                                                style={{ height: `${barHeight}%` }}
-                                                            >
-                                                                <div className="absolute -top-6 left-1/2 -translate-x-1/2 text-[10px] text-[#d8ff3c] font-medium whitespace-nowrap">
-                                                                    ₹{d.amount.toLocaleString()}
-                                                                </div>
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                    <span className="text-[10px] text-[#f2f0ea]/40 whitespace-nowrap">{shortDate}</span>
+                                    <>
+                                        {/* Online */}
+                                        <div className="flex items-center gap-4">
+                                            <div className="p-2 bg-[#d8ff3c]/10 text-[#d8ff3c]">
+                                                <Globe size={18} />
+                                            </div>
+                                            <div className="flex-1">
+                                                <div className="flex justify-between items-center mb-1">
+                                                    <span className="text-sm font-medium text-[#f2f0ea]">Online</span>
+                                                    <span className="text-sm text-[#f2f0ea]/50">
+                                                        {sourceStats.online} ({onlinePercent.toFixed(0)}%)
+                                                    </span>
                                                 </div>
-                                            );
-                                        })}
-                                    </div>
+                                                <div className="h-2 bg-[#f2f0ea]/[0.06] overflow-hidden">
+                                                    <div
+                                                        className="h-full bg-[#d8ff3c] transition-all duration-500"
+                                                        style={{ width: `${onlinePercent}%` }}
+                                                    />
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        {/* Walk-in */}
+                                        <div className="flex items-center gap-4">
+                                            <div className="p-2 bg-[#ff5c2b]/10 text-[#ff5c2b]">
+                                                <Store size={18} />
+                                            </div>
+                                            <div className="flex-1">
+                                                <div className="flex justify-between items-center mb-1">
+                                                    <span className="text-sm font-medium text-[#f2f0ea]">Walk-in</span>
+                                                    <span className="text-sm text-[#f2f0ea]/50">
+                                                        {sourceStats.walkIn} ({walkInPercent.toFixed(0)}%)
+                                                    </span>
+                                                </div>
+                                                <div className="h-2 bg-[#f2f0ea]/[0.06] overflow-hidden">
+                                                    <div
+                                                        className="h-full bg-[#ff5c2b] transition-all duration-500"
+                                                        style={{ width: `${walkInPercent}%` }}
+                                                    />
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </>
                                 );
                             })()}
                         </div>
-                        {revenueTrendData.length > 7 && (
-                            <p className="text-center text-xs text-[#f2f0ea]/40 mt-3">Showing last 7 days of {revenueTrendData.length} • Click to see all</p>
-                        )}
-                    </Card>
-                </div>
-
-                {/* Expanded Revenue Chart Modal */}
-                {expandedChart && (
-                    <div
-                        className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4"
-                        onClick={() => setExpandedChart(false)}
-                    >
-                        <div
-                            className="bg-[#111113] max-w-6xl w-full max-h-[90vh] overflow-hidden border border-[#f2f0ea]/10"
-                            onClick={e => e.stopPropagation()}
-                        >
-                            <div className="flex items-center justify-between p-6 border-b border-[#f2f0ea]/10">
-                                <div>
-                                    <h3 className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#f2f0ea]/50">REVENUE BY DAY · FULL</h3>
-</div>
-                                <button
-                                    onClick={() => setExpandedChart(false)}
-                                    className="p-2 hover:bg-[#f2f0ea]/[0.06] transition-colors"
-                                >
-                                    <X size={24} className="text-[#f2f0ea]/50" />
-                                </button>
-                            </div>
-                            <div className="p-6 overflow-x-auto">
-                                <div className="flex items-end gap-6 h-[400px]" style={{ minWidth: `${revenueTrendData.length * 80}px` }}>
-                                    {revenueTrendData.map((d, i) => {
-                                        const heightPercent = (d.amount / maxRevenue) * 100;
-                                        return (
-                                            <div key={i} className="flex flex-col items-center gap-2 group flex-1 h-full" style={{ minWidth: '60px' }}>
-                                                <div className="flex-1 w-full flex items-end justify-center">
-                                                    <div className="w-full max-w-[50px] relative h-full flex items-end">
-                                                        <div
-                                                            className="w-full bg-[#d8ff3c]/20 border-t-2 border-[#d8ff3c] hover:bg-[#d8ff3c]/40 transition-all relative"
-                                                            style={{ height: `${Math.max(heightPercent, 5)}%` }}
-                                                        >
-                                                            <div className="absolute -top-6 left-1/2 -translate-x-1/2 text-xs text-[#d8ff3c] font-medium whitespace-nowrap">
-                                                                ₹{d.amount.toLocaleString()}
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                                <span className="text-[11px] text-[#f2f0ea]/50 whitespace-nowrap">{d.date}</span>
-                                            </div>
-                                        )
-                                    })}
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                )}
-
-                {/* Peak Hours Chart */}
-                <Card className="flex flex-col">
-                    <div className="flex items-center justify-between mb-6">
-                        <div>
-                            <h3 className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#f2f0ea]/50">PEAK HOURS</h3>
-</div>
-                    </div>
-
-                    <div className="relative flex h-[132px] w-full items-end gap-1 px-2 pb-6">
-                        {loading ? (
-                            <div className="absolute inset-0 flex items-center justify-center text-[#f2f0ea]/40">Loading chart...</div>
-                        ) : (
-                            peakHoursData.map((data, idx) => {
-                                const heightPercent = (data.count / maxHourly) * 100;
-                                const isBusy = heightPercent > 50;
-                                // Format hour as 12-hour time
-                                const hourLabel = data.hour === 0 ? '12AM' : data.hour < 12 ? `${data.hour}AM` : data.hour === 12 ? '12PM' : `${data.hour - 12}PM`;
-                                return (
-                                    <div key={idx} className="flex-1 flex flex-col items-center group h-full justify-end">
-                                        <div
-                                            className={`w-full transition-all relative ${isBusy ? 'bg-[#d8ff3c]' : 'bg-white/[0.08]'}`}
-                                            style={{ height: `${Math.max(heightPercent, 5)}%`, opacity: isBusy ? 0.8 : 0.3 }}
-                                        >
-                                            <div className="absolute bottom-full mb-1 left-1/2 -translate-x-1/2 text-[10px] text-[#f2f0ea] opacity-0 group-hover:opacity-100">
-                                                {data.count}
-                                            </div>
-                                        </div>
-                                        {idx % 2 === 0 && (
-                                            <div className="absolute bottom-0 text-[9px] text-[#f2f0ea]/40 transform translate-y-full whitespace-nowrap">
-                                                {hourLabel}
-                                            </div>
-                                        )}
-                                    </div>
-                                )
-                            })
-                        )}
-                        <div className="absolute bottom-0 w-full border-t border-[#f2f0ea]/10"></div>
-                    </div>
-                    <p className="text-center text-xs text-[#f2f0ea]/40 mt-4">
-                        Operating Hours ({cafeHours.openHour > 12 ? `${cafeHours.openHour - 12}PM` : `${cafeHours.openHour}AM`} - {cafeHours.closeHour > 12 ? `${cafeHours.closeHour - 12}PM` : `${cafeHours.closeHour}AM`})
-                    </p>
+                    )}
                 </Card>
             </div>
 
+            <WhatToFix items={insights} />
+</>}
+{view==='Revenue'&&<>
             {/* Month-wise Revenue Analysis */}
             {monthlyData.length > 0 && (
                 <Card padding="none" className="overflow-hidden">
                     <div className="p-5 border-b border-[#f2f0ea]/10 flex items-center justify-between">
                         <div>
-                            <h3 className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#f2f0ea]/50">REVENUE BY MONTH</h3>
+                            <h3 className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#f2f0ea]/50">Revenue by month</h3>
 </div>
                         <div className="text-right">
                             <p className="text-xs text-[#f2f0ea]/40">Total</p>
@@ -1216,238 +1287,122 @@ export function Reports({ cafeId, cafeName, isMobile, openingHours }: ReportsPro
                 </Card>
             )}
 
-            {/* Charts Section - Row 2 */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 lg:items-start gap-5">
-                {/* Console Popularity */}
-                <Card className="min-h-[280px]">
-                    <div className="flex items-center justify-between mb-6">
-                        <div>
-                            <h3 className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#f2f0ea]/50">STATION PERFORMANCE</h3>
-</div>
-                        <div className="text-right">
-                            <p className="text-xs text-[#f2f0ea]/40">Gaming Revenue</p>
-                            <p className="text-base font-bold text-[#f2f0ea]">
-                                ₹{Math.round(stats.gamingRevenue).toLocaleString('en-IN')}
-                            </p>
-                        </div>
-                    </div>
+            {/* Recent Transactions Table */}
+            <Card padding="none" className="overflow-hidden">
+                <div className="p-6 border-b border-[#f2f0ea]/[0.07] flex items-center justify-between gap-3">
+                    <h3 className="text-lg font-semibold text-[#f2f0ea]">Recent Transactions</h3>
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-[#f2f0ea]/50 hover:text-[#f2f0ea]"
+                        onClick={exportToCSV}
+                    >
+                        <Download size={16} className="mr-2" />
+                        {isMobile ? 'Export' : 'Export All'}
+                    </Button>
+                </div>
 
-                    {loading ? (
-                        <div className="flex items-center justify-center h-40 text-[#f2f0ea]/40">Loading...</div>
-                    ) : consoleData.length === 0 ? (
-                        <div className="flex items-center justify-center h-40 text-[#f2f0ea]/40">No console data available</div>
-                    ) : (
-                        <div className="space-y-4">
-                            {consoleData.map((console, index) => {
-                                const colors = ['bg-pink-500', 'bg-[#d8ff3c]', 'bg-[#d8ff3c]', 'bg-[#ff5c2b]', 'bg-[#d8ff3c]', 'bg-[#ff5c2b]'];
-                                const bgColors = ['bg-pink-500/10', 'bg-[#d8ff3c]/10', 'bg-[#d8ff3c]/10', 'bg-[#ff5c2b]/10', 'bg-[#d8ff3c]/10', 'bg-[#ff5c2b]/10'];
-                                const textColors = ['text-pink-500', 'text-[#d8ff3c]', 'text-[#d8ff3c]', 'text-[#ff5c2b]', 'text-[#d8ff3c]', 'text-[#ff5c2b]'];
-                                const widthPercent = (console.count / maxConsoleCount) * 100;
-                                const isSnacks = console.name === 'Snacks & F&B';
-
-                                return (
-                                    <div key={console.name} className="flex items-center gap-4">
-                                        <div className={`p-2  ${bgColors[index % 6]} ${textColors[index % 6]}`}>
-                                            {isSnacks ? <Store size={18} /> : <Gamepad2 size={18} />}
-                                        </div>
-                                        <div className="flex-1">
-                                            <div className="flex justify-between items-center mb-1">
-                                                <span className="text-sm font-medium text-[#f2f0ea]">{formatConsoleName(console.name)}</span>
-                                                <span className="text-sm text-[#f2f0ea]/50">{console.count} bookings</span>
-                                            </div>
-                                            <div className="h-2 bg-[#f2f0ea]/[0.06] overflow-hidden">
-                                                <div
-                                                    className={`h-full ${colors[index % 6]}  transition-all duration-500`}
-                                                    style={{ width: `${widthPercent}%` }}
-                                                />
-                                            </div>
-                                            <p className="text-xs text-[#f2f0ea]/40 mt-1">₹{Math.round(console.revenue).toLocaleString()} revenue</p>
-                                        </div>
+                {isMobile && (
+                    <div className="space-y-3 p-4">
+                        {billableBookings.slice(-10).reverse().map((booking) => (
+                            <div key={booking.id} className=" border border-[#f2f0ea]/10 bg-[#111113] p-4">
+                                <div className="flex items-start justify-between gap-3">
+                                    <div className="min-w-0">
+                                        <p className="text-sm font-semibold text-[#f2f0ea] truncate">{booking.customer_name || 'Walk-in'}</p>
+                                        <p className="mt-1 text-xs text-[#f2f0ea]/40">
+                                            {parseLocalDate(booking.booking_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+                                            {' · '}
+                                            {booking.start_time || 'N/A'}
+                                        </p>
                                     </div>
-                                );
-                            })}
-                        </div>
-                    )}
-                </Card>
-
-
-
-                {/* Payment Methods Breakdown */}
-                <Card className="min-h-[280px]">
-                    <div className="flex items-center justify-between mb-6">
-                        <div>
-                            <h3 className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#f2f0ea]/50">HOW THEY PAY</h3>
-</div>
-                    </div>
-
-                    {loading ? (
-                        <div className="flex items-center justify-center h-40 text-[#f2f0ea]/40">Loading...</div>
-                    ) : (
-                        <div className="space-y-4">
-                            {/* Cash */}
-                            <div className="flex items-center gap-4">
-                                <div className="p-2 bg-[#d8ff3c]/10 text-[#d8ff3c]">
-                                    <Banknote size={18} />
+                                    <span className={`shrink-0  px-2 py-1 text-[10px] font-medium border ${booking.status === 'confirmed' ? 'bg-[#d8ff3c]/10 text-[#d8ff3c] border-[#d8ff3c]/20' :
+                                        booking.status === 'completed' ? 'bg-[#d8ff3c]/10 text-[#d8ff3c] border-[#d8ff3c]/20' :
+                                            'bg-[#f2f0ea]/[0.04] text-[#f2f0ea]/50 border-[#f2f0ea]/10'
+                                        }`}>
+                                        {booking.status}
+                                    </span>
                                 </div>
-                                <div className="flex-1">
-                                    <div className="flex justify-between items-center mb-1">
-                                        <span className="text-sm font-medium text-[#f2f0ea]">Cash</span>
-                                        <span className="text-sm text-[#f2f0ea]/50">
-                                            {paymentData.cash.count} ({paymentData.cash.percent.toFixed(0)}%)
-                                        </span>
+                                <div className="mt-3 grid grid-cols-2 gap-3">
+                                    <div className=" border border-[#f2f0ea]/[0.07] bg-[#111113] px-3 py-2.5">
+                                        <p className="text-[10px] uppercase tracking-[0.12em] text-[#f2f0ea]/40">Amount</p>
+                                        <p className="mt-1 font-mono text-sm font-semibold text-[#f2f0ea]">₹{getBookingRevenueTotal(booking).toLocaleString('en-IN')}</p>
                                     </div>
-                                    <div className="h-2 bg-[#f2f0ea]/[0.06] overflow-hidden">
-                                        <div
-                                            className="h-full bg-[#d8ff3c] transition-all duration-500"
-                                            style={{ width: `${paymentData.cash.percent}%` }}
-                                        />
+                                    <div className=" border border-[#f2f0ea]/[0.07] bg-[#111113] px-3 py-2.5">
+                                        <p className="text-[10px] uppercase tracking-[0.12em] text-[#f2f0ea]/40">Payment</p>
+                                        <p className="mt-1 text-sm capitalize text-[#f2f0ea]/70">{booking.payment_mode || 'Cash'}</p>
                                     </div>
-                                    <p className="text-xs text-[#f2f0ea]/40 mt-1">₹{paymentData.cash.amount.toLocaleString()}</p>
                                 </div>
                             </div>
-
-                            {/* UPI / Online — all digital payment modes merged */}
-                            <div className="flex items-center gap-4">
-                                <div className="p-2 bg-[#d8ff3c]/10 text-[#d8ff3c]">
-                                    <CreditCard size={18} />
-                                </div>
-                                <div className="flex-1">
-                                    <div className="flex justify-between items-center mb-1">
-                                        <span className="text-sm font-medium text-[#f2f0ea]">UPI / Online</span>
-                                        <span className="text-sm text-[#f2f0ea]/50">
-                                            {paymentData.online.count} ({paymentData.online.percent.toFixed(0)}%)
-                                        </span>
-                                    </div>
-                                    <div className="h-2 bg-[#f2f0ea]/[0.06] overflow-hidden">
-                                        <div
-                                            className="h-full bg-[#d8ff3c] transition-all duration-500"
-                                            style={{ width: `${paymentData.online.percent}%` }}
-                                        />
-                                    </div>
-                                    <p className="text-xs text-[#f2f0ea]/40 mt-1">₹{paymentData.online.amount.toLocaleString()}</p>
-                                </div>
+                        ))}
+                        {billableBookings.length === 0 && (
+                            <div className="px-6 py-12 text-center text-[#f2f0ea]/40">
+                                No transactions found for this period.
                             </div>
+                        )}
+                    </div>
+                )}
 
-                            {/* Wallet: topped up earlier, so neither cash nor UPI taken that day */}
-                            {paymentData.wallet.count > 0 && (
-                                <div className="flex items-center gap-4">
-                                    <div className="p-2 bg-[#ff5c2b]/10 text-[#ff5c2b]">
-                                        <Wallet size={18} />
-                                    </div>
-                                    <div className="flex-1">
-                                        <div className="flex justify-between items-center mb-1">
-                                            <span className="text-sm font-medium text-[#f2f0ea]">Wallet</span>
-                                            <span className="text-sm text-[#f2f0ea]/50">
-                                                {paymentData.wallet.count} ({paymentData.wallet.percent.toFixed(0)}%)
-                                            </span>
+                <div className={`${isMobile ? 'hidden' : 'block'} overflow-x-auto`}>
+                    <table className="w-full text-left">
+                        <thead>
+                            <tr className="bg-[#111113] text-[#f2f0ea]/50 text-xs uppercase tracking-wider border-b border-[#f2f0ea]/10">
+                                <th className="px-6 py-4 font-medium">Date & Time</th>
+                                <th className="px-6 py-4 font-medium">Customer</th>
+                                <th className="px-6 py-4 font-medium">Amount</th>
+                                <th className="px-6 py-4 font-medium">Payment</th>
+                                <th className="px-6 py-4 font-medium">Status</th>
+
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-white/[0.08]/50">
+                            {billableBookings.slice(-10).reverse().map((booking) => (
+                                <tr key={booking.id} className="hover:bg-[#111113] transition-colors">
+                                    <td className="px-6 py-4 text-[#f2f0ea]">
+                                        <div className="font-medium">
+                                            {parseLocalDate(booking.booking_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
                                         </div>
-                                        <div className="h-2 bg-[#f2f0ea]/[0.06] overflow-hidden">
-                                            <div
-                                                className="h-full bg-[#ff5c2b] transition-all duration-500"
-                                                style={{ width: `${paymentData.wallet.percent}%` }}
-                                            />
+                                        <div className="text-xs text-[#f2f0ea]/40">
+                                            {booking.start_time || 'N/A'}
                                         </div>
-                                        <p className="text-xs text-[#f2f0ea]/40 mt-1">₹{paymentData.wallet.amount.toLocaleString()} · topped up earlier</p>
-                                    </div>
-                                </div>
+                                    </td>
+                                    <td className="px-6 py-4 text-[#f2f0ea]/70">
+                                        {booking.customer_name || 'Walk-in'}
+                                    </td>
+                                    <td className="px-6 py-4 text-[#f2f0ea] font-mono">
+                                        ₹{getBookingRevenueTotal(booking).toLocaleString('en-IN')}
+                                    </td>
+                                    <td className="px-6 py-4 text-[#f2f0ea]/70 capitalize">
+                                        {booking.payment_mode || 'Cash'}
+                                    </td>
+                                    <td className="px-6 py-4">
+                                        <span className={`px-2 py-1  text-xs font-medium border ${booking.status === 'confirmed' ? 'bg-[#d8ff3c]/10 text-[#d8ff3c] border-[#d8ff3c]/20' :
+                                            booking.status === 'completed' ? 'bg-[#d8ff3c]/10 text-[#d8ff3c] border-[#d8ff3c]/20' :
+                                                'bg-[#f2f0ea]/[0.04] text-[#f2f0ea]/50 border-[#f2f0ea]/10'
+                                            }`}>
+                                            {booking.status}
+                                        </span>
+                                    </td>
+                                </tr>
+                            ))}
+                            {billableBookings.length === 0 && (
+                                <tr>
+                                    <td colSpan={5} className="px-6 py-12 text-center text-[#f2f0ea]/40">
+                                        No transactions found for this period.
+                                    </td>
+                                </tr>
                             )}
-                        </div>
-                    )}
-                </Card>
-
-
-                {/* Booking Source Breakdown */}
-                <Card className="min-h-[280px]">
-                    <div className="flex items-center justify-between mb-6">
-                        <div>
-                            <h3 className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#f2f0ea]/50">WHERE THEY BOOK</h3>
-</div>
-                    </div>
-
-                    {loading ? (
-                        <div className="flex items-center justify-center h-40 text-[#f2f0ea]/40">Loading...</div>
-                    ) : (
-                        <div className="space-y-4">
-                            {(() => {
-                                const sourceStats = billableBookings.reduce((acc, curr) => {
-                                    // Skip pending bookings (abandoned checkouts)
-                                    if (curr.status === 'pending') return acc;
-
-                                    // Strict check + exclude test anomalies
-                                    const source = (curr.source || '').toLowerCase();
-                                    const payment = (curr.payment_mode || '').toLowerCase();
-                                    const isTest = curr.customer_name?.toLowerCase().includes('test');
-
-                                    // Count as Online only if source is online AND text is not test AND payment is not cash (Pay at Venue = Walk-in)
-                                    if ((source === 'online' || source === 'online_booking') && !isTest && payment !== 'cash') {
-                                        acc.online++;
-                                    } else {
-                                        acc.walkIn++;
-                                    }
-                                    return acc;
-                                }, { online: 0, walkIn: 0 });
-
-                                const total = sourceStats.online + sourceStats.walkIn || 1;
-                                const onlinePercent = (sourceStats.online / total) * 100;
-                                const walkInPercent = (sourceStats.walkIn / total) * 100;
-
-                                return (
-                                    <>
-                                        {/* Online */}
-                                        <div className="flex items-center gap-4">
-                                            <div className="p-2 bg-[#d8ff3c]/10 text-[#d8ff3c]">
-                                                <Globe size={18} />
-                                            </div>
-                                            <div className="flex-1">
-                                                <div className="flex justify-between items-center mb-1">
-                                                    <span className="text-sm font-medium text-[#f2f0ea]">Online</span>
-                                                    <span className="text-sm text-[#f2f0ea]/50">
-                                                        {sourceStats.online} ({onlinePercent.toFixed(0)}%)
-                                                    </span>
-                                                </div>
-                                                <div className="h-2 bg-[#f2f0ea]/[0.06] overflow-hidden">
-                                                    <div
-                                                        className="h-full bg-[#d8ff3c] transition-all duration-500"
-                                                        style={{ width: `${onlinePercent}%` }}
-                                                    />
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        {/* Walk-in */}
-                                        <div className="flex items-center gap-4">
-                                            <div className="p-2 bg-[#ff5c2b]/10 text-[#ff5c2b]">
-                                                <Store size={18} />
-                                            </div>
-                                            <div className="flex-1">
-                                                <div className="flex justify-between items-center mb-1">
-                                                    <span className="text-sm font-medium text-[#f2f0ea]">Walk-in</span>
-                                                    <span className="text-sm text-[#f2f0ea]/50">
-                                                        {sourceStats.walkIn} ({walkInPercent.toFixed(0)}%)
-                                                    </span>
-                                                </div>
-                                                <div className="h-2 bg-[#f2f0ea]/[0.06] overflow-hidden">
-                                                    <div
-                                                        className="h-full bg-[#ff5c2b] transition-all duration-500"
-                                                        style={{ width: `${walkInPercent}%` }}
-                                                    />
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </>
-                                );
-                            })()}
-                        </div>
-                    )}
-                </Card>
-            </div>
-
+                        </tbody>
+                    </table>
+                </div>
+            </Card>
+</>}
+{view==='Shop'&&<>
             {/* ── F&B Snacks Section ── */}
             <div className="space-y-5">
                 {/* Header */}
                 <div className="flex items-center justify-between">
                     <div>
-                        <h2 className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#f2f0ea]/50">SNACKS</h2>
+                        <h2 className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#f2f0ea]/50">Snacks</h2>
 </div>
                     {snackOrders.length > 0 && (
                         <div className="hidden sm:flex items-center gap-4 bg-[#f2f0ea]/[0.04] border border-[#f2f0ea]/[0.07] px-4 py-2">
@@ -1480,11 +1435,11 @@ export function Reports({ cafeId, cafeName, isMobile, openingHours }: ReportsPro
                         </button>
                     </div>
                 ) : (
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div className="rp-shop grid grid-cols-1 lg:grid-cols-2 gap-4">
                     {/* Top Selling Items */}
                     <Card>
                         <div className="flex items-center justify-between mb-4">
-                            <h3 className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#f2f0ea]/50">TOP ITEMS</h3>
+                            <h3 className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#f2f0ea]/50">Top items</h3>
 <div className="text-right">
                                 <p className="text-xs text-[#f2f0ea]/40">F&B Revenue</p>
                                 <p className="text-sm font-bold text-[#ff5c2b]">₹{snackStats.totalRevenue.toLocaleString('en-IN')}</p>
@@ -1519,7 +1474,7 @@ export function Reports({ cafeId, cafeName, isMobile, openingHours }: ReportsPro
                     {/* Sale Transactions */}
                     <Card padding="none" className="overflow-hidden">
                         <div className="p-4 border-b border-[#f2f0ea]/10 flex items-center justify-between">
-                            <h3 className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#f2f0ea]/50">SNACK SALES</h3>
+                            <h3 className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#f2f0ea]/50">Snack sales</h3>
 <span className="text-xs text-[#f2f0ea]/40">{snackTransactions.filter(t => !t.isOwnerUse).length} sales</span>
                         </div>
                         <div className="divide-y divide-white/[0.08]/60 max-h-[320px] overflow-y-auto">
@@ -1567,212 +1522,22 @@ export function Reports({ cafeId, cafeName, isMobile, openingHours }: ReportsPro
                 )}
             </div>
 
-            {/* Top Customers Leaderboard */}
-            <WhatToFix items={insights} />
-
-            {topCustomers.length > 0 && (
-            <section>
-                <div className="mb-3 flex items-center gap-3">
-                    <span className="whitespace-nowrap font-mono text-[10px] tracking-[0.2em] text-[#f2f0ea]/50">
-                        TOP CUSTOMERS BY SPEND
-                    </span>
-                    <span className="h-px flex-1 bg-[#f2f0ea]/10" />
-                    <span className="whitespace-nowrap font-mono text-[10.5px] text-[#f2f0ea]/40">
-                        {dateRange === 'all' ? 'all time' : 'selected period'}
-                    </span>
-                </div>
-
-                <div className="border border-[#f2f0ea]/10 bg-[#111113]">
-                    <div
-                        className="grid gap-3 border-b border-[#f2f0ea]/10 px-4 py-2.5 font-mono text-[9px] tracking-[0.14em] text-[#f2f0ea]/35"
-                        style={{ gridTemplateColumns: TOP_CUSTOMER_COLUMNS }}
-                    >
-                        <span>#</span>
-                        <span>CUSTOMER</span>
-                        <span className="text-right">VISITS</span>
-                        <span className="text-right">LAST VISIT</span>
-                        <span>SHARE</span>
-                        <span className="text-right">SPEND</span>
-                    </div>
-
-                    {topCustomers.map((c, i) => {
-                        const daysSince = Math.floor((nowMs - new Date(c.lastVisit).getTime()) / 86400000);
-                        // Share of what this top ten spent, so the bar says who
-                        // carries the period rather than only ranking them.
-                        const share = topSpend > 0 ? Math.round((c.spent / topSpend) * 100) : 0;
-                        return (
-                            <div
-                                key={c.phone || c.name}
-                                className="grid items-center gap-3 border-b border-[#f2f0ea]/[0.05] px-4 py-3 transition-colors hover:bg-[#17171a]"
-                                style={{ gridTemplateColumns: TOP_CUSTOMER_COLUMNS }}
-                            >
-                                <span
-                                    className="font-mono text-[11px]"
-                                    style={{ color: i < 3 ? '#d8ff3c' : 'rgba(242,240,234,.35)' }}
-                                >
-                                    {i + 1}
-                                </span>
-
-                                <div className="flex min-w-0 flex-col gap-[3px]">
-                                    <span className="truncate text-[13.5px] font-bold text-[#f2f0ea]">{c.name}</span>
-                                    {c.phone && (
-                                        <span className="truncate font-mono text-[10.5px] text-[#f2f0ea]/[0.38]">{c.phone}</span>
-                                    )}
-                                </div>
-
-                                <span className="text-right font-mono text-[11.5px] text-[#f2f0ea]/[0.62]">
-                                    {c.sessions}
-                                </span>
-
-                                {/* Amber past a fortnight, orange past a month: the
-                                    point of this column is spotting who stopped coming. */}
-                                <span
-                                    className="text-right font-mono text-[11.5px]"
-                                    style={{ color: daysSince > 30 ? '#ff5c2b' : daysSince > 14 ? '#ffa53c' : 'rgba(242,240,234,.62)' }}
-                                >
-                                    {daysSince === 0 ? 'today' : `${daysSince}d ago`}
-                                </span>
-
-                                <div className="h-1.5 w-full bg-[#f2f0ea]/[0.08]">
-                                    <div
-                                        className="h-1.5"
-                                        style={{ width: `${share}%`, background: i < 3 ? '#d8ff3c' : 'rgba(242,240,234,.3)' }}
-                                    />
-                                </div>
-
-                                <span className="text-right text-[13.5px] font-extrabold text-[#f2f0ea]">
-                                    ₹{c.spent.toLocaleString('en-IN')}
-                                </span>
-                            </div>
-                        );
-                    })}
-
-                    <div className="px-4 py-3 font-mono text-[10.5px] text-[#f2f0ea]/[0.42]">
-                        Top {topCustomers.length} · ₹{topSpend.toLocaleString('en-IN')} between them
-                    </div>
-                </div>
-            </section>
-            )}
-
-            {/* Recent Transactions Table */}
-            <Card padding="none" className="overflow-hidden">
-                <div className="p-6 border-b border-[#f2f0ea]/[0.07] flex items-center justify-between gap-3">
-                    <h3 className="text-lg font-semibold text-[#f2f0ea]">Recent Transactions</h3>
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        className="text-[#f2f0ea]/50 hover:text-[#f2f0ea]"
-                        onClick={exportToCSV}
-                    >
-                        <Download size={16} className="mr-2" />
-                        {isMobile ? 'Export' : 'Export All'}
-                    </Button>
-                </div>
-
-                {isMobile && (
-                    <div className="space-y-3 p-4">
-                        {billableBookings.slice(-10).reverse().map((booking) => (
-                            <div key={booking.id} className=" border border-[#f2f0ea]/10 bg-[#111113] p-4">
-                                <div className="flex items-start justify-between gap-3">
-                                    <div className="min-w-0">
-                                        <p className="text-sm font-semibold text-[#f2f0ea] truncate">{booking.customer_name || 'Walk-in'}</p>
-                                        <p className="mt-1 text-xs text-[#f2f0ea]/40">
-                                            {parseLocalDate(booking.booking_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
-                                            {' · '}
-                                            {booking.start_time || 'N/A'}
-                                        </p>
-                                    </div>
-                                    <span className={`shrink-0  px-2 py-1 text-[10px] font-medium border ${booking.status === 'confirmed' ? 'bg-[#d8ff3c]/10 text-[#d8ff3c] border-[#d8ff3c]/20' :
-                                        booking.status === 'completed' ? 'bg-[#d8ff3c]/10 text-[#d8ff3c] border-[#d8ff3c]/20' :
-                                            'bg-[#f2f0ea]/[0.04] text-[#f2f0ea]/50 border-[#f2f0ea]/10'
-                                        }`}>
-                                        {booking.status}
-                                    </span>
-                                </div>
-                                <div className="mt-3 grid grid-cols-2 gap-3">
-                                    <div className=" border border-[#f2f0ea]/[0.07] bg-[#111113] px-3 py-2.5">
-                                        <p className="text-[10px] uppercase tracking-[0.12em] text-[#f2f0ea]/40">Amount</p>
-                                        <p className="mt-1 font-mono text-sm font-semibold text-[#f2f0ea]">₹{getBookingRevenueTotal(booking).toLocaleString('en-IN')}</p>
-                                    </div>
-                                    <div className=" border border-[#f2f0ea]/[0.07] bg-[#111113] px-3 py-2.5">
-                                        <p className="text-[10px] uppercase tracking-[0.12em] text-[#f2f0ea]/40">Payment</p>
-                                        <p className="mt-1 text-sm capitalize text-[#f2f0ea]/70">{booking.payment_mode || 'Cash'}</p>
-                                    </div>
-                                </div>
-                                <div className="mt-3 flex justify-end">
-                                    <Button variant="ghost" size="sm" className="h-9 px-3 text-[#f2f0ea]/50 hover:text-[#f2f0ea]">
-                                        <ArrowUpRight size={16} className="mr-1" />
-                                        View
-                                    </Button>
-                                </div>
-                            </div>
-                        ))}
-                        {bookings.length === 0 && (
-                            <div className="px-6 py-12 text-center text-[#f2f0ea]/40">
-                                No transactions found for this period.
-                            </div>
-                        )}
-                    </div>
-                )}
-
-                <div className={`${isMobile ? 'hidden' : 'block'} overflow-x-auto`}>
-                    <table className="w-full text-left">
-                        <thead>
-                            <tr className="bg-[#111113] text-[#f2f0ea]/50 text-xs uppercase tracking-wider border-b border-[#f2f0ea]/10">
-                                <th className="px-6 py-4 font-medium">Date & Time</th>
-                                <th className="px-6 py-4 font-medium">Customer</th>
-                                <th className="px-6 py-4 font-medium">Amount</th>
-                                <th className="px-6 py-4 font-medium">Payment</th>
-                                <th className="px-6 py-4 font-medium">Status</th>
-                                <th className="px-6 py-4 font-medium text-right">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-white/[0.08]/50">
-                            {billableBookings.slice(-10).reverse().map((booking) => (
-                                <tr key={booking.id} className="hover:bg-[#111113] transition-colors">
-                                    <td className="px-6 py-4 text-[#f2f0ea]">
-                                        <div className="font-medium">
-                                            {parseLocalDate(booking.booking_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
-                                        </div>
-                                        <div className="text-xs text-[#f2f0ea]/40">
-                                            {booking.start_time || 'N/A'}
-                                        </div>
-                                    </td>
-                                    <td className="px-6 py-4 text-[#f2f0ea]/70">
-                                        {booking.customer_name || 'Walk-in'}
-                                    </td>
-                                    <td className="px-6 py-4 text-[#f2f0ea] font-mono">
-                                        ₹{getBookingRevenueTotal(booking).toLocaleString('en-IN')}
-                                    </td>
-                                    <td className="px-6 py-4 text-[#f2f0ea]/70 capitalize">
-                                        {booking.payment_mode || 'Cash'}
-                                    </td>
-                                    <td className="px-6 py-4">
-                                        <span className={`px-2 py-1  text-xs font-medium border ${booking.status === 'confirmed' ? 'bg-[#d8ff3c]/10 text-[#d8ff3c] border-[#d8ff3c]/20' :
-                                            booking.status === 'completed' ? 'bg-[#d8ff3c]/10 text-[#d8ff3c] border-[#d8ff3c]/20' :
-                                                'bg-[#f2f0ea]/[0.04] text-[#f2f0ea]/50 border-[#f2f0ea]/10'
-                                            }`}>
-                                            {booking.status}
-                                        </span>
-                                    </td>
-                                    <td className="px-6 py-4 text-right">
-                                        <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
-                                            <ArrowUpRight size={16} className="text-[#f2f0ea]/40" />
-                                        </Button>
-                                    </td>
-                                </tr>
-                            ))}
-                            {bookings.length === 0 && (
-                                <tr>
-                                    <td colSpan={6} className="px-6 py-12 text-center text-[#f2f0ea]/40">
-                                        No transactions found for this period.
-                                    </td>
-                                </tr>
-                            )}
-                        </tbody>
-                    </table>
-                </div>
-            </Card>
-        </div >
-    );
+</>}
+        {view==='Players'&&<section className="rp-players">
+            <header><h3>Top players by spend</h3><span>{rupees(topSpend)} combined</span></header>
+            {!topCustomers.length&&<p>No players in this period.</p>}
+            {topCustomers.map((c,i)=>{
+                const share=topSpend>0?100*c.spent/topSpend:0;
+                return <article key={c.phone||c.name}>
+                    <strong>{String(i+1).padStart(2,'0')}</strong>
+                    <div><b>{c.name}</b><span>{c.phone}</span></div>
+                    <div><b>{c.sessions} {c.sessions===1?'visit':'visits'}</b><span>Last visit · {c.lastVisit}</span></div>
+                    <div><span>{Math.round(share)}% of top players’ spend</span><i style={{width:share+'%'}}/></div>
+                    <b>{rupees(c.spent)}</b>
+                </article>
+            })}
+        </section>}
+        </>}
+        </>}
+    </div>);
 }

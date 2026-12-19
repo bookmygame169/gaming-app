@@ -1,0 +1,310 @@
+.owner-reports {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  color: #f6f5fb;
+  --rp-edge: #ffffff18;
+  --rp-lime: #d8ff3c;
+  --rp-muted: #bcb9ce;
+  font-size: 14px;
+}
+.owner-reports :is(.rp-tools, nav, .rp-charts header) {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.owner-reports :is(.rp-tools, nav, .rp-charts) button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 38px;
+  border-radius: 11px;
+  padding: 0 11px;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--rp-muted);
+  text-transform: capitalize;
+  transition: 0.18s;
+}
+.owner-reports :is(.rp-tools, nav, .rp-charts) svg {
+  width: 17px;
+  height: 17px;
+}
+.owner-reports :is(.rp-tools, nav, .rp-charts) button:hover {
+  background: #ffffff10;
+  color: white;
+}
+.owner-reports button:disabled {
+  opacity: 0.45;
+}
+.owner-reports .rp-tools button[aria-pressed="true"] {
+  color: var(--rp-lime);
+  background: #d8ff3c15;
+}
+.owner-reports .rp-tools button:last-child {
+  margin-left: auto;
+  background: #ffffff0b;
+  border: 1px solid var(--rp-edge);
+  color: white;
+}
+.owner-reports
+  :is(
+    nav,
+    .rp-charts section,
+    .rp-breakdowns > *,
+    .rp-metrics,
+    .rp-players,
+    .rp-shop > *
+  ),
+.owner-reports > div.overflow-hidden {
+  border-radius: 19px;
+  border: 1px solid var(--rp-edge);
+  background: linear-gradient(135deg, #21212e, #14141d);
+  min-width: 0;
+}
+.owner-reports nav {
+  padding: 6px;
+}
+.owner-reports nav button {
+  flex: 1;
+}
+.owner-reports nav button[aria-pressed="true"] {
+  background: var(--rp-lime);
+  color: #141708;
+}
+.rp-metrics,
+.rp-charts,
+.rp-breakdowns {
+  display: grid;
+  gap: 14px;
+}
+.rp-metrics {
+  grid-template-columns: 1.35fr repeat(3, 1fr);
+  overflow: hidden;
+  gap: 0;
+}
+.rp-metrics section {
+  display: grid;
+  gap: 5px;
+  padding: 18px 8%;
+  border-left: 1px solid var(--rp-edge);
+  min-width: 0;
+}
+.rp-metrics section:first-child {
+  background:
+    repeating-linear-gradient(115deg, transparent 0 17px, #ffffff07 17px 33px),
+    linear-gradient(120deg, #403060, #241c3b);
+  border: 0;
+  color: var(--rp-lime);
+}
+.rp-metrics strong {
+  font-size: clamp(22px, 3cqw, 34px);
+  line-height: 1.25;
+  letter-spacing: -0.04em;
+  overflow-wrap: anywhere;
+}
+.owner-reports small {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--rp-muted);
+  font-weight: 700;
+}
+.rp-metrics span,
+.rp-charts p {
+  font-size: 12px;
+  color: var(--rp-muted);
+}
+.rp-charts {
+  grid-template-columns: 1.3fr 1fr;
+}
+.rp-charts section {
+  padding: 19px;
+}
+.rp-charts header h3 {
+  margin-right: auto;
+}
+.owner-reports h3,
+.owner-reports h2 {
+  font-family: inherit;
+  font-weight: 700;
+  font-size: 17px;
+  letter-spacing: -0.02em;
+  color: #f6f5fb;
+  text-transform: none;
+}
+.rp-days,
+.rp-hours {
+  display: flex;
+  align-items: end;
+  gap: 6px;
+  min-height: 173px;
+  margin-top: 16px;
+  background: repeating-linear-gradient(
+    0deg,
+    #ffffff0e 0 1px,
+    transparent 1px 40px
+  );
+  background-position: 0 -25px;
+}
+:is(.rp-days, .rp-hours) > div {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  justify-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 7px;
+}
+:is(.rp-days, .rp-hours) b {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+:is(.rp-days, .rp-hours) span {
+  font-size: 11px;
+  min-height: 18px;
+  color: var(--rp-muted);
+}
+:is(.rp-days, .rp-hours) i {
+  width: 88%;
+  max-width: 50px;
+  border-radius: 7px 7px 0 0;
+  background: linear-gradient(#bea0ff, #7154b6);
+}
+.rp-hours i {
+  background: linear-gradient(#8a84b9, #494369);
+}
+.owner-reports i[data-max="true"] {
+  background: linear-gradient(#e4ff74, #abc93d);
+}
+.rp-breakdowns {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.owner-reports .rp-breakdowns > * {
+  padding: 18px;
+}
+.owner-reports input[type="date"] {
+  color-scheme: dark;
+  border-radius: 10px;
+}
+@container (max-width:1050px) {
+  .rp-breakdowns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (max-width:860px) {
+  .rp-charts,
+  .rp-breakdowns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .owner-reports .rp-tools button {
+    flex: auto;
+  }
+}
+@container (max-width:680px) {
+  .rp-metrics {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .rp-metrics section {
+    padding: 14px;
+    border-bottom: 1px solid var(--rp-edge);
+  }
+  .owner-reports nav button {
+    flex: 1 0 42%;
+  }
+  .rp-charts section {
+    padding: 14px;
+  }
+  .rp-days {
+    overflow-x: auto;
+  }
+  .rp-days > div {
+    min-width: max-content;
+    padding: 0 2px;
+    grid-template-columns: auto;
+  }
+  .rp-hours {
+    gap: 3px;
+  }
+  .rp-days b,
+  .rp-hours b {
+    font-size: 10px;
+  }
+  .owner-reports .rp-tools button {
+    padding: 0 6px;
+    font-size: 12px;
+  }
+}
+.rp-players :is(header, article),
+.rp-players p,
+.rp-detail :is(header, div) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 17px 20px;
+  border-bottom: 1px solid var(--rp-edge);
+}
+.rp-players article {
+  display: grid;
+  grid-template-columns: 36px 1.2fr 1fr 1fr 100px;
+}
+.rp-players strong {
+  color: var(--rp-lime);
+  font-size: 20px;
+  font-style: italic;
+}
+.rp-players span {
+  display: block;
+  font-size: 12px;
+  color: var(--rp-muted);
+}
+.rp-players b {
+  overflow-wrap: anywhere;
+}
+.rp-players i {
+  display: block;
+  height: 5px;
+  background: #ba9aff;
+  border-radius: 8px;
+  margin-top: 6px;
+}
+.rp-players article > b {
+  text-align: right;
+}
+.rp-detail {
+  background: #191922;
+  color: white;
+  margin: auto;
+  width: min(92vw, 450px);
+  border: 1px solid var(--rp-edge);
+  border-radius: 20px;
+  max-height: 80dvh;
+}
+.rp-detail::backdrop {
+  background: #08080ecc;
+}
+.rp-detail header {
+  position: sticky;
+  top: 0;
+  background: #232331;
+}
+@container (max-width:740px) {
+  .rp-players article {
+    grid-template-columns: 26px minmax(0, 1fr) auto;
+  }
+  .rp-players article > b {
+    grid-area: 1/3;
+  }
+  .rp-players article div:nth-child(3) {
+    grid-column: 2/4;
+  }
+  .rp-players article div:nth-child(4) {
+    grid-column: 2/4;
+  }
+  .rp-shop {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
