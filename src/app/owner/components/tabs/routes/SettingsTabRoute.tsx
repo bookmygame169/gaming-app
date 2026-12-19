@@ -12,6 +12,7 @@ export function SettingsTabRoute() {
   const {
     currentCafe,
     editedCafe,
+    discardSettings,
     setEditedCafe,
     settingsChanged,
     setSettingsChanged,
@@ -32,6 +33,7 @@ export function SettingsTabRoute() {
         theme={theme}
         fonts={fonts}
         cafes={currentCafe ? [currentCafe] : []}
+        onDiscard={discardSettings}
         editedCafe={editedCafe}
         setEditedCafe={setEditedCafe}
         settingsChanged={settingsChanged}

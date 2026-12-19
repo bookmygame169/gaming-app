@@ -1,5 +1,6 @@
 "use client";
 
+import '../../owner-tools.css';
 import { useRef, useState } from 'react';
 import { QRCodeCanvas } from 'qrcode.react';
 import { useOwnerDashboard } from '../../../context/OwnerDashboardContext';
@@ -105,25 +106,24 @@ export function CafeDetailsTab() {
   };
 
   return (
-    <div className="mx-auto flex max-w-[880px] flex-col gap-5">
+    <div className="bmg-tools bt-website">
       <section className="border border-[#f2f0ea]/10 bg-[#111113]">
-        <div className="border-b border-[#f2f0ea]/10 px-5 py-4 sm:px-6">
+        <div className="bt-banner">
           <div className="font-mono text-[10px] tracking-[0.2em] text-[#d8ff3c]">YOUR WEBSITE</div>
           <h2 className="mt-2 text-[22px] font-black leading-tight text-[#f2f0ea] sm:text-[26px]">
             {currentCafe.name || 'Your café'}
           </h2>
           <p className="mt-1.5 text-[13px] leading-relaxed text-[#f2f0ea]/50">
-            Your café page works as your own website: prices, free seats right now, offers, hours, map, call and WhatsApp,
-            and online booking. Put this link in your Instagram bio and Google listing.
+            Share live availability, prices and online bookings with one link.
           </p>
         </div>
 
-        <div className="grid gap-px bg-[#f2f0ea]/10 sm:grid-cols-[1fr_auto]">
+        <div className="bt-link">
           <div className="flex flex-col gap-3 bg-[#111113] px-5 py-5 sm:px-6">
             <div className="break-all border border-[#f2f0ea]/15 bg-[#0b0b0c] px-4 py-3 font-mono text-[14px] text-[#f2f0ea]">
               {shownUrl}
             </div>
-            <div className="grid grid-cols-2 gap-2 sm:flex">
+            <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={copyLink}
@@ -157,7 +157,7 @@ export function CafeDetailsTab() {
           </div>
           <div ref={qrRef} className="flex items-center justify-center bg-[#111113] p-5">
             <div className="bg-white p-2.5">
-              <QRCodeCanvas value={url} size={132} level="M" marginSize={0} />
+              <QRCodeCanvas value={url} size={164} level="M" marginSize={0} />
             </div>
             <QRCodeCanvas value={url} size={760} level="M" marginSize={0} data-poster="" className="hidden" />
           </div>
@@ -166,7 +166,7 @@ export function CafeDetailsTab() {
 
       <section className="border border-[#f2f0ea]/10 bg-[#111113]">
         <div className="flex items-center justify-between gap-3 border-b border-[#f2f0ea]/10 px-5 py-4 sm:px-6">
-          <span className="font-mono text-[10px] tracking-[0.2em] text-[#f2f0ea]/50">WHAT&apos;S ON THE PAGE</span>
+          <span className="font-mono text-[10px] tracking-[0.2em] text-[#f2f0ea]/50">Profile checklist</span>
           <span
             className="font-mono text-[10px] tracking-[0.16em]"
             style={{ color: missing.length ? '#facc15' : '#d8ff3c' }}
@@ -174,6 +174,7 @@ export function CafeDetailsTab() {
             {missing.length ? `${checklist.length - missing.length} OF ${checklist.length} DONE` : 'ALL DONE'}
           </span>
         </div>
+        <progress aria-label="Profile completion" max={checklist.length} value={checklist.length-missing.length}/>
         <ul className="m-0 list-none p-0">
           {checklist.map((item) => (
             <li key={item.label} className="flex items-start gap-3 border-b border-[#f2f0ea]/[0.06] px-5 py-3.5 last:border-b-0 sm:px-6">
@@ -199,7 +200,7 @@ export function CafeDetailsTab() {
               onClick={() => router.push(editHref)}
               className="w-full bg-[#d8ff3c] py-3.5 font-mono text-[11px] font-semibold tracking-[0.16em] text-[#0b0b0c] sm:w-auto sm:px-8"
             >
-              FILL IN THE MISSING PARTS →
+              Complete profile →
             </button>
           </div>
         )}

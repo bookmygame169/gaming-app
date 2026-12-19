@@ -1,5 +1,6 @@
 'use client';
 
+import './owner-tools.css';
 import { useCallback, useEffect, useState } from 'react';
 import {
     Chips,
@@ -8,9 +9,6 @@ import {
     Kpis,
     Panel,
     PrimaryButton,
-    SectionBar,
-    TableHead,
-    TableRow,
 } from './consoleUi';
 import { ownerApi } from '../ownerApi';
 
@@ -35,13 +33,6 @@ interface OwnerTournamentsProps {
 }
 
 const STATUSES = ['upcoming', 'ongoing', 'completed', 'cancelled'] as const;
-
-const STATUS_STYLE: Record<string, { bg: string; fg: string }> = {
-    upcoming: { bg: 'rgba(216, 255, 60,0.12)', fg: '#d8ff3c' },
-    ongoing: { bg: 'rgba(216, 255, 60,0.12)', fg: '#4ade80' },
-    completed: { bg: 'rgba(242,240,234,.07)', fg: 'rgba(242,240,234,.55)' },
-    cancelled: { bg: 'rgba(255, 92, 43,0.12)', fg: '#ff5c2b' },
-};
 
 const emptyForm = {
     name: '',
@@ -205,7 +196,9 @@ export function OwnerTournaments({ cafeId }: OwnerTournamentsProps) {
         </div>
     );
 
-    const COLUMNS = 'minmax(140px,1.4fr) 128px minmax(120px,1fr) 92px 96px 104px';
+    const [phase,setPhase]=useState('all');
+
+
 
     const exportTournamentsCsv = () => {
         const header = ['Event', 'Game', 'When', 'Status', 'Seats taken', 'Seats', 'Entry fee', 'Collected', 'Prize pot', 'Net'];
@@ -232,6 +225,7 @@ export function OwnerTournaments({ cafeId }: OwnerTournamentsProps) {
 
     const upcoming = tournaments.filter((t) => (t.status || '').toLowerCase() === 'upcoming');
     const live = tournaments.filter((t) => ['ongoing', 'live'].includes((t.status || '').toLowerCase()));
+    const visible = phase === 'ongoing' ? live : tournaments.filter(t => phase === 'all' || t.status?.toLowerCase() === phase);
     const seatsTaken = tournaments.reduce((sum, t) => sum + (t.current_participants || 0), 0);
     const pot = tournaments.reduce((sum, t) => sum + (Number(t.prize_amount) || 0), 0);
 
@@ -244,7 +238,7 @@ export function OwnerTournaments({ cafeId }: OwnerTournamentsProps) {
     };
 
     return (
-        <div className="flex flex-col gap-[18px]">
+        <div className="bmg-tools bt-promos flex flex-col gap-[18px]">
             <Kpis
                 items={[
                     { label: 'RUNNING NOW', value: String(live.length), tone: live.length > 0 ? 'lime' : 'ink', sub: live.length > 0 ? 'in progress' : 'nothing live' },
@@ -255,14 +249,8 @@ export function OwnerTournaments({ cafeId }: OwnerTournamentsProps) {
             />
 
             <div className="flex flex-wrap items-center gap-[9px]">
-                <SectionBar
-                    title="EVENTS AT THIS CAFÉ"
-                    action={
-                        <PrimaryButton onClick={() => (showForm ? setShowForm(false) : openCreate())}>
-                            {showForm ? 'CLOSE' : '+ NEW EVENT'}
-                        </PrimaryButton>
-                    }
-                />
+                <Chips items={['all',...STATUSES].map(id=>({id,label:id==='ongoing'?'Live':id}))} active={phase} onPick={setPhase}/>
+                <PrimaryButton onClick={()=>showForm?setShowForm(false):openCreate()}>{showForm?'Close':'+ New event'}</PrimaryButton>
             </div>
 
             {error && (
@@ -311,21 +299,9 @@ export function OwnerTournaments({ cafeId }: OwnerTournamentsProps) {
             )}
 
             <Panel>
-                <TableHead columns={COLUMNS}>
-                    <span>EVENT</span>
-                    <span>WHEN</span>
-                    <span>SEATS</span>
-                    <span className="text-right">ENTRY</span>
-                    <span className="text-right">POT / NET</span>
-                    <span className="text-right">ACTIONS</span>
-                </TableHead>
-
-                {tournaments.length === 0 ? (
-                    <EmptyRow>
-                        {loading ? 'Loading…' : 'No events yet. Put one up and it shows on the customer site.'}
-                    </EmptyRow>
-                ) : (
-                    tournaments.map((tournament) => {
+                <div className="bt-grid">
+                {visible.length===0?<EmptyRow>{loading?'Loading…':tournaments.length?'No events in this view.':'Create your first event to list it on your café website.'}</EmptyRow>:
+                    visible.map((tournament) => {
                         const status = (tournament.status || '').toLowerCase();
                         const seats = tournament.max_participants || 0;
                         const taken = tournament.current_participants || 0;
@@ -336,106 +312,29 @@ export function OwnerTournaments({ cafeId }: OwnerTournamentsProps) {
                         const potOut = Number(tournament.prize_amount) || 0;
                         const collected = entry * taken;
                         const net = collected - potOut;
-                        const edge = ['ongoing', 'live'].includes(status)
-                            ? '#d8ff3c'
-                            : status === 'cancelled'
-                                ? 'rgba(242,240,234,.2)'
-                                : full ? '#ff5c2b' : 'transparent';
-
                         return (
-                            <TableRow key={tournament.id} columns={COLUMNS} edge={edge}>
-                                <div className="flex min-w-0 flex-col gap-[3px]">
-                                    <span className="truncate text-[13.5px] font-bold text-[#f2f0ea]">
-                                        {tournament.name}
-                                    </span>
-                                    <span className="truncate font-mono text-[10px] tracking-[0.1em] text-[#f2f0ea]/35">
-                                        {(tournament.game || '').toUpperCase()}
-                                        {tournament.location ? ` · ${tournament.location.toUpperCase()}` : ''}
-                                    </span>
+                            <article key={tournament.id} className="bt-event" data-active={live.includes(tournament)}>
+                                <header>
+                                    <small>{tournament.game}<em>{status}</em></small>
+                                    <h3>{tournament.name}</h3>
+                                    <span>{whenOf(tournament)} · {tournament.location||'At the café'}</span>
+                                </header>
+                                <div className="bt-info">
+                                    <div>{full?'Full':'Seats taken'}<b>{taken}{seats>0?' / '+seats:''}</b></div>
+                                    {seats>0&&<progress value={taken} max={seats} aria-label="Seats filled"/>}
+                                    <div>Entry fee <b>{entry?'₹'+entry.toLocaleString('en-IN'):'Free'}</b></div>
+                                    <div>Prize pool <b>₹{potOut.toLocaleString('en-IN')}</b></div>
+                                    <div>Entries × fee <b>₹{collected.toLocaleString('en-IN')}</b></div>
+                                    <div>After prize <b style={{color:net<0?'#ffac89':'#d8ff3c'}}>{net<0?'−':''}₹{Math.abs(net).toLocaleString('en-IN')}</b></div>
                                 </div>
-
-                                <div className="flex min-w-0 flex-col gap-[3px]">
-                                    <span className="whitespace-nowrap font-mono text-[11.5px] text-[#f2f0ea]/80">
-                                        {whenOf(tournament)}
-                                    </span>
-                                    <span
-                                        className="justify-self-start whitespace-nowrap px-2 py-1 font-mono text-[9.5px] tracking-[0.1em]"
-                                        style={
-                                            status === 'ongoing'
-                                                ? { background: 'rgba(216,255,60,.12)', color: '#d8ff3c' }
-                                                : status === 'cancelled'
-                                                    ? { background: 'rgba(255,92,43,.12)', color: '#ff5c2b' }
-                                                    : { background: STATUS_STYLE[status]?.bg ?? 'rgba(242,240,234,.07)', color: 'rgba(242,240,234,.6)' }
-                                        }
-                                    >
-                                        {status.toUpperCase()}
-                                    </span>
+                                <div className="bt-actions">
+                                    <button onClick={()=>openEdit(tournament)}>Edit event</button>
+                                    <button onClick={()=>remove(tournament)}>Delete</button>
                                 </div>
-
-                                <div className="flex min-w-0 flex-col gap-1.5">
-                                    <span
-                                        className="whitespace-nowrap font-mono text-[11.5px]"
-                                        style={{ color: full ? '#ff5c2b' : '#f2f0ea' }}
-                                    >
-                                        {taken}/{seats || '—'}
-                                    </span>
-                                    {seats > 0 && (
-                                        <div className="h-[5px] bg-[#f2f0ea]/[0.08]">
-                                            <div
-                                                className="h-[5px]"
-                                                style={{
-                                                    width: `${Math.min(100, (taken / seats) * 100)}%`,
-                                                    background: full ? '#ff5c2b' : '#d8ff3c',
-                                                }}
-                                            />
-                                        </div>
-                                    )}
-                                </div>
-
-                                <div className="flex min-w-0 flex-col items-end gap-[3px]">
-                                    <span className="whitespace-nowrap text-[13px] font-extrabold text-[#f2f0ea]">
-                                        {entry > 0 ? `₹${entry.toLocaleString('en-IN')}` : 'FREE'}
-                                    </span>
-                                    <span className="whitespace-nowrap font-mono text-[10px] text-[#f2f0ea]/35">
-                                        ₹{collected.toLocaleString('en-IN')} in
-                                    </span>
-                                </div>
-
-                                <div className="flex min-w-0 flex-col items-end gap-[3px]">
-                                    <span className="whitespace-nowrap font-mono text-[11.5px] text-[#f2f0ea]/70">
-                                        ₹{potOut.toLocaleString('en-IN')}
-                                    </span>
-                                    <span
-                                        className="whitespace-nowrap font-mono text-[11.5px] font-semibold"
-                                        style={{ color: net > 0 ? '#d8ff3c' : net < 0 ? '#ff5c2b' : 'rgba(242,240,234,.35)' }}
-                                    >
-                                        {net > 0 ? '+' : ''}₹{Math.abs(net).toLocaleString('en-IN')}
-                                    </span>
-                                </div>
-
-                                <div className="flex justify-end gap-[5px]">
-                                    <button
-                                        type="button"
-                                        title="Edit this event"
-                                        onClick={() => openEdit(tournament)}
-                                        className="flex h-[26px] items-center border border-[#f2f0ea]/[0.14] px-[9px] font-mono text-[9.5px] tracking-[0.1em] text-[#f2f0ea]/55 transition-colors hover:border-[#d8ff3c] hover:text-[#d8ff3c]"
-                                    >
-                                        EDIT
-                                    </button>
-                                    <button
-                                        type="button"
-                                        title="Remove this event"
-                                        onClick={() => remove(tournament)}
-                                        className="flex h-[26px] items-center border border-[#f2f0ea]/[0.14] px-[9px] font-mono text-[9.5px] tracking-[0.1em] text-[#f2f0ea]/55 transition-colors hover:border-[#ff5c2b] hover:text-[#ff5c2b]"
-                                    >
-                                        DELETE
-                                    </button>
-                                </div>
-                            </TableRow>
+                            </article>
                         );
-                    })
-                )}
-
+                    })}
+                </div>
                 <div className="flex items-center gap-3.5 border-t border-[#f2f0ea]/10 px-4 py-3 font-mono text-[10.5px] text-[#f2f0ea]/40">
                     <span className="truncate">
                         {tournaments.length} event{tournaments.length === 1 ? '' : 's'} · entries are taken at the café, the site lists them only

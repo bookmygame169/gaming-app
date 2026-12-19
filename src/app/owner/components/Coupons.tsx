@@ -1,5 +1,6 @@
 'use client';
 
+import './owner-tools.css';
 import { useState, useEffect, useCallback } from 'react';
 import { Card, Button } from './ui';
 import {
@@ -11,9 +12,6 @@ import {
     Kpis,
     Panel,
     PrimaryButton,
-    TableHead,
-    TableRow,
-    Tag,
 } from './consoleUi';
 import {
     Edit2, Trash2, Copy, Check,
@@ -413,7 +411,7 @@ See you soon! 🎯`;
             : `${formData.bonusMinutes || '0'} MINS FREE`;
 
         return (
-            <div className="max-w-7xl mx-auto">
+            <div className="bmg-tools bt-editor max-w-7xl mx-auto">
                 {/* Header */}
                 <div className="flex items-center justify-between mb-8">
                     <div className="flex items-center gap-3">
@@ -733,7 +731,7 @@ See you soon! 🎯`;
         const pendingCount = eligibleCount - sentCount;
 
         return (
-            <div className="space-y-6">
+            <div className="bmg-tools bt-editor space-y-6">
                 {/* Header */}
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
@@ -1188,10 +1186,8 @@ See you soon! 🎯`;
         URL.revokeObjectURL(url);
     };
 
-    const COLUMNS = 'minmax(150px,1.25fr) minmax(0,1fr) 132px 110px 70px 86px 112px';
-
     return (
-        <div className="flex flex-col gap-[18px]">
+        <div className="bmg-tools bt-promos flex flex-col gap-[18px]">
             <Kpis
                 items={[
                     { label: 'RUNNING', value: String(activeCount), tone: 'lime', sub: `${coupons.length} made in total` },
@@ -1238,21 +1234,12 @@ See you soon! 🎯`;
                     onPick={setTypeFilter}
                 />
                 <span className="h-px min-w-[20px] flex-1 bg-[#f2f0ea]/10" />
-                <Field value={search} onChange={setSearch} placeholder="FIND A CODE" className="w-[200px]" />
+                <Field value={search} onChange={setSearch} placeholder="Search codes…" className="w-[200px]" />
                 <PrimaryButton onClick={() => setView('create')}>+ NEW COUPON</PrimaryButton>
             </div>
 
             <Panel>
-                <TableHead columns={COLUMNS}>
-                    <span>CODE</span>
-                    <span>DISCOUNT</span>
-                    <span>REDEEMED</span>
-                    <span className="text-right">GIVEN / EARNED</span>
-                    <span className="text-right">RETURN</span>
-                    <span className="text-right">WINDOW</span>
-                    <span className="text-right">ACTIONS</span>
-                </TableHead>
-
+                <div className="bt-grid">
                 {loading ? (
                     <EmptyRow>Loading…</EmptyRow>
                 ) : filteredCoupons.length === 0 ? (
@@ -1268,98 +1255,23 @@ See you soon! 🎯`;
                         const pct = coupon.max_uses
                             ? Math.min(100, (coupon.uses_count / coupon.max_uses) * 100)
                             : 0;
-                        const edge =
-                            usedUp || status === 'expired' ? 'rgba(242,240,234,.2)'
-                            : status === 'active' ? '#d8ff3c'
-                            : 'transparent';
                         const money = economics[coupon.id];
-                        // Return per rupee discounted. No usage means no answer,
-                        // which is a dash rather than a zero — they read differently.
                         const roi = money && money.given > 0 ? money.earned / money.given : null;
-
                         return (
-                            <TableRow
-                                key={coupon.id}
-                                columns={COLUMNS}
-                                edge={edge}
-                                onClick={() => viewCouponDetails(coupon)}
-                            >
-                                <div className="flex min-w-0 flex-col gap-[3px]">
-                                    <span className="truncate font-mono text-[13px] font-semibold tracking-[0.08em] text-[#f2f0ea]">
-                                        {coupon.code}
-                                    </span>
-                                    <Tag tone={status === 'active' ? 'lime' : 'muted'}>{status.toUpperCase()}</Tag>
+                            <article className="bt-ticket" key={coupon.id} data-active={status==='active'&&!usedUp}>
+                                <button className="bt-open" onClick={()=>viewCouponDetails(coupon)}>
+                                    <small>{coupon.code}<em>{usedUp?'Used up':status}</em></small>
+                                    <strong>{coupon.discount_type === 'percentage' ? coupon.discount_value+'% off' : coupon.bonus_minutes+' min free'}</strong>
+                                    {coupon.discount_type==='percentage' && coupon.bonus_minutes>0 && <span>+ {coupon.bonus_minutes} bonus minutes</span>}
+                                    <span>{coupon.valid_until?'Ends '+new Date(coupon.valid_until).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}):'No end date'}</span>
+                                </button>
+                                <div className="bt-info">
+                                    <div>Redemptions <b>{coupon.uses_count}{coupon.max_uses?' / '+coupon.max_uses:''}</b></div>
+                                    {!!coupon.max_uses&&<progress value={pct} max="100" aria-label="Usage"/>}
+                                    <div>Discount <b>{money?'₹'+Math.round(money.given).toLocaleString('en-IN'):'—'}</b></div>
+                                    <div>Revenue <b>{money?'₹'+Math.round(money.earned).toLocaleString('en-IN'):'—'} {roi!==null&&' · '+roi.toFixed(1)+'×'}</b></div>
                                 </div>
-
-                                <div className="flex min-w-0 flex-col gap-[3px]">
-                                    <span className="truncate text-[13.5px] font-bold text-[#f2f0ea]">
-                                        {coupon.discount_type === 'percentage'
-                                            ? `${coupon.discount_value}% off`
-                                            : `${coupon.bonus_minutes} mins free`}
-                                    </span>
-                                    {coupon.discount_type === 'percentage' && coupon.bonus_minutes > 0 && (
-                                        <span className="truncate font-mono text-[10px] text-[#d8ff3c]">
-                                            + {coupon.bonus_minutes} MINS BONUS
-                                        </span>
-                                    )}
-                                </div>
-
-                                <div className="flex min-w-0 flex-col gap-1.5">
-                                    <span
-                                        className="whitespace-nowrap font-mono text-[11.5px]"
-                                        style={{ color: usedUp ? '#ff5c2b' : '#f2f0ea' }}
-                                    >
-                                        {coupon.uses_count}
-                                        {coupon.max_uses ? ` / ${coupon.max_uses}` : ' · no cap'}
-                                    </span>
-                                    {coupon.max_uses ? (
-                                        <div className="h-[5px] bg-[#f2f0ea]/[0.08]">
-                                            <div
-                                                className="h-[5px]"
-                                                style={{ width: `${pct}%`, background: usedUp ? '#ff5c2b' : '#d8ff3c' }}
-                                            />
-                                        </div>
-                                    ) : null}
-                                </div>
-
-                                {/* What it cost against what it brought back. A code
-                                    used forty times is not automatically a good one. */}
-                                <div className="flex min-w-0 flex-col items-end gap-[3px]">
-                                    {money ? (
-                                        <>
-                                            <span className="whitespace-nowrap font-mono text-[11.5px] text-[#ff5c2b]">
-                                                −₹{Math.round(money.given).toLocaleString('en-IN')}
-                                            </span>
-                                            <span className="whitespace-nowrap font-mono text-[11.5px] text-[#d8ff3c]">
-                                                +₹{Math.round(money.earned).toLocaleString('en-IN')}
-                                            </span>
-                                        </>
-                                    ) : (
-                                        <span className="font-mono text-[11.5px] text-[#f2f0ea]/25">—</span>
-                                    )}
-                                </div>
-
-                                <span
-                                    className="whitespace-nowrap text-right font-mono text-[12px]"
-                                    style={{
-                                        color: roi === null ? 'rgba(242,240,234,.25)'
-                                            : roi >= 3 ? '#d8ff3c'
-                                            : roi >= 1 ? 'rgba(242,240,234,.7)'
-                                            : '#ff5c2b',
-                                    }}
-                                >
-                                    {roi === null ? '—' : `${roi.toFixed(1)}×`}
-                                </span>
-
-                                <span className="whitespace-nowrap text-right font-mono text-[10.5px] text-[#f2f0ea]/60">
-                                    {coupon.valid_until
-                                        ? `TILL ${new Date(coupon.valid_until)
-                                              .toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })
-                                              .toUpperCase()}`
-                                        : 'NO END DATE'}
-                                </span>
-
-                                <div className="flex justify-end gap-[5px]">
+                                <div className="bt-actions">
                                     <button
                                         type="button"
                                         title="Copy the code"
@@ -1401,14 +1313,14 @@ See you soon! 🎯`;
                                         ✕
                                     </button>
                                 </div>
-                            </TableRow>
+                            </article>
                         );
                     })
                 )}
-
+                </div>
                 <div className="flex items-center gap-3.5 border-t border-[#f2f0ea]/10 px-4 py-3 font-mono text-[10.5px] text-[#f2f0ea]/40">
                     <span className="truncate">
-                        {filteredCoupons.length} of {coupons.length} coupons · a row opens its full report
+                        {filteredCoupons.length} of {coupons.length} coupons · open a code for its report
                     </span>
                     <span className="flex-1" />
                     <button

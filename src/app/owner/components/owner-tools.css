@@ -1,0 +1,436 @@
+.bmg-tools {
+  --bt-line: #ffffff18;
+  --bt-muted: #b8b6cb;
+  --bt-green: #d8ff3c;
+  --bt-surface: linear-gradient(135deg, #21202c, #15151f);
+  --bt-stripes:
+    repeating-linear-gradient(115deg, transparent 0 16px, #ffffff07 16px 30px),
+    linear-gradient(115deg, #443362, #241e36);
+  color: #f7f6fc;
+  min-width: 0;
+  font-size: 14px;
+}
+.bmg-tools :is(button, a, input, select, textarea) {
+  border-radius: 11px;
+  transition:
+    background-color 0.16s,
+    border-color 0.16s;
+  max-width: 100%;
+}
+.bmg-tools :is(button, a) {
+  cursor: pointer;
+}
+.bmg-tools button:disabled {
+  cursor: default;
+}
+.bmg-tools :is(button, a):focus-visible {
+  outline: 2px solid var(--bt-green);
+  outline-offset: 2px;
+}
+.bmg-tools .font-mono {
+  font-family: inherit;
+  letter-spacing: 0.035em;
+}
+.bmg-tools :is(button, a).font-mono,
+.bt-promos > .flex button,
+.bt-reviews button {
+  font-size: 12px;
+  min-height: 36px;
+  font-weight: 650;
+}
+.bmg-tools :is(input, textarea, select) {
+  color-scheme: dark;
+  font-size: 14px;
+  min-width: 0;
+}
+.bt-promos > section:first-child,
+.bt-promos > .border,
+.bt-reviews > div:first-child,
+.bt-review,
+.bt-settings nav,
+.bt-website section,
+.bt-editor .border:not(:is(button, a, input, textarea, select)),
+.bt-pane,
+.bt-settings > div:not(.bt-pane) {
+  border-radius: 19px;
+  background: var(--bt-surface);
+  border: 1px solid var(--bt-line);
+}
+.bt-promos > section:first-child {
+  overflow: hidden;
+}
+.bt-promos > section:first-child > div {
+  background: transparent;
+  border-right: 1px solid var(--bt-line);
+  min-width: 0;
+}
+.bt-promos > section:first-child > div:first-child,
+.bt-banner {
+  background: var(--bt-stripes);
+}
+.bt-promos > section:first-child > div > span:not(:nth-child(2)) {
+  font-size: 12px;
+  color: var(--bt-muted);
+  white-space: normal;
+}
+.bt-promos > section:first-child > div > span:first-child,
+.bt-banner small,
+.bt-banner > div:first-child {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  font-weight: 750;
+  text-transform: uppercase;
+}
+.bt-promos > section:first-child > div > span:nth-child(2) {
+  font-size: clamp(21px, 2.2vw, 32px);
+  overflow-wrap: anywhere;
+}
+.bt-promos > div.flex > button:last-child {
+  margin-left: auto;
+}
+.bt-promos > div:has(> .bt-grid) {
+  background: none;
+  border: 0;
+}
+.bt-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr));
+  gap: 15px;
+  align-items: stretch;
+}
+.bt-grid article {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--bt-line);
+  border-radius: 19px;
+  background: var(--bt-surface);
+  overflow: hidden;
+  transition: border-color 0.18s;
+}
+.bt-grid article:hover {
+  border-color: #c7adff70;
+}
+.bt-grid .bt-open,
+.bt-event header {
+  display: grid;
+  align-content: start;
+  text-align: left;
+  border-radius: 0;
+  gap: 8px;
+  padding: 20px;
+  background: var(--bt-stripes);
+  border-bottom: 1px dashed #ffffff38;
+  overflow-wrap: anywhere;
+}
+.bt-ticket[data-active="true"] .bt-open {
+  background:
+    repeating-linear-gradient(115deg, transparent 0 15px, #0000000a 15px 29px),
+    linear-gradient(120deg, #e5ff81, #c5ec39);
+  color: #13150e;
+}
+.bt-grid .bt-open:focus-visible {
+  outline-offset: -4px;
+  outline-color: currentColor;
+}
+.bt-open:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+.bt-grid small,
+.bt-info div,
+.bt-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+}
+.bt-grid small {
+  font-weight: 750;
+  letter-spacing: 0.08em;
+  font-size: 13px;
+  text-transform: uppercase;
+}
+.bt-grid em {
+  border: 1px solid currentColor;
+  border-radius: 99px;
+  padding: 3px 9px;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  font-style: normal;
+  flex: none;
+}
+.bt-grid strong,
+.bt-grid h3,
+.bt-banner h2 {
+  font-size: 25px;
+  font-weight: 850;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+}
+.bt-grid .bt-open span,
+.bt-grid header span {
+  font-size: 12px;
+  font-weight: 550;
+}
+.bt-event[data-active="true"] em {
+  background: var(--bt-green);
+  color: #151617;
+}
+.bt-event header small {
+  color: #d5bcff;
+}
+.bt-info {
+  padding: 18px;
+  display: grid;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--bt-muted);
+  margin-top: auto;
+}
+.bt-info b {
+  color: white;
+}
+.bmg-tools progress {
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  accent-color: var(--bt-green);
+  border: none;
+}
+.bmg-tools progress::-webkit-progress-bar {
+  background: #ffffff12;
+  border-radius: 8px;
+}
+.bmg-tools progress::-webkit-progress-value {
+  background: var(--bt-green);
+  border-radius: 8px;
+}
+.bt-actions {
+  padding: 12px 14px;
+  border-top: 1px solid var(--bt-line);
+  gap: 5px;
+}
+.bt-actions :is(button, a) {
+  display: flex;
+  flex: 1;
+  justify-content: center;
+  align-items: center;
+  color: var(--bt-muted);
+  border: 0;
+  background: #ffffff08;
+  min-height: 36px;
+  font-weight: 650;
+  font-size: 12px;
+}
+.bt-actions :is(button, a):hover {
+  background: #d8ff3c15;
+  color: var(--bt-green);
+}
+.bt-actions button:last-child {
+  color: #ffac94;
+}
+.bt-reviews {
+  display: grid;
+  grid-template-columns: minmax(260px, 29%) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+.bt-reviews > div:first-child {
+  background: linear-gradient(160deg, #342947, #181822 44%);
+  overflow: hidden;
+}
+.bt-reviews > div:first-child > span:first-child {
+  color: var(--bt-green);
+  font-size: 12px;
+  font-weight: bold;
+  letter-spacing: 0.12em;
+}
+.bt-reviews .bt-review {
+  padding: 20px;
+  overflow-wrap: anywhere;
+}
+.bt-review textarea,
+.bt-search {
+  width: 100%;
+  padding: 13px;
+  background: #12121a;
+  border: 1px solid var(--bt-line);
+  color: white;
+}
+.bt-search:focus {
+  outline: 1px solid var(--bt-green);
+}
+.bt-avatar {
+  display: grid;
+  place-items: center;
+  background: #bc9aff24;
+  color: #cdb6ff;
+  height: 36px;
+  width: 36px;
+  border-radius: 12px;
+}
+.bt-settings,
+.bt-website {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.bt-banner {
+  padding: 23px 26px;
+  border-radius: 19px;
+  overflow-wrap: anywhere;
+}
+.bt-banner small {
+  color: var(--bt-green);
+}
+.bt-banner h2 {
+  margin: 8px 0;
+}
+.bt-banner p,
+.bt-banner span {
+  color: #ddd7eb;
+  font-size: 14px;
+}
+.bt-settings nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 6px;
+}
+.bt-settings nav button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 12px;
+  flex: auto;
+  color: var(--bt-muted);
+  font-weight: 650;
+}
+.bt-settings nav button:hover {
+  background: #ffffff09;
+}
+.bt-settings nav button[aria-pressed="true"] {
+  background: var(--bt-green);
+  color: #16170d;
+}
+.bt-settings .bt-pane {
+  background: var(--bt-surface) !important;
+  padding: clamp(17px, 2vw, 28px) !important;
+  min-width: 0;
+}
+.bt-settings .bt-pane :is(h2, h3, label) {
+  font-family: inherit !important;
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  color: #d4d2e1 !important;
+  font-size: 14px !important;
+  font-weight: 650 !important;
+}
+.bt-settings .bt-pane h2 {
+  color: white !important;
+  font-size: 19px !important;
+}
+.bt-settings .bt-pane input,
+.bt-settings .bt-pane textarea {
+  border-radius: 12px !important;
+}
+.bt-settings .bt-save {
+  flex-wrap: wrap;
+  padding: 12px;
+  gap: 10px;
+  background: #252434;
+}
+.bt-website {
+  grid-template-columns: minmax(0, 1fr) minmax(350px, 0.85fr);
+}
+.bt-website section {
+  overflow: hidden;
+}
+.bt-website .bt-banner {
+  border-radius: 0;
+}
+.bt-link {
+  display: flex;
+  flex-direction: column-reverse;
+}
+.bt-link > div {
+  background: transparent;
+}
+.bt-link .bg-white {
+  border-radius: 12px;
+  box-shadow: 0 0 40px #af84ff22;
+}
+.bt-link .break-all {
+  border-radius: 12px;
+  color: #dbd1ff;
+}
+.bt-link :is(a, button) {
+  padding: 12px 5px;
+}
+.bt-website section + section > div:first-child span:first-child {
+  font-size: 17px;
+  color: white;
+  font-weight: 700;
+}
+.bt-website progress {
+  display: block;
+}
+.bt-website li > span {
+  border-radius: 7px;
+}
+@media (max-width: 1120px) {
+  .bt-website {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bt-link {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+  }
+}
+@media (max-width: 820px) {
+  .bt-reviews {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bt-link {
+    display: flex;
+  }
+  .bt-settings nav button {
+    flex: 1 0 43%;
+    font-size: 13px;
+  }
+  .bt-settings .bt-pane div[style*="grid-template-columns: 1fr 1fr"] {
+    grid-template-columns: 1fr !important;
+  }
+  .bt-promos > div.flex > input {
+    flex: 1;
+    min-width: 120px;
+  }
+  .bt-promos > section:first-child > div {
+    padding: 14px;
+  }
+  .bt-banner {
+    padding: 18px;
+  }
+}
+.bt-link canvas[data-poster] {
+  display: none !important;
+}
+.bt-link .bg-white {
+  flex: none;
+}
+.bt-promos > .flex button {
+  text-transform: capitalize;
+}
+@media (max-width: 820px) {
+  .bt-reviews > div:first-child {
+    padding: 14px;
+  }
+  .bt-reviews > div:first-child > div:last-child {
+    max-height: 170px;
+    overflow: auto;
+  }
+}

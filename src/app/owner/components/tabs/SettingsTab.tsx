@@ -1,3 +1,5 @@
+import '../owner-tools.css';
+import { Store, Clock, Link2, Monitor, Images, LockKeyhole } from 'lucide-react';
 import React from 'react';
 import { OwnerPasswordLogin } from '../OwnerPasswordLogin';
 
@@ -40,6 +42,7 @@ type SettingsTabProps = {
     ram_details: string;
     accessories_details: string;
   }>>;
+  onDiscard: () => void;
   settingsChanged: boolean;
   setSettingsChanged: React.Dispatch<React.SetStateAction<boolean>>;
   savingSettings: boolean;
@@ -58,6 +61,7 @@ export default function SettingsTab({
   cafes,
   editedCafe,
   setEditedCafe,
+  onDiscard,
   settingsChanged,
   setSettingsChanged,
   savingSettings,
@@ -71,19 +75,32 @@ export default function SettingsTab({
   handleGalleryPhotoDelete,
 }: SettingsTabProps) {
   const [cafe] = cafes;
+  const [page, setPage] = React.useState('Profile');
+  const sections = [['Profile', Store], ['Hours', Clock], ['Links & pricing', Link2],
+    ['PC specs', Monitor], ['Photos', Images], ['Login', LockKeyhole]] as const;
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 24, animation: "fadeIn 0.3s ease-out", paddingBottom: settingsChanged ? 80 : 0 }}>
+    <div className="bmg-tools bt-settings">
+      <header className="bt-banner">
+        <small>Venue settings</small>
+        <h2>{cafe?.name || 'Your café'}</h2>
+        <span>Manage your listing, equipment and access.</span>
+      </header>
+      <nav aria-label="Settings sections">
+        {sections.map(([name, Icon]) => <button key={name} aria-pressed={page === name} onClick={() => setPage(name)}>
+          <Icon size={16}/>{name}
+        </button>)}
+      </nav>
       {/* Sticky save bar */}
       {settingsChanged && (
-        <div className="fixed bottom-0 left-0 right-0 z-50 flex items-center justify-between gap-4 border-t border-[#f2f0ea]/10 bg-[#0b0b0c]/95 px-6 py-4 backdrop-blur-md">
+        <div className="bt-save sticky top-2 z-30 flex items-center justify-between gap-4 border-t border-[#f2f0ea]/10 bg-[#0b0b0c]/95 px-6 py-4 backdrop-blur-md">
           <div className="flex items-center gap-2 font-mono text-[10.5px] tracking-[0.12em] text-[#ff5c2b]">
             <span className="h-2 w-2 shrink-0 animate-pulse bg-[#ff5c2b]" />
             <span className="font-medium">Unsaved changes</span>
           </div>
           <div className="flex gap-2">
             <button
-              onClick={() => setSettingsChanged(false)}
+              disabled={savingSettings} onClick={onDiscard}
               className="border border-[#f2f0ea]/[0.18] px-4 py-2 font-mono text-[10.5px] uppercase tracking-[0.14em] text-[#f2f0ea]/[0.72] transition-colors hover:border-[#f2f0ea] hover:text-[#f2f0ea]"
             >
               Discard
@@ -101,7 +118,7 @@ export default function SettingsTab({
         </div>
       )}
       {/* Café Information Section */}
-      <div
+      <div className="bt-pane" hidden={page !== "Profile"}
         style={{
           background: theme.cardBackground,
           border: `1px solid ${theme.border}`,
@@ -369,7 +386,7 @@ export default function SettingsTab({
 
       {/* Operational Hours Card */}
       {cafes.length > 0 && (
-        <div
+        <div className="bt-pane" hidden={page !== "Hours"}
           style={{
             background: theme.cardBackground,
             border: `1px solid ${theme.border}`,
@@ -510,7 +527,7 @@ export default function SettingsTab({
 
       {/* Social Links & Pricing Card */}
       {cafes.length > 0 && (
-        <div
+        <div className="bt-pane" hidden={page !== "Links & pricing"}
           style={{
             background: theme.cardBackground,
             border: `1px solid ${theme.border}`,
@@ -723,7 +740,7 @@ export default function SettingsTab({
 
       {/* Device Specifications Card */}
       {cafes.length > 0 && (
-        <div
+        <div className="bt-pane" hidden={page !== "PC specs"}
           style={{
             background: theme.cardBackground,
             border: `1px solid ${theme.border}`,
@@ -997,7 +1014,7 @@ export default function SettingsTab({
 
       {/* Photos Card */}
       {cafes.length > 0 && (
-        <div
+        <div className="bt-pane" hidden={page !== "Photos"}
           style={{
             background: theme.cardBackground,
             border: `1px solid ${theme.border}`,
@@ -1236,7 +1253,7 @@ export default function SettingsTab({
         </div>
       )}
 
-      <OwnerPasswordLogin />
+      {page === 'Login' && <OwnerPasswordLogin />}
     </div>
   );
 }

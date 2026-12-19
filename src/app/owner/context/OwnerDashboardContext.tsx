@@ -2471,6 +2471,10 @@ function useOwnerDashboardValue({ activeTab }: { activeTab: OwnerRouteTab }) {
       setEditingBookingItemId,
       settingsChanged,
       setSettingsChanged,
+      discardSettings: () => {
+        setEditedCafeFor(undefined);
+        setSettingsChanged(false);
+      },
       savingSettings,
       setSavingSettings,
       editedCafe,

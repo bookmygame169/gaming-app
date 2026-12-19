@@ -1,5 +1,6 @@
 'use client';
 
+import './owner-tools.css';
 import { useCallback, useEffect, useState } from 'react';
 import { Chips, GhostButton, Panel, PrimaryButton, Tag } from './consoleUi';
 import { ownerApi } from '../ownerApi';
@@ -100,7 +101,9 @@ export function OwnerReviews({ cafeId }: OwnerReviewsProps) {
     const distribution = summary?.distribution ?? [0, 0, 0, 0, 0];
     const peak = Math.max(...distribution, 1);
 
+    const [query,setQuery]=useState('');
     const shown = reviews.filter((review) => {
+        if(![review.name,review.comment,review.ownerReply].some(text=>text?.toLowerCase().includes(query.trim().toLowerCase()))&&query.trim())return false;
         if (filter === 'unanswered') return !review.ownerReply && !review.isHidden;
         if (filter === 'low') return review.rating <= 3 && !review.isHidden;
         if (filter === 'hidden') return review.isHidden;
@@ -149,10 +152,10 @@ export function OwnerReviews({ cafeId }: OwnerReviewsProps) {
     const topMention = Math.max(1, ...mentions.map((m) => m.count));
 
     return (
-        <div className="grid items-start gap-5 xl:grid-cols-[300px_minmax(0,1fr)]">
+        <div className="bmg-tools bt-reviews">
             {/* ── the score, and how it is made up ── */}
             <div className="flex flex-col gap-3.5 border border-[#f2f0ea]/[0.12] bg-[#111113] p-[18px]">
-                <span className="font-mono text-[9.5px] tracking-[0.18em] text-[#f2f0ea]/[0.42]">OVERALL</span>
+                <span className="font-mono text-[9.5px] tracking-[0.18em] text-[#f2f0ea]/[0.42]">PLAYER RATING</span>
 
                 <div className="flex items-end gap-3">
                     <span className="text-[52px] font-black leading-[0.82] tracking-[-0.03em] text-[#d8ff3c]">
@@ -251,6 +254,7 @@ export function OwnerReviews({ cafeId }: OwnerReviewsProps) {
             {/* ── what people wrote ── */}
             <div className="flex min-w-0 flex-col gap-3.5">
                 <div className="flex flex-wrap items-center gap-[9px]">
+                    <input type="search" aria-label="Search reviews" className="bt-search" placeholder="Search players, comments or replies…" value={query} onChange={e=>setQuery(e.target.value)}/>
                     <Chips items={filters} active={filter} onPick={setFilter} />
                     <span className="h-px min-w-[20px] flex-1 bg-[#f2f0ea]/10" />
                     {loading && (
@@ -289,10 +293,11 @@ export function OwnerReviews({ cafeId }: OwnerReviewsProps) {
                     return (
                         <div
                             key={review.id}
-                            className="flex flex-col gap-[11px] border border-[#f2f0ea]/10 bg-[#111113] px-4 py-[15px]"
+                            className="bt-review flex flex-col gap-[11px] border border-[#f2f0ea]/10 bg-[#111113] px-4 py-[15px]"
                             style={{ borderLeft: `2px solid ${edge}` }}
                         >
                             <div className="flex flex-wrap items-center gap-2.5">
+                                <b className="bt-avatar">{(review.name||"Guest").slice(0,1)}</b>
                                 <span
                                     className="whitespace-nowrap font-mono text-[12.5px] tracking-[0.1em]"
                                     style={{ color: review.rating >= 4 ? '#d8ff3c' : '#ff5c2b' }}
