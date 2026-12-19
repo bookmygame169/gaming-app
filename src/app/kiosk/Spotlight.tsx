@@ -1,8 +1,7 @@
 import { useState, useEffect } from "react";
-import { ChevronLeft, ChevronRight, Play, LayoutGrid, ArrowUpRight, Megaphone, Trophy, Pause } from "lucide-react";
-import { genreOf, type makeGameArt, type LibraryTile } from "@/lib/kioskLibrary";
+import { ChevronLeft, ChevronRight, Play, LayoutGrid, ArrowUpRight, Pause } from "lucide-react";
+import { genreOf, type LibraryTile } from "@/lib/kioskLibrary";
 import { timePacks } from "@/lib/kioskShopLook";
-import { eventDayParts, type KioskNewsItem } from "@/lib/kioskNews";
 
 function tagsFor(name: string) {
   if (/^(counter[- ]?strike 2|cs2|valorant)$/i.test(name)) return ["FPS", "5v5", "Competitive"];
@@ -43,22 +42,16 @@ function Pager({
 
 function Discovery({
   prices,
-  news,
   buy,
-  read,
-  gameArt,
 }: {
   prices: { label: string; price: string }[];
-  news: KioskNewsItem[];
   buy: () => void;
-  read: (id?: string) => void;
-  gameArt: ReturnType<typeof makeGameArt>;
 }) {
   const [page, setPage] = useState(0);
   const index = page % Math.max(1, prices.length);
   const pack = timePacks(prices)[index];
   const [collapsed, toggle] = useState(false);
-  if (!pack && !news.length) return null;
+  if (!pack) return null;
   return (
     <aside className="bmg-discovery" data-hidden={collapsed}>
       <button
@@ -101,57 +94,6 @@ function Discovery({
               </button>
             </>
           )}
-          {news.length > 0 && (
-            <div className="bmg-news">
-              <div className="bmg-rail-head">
-                <h2>Latest at the café</h2>
-                <button onClick={() => read()}>
-                  View all <ArrowUpRight size={14} />
-                </button>
-              </div>
-              {[
-                // Pinned posts, then events soonest first, then other posts.
-                ...news.filter((item) => item.kind !== "tournament" && item.pinned),
-                ...news.filter((item) => item.kind === "tournament").sort((a, b) => (a.date ?? "9999").localeCompare(b.date ?? "9999")),
-                ...news.filter((item) => item.kind !== "tournament" && !item.pinned),
-              ].slice(0, 3).map((n) => {
-                const image = n.imageUrl || gameArt(n.game || n.title)?.cover;
-                const day = eventDayParts(n.date);
-                const event = n.kind === "tournament";
-                return (
-                  <button className="bmg-story" key={n.id} onClick={() => read(n.id)}>
-                    <span className="bmg-story-art">
-                      {event ? <Trophy size={22} /> : <Megaphone size={22} />}
-                      {image && (
-                        <img
-                          key={image}
-                          loading="lazy"
-                          src={image}
-                          alt=""
-                          onError={(e) => (e.currentTarget.hidden = true)}
-                        />
-                      )}
-                    </span>
-                    <span className="bmg-story-copy">
-                      <small>{event ? "Tournament" : n.pinned ? "Pinned" : "News"}</small>
-                      <strong>{n.title}</strong>
-                      {event && (
-                        <span>
-                          {[
-                            day ? [day.day, day.month, n.time].filter(Boolean).join(" ") : n.when,
-                            n.prize && "Prize " + n.prize,
-                          ]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </span>
-                      )}
-                    </span>
-                    <ChevronRight size={15} />
-                  </button>
-                );
-              })}
-            </div>
-          )}
         </>
       )}
     </aside>
@@ -165,10 +107,7 @@ export function Spotlight({
   library,
   station,
   prices,
-  news,
   buy,
-  read,
-  gameArt,
 }: {
   games: LibraryTile[];
   running: string | null;
@@ -176,10 +115,7 @@ export function Spotlight({
   library: () => void;
   station: string;
   prices: { label: string; price: string }[];
-  news: KioskNewsItem[];
   buy: () => void;
-  read: (id?: string) => void;
-  gameArt: ReturnType<typeof makeGameArt>;
 }) {
   const [index, pick] = useState(0);
   const [hover, setHover] = useState(false);
@@ -305,7 +241,7 @@ export function Spotlight({
           </div>
         )}
       </section>
-      <Discovery {...{ prices, news, buy, read, gameArt }} />
+      <Discovery {...{ prices, buy }} />
     </div>
   );
 }

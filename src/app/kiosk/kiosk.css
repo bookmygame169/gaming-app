@@ -3031,8 +3031,7 @@
 
 /* Counts on a tab sit over its corner, so a new badge never widens the tab
    and shifts the whole bar sideways. */
-.bmg-tab .k-cart-count,
-.bmg-tab .k-tab-count {
+.bmg-tab .k-cart-count {
   position: absolute;
   top: 3px;
   right: -2px;
@@ -3041,10 +3040,6 @@
   font: 800 11px/1 system-ui;
   text-align: center;
   border-radius: 999px;
-}
-.bmg-tab .k-tab-count {
-  background: #2a2f3a;
-  color: #f2f0ea;
 }
 /* The bar is sized for 1366; on a 1920 screen it read small from the chair,
    time left most of all. Scaled whole, so nothing inside shifts. */

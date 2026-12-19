@@ -35,8 +35,6 @@ import {
   RotateCcw,
   Search,
   ShoppingBag,
-  Megaphone,
-  Trophy,
 
   Wifi,
   WifiOff,
@@ -1246,11 +1244,7 @@ function SessionView({
   const markRead = useCallback((id: string) => {
     setSeenNews((prev) => (prev.has(id) ? prev : new Set(prev).add(id)));
   }, []);
-  const [story, setStory] = useState<string | null>(null);
-  const openNews = (id: string | null = null) => {
-    setStory(id);
-    setTab("news");
-  };
+  const story: string | null = null;
   // Kept here so it survives a trip to the games and back.
   const [cart, setCart] = useState<Cart>({});
   const [cartPack, setCartPack] = useState<{ label: string; requestId: string } | null>(null);
@@ -1321,12 +1315,6 @@ function SessionView({
               </span>
             )}
           </TopTab>
-          {/* News and Awards had screens but no way in: News only through
-              "View all" on Home, Awards not at all. */}
-          <TopTab active={tab === "news"} onClick={() => openNews()} icon={<Megaphone size={20} />} label="News">
-            {freshNews.size > 0 && <span className="k-tab-count">{freshNews.size}</span>}
-          </TopTab>
-          <TopTab active={tab === "rewards"} onClick={() => setTab("rewards")} icon={<Trophy size={20} />} label="Awards" />
         </nav>
 
         <div className="bmg-player">
@@ -1445,9 +1433,6 @@ function SessionView({
               launch={launch}
               library={() => setTab("library")}
               station={stationLabel(stationName)}
-              news={news}
-              gameArt={gameArt}
-              read={openNews}
               prices={host.prices}
               buy={openAddTime}
             />
