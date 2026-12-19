@@ -64,13 +64,13 @@ internal sealed class WebKiosk : IDisposable
             // The bare domain redirects to www, and the redirect used to be
             // refused as "somewhere else" - leaving a PC linked without www on
             // the old built-in screen for good. Go to www directly.
-            var host = heartbeat.Host;
-            if (string.Equals(host, "bookmygame.co.in", StringComparison.OrdinalIgnoreCase))
+            var siteHost = heartbeat.Host;
+            if (string.Equals(siteHost, "bookmygame.co.in", StringComparison.OrdinalIgnoreCase))
             {
-                host = "www." + host;
+                siteHost = "www." + siteHost;
             }
 
-            _origin = $"https://{host}" + (heartbeat.IsDefaultPort ? "" : $":{heartbeat.Port}");
+            _origin = $"https://{siteHost}" + (heartbeat.IsDefaultPort ? "" : $":{heartbeat.Port}");
             _kioskUrl = $"{_origin}/kiosk";
         }
 
