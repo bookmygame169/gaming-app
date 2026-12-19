@@ -18,15 +18,15 @@ export function FloorNow({ cafeId, onOpenLock }: { cafeId?: string | null; onOpe
     const extra = summary.freeNow.length - SHOWN;
 
     return (
-        <section className="grid gap-px border border-[#f2f0ea]/10 bg-[#f2f0ea]/10 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto]">
+        <section className="station-telemetry grid gap-px border border-[#f2f0ea]/10 bg-[#f2f0ea]/10 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto]">
             <div className="flex min-w-0 flex-col gap-2 bg-[#111113] px-4 py-3">
-                <Label dot="#d8ff3c">FREE NOW</Label>
+                <Label dot="#d8ff3c">LOCKED PCs</Label>
                 {!loaded ? (
                     <span className="text-[13px] text-[#f2f0ea]/40">Checking the PCs…</span>
                 ) : summary.online === 0 ? (
                     <span className="text-[13px] font-bold text-[#f2f0ea]">No PCs are on</span>
                 ) : summary.freeNow.length === 0 ? (
-                    <span className="text-[13px] font-bold text-[#f2f0ea]">Every PC is taken</span>
+                    <span className="text-[13px] font-bold text-[#f2f0ea]">All online PCs unlocked</span>
                 ) : (
                     <div className="flex flex-wrap gap-1.5">
                         {summary.freeNow.slice(0, SHOWN).map((name) => (
@@ -45,7 +45,7 @@ export function FloorNow({ cafeId, onOpenLock }: { cafeId?: string | null; onOpe
             </div>
 
             <div className="flex min-w-0 flex-col gap-2 bg-[#111113] px-4 py-3">
-                <Label dot="#ff5c2b">NEXT FREE · 30 MIN</Label>
+                <Label dot="#ff5c2b">NEXT SESSION END · 30 MIN</Label>
                 {summary.nextFree ? (
                     <span className="truncate text-[13px] text-[#f2f0ea]">
                         <b>{summary.nextFree.name}</b>{' '}
@@ -59,10 +59,10 @@ export function FloorNow({ cafeId, onOpenLock }: { cafeId?: string | null; onOpe
             </div>
 
             <div className="grid grid-cols-3 gap-px bg-[#f2f0ea]/10">
-                <Count label="IN USE" value={summary.inUse} tone="#f2f0ea" />
-                <Count label="FREE" value={summary.free} tone="#d8ff3c" />
+                <Count label="UNLOCKED" value={summary.inUse} tone="#f2f0ea" />
+                <Count label="LOCKED" value={summary.free} tone="#d8ff3c" />
                 <Count
-                    label="OFF"
+                    label="OFFLINE"
                     value={summary.offline}
                     tone={summary.offline > 0 ? '#ff5c2b' : 'rgba(242,240,234,.4)'}
                     onClick={summary.offline > 0 ? onOpenLock : undefined}
@@ -102,7 +102,7 @@ function Count({
     );
     const cls = 'flex min-w-[76px] flex-col items-center justify-center gap-1.5 bg-[#111113] px-3 py-3';
     return onClick ? (
-        <button type="button" onClick={onClick} title="See the PCs that are off" className={`${cls} hover:bg-[#17171a]`}>
+        <button type="button" onClick={onClick} title="View offline PCs" className={`${cls} hover:bg-[#17171a]`}>
             {body}
         </button>
     ) : (

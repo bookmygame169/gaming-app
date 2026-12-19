@@ -2,6 +2,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 import { StationPlayRequests } from './StationPlayRequests';
+import { Monitor, Gamepad2, Wrench, Power, LockKeyhole, Trash2, Pencil, Plus, Search, Layers, MonitorPlay, CircleCheck, Download } from 'lucide-react';
 import React, { useState } from 'react';
 import { getBookingItemDurationMinutes, isBookingActiveNow, isBookingItemActiveNow } from '@/lib/bookingFilters';
 import { isBillableRevenueBooking } from '@/lib/ownerRevenue';
@@ -86,7 +87,7 @@ export function StationsTab({
 }: StationsTabProps) {
     const [stationSearch, setStationSearch] = useState('');
     const [stationTypeFilter, setStationTypeFilter] = useState('all');
-    const [stationStatusFilter] = useState('all');
+    const [stationStatusFilter, setStationStatusFilter] = useState('all');
 
     if (!currentCafe) return null;
 
@@ -327,9 +328,7 @@ export function StationsTab({
         ...poweredOffStationIds,
     ]);
     const totalStations = allStations.length;
-    const occupiedCount = occupiedStationIds.size;
-    const maintenanceCount = maintenanceStationIds.size;
-    const offCount = poweredOffStationIds.size;
+    const occupiedCount = [...occupiedStationIds].filter(id => !maintenanceStations.has(id) && !poweredOffStations.has(id)).length;
     const freeCount = Math.max(0, totalStations - unavailableStationIds.size);
 
     const filteredStations = allStations.filter(station => {
@@ -346,8 +345,7 @@ export function StationsTab({
             stationStatusFilter === 'all' ||
             (stationStatusFilter === 'occupied' && !isOff && !isMaintenance && isOccupied) ||
             (stationStatusFilter === 'free' && !isOff && !isMaintenance && !isOccupied) ||
-            (stationStatusFilter === 'maintenance' && isMaintenance) ||
-            (stationStatusFilter === 'inactive' && isOff);
+            (stationStatusFilter === 'unavailable' && (isMaintenance || isOff));
 
         return matchesSearch && matchesType && matchesStatus;
     });
@@ -438,15 +436,10 @@ export function StationsTab({
         .filter((entry) => entry.n > 0);
 
     const kpis = [
-        { k: 'STATIONS', v: String(totalStations), c: '#f2f0ea', sub: `${consoleTypes.filter((t) => allStations.some((s) => s.type === t.name)).length} kinds on the floor` },
-        { k: 'IN USE', v: String(occupiedCount), c: occupiedCount > 0 ? '#d8ff3c' : '#f2f0ea', sub: occupiedCount > 0 ? 'earning right now' : 'nobody playing' },
-        { k: 'FREE', v: String(freeCount), c: '#f2f0ea', sub: 'ready to seat someone' },
-        {
-            k: 'NOT EARNING',
-            v: String(maintenanceCount + offCount),
-            c: maintenanceCount + offCount > 0 ? '#ff5c2b' : '#f2f0ea',
-            sub: `${maintenanceCount} in maintenance · ${offCount} switched off`,
-        },
+        { id: 'all', label: 'All stations', count: totalStations, Icon: Layers },
+        { id: 'occupied', label: 'In use', count: occupiedCount, Icon: MonitorPlay },
+        { id: 'free', label: 'Free', count: freeCount, Icon: CircleCheck },
+        { id: 'unavailable', label: 'Unavailable', count: notEarning.length, Icon: Wrench },
     ];
 
     // Which kind of machine earns per hour it is open. Counts and even
@@ -515,112 +508,31 @@ export function StationsTab({
                 empty. */}
             {currentCafe?.id && <StationPlayRequests cafeId={currentCafe.id} />}
 
-            <section className="grid grid-cols-2 gap-px border border-[#f2f0ea]/10 bg-[#f2f0ea]/10 xl:grid-cols-4">
-                {kpis.map((kpi) => (
-                    <div key={kpi.k} className="flex flex-col gap-[9px] bg-[#111113] px-[18px] py-4">
-                        <span className="truncate font-mono text-[9.5px] tracking-[0.18em] text-[#f2f0ea]/[0.42]">
-                            {kpi.k}
-                        </span>
-                        <span
-                            className="text-[30px] font-black leading-[0.9] tracking-[-0.025em]"
-                            style={{ color: kpi.c }}
-                        >
-                            {kpi.v}
-                        </span>
-                        <span className="truncate font-mono text-[10.5px] text-[#f2f0ea]/40">
-                            {kpi.sub}
-                        </span>
-                    </div>
+            <div className="station-totals" role="group" aria-label="Filter by booking status">
+                {kpis.map(({ id, label, count, Icon }) => (
+                    <button key={id} type="button" aria-pressed={stationStatusFilter === id}
+                        onClick={() => setStationStatusFilter(stationStatusFilter === id ? 'all' : id)}>
+                        <Icon size={18} />{label}<strong>{count}</strong>
+                    </button>
                 ))}
-            </section>
-
-            {notEarning.length > 0 && (
-                <div className="flex flex-wrap items-center gap-[9px] border border-[#ff5c2b]/[0.28] bg-[#ff5c2b]/[0.06] px-[15px] py-[13px]">
-                    <span className="whitespace-nowrap font-mono text-[10px] tracking-[0.16em] text-[#ff5c2b]">
-                        NOT EARNING · {notEarning.length}
-                    </span>
-                    {notEarning.slice(0, 6).map((station) => {
-                        const isMaintenance = maintenanceStations.has(station.name);
-                        return (
-                            <button
-                                key={station.name}
-                                type="button"
-                                onClick={() =>
-                                    isMaintenance
-                                        ? onToggleMaintenance?.(station.name)
-                                        : onTogglePower(station.name)
-                                }
-                                className="flex items-center gap-2 border border-[#f2f0ea]/[0.14] bg-[#111113] px-2.5 py-[7px] transition-colors hover:border-[#d8ff3c]"
-                            >
-                                <span className="whitespace-nowrap font-mono text-xs font-semibold tracking-[0.04em] text-[#f2f0ea]">
-                                    {station.name.toUpperCase()}
-                                </span>
-                                <span className="whitespace-nowrap font-mono text-[10px] text-[#f2f0ea]/45">
-                                    {isMaintenance ? 'MAINTENANCE' : 'OFF'}
-                                </span>
-                                <span className="font-mono text-[9.5px] tracking-[0.1em] text-[#d8ff3c]">
-                                    {isMaintenance ? 'BACK IN' : 'TURN ON'}
-                                </span>
-                            </button>
-                        );
-                    })}
-                </div>
-            )}
-
-            <div className="flex flex-wrap items-center gap-[9px]">
-                <div className="flex flex-wrap gap-1.5">
-                    {[{ id: 'all', label: 'ALL', n: allStations.length }, ...typeCounts].map((entry) => {
-                        const on = stationTypeFilter === entry.id;
-                        return (
-                            <button
-                                key={entry.id}
-                                type="button"
-                                onClick={() => setStationTypeFilter(entry.id)}
-                                className="flex items-center gap-[7px] border px-3 py-2.5 font-mono text-[10.5px] tracking-[0.1em] transition-colors"
-                                style={
-                                    on
-                                        ? { borderColor: '#d8ff3c', background: 'rgba(216,255,60,.10)', color: '#d8ff3c' }
-                                        : { borderColor: 'rgba(242,240,234,.14)', color: 'rgba(242,240,234,.5)' }
-                                }
-                            >
-                                {entry.label}
-                                <span className="opacity-50">{entry.n}</span>
-                            </button>
-                        );
-                    })}
-                </div>
-
-                <span className="h-px min-w-[20px] flex-1 bg-[#f2f0ea]/10" />
-
-                <input
-                    value={stationSearch}
-                    onChange={(e) => setStationSearch(e.target.value)}
-                    placeholder="FIND A STATION"
-                    className="h-[38px] w-[190px] border border-[#f2f0ea]/[0.14] bg-transparent px-3 font-mono text-[10.5px] tracking-[0.1em] text-[#f2f0ea] outline-none transition-colors placeholder:text-[#f2f0ea]/30 focus:border-[#d8ff3c]"
-                />
-
-                <button
-                    onClick={onAddStation}
-                    className="h-[38px] whitespace-nowrap bg-[#d8ff3c] px-4 font-mono text-[10.5px] font-semibold tracking-[0.14em] text-[#0b0b0c] transition-transform hover:-translate-y-px"
-                >
-                    + ADD STATION
-                </button>
             </div>
-
-            <div className="border border-[#f2f0ea]/10 bg-[#111113]">
-                <div className="hidden gap-2.5 border-b border-[#f2f0ea]/10 px-4 py-2.5 font-mono text-[9px] tracking-[0.14em] text-[#f2f0ea]/35 lg:grid lg:grid-cols-[minmax(140px,1.2fr)_104px_100px_minmax(96px,1fr)_96px_82px_104px]">
-                    <span>STATION</span>
-                    <span>RATE</span>
-                    <span>STATUS</span>
-                    <span>UTILISATION · 7D</span>
-                    <span className="text-right">REVENUE 7D</span>
-                    <span className="text-right">₹/OPEN HR</span>
-                    <span className="text-right">ACTIONS</span>
+            <div className="station-tools">
+                <div role="group" aria-label="Station type">
+                    {[{ id: 'all', label: 'All types', n: totalStations }, ...typeCounts].map(entry => (
+                        <button key={entry.id} type="button" aria-pressed={stationTypeFilter === entry.id}
+                            onClick={() => setStationTypeFilter(entry.id)}>
+                            {entry.label} <span>{entry.n}</span>
+                        </button>
+                    ))}
                 </div>
-
+                <label><Search size={16} /><input type="search" value={stationSearch}
+                    onChange={e => setStationSearch(e.target.value)} placeholder="Find a station" aria-label="Find a station" /></label>
+                <button type="button" onClick={onAddStation}><Plus size={17} /> Add station</button>
+            </div>
+            <div className="station-deck">
                 {filteredStations.length === 0 ? (
-                    <div className="px-4 py-8 font-mono text-[11.5px] text-[#f2f0ea]/45">
-                        No station matches that filter.
+                    <div className="col-span-full py-8 text-center text-sm text-white/65">
+                        {totalStations ? 'No stations match these filters.' : 'Add your first station to set up the floor.'}
                     </div>
                 ) : (
                     filteredStations.map((station) => {
@@ -631,156 +543,52 @@ export function StationsTab({
                         const rate = hourlyRateFor(station);
                         const week = weekFor(station.name, String(station.name).split('-')[0]);
 
-                        const status = isPoweredOff
-                            ? { label: 'OFF', fg: 'rgba(242,240,234,.45)', bg: 'rgba(242,240,234,.07)', edge: 'rgba(242,240,234,.2)' }
-                            : isMaintenance
-                                ? { label: 'MAINTENANCE', fg: '#ff5c2b', bg: 'rgba(255,92,43,.12)', edge: '#ff5c2b' }
-                                : isOccupied
-                                    ? { label: 'IN USE', fg: '#d8ff3c', bg: 'rgba(216,255,60,.12)', edge: '#d8ff3c' }
-                                    : { label: 'FREE', fg: 'rgba(242,240,234,.7)', bg: 'rgba(242,240,234,.07)', edge: 'transparent' };
-
+                        const status = isMaintenance ? 'Maintenance' : isPoweredOff ? 'Off' : isOccupied ? 'In use' : 'Free';
+                        const Device = station.type === 'PC' ? Monitor : Gamepad2;
+                        const name = station.name.toUpperCase();
                         return (
-                            <div
-                                key={station.name}
-                                className="grid grid-cols-1 items-center gap-2.5 border-b border-[#f2f0ea]/[0.05] px-4 py-3 transition-colors hover:bg-[#17171a] lg:grid-cols-[minmax(140px,1.2fr)_104px_100px_minmax(96px,1fr)_96px_82px_104px]"
-                                style={{ borderLeft: `2px solid ${status.edge}` }}
-                            >
-                                <div className="flex min-w-0 items-center gap-[9px]">
-                                    <span
-                                        className="h-[7px] w-[7px] shrink-0"
-                                        style={{ background: status.fg }}
-                                    />
-                                    <div className="flex min-w-0 flex-col gap-[3px]">
-                                        <span className="truncate font-mono text-[12.5px] font-semibold tracking-[0.04em] text-[#f2f0ea]">
-                                            {station.name.toUpperCase()}
-                                        </span>
-                                        <span className="truncate font-mono text-[10px] tracking-[0.1em] text-[#f2f0ea]/35">
-                                            {station.type}
-                                        </span>
+                            <article key={station.name} className="station-card" data-state={status} aria-label={name}>
+                                <header>
+                                    <Device size={19} /><h3>{name}</h3>
+                                    <span>{status}{isMaintenance && isPoweredOff && ' · Off'}</span>
+                                </header>
+                                <div className="station-now" title={isOccupied ? occupancy.customerName : undefined}>
+                                    {isOccupied ? <><b>{occupancy.customerName}</b> {occupancy.endTime && 'until ' + occupancy.endTime}</> :
+                                        isMaintenance && onToggleMaintenance ?
+                                            <button type="button" className="hover:underline" onClick={() => onToggleMaintenance(station.name)}>Put back in service →</button> :
+                                        isMaintenance ? 'Out for maintenance' : isPoweredOff ?
+                                            <button type="button" className="hover:underline" onClick={() => onTogglePower(station.name)}>Switch on →</button> :
+                                        'Available for booking'}
+                                </div>
+                                <div className="station-week">
+                                    <div>Utilisation · 7d <strong>{week.util}%</strong></div>
+                                    <div className="station-meter"><div style={{ width: Math.min(week.util, 100) + '%' }} /></div>
+                                    <div>
+                                        <span>{week.hours >= 1 ? week.hours.toFixed(1) + 'h' : week.hours > 0 ? '<1h' : '0h'} played</span>
+                                        <span>₹{Math.round(week.revenue).toLocaleString('en-IN')} earned</span>
+                                        <span>₹{Math.round(week.perOpenHour)}/open hr</span>
                                     </div>
                                 </div>
-
-                                <button
-                                    type="button"
-                                    onClick={() => onEditPricing(station)}
-                                    className="text-left"
-                                    title="Edit this station's rate"
-                                >
-                                    {rate ? (
-                                        <span className="whitespace-nowrap text-[13px] font-extrabold text-[#f2f0ea]">
-                                            ₹{rate}
-                                            <span className="font-mono text-[10px] font-medium text-[#f2f0ea]/35"> /hr</span>
-                                        </span>
-                                    ) : (
-                                        <span className="font-mono text-[10.5px] text-[#ff5c2b]">SET A RATE</span>
-                                    )}
-                                </button>
-
-                                <span
-                                    className="justify-self-start px-2 py-1 font-mono text-[9.5px] tracking-[0.1em]"
-                                    style={{ background: status.bg, color: status.fg }}
-                                >
-                                    {status.label}
-                                </span>
-
-                                {/* Utilisation, then what it earned, then what an
-                                    open hour on it is worth. A machine can be busy
-                                    and still be the wrong machine to own. */}
-                                <div className="flex min-w-0 flex-col gap-[5px]">
-                                    <div className="flex items-center gap-2">
-                                        <span
-                                            className="whitespace-nowrap font-mono text-[11.5px]"
-                                            style={{ color: week.util >= 40 ? '#d8ff3c' : week.util > 0 ? 'rgba(242,240,234,.7)' : 'rgba(242,240,234,.3)' }}
-                                        >
-                                            {week.hours >= 1 ? `${week.hours.toFixed(1)}h` : week.hours > 0 ? '<1h' : '0h'}
-                                        </span>
-                                        <span className="flex-1" />
-                                        <span className="whitespace-nowrap font-mono text-[10px] text-[#f2f0ea]/35">
-                                            {week.util}%
-                                        </span>
-                                    </div>
-                                    <div className="h-[5px] bg-[#f2f0ea]/[0.08]">
-                                        <div
-                                            className="h-[5px]"
-                                            style={{
-                                                width: `${week.util}%`,
-                                                background: week.util >= 40 ? '#d8ff3c' : week.util >= 15 ? '#ffa53c' : '#ff5c2b',
-                                            }}
-                                        />
-                                    </div>
-                                    {isOccupied && (
-                                        <span className="truncate font-mono text-[10px] text-[#f2f0ea]/40">
-                                            NOW · {occupancy!.customerName} TILL {occupancy!.endTime.toUpperCase()}
-                                        </span>
-                                    )}
-                                </div>
-
-                                <span
-                                    className="whitespace-nowrap text-right text-[13px] font-extrabold"
-                                    style={{ color: week.revenue > 0 ? '#f2f0ea' : 'rgba(242,240,234,.3)' }}
-                                >
-                                    ₹{Math.round(week.revenue).toLocaleString('en-IN')}
-                                </span>
-
-                                <span
-                                    className="whitespace-nowrap text-right font-mono text-[11.5px]"
-                                    style={{ color: week.perOpenHour >= 20 ? '#d8ff3c' : week.perOpenHour > 0 ? 'rgba(242,240,234,.6)' : 'rgba(242,240,234,.3)' }}
-                                >
-                                    ₹{Math.round(week.perOpenHour)}
-                                </span>
-
-                                <div className="flex justify-end gap-[5px]">
-                                    {onToggleMaintenance && (
-                                        <button
-                                            type="button"
-                                            title={isMaintenance ? 'Put back in service' : 'Mark for maintenance'}
-                                            onClick={() => onToggleMaintenance(station.name)}
-                                            className="flex h-[26px] w-[26px] items-center justify-center border font-mono text-[11px] transition-colors hover:border-[#f2f0ea]"
-                                            style={{
-                                                borderColor: isMaintenance ? '#ff5c2b' : 'rgba(242,240,234,.14)',
-                                                color: isMaintenance ? '#ff5c2b' : 'rgba(242,240,234,.55)',
-                                            }}
-                                        >
-                                            ⚒
-                                        </button>
-                                    )}
-                                    <button
-                                        type="button"
-                                        title={isPoweredOff ? 'Switch on' : 'Switch off'}
-                                        onClick={() => onTogglePower(station.name)}
-                                        className="flex h-[26px] w-[26px] items-center justify-center border font-mono text-[11px] transition-colors hover:border-[#f2f0ea]"
-                                        style={{
-                                            borderColor: isPoweredOff ? 'rgba(242,240,234,.4)' : 'rgba(242,240,234,.14)',
-                                            color: isPoweredOff ? '#f2f0ea' : 'rgba(242,240,234,.55)',
-                                        }}
-                                    >
-                                        ⏻
+                                <footer>
+                                    <button type="button" title="Edit this station's rate" onClick={() => onEditPricing(station)}>
+                                        {rate ? '₹' + rate + '/hr' : 'Set rate'} <Pencil size={12} />
                                     </button>
-                                    {onSetupLock && (
-                                        <button
-                                            type="button"
-                                            title="Set up the lock on this PC"
-                                            onClick={() => onSetupLock({ name: station.name, displayName: station.displayName, type: station.type })}
-                                            className="flex h-[26px] w-[26px] items-center justify-center border border-[#f2f0ea]/[0.14] font-mono text-[11px] text-[#f2f0ea]/55 transition-colors hover:border-[#d8ff3c] hover:text-[#d8ff3c]"
-                                        >
-                                            ⌘
-                                        </button>
-                                    )}
-                                    <button
-                                        type="button"
-                                        title="Remove this station"
-                                        onClick={() => onDeleteStation({ name: station.name, displayName: station.displayName, type: station.type })}
-                                        className="flex h-[26px] w-[26px] items-center justify-center border border-[#f2f0ea]/[0.14] font-mono text-[11px] text-[#f2f0ea]/55 transition-colors hover:border-[#ff5c2b] hover:text-[#ff5c2b]"
-                                    >
-                                        ✕
-                                    </button>
-                                </div>
-                            </div>
+                                    {onToggleMaintenance && <button type="button" title={isMaintenance ? 'Put back in service' : 'Mark for maintenance'}
+                                        aria-pressed={isMaintenance} onClick={() => onToggleMaintenance(station.name)}><Wrench /></button>}
+                                    <button type="button" title={isPoweredOff ? 'Switch on' : 'Switch off'}
+                                        aria-pressed={isPoweredOff} onClick={() => onTogglePower(station.name)}><Power /></button>
+                                    {onSetupLock && <button type="button" title="Set up the lock on this PC"
+                                        onClick={() => onSetupLock({ name: station.name, displayName: station.displayName, type: station.type })}><LockKeyhole /></button>}
+                                    <button type="button" title="Remove this station"
+                                        onClick={() => onDeleteStation({ name: station.name, displayName: station.displayName, type: station.type })}><Trash2 /></button>
+                                </footer>
+                            </article>
                         );
                     })
                 )}
 
-                <div className="flex items-center gap-3.5 border-t border-[#f2f0ea]/10 px-4 py-3 font-mono text-[10.5px] text-[#f2f0ea]/40">
+            </div>
+            <div className="flex items-center gap-2 text-xs text-white/60">
                     <span className="truncate">
                         {filteredStations.length} of {totalStations} stations · {OPEN_HOURS_PER_DAY}h open a day
                     </span>
@@ -790,9 +598,8 @@ export function StationsTab({
                         onClick={exportStationsCsv}
                         className="whitespace-nowrap tracking-[0.14em] transition-colors hover:text-[#d8ff3c]"
                     >
-                        EXPORT CSV →
+                        <Download className="inline" size={14} /> Export CSV
                     </button>
-                </div>
             </div>
         </div>
     );

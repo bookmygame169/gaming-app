@@ -1,0 +1,126 @@
+.station-hub {
+  --lime:#d8ff3c;
+  --line:1px solid #ffffff18;
+  --soft:#b5b4c4;
+  container-type:inline-size;
+  color:#f5f5fa;
+  font-size:13px;
+}
+.station-nav,.station-totals,.station-deck {display:grid;gap:12px}
+.station-nav,.station-card,.station-totals button,.station-hub > div > section:not(.station-totals) {
+  border:var(--line);
+  background:linear-gradient(130deg,#1d1d26,#121218);
+  border-radius:18px;
+}
+.station-nav {
+  grid-template-columns:repeat(5,minmax(0,1fr));
+  padding:6px;
+  gap:4px;
+  margin-bottom:16px;
+}
+.station-nav button,.station-tools button,.station-tools label,.station-card footer button,.station-totals button {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  color:var(--soft);
+  font-weight:600;
+  transition:background .16s,color .16s,border-color .16s;
+}
+.station-nav button {padding:11px 0;border-radius:12px}
+.station-nav button:hover,.station-tools button:hover,.station-card footer button:hover {background:#ffffff0d;color:white}
+.station-nav [aria-current],.station-nav [aria-current]:hover,.station-tools > button,.station-tools > button:hover {
+  background:var(--lime);
+  color:#101206;
+  font-weight:750;
+}
+.station-hint {color:var(--soft);margin:0 0 16px 4px}
+.station-telemetry {overflow:hidden}
+.station-telemetry > div:not(:last-child),.station-telemetry > div:last-child > * {background:#1b1926}
+.station-telemetry > div:first-child {background:linear-gradient(115deg,#332c49,#1b1926)}
+.station-telemetry .font-mono {font-size:11px;font-family:inherit;letter-spacing:.055em;border-radius:6px}
+.station-totals {grid-template-columns:repeat(4,minmax(0,1fr))}
+.station-totals button {
+  --tone:#bca7ff;
+  border-radius:15px;
+  padding:14px 16px;
+  color:#e4e3ed;
+}
+.station-totals button:nth-child(2) {--tone:var(--lime)}
+.station-totals button:nth-child(3) {--tone:#6eedcc}
+.station-totals button:nth-child(4) {--tone:#ff9b75}
+.station-totals button[aria-pressed=true],.station-totals button:hover {
+  border-color:var(--tone);
+  background:color-mix(in srgb,var(--tone) 13%,#121219);
+}
+.station-totals svg,.station-totals strong {color:var(--tone)}
+.station-totals strong {margin-left:auto;font-size:25px;line-height:1;font-weight:850;letter-spacing:-.04em}
+.station-tools,.station-tools > div,.station-card header,.station-card footer,.station-week > div {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.station-tools > div {margin-right:auto}
+.station-tools button,.station-tools label {border:var(--line);border-radius:11px;padding:0 13px;min-height:40px}
+.station-tools span {opacity:.7}
+.station-tools [aria-pressed=true] {color:var(--lime);background:#d8ff3c10;border-color:#d8ff3c55}
+.station-tools label {background:#101015;min-width:0}
+.station-tools input {width:145px;outline:none;min-width:0;color:white;font-weight:400}
+.station-tools label:focus-within {border-color:var(--lime)}
+.station-deck {grid-template-columns:repeat(auto-fill,minmax(min(308px,100%),1fr));gap:15px}
+.station-card {
+  --tone:#6eedcc;
+  min-width:0;
+  padding:18px;
+  background:radial-gradient(ellipse at right top,color-mix(in srgb,var(--tone) 7%,transparent),transparent 55%),linear-gradient(120deg,#1d1d27,#14141b);
+  transition:border-color .16s;
+}
+.station-card[data-state="In use"] {--tone:var(--lime)}
+.station-card[data-state="Maintenance"] {--tone:#ff9b75}
+.station-card[data-state="Off"] {--tone:#aaaaba}
+.station-card:hover {border-color:color-mix(in srgb,var(--tone) 40%,transparent)}
+.station-card header {color:var(--tone)}
+.station-card h3 {font-size:20px;font-style:italic;font-weight:850;color:white;overflow-wrap:anywhere;letter-spacing:-.035em}
+.station-card header span {
+  margin-left:auto;
+  border-radius:20px;
+  padding:4px 10px;
+  background:color-mix(in srgb,var(--tone) 10%,transparent);
+  font-size:12px;
+  font-weight:650;
+}
+.station-card header span:before {content:'';display:inline-block;background:currentColor;border-radius:50%;width:6px;height:6px;margin-right:6px;vertical-align:2px}
+.station-now {margin:9px 0 18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--soft)}
+.station-now b {color:white}
+.station-week {font-size:12px;color:var(--soft);font-variant-numeric:tabular-nums}
+.station-week > div {justify-content:space-between}
+.station-week strong {color:white}
+.station-meter {height:6px;margin:8px 0;background:#ffffff17;transform:skew(-20deg);mask:repeating-linear-gradient(90deg,#000 0 10px,transparent 10px 13px)}
+.station-meter div {height:100%;background:var(--tone)}
+.station-card footer {border-top:var(--line);margin-top:16px;padding-top:13px;gap:6px}
+.station-card footer button {border:var(--line);border-radius:10px;width:36px;height:36px}
+.station-card footer button:first-child {width:auto;padding:0 8px;color:white;margin-right:auto}
+.station-card footer button:not(:first-child) svg {width:16px}
+.station-card footer button[aria-pressed=true],.station-card footer button:last-child:hover {color:#ff987a;background:#ff825018}
+@container (max-width:740px) {
+  .station-totals {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .station-totals button {padding:13px 10px}
+  .station-telemetry {grid-template-columns:1fr 1fr}
+  .station-telemetry > div:last-child {grid-column:1/-1}
+}
+@container (max-width:580px) {
+  .station-nav button {flex-direction:column;font-size:11px;gap:5px;line-height:1.1;text-align:center}
+  .station-tools > div {width:100%}
+  .station-tools label {flex:1}
+  .station-tools input {width:100%}
+  .station-card {padding:14px}
+  .station-totals strong {font-size:20px}
+  .station-totals button {font-size:12px;gap:5px}
+  .station-telemetry > div:not(:last-child) {padding:10px}
+}
+.station-telemetry .font-mono:not([class*="border"]) {color:#c0becd}
+.station-telemetry > div:last-child > * {min-width:0;padding-inline:4px}
+.station-telemetry > div:first-child span {overflow-wrap:anywhere}
+.station-hub button:focus-visible {outline:2px solid var(--lime);outline-offset:2px}
+@container (max-width:420px) {
+  .station-telemetry .font-mono {font-size:10px}
+  .station-card footer button {height:40px;width:40px}
+  .station-nav {gap:1px;padding:4px}
+  .station-totals button {flex-wrap:wrap}
+}

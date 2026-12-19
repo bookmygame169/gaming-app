@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import "../../stations.css";
+import { LayoutGrid, LockKeyhole, Activity, Gamepad2, ChartColumn } from "lucide-react";
 import { theme } from "../../../utils/theme";
 import { ErrorBoundary } from "../../ErrorBoundary";
 import { useOwnerDashboard } from "../../../context/OwnerDashboardContext";
@@ -53,8 +55,9 @@ type StationsView = "floor" | "lock" | "health" | "games" | "earnings";
  * games when something is installed, earnings once a week - so each gets its
  * own tab inside the page rather than a place in a scroll.
  */
+const icons = { floor: LayoutGrid, lock: LockKeyhole, health: Activity, games: Gamepad2, earnings: ChartColumn };
 const VIEWS: { id: StationsView; label: string; hint: string }[] = [
-  { id: "floor", label: "Stations", hint: "Machines, rates and who is waiting" },
+  { id: "floor", label: "Floor", hint: "Machines, rates and who is waiting" },
   { id: "lock", label: "PC Lock", hint: "Lock, unlock, updates and the exit code" },
   { id: "health", label: "Kiosk Health", hint: "Web releases, Windows agents and artwork checks for every PC" },
   { id: "games", label: "Games", hint: "Special game prices like GTA 6, and what the PCs show on their menu" },
@@ -187,35 +190,19 @@ export function StationsTabRoute() {
 
   return (
     <ErrorBoundary>
-      <div className="mb-5">
-        <div
-          role="tablist"
-          aria-label="Stations sections"
-          className="grid grid-cols-2 gap-px border border-[#f2f0ea]/10 bg-[#f2f0ea]/10 sm:flex"
-        >
-          {VIEWS.map((item) => {
-            const active = item.id === view;
+      <div className="station-hub">
+        <nav className="station-nav" aria-label="Stations sections">
+          {VIEWS.map(item => {
+            const Icon = icons[item.id];
             return (
-              <button
-                key={item.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setView(item.id)}
-                className={`flex-1 whitespace-nowrap px-4 py-3 font-mono text-[11px] font-semibold tracking-[0.14em] transition-colors ${
-                  active
-                    ? "bg-[#d8ff3c] text-[#0b0b0c]"
-                    : "bg-[#111113] text-[#f2f0ea]/55 hover:bg-[#18181b] hover:text-[#f2f0ea]"
-                }`}
-              >
-                {item.label.toUpperCase()}
+              <button key={item.id} type="button" aria-current={view === item.id ? "page" : undefined}
+                onClick={() => setView(item.id)} title={item.hint}>
+                <Icon size={17} />{item.label}
               </button>
             );
           })}
-        </div>
-        <p className="mt-2 font-mono text-[10.5px] text-[#f2f0ea]/40">{activeView.hint}</p>
-      </div>
-
+        </nav>
+        {view !== "floor" && <p className="station-hint">{activeView.hint}</p>}
       {view === "floor" && (
         <div className="flex flex-col gap-5">
           <FloorNow cafeId={selectedCafeId} onOpenLock={() => setView("lock")} />
@@ -244,6 +231,7 @@ export function StationsTabRoute() {
 
       {view === "earnings" && stationsTab("earnings")}
 
+      </div>
       {setupStation && selectedCafeId && (
         <StationLockSetupModal
           cafeId={selectedCafeId}
