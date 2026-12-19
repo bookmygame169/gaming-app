@@ -11,6 +11,16 @@ static void Check(bool passed, string description)
 var folder = Directory.CreateTempSubdirectory("kiosk-session-");
 try
 {
+    var cache = Directory.CreateDirectory(Path.Combine(folder.FullName, "librarycache")).FullName;
+    var hashed = Directory.CreateDirectory(Path.Combine(cache, "2567870", "asset-hash")).FullName;
+    var portrait = Path.Combine(hashed, "library_capsule.jpg");
+    var legacy = Path.Combine(cache, "2567870_library_600x900.jpg");
+    var highRes = Path.Combine(cache, "2567870_library_capsule_2x.jpg");
+    foreach (var file in new[] { portrait, legacy, highRes, Path.Combine(cache, "25678701_library_capsule.jpg"),
+        Path.Combine(hashed, "header.jpg") }) File.WriteAllText(file, "");
+    Check(SteamPortraitFiles.Candidates(cache, "2567870").SequenceEqual(new[] { portrait, highRes, legacy }),
+        "modern hashed, high-resolution and legacy Steam portraits stay scoped to one game");
+
     AgentPaths.SessionStateFile = Path.Combine(folder.FullName, "session.json");
     var path = AgentPaths.SessionStateFile;
     using (var session = new SessionManager())

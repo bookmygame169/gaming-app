@@ -71,6 +71,8 @@ internal static class GameArtwork
             Path.Combine(cache, $"{appId}_header.jpg"),
             Path.Combine(cache, appId, "library_hero.jpg"),
             Path.Combine(cache, $"{appId}_library_hero.jpg"),
+            Path.Combine(cache, appId, "library_capsule.jpg"),
+            Path.Combine(cache, $"{appId}_library_capsule.jpg"),
             Path.Combine(cache, appId, "library_600x900.jpg"),
             Path.Combine(cache, $"{appId}_library_600x900.jpg"),
             Path.Combine(cache, appId, "logo.png"),
@@ -95,7 +97,7 @@ internal static class GameArtwork
             var folder = Path.Combine(cache, appId);
             if (Directory.Exists(folder))
             {
-                foreach (var pattern in new[] { "header*.jpg", "library_hero*.jpg", "library_600x900*.jpg", "logo*.png" })
+                foreach (var pattern in new[] { "header*.jpg", "library_hero*.jpg", "library_capsule*.jpg", "library_600x900*.jpg", "logo*.png" })
                 {
                     foreach (var path in Directory.EnumerateFiles(folder, pattern, SearchOption.AllDirectories))
                     {
@@ -132,32 +134,11 @@ internal static class GameArtwork
 
         var cache = Path.Combine(steamRoot, "appcache", "librarycache");
 
-        // Both layouts, as above. Newer Steam keeps it in a hashed subfolder
-        // too, so the game's own folder is searched when the plain name misses.
-        foreach (var path in new[]
-        {
-            Path.Combine(cache, appId, "library_600x900.jpg"),
-            Path.Combine(cache, $"{appId}_library_600x900.jpg"),
-        })
-        {
-            if (TryLoad(path) is { } image)
-            {
-                return image;
-            }
-        }
-
         try
         {
-            var folder = Path.Combine(cache, appId);
-            if (Directory.Exists(folder))
+            foreach (var path in SteamPortraitFiles.Candidates(cache, appId))
             {
-                foreach (var path in Directory.EnumerateFiles(folder, "library_600x900*.jpg", SearchOption.AllDirectories))
-                {
-                    if (TryLoad(path) is { } image)
-                    {
-                        return image;
-                    }
-                }
+                if (TryLoad(path) is { } image) return image;
             }
         }
         catch (Exception ex)
