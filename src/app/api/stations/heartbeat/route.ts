@@ -107,6 +107,9 @@ export async function POST(request: NextRequest) {
     // does not, and a station reporting no version is still a station reporting.
     const agentVersion = body?.version ? String(body.version).slice(0, 20) : null;
 
+    // The updater's last log line, from agents new enough to send it.
+    const updateNote = typeof body?.updateNote === "string" ? body.updateNote.slice(0, 300) : null;
+
     // From agents new enough to send them: the wired network card, so a PC
     // that is off can be woken by its neighbours, and the time left on the
     // session, for the dashboard.
@@ -170,9 +173,24 @@ export async function POST(request: NextRequest) {
         agent_version: agentVersion,
         seconds_left: secondsLeft,
         ...(macAddress ? { mac_address: macAddress } : {}),
+        ...(updateNote ? { update_note: updateNote } : {}),
       },
       { onConflict: "cafe_id,station_name" }
     );
+
+    // Before its migration runs, the note is left out rather than costing
+    // the heartbeat.
+    if (error && /update_note/i.test(error.message)) {
+      ({ error } = await supabase.from("station_status").upsert(
+        {
+          ...base,
+          agent_version: agentVersion,
+          seconds_left: secondsLeft,
+          ...(macAddress ? { mac_address: macAddress } : {}),
+        },
+        { onConflict: "cafe_id,station_name" }
+      ));
+    }
 
     if (error && /seconds_left|mac_address/i.test(error.message)) {
       console.warn("station_status has no PC management columns yet; recording the heartbeat without them.");

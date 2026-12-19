@@ -103,12 +103,23 @@ try {
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
     $versionUrl = "$ReleaseBase/version.txt"
-    try {
-        $latestText = Get-TextFromUrl -Url $versionUrl -TimeoutSec 30
-    } catch {
-        Write-Log "Could not check for updates: $($_.Exception.Message)" "WARN"
-        exit 0
+    # At boot this runs before the network is up more often than not, and one
+    # failed check used to end it: the lock then started, and the updater never
+    # replaces a running lock, so a restart asked for from the dashboard came
+    # back on the old version. Keep trying for about five minutes instead.
+    $latestText = $null
+    for ($try = 1; $try -le 10 -and -not $latestText; $try++) {
+        try {
+            $latestText = Get-TextFromUrl -Url $versionUrl -TimeoutSec 30
+        } catch {
+            if ($try -eq 10) {
+                Write-Log "Could not check for updates after 10 tries: $($_.Exception.Message)" "WARN"
+                exit 0
+            }
+            Start-Sleep -Seconds 30
+        }
     }
+    if ($try -gt 2) { Write-Log "Reached the update server on try $($try - 1)." }
 
     if ($latestText -notmatch '^\d+\.\d+\.\d+$') {
         Write-Log "Version file did not look like a version: '$latestText'" "WARN"
@@ -191,8 +202,19 @@ try {
 
     $temp = Join-Path $env:TEMP "BookMyGame-PC-Lock-Setup-$latestText.exe"
     Write-Log "Downloading $ReleaseBase/BookMyGame-PC-Lock-Setup.exe"
-    Invoke-WebRequest -Uri "$ReleaseBase/BookMyGame-PC-Lock-Setup.exe" `
-        -OutFile $temp -UseBasicParsing -TimeoutSec 600
+    # A dropped connection part way through a 70 MB download is not a reason
+    # to wait four more hours.
+    for ($try = 1; $try -le 3; $try++) {
+        try {
+            Invoke-WebRequest -Uri "$ReleaseBase/BookMyGame-PC-Lock-Setup.exe" `
+                -OutFile $temp -UseBasicParsing -TimeoutSec 600
+            break
+        } catch {
+            if ($try -eq 3) { throw }
+            Write-Log "Download failed (try $try of 3): $($_.Exception.Message)" "WARN"
+            Start-Sleep -Seconds 20
+        }
+    }
 
     $sizeMb = [math]::Round((Get-Item $temp).Length / 1MB, 1)
     if ($sizeMb -lt 5) {

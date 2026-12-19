@@ -13,6 +13,8 @@ type StationStatus = {
     online: boolean;
     agent_version?: string | null;
     update_available?: boolean;
+    // The PC updater's last log line, when the PC sends it.
+    update_note?: string | null;
     display_name?: string | null;
     can_wake?: boolean;
     seconds_left?: number | null;
@@ -407,6 +409,16 @@ export function StationLiveStatus({ cafeId }: StationLiveStatusProps) {
                                             {station.update_available && station.online && isUnlocked && (
                                                 <p className="mt-1.5 text-[10px] text-[#f2f0ea]/40">
                                                     Update waiting — in use right now
+                                                </p>
+                                            )}
+
+                                            {/* Why a PC is still behind, in the updater's own words. */}
+                                            {station.update_available && station.update_note && (
+                                                <p
+                                                    className="mt-1 max-w-[22rem] truncate text-[10px] text-[#f2f0ea]/45"
+                                                    title={station.update_note}
+                                                >
+                                                    Updater: {station.update_note.replace(/^\S+ \S+ \[\w+\] /, '')}
                                                 </p>
                                             )}
                                         </div>

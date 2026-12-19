@@ -130,6 +130,47 @@ internal sealed class HeartbeatReporter : IDisposable
     /// </remarks>
     private readonly SemaphoreSlim _sendGate = new(1, 1);
 
+    private string? _updateNote;
+    private DateTime _updateNoteStamp;
+
+    /// <summary>
+    /// The updater's last log line, so the dashboard can say why a PC is
+    /// still on an old version instead of leaving it to a visit to the café.
+    /// </summary>
+    /// <remarks>
+    /// The updater runs as SYSTEM and logs to ProgramData, which this account
+    /// can read. Re-read only when the file changes. Never a reason to skip a
+    /// heartbeat.
+    /// </remarks>
+    private string? UpdateNote()
+    {
+        try
+        {
+            var path = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+                "BookMyGame", "update.log");
+            if (!File.Exists(path)) return null;
+
+            var stamp = File.GetLastWriteTimeUtc(path);
+            if (stamp != _updateNoteStamp)
+            {
+                using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                using var reader = new StreamReader(stream);
+                var last = reader.ReadToEnd()
+                    .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .LastOrDefault();
+                _updateNote = last is null ? null : last.Length > 300 ? last[..300] : last;
+                _updateNoteStamp = stamp;
+            }
+
+            return _updateNote;
+        }
+        catch
+        {
+            return _updateNote;
+        }
+    }
+
     private async Task SendAsync(CancellationToken ct)
     {
         await _sendGate.WaitAsync(ct).ConfigureAwait(false);
@@ -149,6 +190,7 @@ internal sealed class HeartbeatReporter : IDisposable
                 sessionId = _sessionId,
                 secondsLeft = _status == "unlocked" ? SecondsLeft?.Invoke() : null,
                 macAddress = _mac.Value,
+                updateNote = UpdateNote(),
             });
 
             using var request = new HttpRequestMessage(HttpMethod.Post, _config.Heartbeat.Url)

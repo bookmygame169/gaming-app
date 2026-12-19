@@ -111,6 +111,18 @@ export async function GET(request: NextRequest) {
     const rows = (data ?? []) as unknown as StationStatusRow[];
     const now = Date.now();
 
+    // Read on its own, so a database without the column yet loses only this.
+    const { data: noteRows } = await supabase
+      .from("station_status")
+      .select("station_name, update_note")
+      .eq("cafe_id", cafeId);
+    const updateNotes = new Map(
+      ((noteRows ?? []) as { station_name: string; update_note: string | null }[]).map((row) => [
+        row.station_name,
+        row.update_note,
+      ])
+    );
+
     // What the PCs themselves check against. Null when GitHub cannot be
     // reached, which reads as "no update to report" rather than as a café full
     // of out-of-date machines.
@@ -145,6 +157,7 @@ export async function GET(request: NextRequest) {
           seconds_since_seen: secondsSinceSeen,
           online: secondsSinceSeen <= OFFLINE_AFTER_SECONDS,
           update_available: isOlderVersion(row.agent_version ?? null, latestAgentVersion),
+          update_note: updateNotes.get(row.station_name) ?? null,
         };
       }),
     });
