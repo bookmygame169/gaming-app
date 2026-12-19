@@ -36,6 +36,8 @@ internal sealed class WebKiosk : IDisposable
     private readonly string? _kioskUrl;
     private readonly System.Windows.Forms.Timer _retryTimer;
 
+    private readonly Label? _transition;
+    private readonly System.Windows.Forms.Timer? _transitionTimer;
     private WebView2? _view;
     private bool _loaded;
     private bool _starting;
@@ -74,10 +76,36 @@ internal sealed class WebKiosk : IDisposable
             _kioskUrl = $"{_origin}/kiosk";
         }
 
+        if (_kioskUrl is not null && _name == "lock screen")
+        {
+            // Cover the native controls during startup and intentional reloads.
+            // A bounded wait keeps offline payment and staff controls reachable.
+            _transition = new Label
+            {
+                Dock = DockStyle.Fill,
+                BackColor = Color.FromArgb(11, 11, 16),
+                ForeColor = Color.FromArgb(218, 250, 64),
+                Font = new Font("Segoe UI", 21, FontStyle.Bold | FontStyle.Italic),
+                TextAlign = ContentAlignment.MiddleCenter,
+                Text = "BOOKMYGAME   /   Loading…",
+                TabStop = false,
+            };
+            _host.Controls.Add(_transition);
+            _transitionTimer = new System.Windows.Forms.Timer { Interval = 10000 };
+            _transitionTimer.Tick += (_, _) =>
+            {
+                HideTransition();
+                if (!_loaded) Status = "old screen: waiting for the kiosk page";
+            };
+            _host.VisibleChanged += OnHostVisibilityChanged;
+            ShowTransition();
+        }
+
         _retryTimer = new System.Windows.Forms.Timer { Interval = (int)RetryAfter.TotalMilliseconds };
         _retryTimer.Tick += (_, _) =>
         {
             _retryTimer.Stop();
+            _retryTimer.Interval = (int)RetryAfter.TotalMilliseconds;
             if (_disposed || _host.IsDisposed || _loaded) return;
             // A failed browser process cannot reliably navigate again. Rebuild
             // the control on the UI thread, outside WebView2 callbacks.
@@ -85,6 +113,30 @@ internal sealed class WebKiosk : IDisposable
             _view = null;
             Start();
         };
+    }
+
+    private void ShowTransition()
+    {
+        if (_transition is null || _disposed || _host.IsDisposed) return;
+        _transition.Visible = true;
+        _transition.BringToFront();
+        _transitionTimer?.Start();
+    }
+
+    private void HideTransition()
+    {
+        if (_disposed || _transition is null) return;
+        _transitionTimer?.Stop();
+        _transition.Visible = false;
+    }
+
+    private void OnHostVisibilityChanged(object? sender, EventArgs e)
+    {
+        if (!_disposed && _host.Visible && _loaded && !_suppressed && _view is { IsDisposed: false })
+        {
+            _view.Visible = true;
+            _view.BringToFront();
+        }
     }
 
     /// <summary>
@@ -175,6 +227,7 @@ internal sealed class WebKiosk : IDisposable
             AgentLog.Warn(
                 $"Web kiosk ({_name}): the Microsoft Edge WebView2 runtime is not installed. " +
                 "Using the built-in screen. Install it from https://go.microsoft.com/fwlink/p/?LinkId=2124703.");
+            HideTransition();
             Status = "old screen: Microsoft Edge WebView2 is not installed";
             StepAside();
         }
@@ -252,10 +305,12 @@ internal sealed class WebKiosk : IDisposable
 
     private void OnNavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
     {
+        if (_disposed || sender != _view?.CoreWebView2) return;
         // The kiosk page and nothing else. A link, a redirect or a typed address
         // that went anywhere else would put a browser on a locked PC.
         if (IsKioskAddress(e.Uri))
         {
+            if (_loaded) ShowTransition();
             StepAside();
             _retryTimer.Start();
         }
@@ -269,6 +324,7 @@ internal sealed class WebKiosk : IDisposable
 
     private void OnNavigationCompleted(object? sender, CoreWebView2NavigationCompletedEventArgs e)
     {
+        if (_disposed || sender != _view?.CoreWebView2) return;
         if (!e.IsSuccess || !IsOurPage())
         {
             AgentLog.Warn(
@@ -285,6 +341,12 @@ internal sealed class WebKiosk : IDisposable
 
     private void OnProcessFailed(object? sender, CoreWebView2ProcessFailedEventArgs e)
     {
+        if (_disposed || sender != _view?.CoreWebView2) return;
+        // Chromium restarts auxiliary processes itself. A GPU or utility
+        // process exiting does not mean the kiosk document has gone away.
+        if (e.ProcessFailedKind is not (CoreWebView2ProcessFailedKind.BrowserProcessExited
+            or CoreWebView2ProcessFailedKind.RenderProcessExited
+            or CoreWebView2ProcessFailedKind.RenderProcessUnresponsive)) return;
         AgentLog.Warn($"Web kiosk ({_name}) browser process failed ({e.ProcessFailedKind}). Using the built-in screen.");
         Status = $"old screen: the browser stopped ({e.ProcessFailedKind})";
         Retry();
@@ -352,6 +414,7 @@ internal sealed class WebKiosk : IDisposable
             _loaded = true;
             _view!.Visible = !_suppressed;
             _view.BringToFront();
+            HideTransition();
             AgentLog.Info($"Web kiosk ({_name}) is showing.");
             Status = "new kiosk showing";
             return;
@@ -416,6 +479,7 @@ internal sealed class WebKiosk : IDisposable
             stationName = _config.StationId,
             token = _config.Heartbeat.Token ?? string.Empty,
             agentVersion = AgentVersion.Current,
+            webEndConfirmation = true,
             screen = _name == "lock screen" ? "lock" : "menu",
         });
 
@@ -434,6 +498,19 @@ internal sealed class WebKiosk : IDisposable
     private void Retry()
     {
         if (_disposed || _host.IsDisposed) return;
+        _retryTimer.Stop();
+        if (_loaded)
+        {
+            // One quick rebuild after a previously healthy browser fails.
+            // Further failures leave the offline controls usable during backoff.
+            ShowTransition();
+            _retryTimer.Interval = 1500;
+        }
+        else
+        {
+            HideTransition();
+            _retryTimer.Interval = (int)RetryAfter.TotalMilliseconds;
+        }
         StepAside();
         _retryTimer.Start();
     }
@@ -472,6 +549,9 @@ internal sealed class WebKiosk : IDisposable
     public void Dispose()
     {
         _disposed = true;
+        _host.VisibleChanged -= OnHostVisibilityChanged;
+        _transitionTimer?.Dispose();
+        _transition?.Dispose();
         _retryTimer.Stop();
         _retryTimer.Dispose();
         _view?.Dispose();

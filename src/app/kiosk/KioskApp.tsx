@@ -788,7 +788,9 @@ export default function KioskApp() {
 
   return (
     <Shell>
-      {host.locked ? (
+      {/* Keep the dedicated lock window ready behind the game menu. The
+          real host state still controls session actions and idle updates. */}
+      {host.locked || hello?.screen === "lock" ? (
         <LockedView
           previewOnly={Boolean(demo) && !hasBridge}
           host={host}
@@ -801,6 +803,7 @@ export default function KioskApp() {
       ) : (
         <SessionView
           key={`${session}:${bookingId}`}
+          webEndConfirmation={!hasBridge || hello?.webEndConfirmation === true}
           launchCard={launchNotice && (
             <Notice
               label={launchNotice.error ? (hasBridge ? "Launch failed" : "Demo mode") : "Launching"}
@@ -1210,6 +1213,7 @@ function SessionClock({ host, hostAt, openAddTime }: ClockSnapshot & { openAddTi
 }
 
 function SessionView({
+  webEndConfirmation,
   launchCard,
   hostAt,
   host,
@@ -1227,6 +1231,7 @@ function SessionView({
   news,
   send,
 }: {
+  webEndConfirmation: boolean;
   launchCard: React.ReactNode;
   hostAt: number;
   host: KioskHostState;
@@ -1387,7 +1392,11 @@ function SessionView({
             <button onClick={() => setChatOpen(true)}>
               <MessageSquare size={18} /> Feedback &amp; support <ChevronRight size={16} />
             </button>
-            <button className="bmg-signout" onClick={() => endDialog.current?.showModal()}>
+            <button className="bmg-signout" onClick={() => {
+              // Older agents always open their own confirmation for endSession.
+              if (webEndConfirmation) endDialog.current?.showModal();
+              else send({ type: "endSession", flag: false });
+            }}>
               <Power size={18} /> End session
             </button>
             <p><kbd>Win + D</kbd> Return to BookMyGame during play.</p>
@@ -1416,7 +1425,7 @@ function SessionView({
               type="button"
               onClick={() => {
                 endDialog.current?.close();
-                send({ type: "endSession" });
+                send({ type: "endSessionConfirmed", value: host.sessionGeneration ?? 0 });
               }}
             >
               <Power size={17} /> End session

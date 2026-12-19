@@ -507,8 +507,19 @@ internal sealed class AgentShell : ApplicationContext
                 OpenAddTime();
                 break;
 
-            case "endSession" when inSession:
-                AskToEndSession();
+            case "endSessionConfirmed" when inSession && sender == _webMenu
+                && _webMenu is { IsShowing: true } && request.Value == _sessionGeneration:
+                // The current player already confirmed in the web dialog.
+                // ApplyLocked handles settlement and stops the session immediately.
+                ApplyLocked();
+                break;
+
+            case "endSession" when inSession && sender == _webMenu:
+                // Cached pages predating the bridge capability sent this only
+                // after confirmation. The built-in menu still calls AskToEndSession.
+                if (_webMenu is not { IsShowing: true }) break;
+                if (request.Flag == false) AskToEndSession();
+                else ApplyLocked();
                 break;
 
             case "launch" when inSession && !string.IsNullOrWhiteSpace(request.Id):
@@ -874,16 +885,15 @@ internal sealed class AgentShell : ApplicationContext
     /// <remarks>
     /// The window settles the session itself so it can show what went back onto
     /// the customer's number, which is the whole reason for ending a session
-    /// rather than walking away from one. ApplyLocked settles again a moment
-    /// later and that is harmless: the server only deducts from a subscription
-    /// whose timer is still running, so the second call finds nothing to do.
+    /// rather than walking away from one. Retry settlement on lock only if
+    /// the native form could not reach the server.
     /// </remarks>
     private void AskToEndSession()
     {
         if (_endSession is null || _endSession.IsDisposed)
         {
             _endSession = new EndSessionForm(_playRequests);
-            _endSession.SessionEnded += (_, _) => ApplyLocked();
+            _endSession.SessionEnded += (_, _) => ApplyLocked(_endSession.SettlementCompleted);
             _endSession.KeptPlaying += (_, _) => _gameMenu.ShowMenu();
         }
 
@@ -896,7 +906,7 @@ internal sealed class AgentShell : ApplicationContext
         ApplyLocked();
     }
 
-    private void ApplyLocked()
+    private void ApplyLocked(bool alreadySettled = false)
     {
         // Ends whatever is running first: the plan is explicit that time expiry
         // returns to the locked screen regardless of what the customer was
@@ -928,7 +938,7 @@ internal sealed class AgentShell : ApplicationContext
         // Fire and forget: the machine locks now, not when the network answers.
         // The server deducts only from a subscription whose timer is still
         // running, so calling this twice for one sitting costs nothing.
-        _ = _playRequests.EndSessionAsync();
+        if (!alreadySettled) _ = _playRequests.EndSessionAsync();
 
         _lockService.SetGameRunning(false);
         _screenBlanker.SetTopMost(!_lockService.Passthrough);
@@ -937,7 +947,9 @@ internal sealed class AgentShell : ApplicationContext
         // reached by an explicit lock command part-way through a session.
         _session.Stop();
 
-        // Lock screen up before the menu goes down, for the same reason.
+        // Prime the lock view before exposing it, including on older cached pages.
+        PushKioskState();
+        _endSession?.Hide();
         _lockedScreen.ShowLocked(reassertTopMost: !_lockService.Passthrough);
         _gameMenu.Hide();
         _addTime?.CloseQuietly();

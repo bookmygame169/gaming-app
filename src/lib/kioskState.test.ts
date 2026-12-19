@@ -70,6 +70,15 @@ describe("messages from the lock agent", () => {
     });
   });
 
+  it("only enables web confirmation when the agent explicitly accepts it", () => {
+    const hello = { type: "hello", stationName: "pc-02", cafeId: "test", token: "demo" };
+    expect(parseHostMessage(hello)).toMatchObject({ webEndConfirmation: false });
+    expect(parseHostMessage({ ...hello, webEndConfirmation: "true" })).toMatchObject({ webEndConfirmation: false });
+    expect(parseHostMessage({ ...hello, webEndConfirmation: true, screen: "menu" })).toMatchObject({
+      webEndConfirmation: true, screen: "menu",
+    });
+  });
+
   it("treats a malformed state as locked", () => {
     expect(parseHostMessage({ type: "state" })).toMatchObject({ locked: true, games: [] });
     expect(parseHostMessage({ type: "nope" })).toBeNull();

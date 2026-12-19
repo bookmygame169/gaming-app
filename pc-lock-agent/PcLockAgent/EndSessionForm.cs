@@ -35,6 +35,7 @@ internal sealed class EndSessionForm : Form
     private readonly Button _confirmButton;
 
     private bool _settling;
+    public bool SettlementCompleted { get; private set; }
 
     public EndSessionForm(PlayRequestClient client)
     {
@@ -158,6 +159,7 @@ internal sealed class EndSessionForm : Form
     /// <summary>Opens on the confirmation question.</summary>
     public void AskToEnd()
     {
+        SettlementCompleted = false;
         _settling = false;
 
         _title.Text = "Finished playing?";
@@ -200,6 +202,8 @@ internal sealed class EndSessionForm : Form
         var result = await _client.EndSessionAsync().ConfigureAwait(true);
 
         _settling = false;
+        if (!Visible || IsDisposed) return;
+        SettlementCompleted = result is not null;
         ShowOutcome(result);
     }
 

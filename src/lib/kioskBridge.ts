@@ -43,6 +43,7 @@ export type KioskHello = {
   token: string;
   agentVersion: string;
   screen?: "lock" | "menu";
+  webEndConfirmation?: boolean;
 };
 
 /** Sent whenever anything on screen should change, and every few seconds during a session. */
@@ -104,7 +105,8 @@ export type PageMessage =
   | { type: "launch"; id: string }
   | { type: "payNow" }
   | { type: "addTime" }
-  | { type: "endSession" }
+  | { type: "endSession"; flag: false }
+  | { type: "endSessionConfirmed"; value: number }
   | { type: "restart" }
   | { type: "shutDown" }
   | { type: "returnToGame" }
@@ -176,6 +178,7 @@ export function parseHostMessage(raw: unknown): HostMessage | null {
       cafeId: message.cafeId,
       stationName: message.stationName,
       token: message.token,
+      webEndConfirmation: message.webEndConfirmation === true,
       screen: message.screen === "lock" || message.screen === "menu" ? message.screen : undefined,
       agentVersion: isString(message.agentVersion) ? message.agentVersion : "",
     };
