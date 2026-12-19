@@ -70,7 +70,7 @@ Name: "{commonappdata}\BookMyGame\reports"; Permissions: users-modify
 ; administrators (see LockDownInstallFolder), so saving the settings the setup
 ; code fetches needs the elevated rights this installer already has.
 Filename: "{app}\{#AppExeName}"; \
-  Description: "Enter the setup code now"; \
+  Description: "Start the lock now"; \
   Flags: postinstall nowait skipifsilent runascurrentuser
 
 [UninstallRun]
@@ -88,6 +88,9 @@ var
   // actually sign in to, and the lock guarding an account nobody uses.
   UserPage: TInputOptionWizardPage;
   NewUserPage: TInputQueryWizardPage;
+  // Which PC this is and the café's setup code, so the PC links itself to the
+  // café as setup finishes: no code to type into the lock app afterwards.
+  LinkPage: TInputQueryWizardPage;
   LocalUsers: TStringList;
 
 const
@@ -208,6 +211,37 @@ begin
   end;
 end;
 
+// A first guess at the PC number from the Windows name: "PC5", "PC-05" and
+// "GAMING-PC-12" give 5, 5 and 12. Empty when the name ends in no number.
+function GuessPcNumber(const Name: String): String;
+var
+  I, N: Integer;
+  Digits: String;
+begin
+  Digits := '';
+  I := Length(Name);
+  while (I > 0) and not ((Name[I] >= '0') and (Name[I] <= '9')) do
+    I := I - 1;
+  while (I > 0) and (Name[I] >= '0') and (Name[I] <= '9') and (Length(Digits) < 2) do
+  begin
+    Digits := Name[I] + Digits;
+    I := I - 1;
+  end;
+  N := StrToIntDef(Digits, 0);
+  if (N >= 1) and (N <= 99) then
+    Result := IntToStr(N)
+  else
+    Result := '';
+end;
+
+// The PC number typed on the Link this PC page, or 0 when it is not 1 to 99.
+function PcNumberTyped: Integer;
+begin
+  Result := StrToIntDef(Trim(LinkPage.Values[0]), 0);
+  if (Result < 1) or (Result > 99) then
+    Result := 0;
+end;
+
 procedure InitializeWizard;
 var
   I, Preselect: Integer;
@@ -256,6 +290,17 @@ begin
 
   UserPage.SelectedValueIndex := Preselect;
 
+  LinkPage := CreateInputQueryPage(NewUserPage.ID,
+    'Link this PC',
+    'Which PC is this?',
+    'Type this PC''s number as it should show in your owner dashboard (PC 5 is 5),' + #13#10 +
+    'and the setup code from the Stations tab of your dashboard.' + #13#10 +
+    'One code works on every PC for a day.' + #13#10 + #13#10 +
+    'Leave the code empty to do this later in the lock app.');
+  LinkPage.Add('PC number (1 to 99):', False);
+  LinkPage.Add('Setup code:', False);
+  LinkPage.Values[0] := GuessPcNumber(GetComputerNameString);
+
   if Preselect = LocalUsers.Count then
     NewUserPage.Values[0] := Previous;
 end;
@@ -273,9 +318,21 @@ begin
     Result := LocalUsers[UserPage.SelectedValueIndex];
 end;
 
+// This PC's settings from an earlier setup, kept across updates.
+function AlreadyLinked: Boolean;
+begin
+  Result := FileExists(ExpandConstant('{app}\appsettings.Local.json'));
+end;
+
 function ShouldSkipPage(PageID: Integer): Boolean;
 begin
-  Result := (PageID = NewUserPage.ID) and not CreatingNewUser;
+  Result := False;
+  if PageID = NewUserPage.ID then
+    Result := not CreatingNewUser
+  // Only asked on the Link page itself: {app} is not known before the folder
+  // page, and expanding it earlier stops setup with an error.
+  else if PageID = LinkPage.ID then
+    Result := AlreadyLinked;
 end;
 
 // Characters Windows refuses in an account name.
@@ -292,6 +349,16 @@ end;
 function NextButtonClick(CurPageID: Integer): Boolean;
 begin
   Result := True;
+
+  if CurPageID = LinkPage.ID then
+  begin
+    if (Trim(LinkPage.Values[1]) <> '') and (PcNumberTyped = 0) then
+    begin
+      MsgBox('Please type this PC''s number, from 1 to 99. PC 5 is 5.', mbError, MB_OK);
+      Result := False;
+      Exit;
+    end;
+  end;
 
   if (CurPageID = NewUserPage.ID) and not IsValidAccountName(Trim(NewUserPage.Values[0])) then
   begin
@@ -544,10 +611,45 @@ begin
            TailOfSetupLog(6), mbError, MB_OK);
 end;
 
+// Links the PC with the number and code from the Link this PC page, through
+// the agent itself so there is one way of doing it. Setup is elevated, which
+// saving the settings into the install folder needs.
+procedure LinkThisPc;
+var
+  ResultCode: Integer;
+  ResultFile: String;
+  Answer: AnsiString;
+begin
+  if AlreadyLinked or (PcNumberTyped = 0) or (Trim(LinkPage.Values[1]) = '') then
+    Exit;
+
+  ResultFile := ExpandConstant('{commonappdata}\BookMyGame\enroll-result.txt');
+  DeleteFile(ResultFile);
+
+  WizardForm.StatusLabel.Caption := 'Linking this PC to your café...';
+  if not Exec(ExpandConstant('{app}\{#AppExeName}'),
+              '--enroll "' + Trim(LinkPage.Values[1]) + '" ' + IntToStr(PcNumberTyped),
+              '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+    ResultCode := -1;
+
+  if not LoadStringFromFile(ResultFile, Answer) then
+    Answer := 'The lock app did not say what happened.';
+
+  if ResultCode = 0 then
+    MsgBox('This PC is linked as PC ' + IntToStr(PcNumberTyped) + '.' + #13#10 +
+           'It shows in the Stations tab of your owner dashboard once the lock starts.',
+           mbInformation, MB_OK)
+  else
+    MsgBox('Could not link this PC:' + #13#10 + #13#10 + String(Answer) + #13#10 + #13#10 +
+           'The lock app will ask for the PC number and code when it starts.',
+           mbError, MB_OK);
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssPostInstall then
   begin
+    LinkThisPc;
     LockDownInstallFolder;
     EnsureGamingAccount;
     InstallStartupTask;

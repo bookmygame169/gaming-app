@@ -96,7 +96,9 @@ export function StationLockSetup({
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ cafeId, stationName }),
+        // PCs get the café-wide code, typed with the PC's number in the
+        // installer; a PS5 keeps a code of its own.
+        body: JSON.stringify(isPs5 ? { cafeId, stationName } : { cafeId, allPcs: true }),
       });
 
       const data = await res.json().catch(() => ({}));
@@ -110,7 +112,7 @@ export function StationLockSetup({
     } finally {
       setCodeLoading(false);
     }
-  }, [cafeId, stationName]);
+  }, [cafeId, stationName, isPs5]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on open: state is set from the response; the rule cannot see past `await`
@@ -143,6 +145,11 @@ export function StationLockSetup({
     : null;
 
   const isLinked = Boolean(liveInfo?.online);
+  // pc-05 → 5: what to type in the installer's "PC number" box.
+  const pcNumber = Number(/(\d+)$/.exec(stationName)?.[1] ?? '') || null;
+  const expiryDay = expiresAt
+    ? new Date(expiresAt).toLocaleString('en-IN', { weekday: 'short', hour: 'numeric', minute: '2-digit', hour12: true })
+    : null;
   const agentStatus = liveInfo?.status?.toLowerCase();
 
   return (
@@ -216,7 +223,7 @@ export function StationLockSetup({
         <>
           <p className=" border border-[#d8ff3c]/20 bg-[#d8ff3c]/[0.06] px-3 py-2.5 text-[12px] text-[#d8ff3c]/90">
             Open this screen <strong>on the gaming PC</strong> you are setting up ({displayName}).
-            Download and install here, then enter the code below in the lock app.
+            The installer asks which PC it is and for the code below, then links it by itself.
           </p>
 
           <ol className="flex flex-col gap-3 text-[12px] text-[#f2f0ea]/50">
@@ -245,9 +252,7 @@ export function StationLockSetup({
                   )}
                 </div>
                 <p className="mt-1.5 text-[11px] text-[#f2f0ea]/40">
-                  Same installer for every PC — this download is for{' '}
-                  <span className="font-semibold text-[#f2f0ea]/50">{displayName}</span>; the setup code
-                  links it to this station.
+                  Same installer for every PC. The PC number you type decides which station it becomes.
                 </p>
               </div>
             </li>
@@ -255,15 +260,16 @@ export function StationLockSetup({
               <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#f2f0ea]/[0.06] text-[10px] font-bold text-[#f2f0ea]/70">
                 2
               </span>
-              <span>Run the installer on this PC and finish setup.</span>
+              <span>Run the installer. Pick the customer account when it asks.</span>
             </li>
             <li className="flex gap-2.5">
               <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#f2f0ea]/[0.06] text-[10px] font-bold text-[#f2f0ea]/70">
                 3
               </span>
               <span>
-                When the app asks for a code, type the one for{' '}
-                <span className="font-mono font-semibold text-[#f2f0ea]/70">{stationName}</span> below.
+                On <strong className="text-[#f2f0ea]/70">Link this PC</strong>, type PC number{' '}
+                <span className="font-mono font-semibold text-[#f2f0ea]/70">{pcNumber ?? stationName}</span> and the
+                setup code below. Setup links it and it shows here as {displayName}.
               </span>
             </li>
           </ol>
@@ -273,7 +279,7 @@ export function StationLockSetup({
       <div className=" border border-[#f2f0ea]/10 bg-transparent p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-[#f2f0ea]/40">
-            Setup code for {displayName}
+            {isPs5 ? `Setup code for ${displayName}` : 'Setup code for your PCs'}
           </p>
           <button
             type="button"
@@ -308,7 +314,9 @@ export function StationLockSetup({
               </button>
             </div>
             <p className="mt-2 text-[11px] text-[#f2f0ea]/40">
-              Works once until {expiryText ?? 'it expires'}.{' '}
+              {isPs5
+                ? `Works once until ${expiryText ?? 'it expires'}. `
+                : `Works on every PC until ${expiryDay ?? 'it expires'}. A new code stops the old one. `}
               {isPs5
                 ? 'It is already filled into the enroll command above.'
                 : `After linking, manage ${displayName} from this dashboard on any device.`}
