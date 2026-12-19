@@ -2,8 +2,14 @@ namespace PcLockAgent;
 
 internal static class Program
 {
+    // Synchronous on purpose. [STAThread] is ignored on an async Main: past
+    // its first await, the rest - Application.Run included - ran on a
+    // thread-pool (MTA) thread, and WebView2 refuses to start there
+    // (RPC_E_CHANGED_MODE), which kept every PC on the old built-in screen.
+    // The two async calls run with Task.Run and are waited for, so nothing
+    // after them leaves this STA thread and no WinForms context can deadlock.
     [STAThread]
-    private static async Task Main(string[] args)
+    private static void Main(string[] args)
     {
         ApplicationConfiguration.Initialize();
 
@@ -19,7 +25,7 @@ internal static class Program
             var number = enrollAt + 2 < args.Length ? Enrollment.ParsePcNumber(args[enrollAt + 2]) : null;
             var error = number is null
                 ? "Type this PC's number, from 1 to 99."
-                : await Enrollment.RunAsync(AgentConfig.Load(), code, number);
+                : Task.Run(() => Enrollment.RunAsync(AgentConfig.Load(), code, number)).GetAwaiter().GetResult();
 
             try
             {
@@ -105,7 +111,8 @@ internal static class Program
                 config = AgentConfig.Load();
             }
 
-            config = await GameCatalogSync.TryRefreshAsync(config);
+            var loaded = config;
+            config = Task.Run(() => GameCatalogSync.TryRefreshAsync(loaded)).GetAwaiter().GetResult();
 
             // With no reachable site, fall back to the last hash the dashboard
             // sent. A station that cannot get online is exactly when somebody is
