@@ -43,7 +43,7 @@ const GROUPS = [
     { title: 'Business', items: [
         { id: 'payments', label: 'Payments', icon: IndianRupee },
         { id: 'reports', label: 'Reports', icon: BarChart3 },
-        { id: 'inventory', label: 'Inventory', icon: Package },
+        { id: 'inventory', label: 'Shop', icon: Package },
     ] },
     { title: 'Promotions', items: [
         { id: 'coupons', label: 'Coupons', icon: Percent },

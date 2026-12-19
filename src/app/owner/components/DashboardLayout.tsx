@@ -56,7 +56,7 @@ const TAB_TITLES: Record<string, string> = {
     billing: 'Billing',
     bookings: 'Bookings',
     reports: 'Reports',
-    inventory: 'Inventory',
+    inventory: 'Shop',
     memberships: 'Memberships',
     coupons: 'Coupons',
     customers: 'Customers',

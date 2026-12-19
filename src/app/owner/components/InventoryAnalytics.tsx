@@ -407,19 +407,19 @@ export default function InventoryAnalytics({ cafeId }: InventoryAnalyticsProps) 
   };
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-500">
+    <div className="os-analytics space-y-4 animate-in fade-in duration-500">
       {/* Header & Controls */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="text-xl font-bold text-[#f2f0ea] flex items-center gap-2">
             <BarChart3 className="w-5 h-5 text-[#d8ff3c]" />
-            F&B Analytics
+            Shop analytics
           </h2>
-          <p className="text-[#f2f0ea]/50 text-sm mt-1">Track sales, profit, and inventory performance</p>
+          <p className="text-[#f2f0ea]/50 text-sm mt-1">Sales, profit and stock trends</p>
         </div>
 
         <div className="flex items-center gap-2">
-          <div className="flex items-center gap-2 bg-[#111113] p-1 border border-[#f2f0ea]/10">
+          <div className="flex items-center gap-2 rounded-xl bg-[#111113] p-1 border border-[#f2f0ea]/10">
             <Select
               value={dateRange}
               onChange={(val) => {
@@ -559,7 +559,7 @@ export default function InventoryAnalytics({ cafeId }: InventoryAnalyticsProps) 
       </div>
 
       {/* Charts Row */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Most Selling Items */}
         <Card className="min-h-[320px]">
           <div className="flex items-center justify-between mb-4">
