@@ -91,6 +91,9 @@ var
   // Which PC this is and the café's setup code, so the PC links itself to the
   // café as setup finishes: no code to type into the lock app afterwards.
   LinkPage: TInputQueryWizardPage;
+  // Whether the customer account gets a Windows password, and which one.
+  PasswordChoicePage: TInputOptionWizardPage;
+  PasswordPage: TInputQueryWizardPage;
   LocalUsers: TStringList;
 
 const
@@ -290,7 +293,28 @@ begin
 
   UserPage.SelectedValueIndex := Preselect;
 
-  LinkPage := CreateInputQueryPage(NewUserPage.ID,
+  // The first choice changes nothing, so the self-updater - which runs
+  // silently with every page at its first choice - never touches a password.
+  PasswordChoicePage := CreateInputOptionPage(NewUserPage.ID,
+    'Customer account',
+    'Windows password for the customer account',
+    'With no password, customers sign in to Windows with one click.' + #13#10 +
+    'With a password, it is typed at the Windows sign-in screen, so only' + #13#10 +
+    'people your staff tell can start this PC''s account.',
+    True, False);
+  PasswordChoicePage.Add('No password');
+  PasswordChoicePage.Add('Set a password');
+  PasswordChoicePage.SelectedValueIndex := 0;
+
+  PasswordPage := CreateInputQueryPage(PasswordChoicePage.ID,
+    'Customer account',
+    'Choose the Windows password',
+    'Typed at the Windows sign-in screen of the customer account.' + #13#10 +
+    'Keep it somewhere your staff can find it.');
+  PasswordPage.Add('Password:', True);
+  PasswordPage.Add('Type it again:', True);
+
+  LinkPage := CreateInputQueryPage(PasswordPage.ID,
     'Link this PC',
     'Which PC is this?',
     'Type this PC''s number as it should show in your owner dashboard (PC 5 is 5),' + #13#10 +
@@ -324,6 +348,26 @@ begin
   Result := FileExists(ExpandConstant('{app}\appsettings.Local.json'));
 end;
 
+// "No password" for a new account; for one that exists, leave it alone.
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if CurPageID = PasswordChoicePage.ID then
+  begin
+    if CreatingNewUser then
+      PasswordChoicePage.CheckListBox.ItemCaption[0] := 'No password (customers sign in with one click)'
+    else
+      PasswordChoicePage.CheckListBox.ItemCaption[0] := 'Keep "' + GamingUser + '"''s current password';
+    PasswordChoicePage.CheckListBox.ItemCaption[1] := 'Set a password';
+  end;
+end;
+
+// What net user can take safely as one quoted argument.
+function IsUsablePassword(const Value: String): Boolean;
+begin
+  Result := (Length(Value) >= 4) and (Length(Value) <= 127) and
+            (Pos('"', Value) = 0) and (Copy(Value, 1, 1) <> '/');
+end;
+
 function ShouldSkipPage(PageID: Integer): Boolean;
 begin
   Result := False;
@@ -331,6 +375,8 @@ begin
     Result := not CreatingNewUser
   // Only asked on the Link page itself: {app} is not known before the folder
   // page, and expanding it earlier stops setup with an error.
+  else if PageID = PasswordPage.ID then
+    Result := PasswordChoicePage.SelectedValueIndex <> 1
   else if PageID = LinkPage.ID then
     Result := AlreadyLinked;
 end;
@@ -349,6 +395,23 @@ end;
 function NextButtonClick(CurPageID: Integer): Boolean;
 begin
   Result := True;
+
+  if CurPageID = PasswordPage.ID then
+  begin
+    if PasswordPage.Values[0] <> PasswordPage.Values[1] then
+    begin
+      MsgBox('The two passwords are different. Please type them again.', mbError, MB_OK);
+      Result := False;
+      Exit;
+    end;
+    if not IsUsablePassword(PasswordPage.Values[0]) then
+    begin
+      MsgBox('Please use 4 to 127 characters, without a double quote (") and not' + #13#10 +
+             'starting with a slash (/).', mbError, MB_OK);
+      Result := False;
+      Exit;
+    end;
+  end;
 
   if CurPageID = LinkPage.ID then
   begin
@@ -514,6 +577,26 @@ begin
   RunViaCmd('net localgroup Users "' + GamingUser + '" /add >> "' + SetupLogPath + '" 2>&1', ResultCode);
 end;
 
+// Sets the Windows password chosen on the password page. Run straight, not
+// through cmd and the setup log, so the password is never written anywhere.
+procedure ApplyCustomerPassword;
+var
+  ResultCode: Integer;
+begin
+  if (PasswordChoicePage.SelectedValueIndex <> 1) or not AccountExists(GamingUser) then
+    Exit;
+
+  if not Exec(ExpandConstant('{sys}\net.exe'),
+              'user "' + GamingUser + '" "' + PasswordPage.Values[0] + '"',
+              '', SW_HIDE, ewWaitUntilTerminated, ResultCode) or (ResultCode <> 0) then
+    MsgBox('Could not set the Windows password for "' + GamingUser + '".' + #13#10 + #13#10 +
+           'The PC''s password policy may want a longer or more complex one.' + #13#10 +
+           'The lock is installed; set the password later in Windows Settings,' + #13#10 +
+           'Accounts, Other users.', mbError, MB_OK)
+  else
+    Log('Customer account password set.');
+end;
+
 procedure InstallStartupTask;
 var
   ResultCode: Integer;
@@ -652,6 +735,7 @@ begin
     LinkThisPc;
     LockDownInstallFolder;
     EnsureGamingAccount;
+    ApplyCustomerPassword;
     InstallStartupTask;
   end;
 end;
