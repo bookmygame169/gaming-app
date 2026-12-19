@@ -757,6 +757,45 @@ begin
            mbError, MB_OK);
 end;
 
+// The watchdog task starts the lock again within a minute of it stopping, so
+// an update that stopped it found PcLockAgent.exe running again part way
+// through copying, could not replace it, and gave up (exit code 5). Setup
+// therefore holds the watchdog and the lock's own task off while it copies,
+// and DeinitializeSetup always lets them go again - even if setup fails - so
+// a PC is never left without its lock.
+var
+  LockTasksPaused: Boolean;
+
+procedure SetLockTasks(const Enable: Boolean);
+var
+  ResultCode: Integer;
+  Switch: String;
+begin
+  if Enable then Switch := '/ENABLE' else Switch := '/DISABLE';
+  RunViaCmd('schtasks /Change /TN "BookMyGame PC Lock Watchdog" ' + Switch + ' >nul 2>&1', ResultCode);
+  RunViaCmd('schtasks /Change /TN "BookMyGame PC Lock Agent" ' + Switch + ' >nul 2>&1', ResultCode);
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  ResultCode: Integer;
+begin
+  Result := '';
+  SetLockTasks(False);
+  LockTasksPaused := True;
+  RunViaCmd('taskkill /F /T /IM PcLockAgent.exe >nul 2>&1', ResultCode);
+  Sleep(2000);
+  // Once more, for a copy started just before the watchdog was held off.
+  RunViaCmd('taskkill /F /T /IM PcLockAgent.exe >nul 2>&1', ResultCode);
+  Sleep(1000);
+end;
+
+procedure DeinitializeSetup;
+begin
+  if LockTasksPaused then
+    SetLockTasks(True);
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssPostInstall then
