@@ -1,0 +1,43 @@
+# Temporary, for the pc-update-no-hang branch: builds the installer to prove the
+# Inno Setup script compiles, without publishing a release the café PCs would
+# install. Delete before merging.
+name: Try PC installer build (no release)
+on:
+  push:
+    branches: [pc-update-no-hang]
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Install Inno Setup
+        shell: pwsh
+        run: choco install innosetup -y --no-progress
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          Set-Location pc-lock-agent/tools
+          ./build-installer.ps1 -Version "1.1.9999"
+          Get-Item ../installer/Output/BookMyGame-PC-Lock-Setup.exe | Format-List FullName, Length
+      - name: Check the updater script parses
+        shell: pwsh
+        run: |
+          $errors = $null
+          [void][System.Management.Automation.Language.Parser]::ParseFile("$PWD/pc-lock-agent/tools/update-agent.ps1", [ref]$null, [ref]$errors)
+          $errors | ForEach-Object { Write-Host $_ }
+          if ($errors.Count) { exit 1 }
+      - name: Run the installer silently, as the updater does
+        shell: pwsh
+        run: |
+          $log = "$env:RUNNER_TEMP\setup.log"
+          $p = Start-Process -FilePath pc-lock-agent/installer/Output/BookMyGame-PC-Lock-Setup.exe `
+            -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=`"$log`"" -PassThru
+          $null = $p.Handle
+          $done = $p.WaitForExit(600000)
+          Write-Host "finished: $done  exit code: $($p.ExitCode)"
+          Get-Content $log | Select-String "Step:|WebView2|Exit code|error|Error" | Select-Object -Last 30 | ForEach-Object { Write-Host $_ }
+          if (-not $done) { exit 1 }

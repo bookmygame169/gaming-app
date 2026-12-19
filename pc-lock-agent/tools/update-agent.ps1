@@ -51,6 +51,43 @@ function Write-Log {
     }
 }
 
+# How long an install may take before it counts as stuck. A normal one takes
+# a minute or two; this leaves room for a slow WebView2 download.
+$installMinutes = 15
+
+# The installer pauses the lock's tasks while it replaces files and turns them
+# back on as it finishes. One stopped part-way never does, so do it here: else
+# nothing would bring the lock back if it closed.
+function Resume-LockTasks {
+    foreach ($name in "BookMyGame PC Lock Agent", "BookMyGame PC Lock Watchdog") {
+        & schtasks.exe /Change /TN $name /ENABLE 2>$null | Out-Null
+    }
+}
+
+function Stop-ProcessTree {
+    param([int]$Id)
+    Get-CimInstance Win32_Process -Filter "ParentProcessId = $Id" -ErrorAction SilentlyContinue |
+        ForEach-Object { Stop-ProcessTree ([int]$_.ProcessId) }
+    Stop-Process -Id $Id -Force -ErrorAction SilentlyContinue
+}
+
+# The last step the installer logged, short enough for the dashboard.
+function Get-SetupStep {
+    param([string]$Path)
+    try {
+        $lines = Get-Content -Path $Path -Tail 40 -ErrorAction Stop |
+            Where-Object { $_ -match '\S' -and $_ -notmatch 'Dest filename|Time stamp|Installing the file|Skipping due to' }
+        if ($lines) {
+            $last = ($lines | Select-Object -Last 1) -replace '^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d+\s+', ''
+            if ($last.Length -gt 160) { $last = $last.Substring(0, 160) }
+            return $last
+        }
+    } catch {
+        # No log: the installer never started writing one.
+    }
+    return "unknown (no setup log)"
+}
+
 <#
 .SYNOPSIS
     Downloads a small text file and returns it as text.
@@ -263,13 +300,36 @@ try {
     # VERYSILENT because nobody is watching, SUPPRESSMSGBOXES so a prompt cannot
     # wedge it forever, NORESTART because deciding to reboot a cafe PC is not
     # this script's call.
+    #
+    # The installer writes its own log, so a failure can say which step it was
+    # on: the last line of update.log is what the owner dashboard shows.
+    $setupLog = Join-Path $logDir "setup.log"
+    Remove-Item $setupLog -Force -ErrorAction SilentlyContinue
     Write-Log "Installing..."
     $process = Start-Process -FilePath $temp `
-        -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" `
-        -Wait -PassThru
+        -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=`"$setupLog`"" `
+        -PassThru
+    # Without touching Handle first, PowerShell loses the exit code of a
+    # process it did not wait for.
+    $null = $process.Handle
+
+    # Never forever. Without a limit one install that hangs holds this task -
+    # and every later update - until the PC restarts, and a restart runs the
+    # same install again.
+    $finished = $process.WaitForExit($installMinutes * 60 * 1000)
+    if (-not $finished) {
+        $step = Get-SetupStep $setupLog
+        # Inno's setup.exe runs the real installer as a child (setup.tmp),
+        # which may itself be waiting on one: stop the whole tree.
+        Stop-ProcessTree $process.Id
+        Resume-LockTasks
+        Write-Log "Installer stopped after $installMinutes min, stuck at: $step" "ERROR"
+        exit 1
+    }
 
     if ($process.ExitCode -ne 0) {
-        Write-Log "Installer exited with code $($process.ExitCode)." "ERROR"
+        Resume-LockTasks
+        Write-Log "Installer exited with code $($process.ExitCode) at: $(Get-SetupStep $setupLog)" "ERROR"
         exit 1
     }
 

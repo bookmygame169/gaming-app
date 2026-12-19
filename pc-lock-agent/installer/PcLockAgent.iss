@@ -523,7 +523,11 @@ var
 begin
   Result :=
     (RegQueryStringValue(HKLM, 'SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', 'pv', Version) and (Version <> '') and (Version <> '0.0.0.0')) or
-    (RegQueryStringValue(HKLM, 'SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', 'pv', Version) and (Version <> '') and (Version <> '0.0.0.0'));
+    (RegQueryStringValue(HKLM, 'SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', 'pv', Version) and (Version <> '') and (Version <> '0.0.0.0')) or
+    // Installed without that key (by Windows itself, or an older Edge): its
+    // program folder is there all the same.
+    DirExists(ExpandConstant('{commonpf32}\Microsoft\EdgeWebView\Application')) or
+    DirExists(ExpandConstant('{commonpf64}\Microsoft\EdgeWebView\Application'));
 end;
 
 // Installs WebView2 from Microsoft when it is missing. Never fatal: the lock
@@ -538,10 +542,15 @@ begin
   Bootstrapper := ExpandConstant('{tmp}\MicrosoftEdgeWebview2Setup.exe');
   RunViaCmd('"' + PowerShellPath + '" -NoProfile -ExecutionPolicy Bypass -Command "' +
     '[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; ' +
-    'Invoke-WebRequest -UseBasicParsing -Uri https://go.microsoft.com/fwlink/p/?LinkId=2124703 -OutFile ''' + Bootstrapper + '''" ' +
+    'Invoke-WebRequest -UseBasicParsing -TimeoutSec 120 -Uri https://go.microsoft.com/fwlink/p/?LinkId=2124703 -OutFile ''' + Bootstrapper + '''" ' +
     '>> "' + SetupLogPath + '" 2>&1', ResultCode);
+  // Five minutes at most: Microsoft's installer can wait forever on a PC that
+  // cannot reach its servers, and that would hold this whole setup.
   if FileExists(Bootstrapper) then
-    Exec(Bootstrapper, '/silent /install', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    RunViaCmd('"' + PowerShellPath + '" -NoProfile -ExecutionPolicy Bypass -Command "' +
+      '$p = Start-Process -FilePath ''' + Bootstrapper + ''' -ArgumentList ''/silent'',''/install'' -PassThru; ' +
+      'if (-not $p.WaitForExit(300000)) { Stop-Process -Id $p.Id -Force; Write-Output ''WebView2 install stopped after 5 minutes.'' }" ' +
+      '>> "' + SetupLogPath + '" 2>&1', ResultCode);
   if not WebView2Installed then
     Log('WebView2 could not be installed; the lock will use its built-in screen.');
 end;
@@ -722,6 +731,7 @@ var
   ResultCode: Integer;
 begin
   Result := '';
+  Log('Step: pausing the lock to replace its files');
   SetLockTasks(False);
   LockTasksPaused := True;
   RunViaCmd('taskkill /F /T /IM PcLockAgent.exe >nul 2>&1', ResultCode);
@@ -739,13 +749,21 @@ end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
+  // Each step named in the setup log: the updater reports its last line, so
+  // an update that stops says where.
   if CurStep = ssPostInstall then
   begin
+    Log('Step: linking this PC');
     LinkThisPc;
+    Log('Step: locking down the install folder');
     LockDownInstallFolder;
+    Log('Step: customer account');
     EnsureGamingAccount;
     ClearCustomerPassword;
+    Log('Step: WebView2');
     EnsureWebView2;
+    Log('Step: startup task and games');
     InstallStartupTask;
+    Log('Step: done');
   end;
 end;
