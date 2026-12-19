@@ -109,6 +109,8 @@ export async function POST(request: NextRequest) {
 
     // The updater's last log line, from agents new enough to send it.
     const updateNote = typeof body?.updateNote === "string" ? body.updateNote.slice(0, 300) : null;
+    // Which screen the PC shows, and why if it is the old built-in one.
+    const kioskNote = typeof body?.kioskNote === "string" ? body.kioskNote.slice(0, 200) : null;
 
     // From agents new enough to send them: the wired network card, so a PC
     // that is off can be woken by its neighbours, and the time left on the
@@ -174,13 +176,14 @@ export async function POST(request: NextRequest) {
         seconds_left: secondsLeft,
         ...(macAddress ? { mac_address: macAddress } : {}),
         ...(updateNote ? { update_note: updateNote } : {}),
+        ...(kioskNote ? { kiosk_note: kioskNote } : {}),
       },
       { onConflict: "cafe_id,station_name" }
     );
 
     // Before its migration runs, the note is left out rather than costing
     // the heartbeat.
-    if (error && /update_note/i.test(error.message)) {
+    if (error && /update_note|kiosk_note/i.test(error.message)) {
       ({ error } = await supabase.from("station_status").upsert(
         {
           ...base,

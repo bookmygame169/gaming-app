@@ -577,6 +577,37 @@ begin
   RunViaCmd('net localgroup Users "' + GamingUser + '" /add >> "' + SetupLogPath + '" 2>&1', ResultCode);
 end;
 
+// Whether the Microsoft Edge WebView2 runtime is installed, which the new
+// kiosk screen is drawn with. Without it the lock shows its old built-in screen.
+function WebView2Installed: Boolean;
+var
+  Version: String;
+begin
+  Result :=
+    (RegQueryStringValue(HKLM, 'SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', 'pv', Version) and (Version <> '') and (Version <> '0.0.0.0')) or
+    (RegQueryStringValue(HKLM, 'SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', 'pv', Version) and (Version <> '') and (Version <> '0.0.0.0'));
+end;
+
+// Installs WebView2 from Microsoft when it is missing. Never fatal: the lock
+// still works on its built-in screen, and the dashboard says why.
+procedure EnsureWebView2;
+var
+  ResultCode: Integer;
+  Bootstrapper: String;
+begin
+  if WebView2Installed then Exit;
+  Log('WebView2 is not installed; installing it for the kiosk screen.');
+  Bootstrapper := ExpandConstant('{tmp}\MicrosoftEdgeWebview2Setup.exe');
+  RunViaCmd('"' + PowerShellPath + '" -NoProfile -ExecutionPolicy Bypass -Command "' +
+    '[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; ' +
+    'Invoke-WebRequest -UseBasicParsing -Uri https://go.microsoft.com/fwlink/p/?LinkId=2124703 -OutFile ''' + Bootstrapper + '''" ' +
+    '>> "' + SetupLogPath + '" 2>&1', ResultCode);
+  if FileExists(Bootstrapper) then
+    Exec(Bootstrapper, '/silent /install', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  if not WebView2Installed then
+    Log('WebView2 could not be installed; the lock will use its built-in screen.');
+end;
+
 // Sets the Windows password chosen on the password page. Run straight, not
 // through cmd and the setup log, so the password is never written anywhere.
 procedure ApplyCustomerPassword;
@@ -734,6 +765,7 @@ begin
     LockDownInstallFolder;
     EnsureGamingAccount;
     ApplyCustomerPassword;
+    EnsureWebView2;
     InstallStartupTask;
   end;
 end;

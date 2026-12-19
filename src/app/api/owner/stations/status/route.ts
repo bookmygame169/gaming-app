@@ -116,6 +116,16 @@ export async function GET(request: NextRequest) {
       .from("station_status")
       .select("station_name, update_note")
       .eq("cafe_id", cafeId);
+    const { data: kioskRows } = await supabase
+      .from("station_status")
+      .select("station_name, kiosk_note")
+      .eq("cafe_id", cafeId);
+    const kioskNotes = new Map(
+      ((kioskRows ?? []) as { station_name: string; kiosk_note: string | null }[]).map((row) => [
+        row.station_name,
+        row.kiosk_note,
+      ])
+    );
     const updateNotes = new Map(
       ((noteRows ?? []) as { station_name: string; update_note: string | null }[]).map((row) => [
         row.station_name,
@@ -158,6 +168,7 @@ export async function GET(request: NextRequest) {
           online: secondsSinceSeen <= OFFLINE_AFTER_SECONDS,
           update_available: isOlderVersion(row.agent_version ?? null, latestAgentVersion),
           update_note: updateNotes.get(row.station_name) ?? null,
+          kiosk_note: kioskNotes.get(row.station_name) ?? null,
         };
       }),
     });

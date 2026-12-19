@@ -152,6 +152,8 @@ internal sealed class AgentShell : ApplicationContext
         _mqttService.ScanRequested += (_, _) => _discoveryReport.ReportNow();
         _mqttService.WakeRequested += (_, mac) => WakeOnLan.Send(mac);
         _mqttService.ManageRequested += (_, command) => OnManageRequested(command);
+        // Replaced below when the web kiosk is on.
+        _heartbeat.KioskNote = () => "old screen: the web kiosk is switched off on this PC";
         _heartbeat.SecondsLeft = () =>
             _session.IsActive && !_session.OpenEnded ? (int)Math.Max(0, _session.TimeRemaining.TotalSeconds) : null;
         _mqttService.ConnectionChanged += (_, connected) =>
@@ -166,6 +168,7 @@ internal sealed class AgentShell : ApplicationContext
             _webLock = new WebKiosk(_lockedScreen, config, "lock screen");
             _webMenu = new WebKiosk(_gameMenu, config, "game menu");
             _webLock.Requested += OnKioskRequest;
+            _heartbeat.KioskNote = () => _webLock?.Status;
             _webMenu.Requested += OnKioskRequest;
 
             // Read now, before any customer can change anything: this is the

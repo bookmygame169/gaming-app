@@ -35,6 +35,9 @@ internal sealed class HeartbeatReporter : IDisposable
     /// <summary>Seconds left on the running session, for the dashboard. Read on each beat.</summary>
     public Func<int?>? SecondsLeft { get; set; }
 
+    /// <summary>Which screen the PC shows, and why if it is the old one.</summary>
+    public Func<string?>? KioskNote { get; set; }
+
     /// <summary>This PC's wired network card, so its neighbours can wake it. Read once.</summary>
     private readonly Lazy<string?> _mac = new(WakeOnLan.WiredMacAddress);
 
@@ -191,6 +194,7 @@ internal sealed class HeartbeatReporter : IDisposable
                 secondsLeft = _status == "unlocked" ? SecondsLeft?.Invoke() : null,
                 macAddress = _mac.Value,
                 updateNote = UpdateNote(),
+                kioskNote = KioskNote?.Invoke(),
             });
 
             using var request = new HttpRequestMessage(HttpMethod.Post, _config.Heartbeat.Url)

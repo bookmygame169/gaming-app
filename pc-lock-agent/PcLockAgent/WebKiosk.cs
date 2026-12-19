@@ -43,6 +43,12 @@ internal sealed class WebKiosk : IDisposable
     private string? _lastStateJson;
     private string? _lastMediaJson;
 
+    /// <summary>
+    /// Which screen this is showing and, if the built-in one, why. Sent with
+    /// the heartbeat so the dashboard can say why a PC shows the old screen.
+    /// </summary>
+    public string Status { get; private set; } = "starting";
+
     /// <summary>A request from the page. Raised on the UI thread.</summary>
     public event EventHandler<KioskRequest>? Requested;
 
@@ -55,7 +61,16 @@ internal sealed class WebKiosk : IDisposable
         if (Uri.TryCreate(config.Heartbeat.Url, UriKind.Absolute, out var heartbeat)
             && heartbeat.Scheme == Uri.UriSchemeHttps)
         {
-            _origin = heartbeat.GetLeftPart(UriPartial.Authority);
+            // The bare domain redirects to www, and the redirect used to be
+            // refused as "somewhere else" - leaving a PC linked without www on
+            // the old built-in screen for good. Go to www directly.
+            var host = heartbeat.Host;
+            if (string.Equals(host, "bookmygame.co.in", StringComparison.OrdinalIgnoreCase))
+            {
+                host = "www." + host;
+            }
+
+            _origin = $"https://{host}" + (heartbeat.IsDefaultPort ? "" : $":{heartbeat.Port}");
             _kioskUrl = $"{_origin}/kiosk";
         }
 
@@ -105,6 +120,7 @@ internal sealed class WebKiosk : IDisposable
             if (_kioskUrl is null)
             {
                 AgentLog.Warn($"Web kiosk ({_name}): this PC is not enrolled over https, so the built-in screen stays.");
+                Status = "old screen: this PC is not linked over https";
             }
 
             return;
@@ -159,11 +175,13 @@ internal sealed class WebKiosk : IDisposable
             AgentLog.Warn(
                 $"Web kiosk ({_name}): the Microsoft Edge WebView2 runtime is not installed. " +
                 "Using the built-in screen. Install it from https://go.microsoft.com/fwlink/p/?LinkId=2124703.");
+            Status = "old screen: Microsoft Edge WebView2 is not installed";
             StepAside();
         }
         catch (Exception ex)
         {
             AgentLog.Warn($"Web kiosk ({_name}) could not start: {ex.Message}. Using the built-in screen.");
+            Status = $"old screen: could not start ({Trim(ex.Message)})";
             if (!_disposed) Retry();
         }
         finally
@@ -244,6 +262,7 @@ internal sealed class WebKiosk : IDisposable
         else
         {
             AgentLog.Warn($"Web kiosk ({_name}): blocked navigation to {e.Uri}.");
+            if (!_loaded) Status = $"old screen: blocked a move to {Trim(e.Uri)}";
             e.Cancel = true;
         }
     }
@@ -255,6 +274,7 @@ internal sealed class WebKiosk : IDisposable
             AgentLog.Warn(
                 $"Web kiosk ({_name}) did not load ({e.WebErrorStatus}). " +
                 $"Using the built-in screen; trying again in {RetryAfter.TotalSeconds:0}s.");
+            Status = $"old screen: the kiosk page did not load ({e.WebErrorStatus})";
             Retry();
             return;
         }
@@ -266,6 +286,7 @@ internal sealed class WebKiosk : IDisposable
     private void OnProcessFailed(object? sender, CoreWebView2ProcessFailedEventArgs e)
     {
         AgentLog.Warn($"Web kiosk ({_name}) browser process failed ({e.ProcessFailedKind}). Using the built-in screen.");
+        Status = $"old screen: the browser stopped ({e.ProcessFailedKind})";
         Retry();
     }
 
@@ -332,6 +353,7 @@ internal sealed class WebKiosk : IDisposable
             _view!.Visible = !_suppressed;
             _view.BringToFront();
             AgentLog.Info($"Web kiosk ({_name}) is showing.");
+            Status = "new kiosk showing";
             return;
         }
 
@@ -417,9 +439,21 @@ internal sealed class WebKiosk : IDisposable
             return false;
         }
 
-        return string.Equals(uri.GetLeftPart(UriPartial.Authority), _origin, StringComparison.OrdinalIgnoreCase)
+        return SameSite(uri.GetLeftPart(UriPartial.Authority), _origin)
             && (uri.AbsolutePath == "/kiosk" || uri.AbsolutePath.StartsWith("/kiosk/", StringComparison.Ordinal));
     }
+
+    // The same site with or without www, so a redirect between the two is
+    // never mistaken for leaving the kiosk.
+    private static bool SameSite(string a, string b)
+    {
+        static string Bare(string origin) =>
+            origin.Replace("://www.", "://", StringComparison.OrdinalIgnoreCase);
+
+        return string.Equals(Bare(a), Bare(b), StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string Trim(string text) => text.Length > 120 ? text[..120] : text;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
