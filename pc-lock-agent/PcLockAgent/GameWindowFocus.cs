@@ -216,6 +216,39 @@ internal static class GameWindowFocus
         return TrySetForeground(hwnd);
     }
 
+    /// <summary>
+    /// Minimises the window in front, unless it is this agent's or the desktop.
+    /// </summary>
+    /// <remarks>
+    /// What Windows' own Win+D does to every window. A full-screen game keeps
+    /// the screen however hard another window asks for the front, so the menu
+    /// only reliably appears over it once the game has stepped down. Bringing
+    /// the game back restores it (see <see cref="TryBringToFront(IntPtr)"/>).
+    /// </remarks>
+    public static bool MinimizeForeground()
+    {
+        try
+        {
+            var foreground = NativeMethods.GetForegroundWindow();
+            if (foreground == IntPtr.Zero || IsDesktopForeground())
+            {
+                return false;
+            }
+
+            NativeMethods.GetWindowThreadProcessId(foreground, out var pid);
+            if (pid == (uint)Environment.ProcessId)
+            {
+                return false;
+            }
+
+            return NativeMethods.ShowWindow(foreground, NativeMethods.SW_MINIMIZE);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     /// <summary>Brings one known window to the front, restoring it if minimised.</summary>
     public static bool TryBringToFront(IntPtr hwnd)
         => hwnd != IntPtr.Zero && TrySetForeground(hwnd);
@@ -345,6 +378,7 @@ internal static class GameWindowFocus
     private static class NativeMethods
     {
         public const int SW_RESTORE = 9;
+        public const int SW_MINIMIZE = 6;
         public const int GW_OWNER = 4;
         public static readonly IntPtr HWND_TOP = new(0);
 

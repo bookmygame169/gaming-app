@@ -666,6 +666,7 @@ internal sealed class AgentShell : ApplicationContext
         // on a machine somebody has just paid for is one another customer could
         // scan to buy time on a PC already in use.
         _unlockQr.Stop();
+        _lockService.SetSessionActive(true);
 
         // Menu up before the lock screen goes down. The other order leaves a
         // frame or two with neither on screen, which shows the desktop.
@@ -978,6 +979,7 @@ internal sealed class AgentShell : ApplicationContext
         // Safe to call whether or not a countdown is running — this path is also
         // reached by an explicit lock command part-way through a session.
         _session.Stop();
+        _lockService.SetSessionActive(false);
 
         // Prime the lock view before exposing it, including on older cached pages.
         PushKioskState();
@@ -1272,6 +1274,15 @@ internal sealed class AgentShell : ApplicationContext
         // The time warning is left alone: hiding it hands the foreground back
         // to the game, which would undo this a moment later.
         _launchFocus.Cancel();
+
+        // A full-screen game will not give up the screen to the menu while it
+        // is in front, so it steps down first, as Windows' own Win+D does.
+        // It keeps running and comes back from the strip or "Return to game".
+        if (_gameMenu.IsGameForeground() && GameWindowFocus.MinimizeForeground())
+        {
+            AgentLog.Info("Minimised the game so the menu can come up.");
+        }
+
         _gameMenu.ShowHome();
     }
 

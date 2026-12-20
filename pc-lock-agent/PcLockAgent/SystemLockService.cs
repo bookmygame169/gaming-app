@@ -90,6 +90,11 @@ internal sealed class SystemLockService : IDisposable
     /// </remarks>
     private volatile bool _gameRunning;
 
+    /// <summary>Whether a customer's session is running. See <see cref="SetSessionActive"/>.</summary>
+    private volatile bool _sessionActive;
+
+    private readonly uint _ownProcessId = (uint)Environment.ProcessId;
+
     /// <summary>
     /// Whether a Windows key is held, and when it last said so.
     /// </summary>
@@ -132,7 +137,9 @@ internal sealed class SystemLockService : IDisposable
         _passwordExitAllowed = passwordExitAllowed;
     }
 
-    public bool IsActive => _hookHandle != IntPtr.Zero;
+    public bool IsActive => _active;
+
+    private volatile bool _active;
 
     /// <summary>
     /// Whether key blocking is currently suspended for development.
@@ -152,6 +159,21 @@ internal sealed class SystemLockService : IDisposable
 
         _gameRunning = running;
         AgentLog.Info($"Alt+F4 {(running ? "allowed (game running)" : "blocked")}.");
+    }
+
+    /// <summary>
+    /// Tells the hook a session is running, so Alt+F4 can close whatever the
+    /// customer has in front. On the lock screen it stays blocked.
+    /// </summary>
+    public void SetSessionActive(bool active)
+    {
+        if (_sessionActive == active)
+        {
+            return;
+        }
+
+        _sessionActive = active;
+        AgentLog.Info($"Alt+F4 for customer windows {(active ? "allowed" : "blocked")}.");
     }
 
     /// <summary>
@@ -198,8 +220,9 @@ internal sealed class SystemLockService : IDisposable
         }
 
         _uiContext = SynchronizationContext.Current;
+        _active = true;
 
-        InstallKeyboardHook();
+        StartHookThread();
         DisableTaskManager();
         SetTaskbarVisible(false);
 
@@ -217,13 +240,8 @@ internal sealed class SystemLockService : IDisposable
 
     public void Deactivate()
     {
-        if (_hookHandle != IntPtr.Zero)
-        {
-            NativeMethods.UnhookWindowsHookEx(_hookHandle);
-            _hookHandle = IntPtr.Zero;
-        }
-
-        _hookProc = null;
+        _active = false;
+        StopHookThread();
 
         RestoreTaskManager();
         SetTaskbarVisible(true);
@@ -241,9 +259,113 @@ internal sealed class SystemLockService : IDisposable
     // Keyboard hook
     // -----------------------------------------------------------------------
 
+    /// <summary>
+    /// Runs the hook on a thread of its own, with its own message loop.
+    /// </summary>
+    /// <remarks>
+    /// A low-level hook gets its keystrokes through the message loop of the
+    /// thread that installed it, and Windows gives it about 300 ms to answer.
+    /// Miss that and Windows removes the hook without a word. On the UI thread
+    /// that happened: the web kiosk, cover pictures and game launches all keep
+    /// that thread busy, and once the hook was gone Win+D and Alt+F4 simply
+    /// stopped doing what the agent says they do. This thread does nothing but
+    /// answer the hook, and it puts the hook back every 30 seconds in case
+    /// Windows dropped it anyway.
+    /// </remarks>
+    private void StartHookThread()
+    {
+        using var ready = new ManualResetEventSlim(false);
+        _hookThread = new Thread(() => RunHookThread(ready))
+        {
+            IsBackground = true,
+            Name = "Keyboard hook",
+        };
+        _hookThread.Start();
+
+        // Wait briefly so IsActive callers and the first keystrokes find the
+        // hook in place. The loop carries on regardless.
+        ready.Wait(TimeSpan.FromSeconds(3));
+    }
+
+    private void RunHookThread(ManualResetEventSlim ready)
+    {
+        _hookThreadId = NativeMethods.GetCurrentThreadId();
+
+        // Makes the thread's message queue exist before anyone posts to it.
+        NativeMethods.PeekMessage(out _, IntPtr.Zero, 0, 0, NativeMethods.PM_NOREMOVE);
+
+        InstallKeyboardHook();
+        var timer = NativeMethods.SetTimer(IntPtr.Zero, IntPtr.Zero, HookRefreshMs, IntPtr.Zero);
+        ready.Set();
+
+        while (NativeMethods.GetMessage(out var msg, IntPtr.Zero, 0, 0) > 0)
+        {
+            if (msg.message == NativeMethods.WM_TIMER && _active)
+            {
+                InstallKeyboardHook();
+                continue;
+            }
+
+            NativeMethods.TranslateMessage(ref msg);
+            NativeMethods.DispatchMessage(ref msg);
+        }
+
+        if (timer != IntPtr.Zero)
+        {
+            NativeMethods.KillTimer(IntPtr.Zero, timer);
+        }
+
+        RemoveKeyboardHook();
+    }
+
+    private void StopHookThread()
+    {
+        var thread = _hookThread;
+        _hookThread = null;
+        if (thread is null)
+        {
+            return;
+        }
+
+        if (_hookThreadId != 0)
+        {
+            NativeMethods.PostThreadMessage(_hookThreadId, NativeMethods.WM_QUIT, IntPtr.Zero, IntPtr.Zero);
+        }
+
+        if (!thread.Join(TimeSpan.FromSeconds(2)))
+        {
+            // The thread is a background one and dies with the process; take
+            // the hook off from here so keys work again either way.
+            RemoveKeyboardHook();
+        }
+
+        _hookThreadId = 0;
+    }
+
+    private void RemoveKeyboardHook()
+    {
+        var handle = Interlocked.Exchange(ref _hookHandle, IntPtr.Zero);
+        if (handle != IntPtr.Zero)
+        {
+            NativeMethods.UnhookWindowsHookEx(handle);
+        }
+    }
+
+    private Thread? _hookThread;
+    private volatile uint _hookThreadId;
+    private const uint HookRefreshMs = 30_000;
+
+    /// <summary>
+    /// Installs the hook, or puts a fresh one in place of the current one.
+    /// </summary>
+    /// <remarks>
+    /// The new hook goes in before the old one comes out, so no keystroke
+    /// slips through in between. A key seen by both is harmless: each swallows
+    /// it or passes it on by the same rules.
+    /// </remarks>
     private void InstallKeyboardHook()
     {
-        _hookProc = HookCallback;
+        _hookProc ??= HookCallback;
 
         // WH_KEYBOARD_LL is a *global* hook — it sees keystrokes headed for any
         // window, not just ours. That is the point: a customer pressing the
@@ -253,17 +375,24 @@ internal sealed class SystemLockService : IDisposable
         using var module = process.MainModule!;
         var moduleHandle = NativeMethods.GetModuleHandle(module.ModuleName);
 
-        _hookHandle = NativeMethods.SetWindowsHookEx(
+        var fresh = NativeMethods.SetWindowsHookEx(
             NativeMethods.WH_KEYBOARD_LL,
             _hookProc,
             moduleHandle,
             0);
 
-        if (_hookHandle == IntPtr.Zero)
+        if (fresh == IntPtr.Zero)
         {
+            // Keep whatever hook there was; it may still be working.
             var error = Marshal.GetLastWin32Error();
-            Debug.WriteLine($"[SystemLockService] Failed to install keyboard hook. Win32 error {error}.");
-            _hookProc = null;
+            AgentLog.Warn($"Could not install the keyboard hook (Win32 error {error}).");
+            return;
+        }
+
+        var previous = Interlocked.Exchange(ref _hookHandle, fresh);
+        if (previous != IntPtr.Zero)
+        {
+            NativeMethods.UnhookWindowsHookEx(previous);
         }
     }
 
@@ -383,6 +512,13 @@ internal sealed class SystemLockService : IDisposable
             if (!_passthrough && altDown && key == Keys.F4 && _gameRunning)
                 RaiseOnUi(() => GameClosePassed?.Invoke(this, EventArgs.Empty));
 
+            if (!_passthrough && altDown && key == Keys.F4)
+            {
+                return AltF4AllowedNow()
+                    ? NativeMethods.CallNextHookEx(_hookHandle, nCode, wParam, lParam)
+                    : NativeMethods.Suppress;
+            }
+
             if (!_passthrough && ShouldBlock(key, altDown, ctrlDown, _gameRunning))
             {
                 return NativeMethods.Suppress;
@@ -390,6 +526,34 @@ internal sealed class SystemLockService : IDisposable
         }
 
         return NativeMethods.CallNextHookEx(_hookHandle, nCode, wParam, lParam);
+    }
+
+    /// <summary>
+    /// Reads the window in front and asks <see cref="ShortcutRules"/>.
+    /// </summary>
+    /// <remarks>
+    /// Three cheap user32 calls, well inside the hook's time limit.
+    /// </remarks>
+    private bool AltF4AllowedNow()
+    {
+        try
+        {
+            var foreground = NativeMethods.GetForegroundWindow();
+            if (foreground == IntPtr.Zero)
+            {
+                return false;
+            }
+
+            NativeMethods.GetWindowThreadProcessId(foreground, out var pid);
+            var className = new System.Text.StringBuilder(64);
+            NativeMethods.GetClassName(foreground, className, className.Capacity);
+            return ShortcutRules.AltF4Allowed(
+                _sessionActive, _gameRunning, pid == _ownProcessId, className.ToString());
+        }
+        catch
+        {
+            return _gameRunning;
+        }
     }
 
     private static bool ShouldBlock(Keys key, bool altDown, bool ctrlDown, bool gameRunning)
@@ -401,12 +565,7 @@ internal sealed class SystemLockService : IDisposable
             return true;
         }
 
-        // Alt+F4 quits the focused window. Allowed only while a game is running,
-        // so a customer can close it and come back to the menu.
-        if (altDown && key == Keys.F4)
-        {
-            return !gameRunning;
-        }
+        // Alt+F4 is decided before this, by the window in front.
 
         // Alt+Tab (switch window) and Alt+Esc (cycle windows) stay blocked even
         // during a game — both are routes to the desktop.
@@ -658,6 +817,59 @@ internal sealed class SystemLockService : IDisposable
 
         [DllImport("user32.dll")]
         private static extern short GetAsyncKeyState(int vKey);
+
+        [DllImport("user32.dll")]
+        public static extern IntPtr GetForegroundWindow();
+
+        public const uint WM_TIMER = 0x0113;
+        public const uint WM_QUIT = 0x0012;
+        public const uint PM_NOREMOVE = 0x0000;
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct MSG
+        {
+            public IntPtr hwnd;
+            public uint message;
+            public IntPtr wParam;
+            public IntPtr lParam;
+            public uint time;
+            public int ptX;
+            public int ptY;
+        }
+
+        [DllImport("user32.dll")]
+        public static extern int GetMessage(out MSG lpMsg, IntPtr hWnd, uint wMsgFilterMin, uint wMsgFilterMax);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool PeekMessage(out MSG lpMsg, IntPtr hWnd, uint wMsgFilterMin, uint wMsgFilterMax, uint wRemoveMsg);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool TranslateMessage(ref MSG lpMsg);
+
+        [DllImport("user32.dll")]
+        public static extern IntPtr DispatchMessage(ref MSG lpMsg);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool PostThreadMessage(uint idThread, uint msg, IntPtr wParam, IntPtr lParam);
+
+        [DllImport("user32.dll")]
+        public static extern IntPtr SetTimer(IntPtr hWnd, IntPtr nIDEvent, uint uElapse, IntPtr lpTimerFunc);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool KillTimer(IntPtr hWnd, IntPtr uIDEvent);
+
+        [DllImport("kernel32.dll")]
+        public static extern uint GetCurrentThreadId();
+
+        [DllImport("user32.dll")]
+        public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        public static extern int GetClassName(IntPtr hWnd, System.Text.StringBuilder lpClassName, int nMaxCount);
 
         /// <summary>
         /// True if the key is currently held. The high-order bit of

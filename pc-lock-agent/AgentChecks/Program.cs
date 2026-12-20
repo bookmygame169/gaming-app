@@ -13,6 +13,14 @@ Check(!SessionWindows.Allows("chrome", []), "clear app access between sessions")
 Check(!SessionWindows.Allows("explorer", ["explorer"]), "keep Windows desktop out of the switcher");
 Check(!SessionWindows.Allows("Other", ["Game"]), "omit unrelated windows");
 
+Check(ShortcutRules.AltF4Allowed(true, false, false, "UnrealWindow"), "Alt+F4 closes a game the agent lost track of");
+Check(ShortcutRules.AltF4Allowed(true, true, false, "Chrome_WidgetWin_1"), "Alt+F4 closes the browser");
+Check(!ShortcutRules.AltF4Allowed(false, true, false, "UnrealWindow"), "Alt+F4 blocked on the lock screen");
+Check(!ShortcutRules.AltF4Allowed(true, true, false, "Progman"), "Alt+F4 never opens Shut down Windows from the desktop");
+Check(!ShortcutRules.AltF4Allowed(true, true, false, "Shell_TrayWnd"), "Alt+F4 never reaches the taskbar");
+Check(!ShortcutRules.AltF4Allowed(true, false, true, "WindowsForms10.Window"), "Alt+F4 on the menu with nothing running is swallowed");
+Check(!ShortcutRules.AltF4Allowed(true, true, false, ""), "Alt+F4 blocked when nothing is in front");
+
 var focus = new LaunchFocus();
 focus.Start(0);
 for (var i = 0; i < 60; i++) if (focus.ShouldRaise(i * 1500, false, true, false)) throw new Exception("no window");
