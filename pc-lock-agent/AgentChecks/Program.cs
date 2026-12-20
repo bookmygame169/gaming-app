@@ -8,6 +8,11 @@ static void Check(bool passed, string description)
     Console.WriteLine($"PASS {description}");
 }
 
+Check(SessionWindows.Allows("RobloxPlayerBeta", ["robloxplayerbeta", "chrome"]), "show the player launched this session");
+Check(!SessionWindows.Allows("chrome", []), "clear app access between sessions");
+Check(!SessionWindows.Allows("explorer", ["explorer"]), "keep Windows desktop out of the switcher");
+Check(!SessionWindows.Allows("Other", ["Game"]), "omit unrelated windows");
+
 var focus = new LaunchFocus();
 focus.Start(0);
 for (var i = 0; i < 60; i++) if (focus.ShouldRaise(i * 1500, false, true, false)) throw new Exception("no window");
@@ -42,7 +47,9 @@ Check(LaunchTracking.IsRepeat("Game", "game", TimeSpan.FromSeconds(2)), "ignore 
 Check(!LaunchTracking.IsRepeat("Game", "Other", TimeSpan.Zero), "allow different title");
 Check(!LaunchTracking.IsRepeat("Game", "Game", TimeSpan.FromSeconds(11)), "allow retry");
 
-var folder = Directory.CreateTempSubdirectory("kiosk-session-");
+// The real menu rejects executables in Windows Temp. Use an isolated build
+// directory for the fixture instead of weakening the production filter.
+var folder = Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory, $"kiosk-session-{Guid.NewGuid():N}"));
 try
 {
     var versions = Path.Combine(folder.FullName, "Roblox", "Versions");
@@ -64,6 +71,17 @@ try
     Check(RobloxPlayer.IsPlayer("Roblox Player (2)") && !RobloxPlayer.IsPlayer("Roblox Studio"), "deduplicate player aliases only");
     Check(RobloxPlayer.IsStorePlayer("Roblox", "ROBLOXCORPORATION.ROBLOX_55nm5eh3cm0pr!App")
         && !RobloxPlayer.IsStorePlayer("Roblox", "Other.Package_123!App"), "filter unrelated Store packages");
+    var installed = RobloxPlayer.Find(roots, _ => true)!;
+    var shortcut = new GameEntry { Name = "Roblox Player (2)", ExePath = newPlayer };
+    var studio = new GameEntry { Name = "Roblox Studio", ExePath = Path.Combine(newVersion, "RobloxStudioBeta.exe") };
+    var ordinary = new GameEntry { Name = "Future Game", ExePath = oldPlayer };
+    var menu = GameDiscovery.BuildMenu(new AgentConfig(), () => [ordinary, studio], () => [], () => [installed], () => []);
+    Check(menu.Games.Count == 2 && menu.Games.Any(g => g.Name == "Roblox" && GameDiscovery.IsPlayableGame(g)),
+        "player survives final kiosk filters without a shortcut and Studio stays out");
+    var duplicates = GameDiscovery.BuildMenu(new AgentConfig(), () => [shortcut, installed], () => [], () => [installed], () => []);
+    Check(duplicates.Games.Count == 1 && duplicates.Games[0].Name == "Roblox", "only one playable Roblox tile");
+    var failed = GameDiscovery.BuildMenu(new AgentConfig(), () => [ordinary], () => [], () => throw new IOException("test"), () => []);
+    Check(failed.Games.Single().Name == ordinary.Name, "one failed scanner preserves other games");
     var cache = Directory.CreateDirectory(Path.Combine(folder.FullName, "librarycache")).FullName;
     var hashed = Directory.CreateDirectory(Path.Combine(cache, "2567870", "asset-hash")).FullName;
     var portrait = Path.Combine(hashed, "library_capsule.jpg");

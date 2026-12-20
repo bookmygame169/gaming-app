@@ -140,6 +140,10 @@ internal sealed class GameMenuForm : Form
     /// paid session could end with a usable browser still on screen.
     /// </remarks>
     private readonly List<string> _openedApps = new();
+    private readonly HashSet<string> _appWindows = new(StringComparer.OrdinalIgnoreCase);
+    public bool HasOpenAppWindows => _taskbar?.HasAppWindows == true;
+    public event EventHandler? AppWindowsChanged;
+    public event EventHandler? WindowChosen;
     private string? _launchedExeName;
     private bool _waitingOnLauncher;
     private bool _playingHiddenOverlay;
@@ -327,7 +331,6 @@ internal sealed class GameMenuForm : Form
         _nativeEnabled = enabled;
         _nativeMenu.Enabled = enabled;
         _nativeMenu.Visible = enabled;
-        _taskbar?.SetActive(enabled && Visible && !_playingHiddenOverlay);
     }
 
     private void BuildLayout()
@@ -336,22 +339,23 @@ internal sealed class GameMenuForm : Form
         {
             Dock = DockStyle.Fill,
             ColumnCount = 1,
-            RowCount = 4,
+            RowCount = 3,
             BackColor = Color.Transparent,
         };
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, TaskbarStrip.PreferredHeight));
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
         root.Controls.Add(BuildHeader(), 0, 0);
         root.Controls.Add(BuildTileArea(), 0, 1);
-        root.Controls.Add(BuildTaskbar(), 0, 2);
-        root.Controls.Add(BuildFooter(), 0, 3);
+        root.Controls.Add(BuildFooter(), 0, 2);
 
         _nativeMenu = root;
         Controls.Add(root);
+        // A sibling keeps the strip available when WebView2 hides the native tiles.
+        Controls.Add(BuildTaskbar());
+        _taskbar.SendToBack();
     }
 
     /// <summary>
@@ -365,11 +369,19 @@ internal sealed class GameMenuForm : Form
     /// </remarks>
     private Control BuildTaskbar()
     {
-        _taskbar = new TaskbarStrip { Dock = DockStyle.Fill };
+        _taskbar = new TaskbarStrip(() => _appWindows.Concat(GetActiveProcessNames()).ToArray())
+        {
+            Dock = DockStyle.Bottom,
+            Height = 0,
+            BackColor = Color.FromArgb(15, 16, 24)
+        };
+        _taskbar.WindowsChanged += (_, _) => AppWindowsChanged?.Invoke(this, EventArgs.Empty);
 
         _taskbar.WindowActivated += (_, window) => SwitchToWindow(window);
         _taskbar.WindowClosed += (_, window) =>
         {
+            // Let the selected app show a confirmation or save prompt.
+            TopMost = false;
             _statusLabel.Text = $"Closing {window.Title}…";
             _statusLabel.ForeColor = Palette.TextMuted;
         };
@@ -401,6 +413,7 @@ internal sealed class GameMenuForm : Form
             return;
         }
 
+        WindowChosen?.Invoke(this, EventArgs.Empty);
         AgentLog.Info($"Customer switched to '{window.Title}' from the taskbar.");
         _statusLabel.Text = $"Switched to {window.Title}.";
         _statusLabel.ForeColor = Palette.TextMuted;
@@ -438,7 +451,7 @@ internal sealed class GameMenuForm : Form
     protected override void OnVisibleChanged(EventArgs e)
     {
         base.OnVisibleChanged(e);
-        _taskbar?.SetActive(_nativeEnabled && Visible && !_playingHiddenOverlay);
+        _taskbar?.SetActive(Visible && !_playingHiddenOverlay);
     }
 
     /// <summary>
@@ -1351,6 +1364,13 @@ internal sealed class GameMenuForm : Form
                 _openedApps.Add(exeName);
             }
 
+            if (!string.IsNullOrWhiteSpace(exeName)) _appWindows.Add(exeName);
+            if (!string.IsNullOrWhiteSpace(app.ProcessName)) _appWindows.Add(app.ProcessName);
+            try { _appWindows.Add(process.ProcessName); }
+            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+            {
+                AgentLog.Info("App handed off before its process name was available.");
+            }
             process.Dispose();
             AgentLog.Info($"Opened '{app.Name}'. The menu stays available.");
 
@@ -1922,6 +1942,8 @@ internal sealed class GameMenuForm : Form
         }
 
         _openedApps.Clear();
+        _appWindows.Clear();
+        _taskbar.ResetSession();
 
         // A game being watched by name has no Process object here, so it is
         // ended by looking its processes up first.
@@ -2150,7 +2172,7 @@ internal sealed class GameMenuForm : Form
         // Before the early return, not after: the menu is also made visible by
         // paths that never hid it, and the strip would be a row of stale
         // buttons on every one of them.
-        _taskbar?.SetActive(_nativeEnabled);
+        _taskbar?.SetActive(Visible);
 
         if (!_playingHiddenOverlay)
         {

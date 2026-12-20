@@ -195,61 +195,14 @@ internal static class RunningWindows
     /// <summary>Brings a window to the front, restoring it if it is minimised.</summary>
     public static bool Activate(RunningWindow window) => GameWindowFocus.TryBringToFront(window.Handle);
 
-    /// <summary>
-    /// Asks a window to close, and ends its process if it will not.
-    /// </summary>
-    /// <remarks>
-    /// WM_CLOSE first, because that is the same thing as clicking the X: a game
-    /// gets to save, and an app with unsaved work gets to ask. Posted rather
-    /// than sent, so a game busy loading cannot block the menu that asked.
-    /// <para>
-    /// The forced kill exists because a customer clicking close on this strip
-    /// has no other way to end something — the real taskbar and Task Manager are
-    /// both gone. A window that ignores WM_CLOSE would otherwise be permanent
-    /// for the rest of their session.
-    /// </para>
-    /// </remarks>
-    public static void Close(RunningWindow window)
-    {
-        var handle = window.Handle;
-        var processId = window.ProcessId;
-        var label = string.IsNullOrWhiteSpace(window.Title) ? window.ProcessName : window.Title;
+    public static bool IsCurrent(RunningWindow window) =>
+        IsTaskbarWorthy(window.Handle, Environment.ProcessId, out var pid, out _)
+        && pid == window.ProcessId
+        && string.Equals(ProcessNameOf(pid), window.ProcessName, StringComparison.OrdinalIgnoreCase);
 
-        AgentLog.Info($"Customer closed '{label}' from the taskbar.");
-        NativeMethods.PostMessage(handle, NativeMethods.WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
-
-        _ = Task.Run(async () =>
-        {
-            try
-            {
-                await Task.Delay(TimeSpan.FromSeconds(6)).ConfigureAwait(false);
-
-                using var process = Process.GetProcessById(processId);
-                if (process.HasExited)
-                {
-                    return;
-                }
-
-                // Still there and still showing something. Anything that has put
-                // its windows away is on its way out and is left alone.
-                if (!NativeMethods.IsWindow(handle) || !NativeMethods.IsWindowVisible(handle))
-                {
-                    return;
-                }
-
-                AgentLog.Warn($"'{label}' ignored the close request; ending it.");
-                process.Kill(entireProcessTree: true);
-            }
-            catch (ArgumentException)
-            {
-                // Process already gone, which is the outcome we wanted.
-            }
-            catch (Exception ex)
-            {
-                AgentLog.Warn($"Could not close '{label}': {ex.Message}");
-            }
-        });
-    }
+    // Leave save prompts and cancelled exits intact, just like the window's X.
+    public static bool Close(RunningWindow window) =>
+        IsCurrent(window) && NativeMethods.PostMessage(window.Handle, NativeMethods.WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
 
     /// <summary>
     /// The icon to show for a window.

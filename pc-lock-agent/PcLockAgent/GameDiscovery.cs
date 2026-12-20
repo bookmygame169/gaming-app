@@ -407,7 +407,11 @@ internal static class GameDiscovery
     /// knows to then watch for cs2.
     /// </para>
     /// </remarks>
-    public static AgentConfig MenuFromDesktop(AgentConfig config)
+    public static AgentConfig MenuFromDesktop(AgentConfig config) =>
+        BuildMenu(config, FromOwnDesktop, FromKnownApps, FromRoblox, () => FromStoreApps(robloxOnly: true));
+
+    internal static AgentConfig BuildMenu(AgentConfig config, Func<IEnumerable<GameEntry>> desktop,
+        Func<IEnumerable<GameEntry>> apps, Func<IEnumerable<GameEntry>> roblox, Func<IEnumerable<GameEntry>> store)
     {
         if (!config.ShowInstalledGames)
         {
@@ -431,16 +435,16 @@ internal static class GameDiscovery
 
             AgentLog.Info("Building the menu from this account's desktop.");
 
-            Take("this account's desktop", FromOwnDesktop());
-            Take("apps", FromKnownApps());
+            Take("this account's desktop", desktop());
+            Take("apps", apps());
             if (!found.Any(g => RobloxPlayer.IsPlayer(g.Name) && IsPlayableGame(g)))
             {
                 // Optional sources must never take the rest of the desktop down.
                 try
                 {
                     var before = found.Count;
-                    Take("Roblox", FromRoblox());
-                    if (found.Count == before) Take("Roblox Store", FromStoreApps(robloxOnly: true));
+                    Take("Roblox", roblox());
+                    if (found.Count == before) Take("Roblox Store", store());
                 }
                 catch (Exception ex)
                 {

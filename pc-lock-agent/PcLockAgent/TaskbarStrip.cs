@@ -35,11 +35,24 @@ internal sealed class TaskbarStrip : Panel
     private IReadOnlyList<RunningWindow> _shown = Array.Empty<RunningWindow>();
     private bool _rebuildWanted;
 
-    public TaskbarStrip()
+    private readonly Func<string[]> _allowedNames;
+    private int _session;
+    public event EventHandler? WindowsChanged;
+    public bool HasAppWindows => _shown.Count > 0;
+
+    public void ResetSession()
     {
+        _session++;
+        SetActive(false);
+        RebuildIfChanged(Array.Empty<RunningWindow>(), new());
+    }
+
+    public TaskbarStrip(Func<string[]> allowedNames)
+    {
+        _allowedNames = allowedNames;
         Height = PreferredHeight;
         BackColor = Color.Transparent;
-        Padding = new Padding(50, 8, 50, 10);
+        Padding = new Padding(24, 5, 24, 1);
         DoubleBuffered = true;
 
         _buttons = new FlowLayoutPanel
@@ -48,7 +61,7 @@ internal sealed class TaskbarStrip : Panel
             BackColor = Color.Transparent,
             FlowDirection = FlowDirection.LeftToRight,
             WrapContents = false,
-            AutoScroll = false,
+            AutoScroll = true,
             Margin = Padding.Empty,
         };
 
@@ -128,6 +141,14 @@ internal sealed class TaskbarStrip : Panel
             return;
         }
 
+        var session = _session;
+        var allowed = _allowedNames();
+        if (allowed.Length == 0)
+        {
+            Interlocked.Exchange(ref _scanning, 0);
+            if (HasAppWindows) RebuildIfChanged(Array.Empty<RunningWindow>(), new());
+            return;
+        }
         _ = Task.Run(() =>
         {
             List<RunningWindow> windows;
@@ -135,7 +156,7 @@ internal sealed class TaskbarStrip : Panel
 
             try
             {
-                windows = RunningWindows.List().ToList();
+                windows = RunningWindows.List().Where(w => SessionWindows.Allows(w.ProcessName, allowed)).ToList();
 
                 // Icons here too, not on the UI thread when the button is
                 // built: extracting one reads the executable off disk.
@@ -166,9 +187,15 @@ internal sealed class TaskbarStrip : Panel
 
             try
             {
-                BeginInvoke(new Action(() => RebuildIfChanged(windows, icons)));
+                BeginInvoke(new Action(() =>
+                {
+                    if (!IsDisposed && session == _session && _refreshTimer.Enabled)
+                        RebuildIfChanged(windows, icons);
+                    else
+                        foreach (var image in icons.Values) image?.Dispose();
+                }));
             }
-            catch (ObjectDisposedException)
+            catch (InvalidOperationException)
             {
                 foreach (var icon in icons.Values)
                 {
@@ -211,6 +238,8 @@ internal sealed class TaskbarStrip : Panel
 
         _rebuildWanted = false;
         _shown = windows;
+        Height = windows.Count == 0 ? 0 : PreferredHeight;
+        WindowsChanged?.Invoke(this, EventArgs.Empty);
 
         _buttons.SuspendLayout();
 
@@ -245,11 +274,15 @@ internal sealed class TaskbarStrip : Panel
     {
         var button = new TaskbarButton(window, icon);
 
-        button.ActivateRequested += (_, target) => WindowActivated?.Invoke(this, target);
+        button.ActivateRequested += (_, target) =>
+        {
+            if (SessionWindows.Allows(target.ProcessName, _allowedNames()) && RunningWindows.IsCurrent(target))
+                WindowActivated?.Invoke(this, target);
+        };
 
         button.CloseRequested += (_, target) =>
         {
-            RunningWindows.Close(target);
+            if (!SessionWindows.Allows(target.ProcessName, _allowedNames()) || !RunningWindows.Close(target)) return;
 
             // Taken off the strip straight away rather than at the next tick.
             // Closing can take a few seconds, and a button that stays put after
@@ -279,7 +312,7 @@ internal sealed class TaskbarStrip : Panel
 
         for (var i = 0; i < windows.Count; i++)
         {
-            if (windows[i].Handle != _shown[i].Handle
+            if (windows[i].Handle != _shown[i].Handle || windows[i].ProcessId != _shown[i].ProcessId
                 || !string.Equals(windows[i].Title, _shown[i].Title, StringComparison.Ordinal))
             {
                 return false;

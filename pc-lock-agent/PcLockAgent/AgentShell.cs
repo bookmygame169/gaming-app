@@ -217,7 +217,14 @@ internal sealed class AgentShell : ApplicationContext
         // An app is not a game, but the customer still needs a way to close it.
         // Alt+F4 is blocked unless something they launched is in front, and
         // without this the browser could only be closed with the mouse.
-        _gameMenu.AppLaunched += (_, _) => _lockService.SetGameRunning(true);
+        _gameMenu.AppWindowsChanged += (_, _) =>
+            _lockService.SetGameRunning(_session.IsActive && (_gameMenu.IsGameRunning || _gameMenu.HasOpenAppWindows));
+        _gameMenu.WindowChosen += (_, _) => _launchFocus.Cancel();
+        _gameMenu.AppLaunched += (_, _) =>
+        {
+            _launchFocus.Cancel();
+            _lockService.SetGameRunning(true);
+        };
 
         // Services start only once a window handle exists: both the keyboard
         // hook and the MQTT client marshal their callbacks through the WinForms
@@ -1006,7 +1013,7 @@ internal sealed class AgentShell : ApplicationContext
         _foregroundWatchTimer.Stop();
         _returnToGamePrompt.HidePrompt();
 
-        _lockService.SetGameRunning(false);
+        _lockService.SetGameRunning(_session.IsActive && _gameMenu.HasOpenAppWindows);
         _screenBlanker.SetTopMost(!_lockService.Passthrough);
 
         // Back to the menu, never the desktop — unless the session ended while

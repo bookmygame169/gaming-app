@@ -44,6 +44,9 @@ jobs:
         with:
           dotnet-version: "8.0.x"
 
+      - name: Check game discovery, window switching and session recovery before release
+        run: dotnet run --project pc-lock-agent/AgentChecks -c Release
+
       - name: Install Inno Setup
         shell: pwsh
         run: |
