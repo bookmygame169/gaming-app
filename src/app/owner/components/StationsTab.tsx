@@ -3,7 +3,8 @@
 
 import { floorState, type FloorState } from '@/lib/ownerAvailability';
 import { StationPlayRequests } from './StationPlayRequests';
-import { Monitor, Gamepad2, Wrench, Power, LockKeyhole, Trash2, Pencil, Plus, Search, Layers, MonitorPlay, CircleCheck, Download, ChevronRight, X } from 'lucide-react';
+import { groupIcons, stationGroup, StationDevice } from './StationDevice';
+import { Wrench, Power, LockKeyhole, Trash2, Pencil, Plus, Search, Layers, MonitorPlay, CircleCheck, Download, ChevronDown, X } from 'lucide-react';
 import React, { useState } from 'react';
 import { getBookingItemDurationMinutes, isBookingActiveNow, isBookingItemActiveNow } from '@/lib/bookingFilters';
 import { isBillableRevenueBooking } from '@/lib/ownerRevenue';
@@ -89,6 +90,7 @@ export function StationsTab({
     view = 'floor',
 }: StationsTabProps) {
     const [selected, setSelected] = useState<string | null>(null);
+    const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
     const [stationSearch, setStationSearch] = useState('');
     const [stationTypeFilter, setStationTypeFilter] = useState('all');
     const [stationStatusFilter, setStationStatusFilter] = useState('all');
@@ -335,7 +337,9 @@ export function StationsTab({
     const filteredStations = allStations.filter(station => {
         const matchesSearch =
             station.name.toLowerCase().includes(stationSearch.toLowerCase()) ||
-            station.type.toLowerCase().includes(stationSearch.toLowerCase());
+            station.type.toLowerCase().includes(stationSearch.toLowerCase()) ||
+            station.displayName.toLowerCase().includes(stationSearch.toLowerCase()) ||
+            stationGroup(station.type).toLowerCase().includes(stationSearch.toLowerCase());
         const matchesType = stationTypeFilter === 'all' || station.type === stationTypeFilter;
 
         const state = states.get(station.name);
@@ -475,56 +479,73 @@ export function StationsTab({
             <div className="station-totals" role="group" aria-label="Filter by booking status">
                 {kpis.map(({ id, label, count, Icon }) => (
                     <button key={id} type="button" aria-pressed={stationStatusFilter === id}
-                        onClick={() => setStationStatusFilter(stationStatusFilter === id ? 'all' : id)}>
+                        onClick={() => { setStationStatusFilter(stationStatusFilter === id ? 'all' : id); setCollapsed(new Set()); }}>
                         <Icon size={18} />{label}<strong>{count}</strong>
                     </button>
                 ))}
             </div>
             <div className="station-tools">
                 <label><Search size={16} /><input type="search" value={stationSearch}
-                    onChange={e => setStationSearch(e.target.value)} placeholder="Find a station" aria-label="Find a station" /></label>
-                <select aria-label="Station type" value={stationTypeFilter} onChange={e => setStationTypeFilter(e.target.value)}>
+                    onChange={e => { setStationSearch(e.target.value); setCollapsed(new Set()); }} placeholder="Find a station" aria-label="Find a station" /></label>
+                <select aria-label="Station type" value={stationTypeFilter} onChange={e => { setStationTypeFilter(e.target.value); setCollapsed(new Set()); }}>
                     <option value="all">All types ({totalStations})</option>
                     {typeCounts.map(entry => <option key={entry.id} value={entry.id}>{entry.label} ({entry.n})</option>)}
                 </select>
                 <button type="button" onClick={onAddStation}><Plus size={17} /> Add station</button>
             </div>
-            <div className="station-deck">
-                {filteredStations.length === 0 ? (
-                    <div className="col-span-full py-8 text-center text-sm text-white/65">
-                        {totalStations ? <>No stations match these filters. <button className="underline" onClick={() => {
-                            setStationSearch(''); setStationStatusFilter('all'); setStationTypeFilter('all');
-                        }}>Clear filters</button></> : 'Add your first station to set up the floor.'}
-                    </div>
-                ) : (
-                    filteredStations.map((station) => {
-                        const isPoweredOff = poweredOffStations.has(station.name);
-                        const isMaintenance = maintenanceStations.has(station.name);
-                        const occupancy = stationOccupancy.get(station.name);
-                        const isOccupied = !!occupancy && !isPoweredOff && !isMaintenance;
-                        const rate = hourlyRateFor(station);
-                        const status = states.get(station.name);
-                        const Device = station.type === 'PC' ? Monitor : Gamepad2;
-                        const name = station.displayName.toUpperCase();
-                        return (
-                            <button type="button" key={station.name} className="station-card" data-state={status}
-                                aria-label={`Manage ${name}, ${status}`} aria-haspopup="dialog" onClick={() => setSelected(station.name)}>
-                                <span className="station-name"><Device size={19} /><strong>{name}</strong></span>
-                                <span className="station-state">{status}</span>
-                                <span className="station-now">
-                                    {isOccupied ? <>{station.type === 'PC' && connectivity.get(station.name) === false && 'Offline · '}{occupancy.customerName} {occupancy.endTime && 'until ' + occupancy.endTime}</> :
-                                        isMaintenance ? (isPoweredOff ? 'Maintenance · Powered off' : 'Out for maintenance') :
-                                        isPoweredOff ? 'Powered off' : status === 'Offline' ? 'No kiosk heartbeat' :
-                                        status === 'Unverified' ? 'PC connection unknown' :
-                                        station.type === 'PC' ? 'Online · Ready to play' : 'Available for booking'}
-                                </span>
-                                <span className="station-price">{rate != null ? '₹' + rate + '/hr' : 'Set rate'}<span>Manage <ChevronRight size={15}/></span></span>
+            {!filteredStations.length && (
+                <div className="py-8 text-center text-sm text-white/65">
+                    {totalStations ? <>No stations match these filters. <button className="underline" onClick={() => {
+                        setStationSearch(''); setStationStatusFilter('all'); setStationTypeFilter('all');
+                    }}>Clear filters</button></> : 'Add your first station to set up the floor.'}
+                </div>
+            )}
+            {Array.from(new Set(filteredStations.map(station => stationGroup(station.type)))).map(group => {
+                const members = filteredStations.filter(station => stationGroup(station.type) === group);
+                const free = members.filter(station => states.get(station.name) === 'Free').length;
+                const unavailable = members.filter(station => !['Free', 'In use'].includes(states.get(station.name)!)).length;
+                const Icon = groupIcons[group] ?? Layers;
+                const open = !collapsed.has(group);
+                return (
+                    <section className="floor-group" key={group} aria-label={group}>
+                        <h3>
+                            <button type="button" aria-expanded={open} onClick={() => setCollapsed(previous => {
+                                const next = new Set(previous);
+                                if (open) next.add(group);
+                                else next.delete(group);
+                                return next;
+                            })}>
+                                <ChevronDown size={16}/><Icon size={19}/>
+                                <strong>{group}</strong>
+                                <span>{members.length} {members.length === 1 ? 'station' : 'stations'}</span>
+                                <span className="floor-free">{free} free</span>
+                                {!!unavailable && <span className="floor-unavailable">{unavailable} unavailable</span>}
                             </button>
-                        );
-                    })
-                )}
-
-            </div>
+                        </h3>
+                        {open && <div className="station-deck">
+                            {members.map(station => {
+                                const status = states.get(station.name);
+                                const rate = hourlyRateFor(station);
+                                const occupant = stationOccupancy.get(station.name);
+                                const name = station.displayName.toUpperCase();
+                                return (
+                                    <button type="button" key={station.name} className="station-card" data-state={status}
+                                        aria-label={`Manage ${name}, ${status}`} aria-haspopup="dialog" onClick={() => setSelected(station.name)}>
+                                        <StationDevice type={station.type}/>
+                                        <strong>{name}</strong>
+                                        <span className="station-state">{status}</span>
+                                        {status === 'In use' && occupant && <span className="station-now">
+                                            {station.type === 'PC' && connectivity.get(station.name) === false && 'Offline · '}
+                                            {occupant.customerName} {occupant.endTime && 'until ' + occupant.endTime}
+                                        </span>}
+                                        <span className="station-price">{rate != null ? '₹' + rate + '/hr' : 'Set rate'}</span>
+                                    </button>
+                                );
+                            })}
+                        </div>}
+                    </section>
+                );
+            })}
             <div className="flex items-center gap-2 text-xs text-white/60">
                     <span className="truncate">
                         {filteredStations.length} of {totalStations} stations · {OPEN_HOURS_PER_DAY}h open a day
