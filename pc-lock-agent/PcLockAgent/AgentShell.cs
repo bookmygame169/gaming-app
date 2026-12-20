@@ -1327,7 +1327,7 @@ internal sealed class AgentShell : ApplicationContext
 
     private void OnReturnToGameClicked()
     {
-        if (!_gameMenu.TryRestoreGameForeground())
+        if (!_gameMenu.TryRestoreGameForeground() && !_gameMenu.TryShowLauncher())
         {
             var gameName = _gameMenu.CurrentGameName ?? "your game";
             _gameMenu.ShowReturnToGameMenu(gameName);

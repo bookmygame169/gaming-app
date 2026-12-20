@@ -1834,6 +1834,34 @@ internal sealed class GameMenuForm : Form
     /// that was started.
     /// </para>
     /// </remarks>
+    /// <summary>
+    /// Brings the game's launcher forward, for a game with no window yet.
+    /// </summary>
+    /// <remarks>
+    /// VALORANT started from the menu is only the Riot Client until someone
+    /// signs in, and "Return to game" had nothing to return to: the click did
+    /// nothing while the sign-in page sat behind the menu.
+    /// </remarks>
+    public bool TryShowLauncher()
+    {
+        if (!IsGameRunning && !_waitingOnLauncher)
+        {
+            return false;
+        }
+
+        // The menu is above everything; nothing comes forward while it is.
+        TopMost = false;
+        var names = new[] { _launchedExeName }.Concat(LauncherProcesses);
+        if (GameWindowFocus.TryBringToFront(names))
+        {
+            AgentLog.Info("No game window yet; brought its launcher forward instead.");
+            return true;
+        }
+
+        TopMost = true;
+        return false;
+    }
+
     public bool IsLauncherForeground() =>
         GameWindowFocus.IsProcessForeground(_launchedExeName) ||
         GameWindowFocus.IsAnyProcessForeground(LauncherProcesses);
