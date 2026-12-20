@@ -46,6 +46,7 @@ import {
 import {
   formatClock,
   getHostBridge,
+  legacyFocusDelay,
   parseHostMessage,
   sendToHost,
   type KioskGame,
@@ -458,6 +459,29 @@ export default function KioskApp() {
   const generation = useRef(0);
   const stateRequest = useRef(0);
   const walletVersion = useRef(0);
+  const focusRequest = useRef<{ name: string; at: number } | null>(null);
+  useEffect(() => {
+    const cancel = () => { focusRequest.current = null; };
+    const events = ["blur", "pointerdown", "keydown", "wheel"];
+    events.forEach((event) => window.addEventListener(event, cancel));
+    return () => events.forEach((event) => window.removeEventListener(event, cancel));
+  }, []);
+
+  useEffect(() => {
+    const request = focusRequest.current;
+    if (!request || !hello || !host || host.locked) return;
+    const delay = legacyFocusDelay(hello.agentVersion, request.name, host.runningGame, performance.now() - request.at);
+    if (delay === null) return;
+    const timer = window.setTimeout(() => {
+      if (request !== focusRequest.current) return;
+      focusRequest.current = null;
+      if (document.hasFocus() && !document.hidden && performance.now() - request.at < 20000) {
+        sendToHost({ type: "returnToGame" });
+      }
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [hello, host]);
+
   const previousSession = useRef<string | null>(null);
   const [launchNotice, setLaunchNotice] = useState<{ error: boolean; text: string; tile?: LibraryTile } | null>(null);
   const [session, setSession] = useState(0);
@@ -482,12 +506,14 @@ export default function KioskApp() {
       const message = parseHostMessage(event.data);
       if (!message) return;
       if (message.type === "launchError") {
+        focusRequest.current = null;
         setLaunchNotice({ error: true, text: message.message });
         return;
       }
       const nextSession = message.type === "state" ? `${message.locked}:${message.sessionGeneration}` : null;
       if (message.type === "hello" || (nextSession && previousSession.current !== nextSession)) {
         setLaunchNotice(null);
+        focusRequest.current = null;
         // Invalidate pending requests before React renders the next occupant.
         generation.current++;
         setSession(generation.current);
@@ -738,6 +764,7 @@ export default function KioskApp() {
         if (performance.now() - launchAt.current < 2500 || (launchNotice && !launchNotice.error)) return;
         launchAt.current = performance.now();
         const game = host?.games.find((entry) => entry.id === message.id);
+        focusRequest.current = game?.category === "game" ? { name: game.name, at: launchAt.current } : null;
         setLaunchNotice(game && game.category !== "app" ? { error: false, text: game.name } : null);
       }
       if (!sendToHost(message) && demo) {

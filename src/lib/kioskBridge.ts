@@ -292,3 +292,10 @@ export function formatTimeLeft(totalSeconds: number): string {
   const m = minutes % 60;
   return h > 0 ? `${h}h ${String(m).padStart(2, "0")}m` : `${m}m`;
 }
+
+// Agents from 1.1.136 onward manage launch focus natively.
+export function legacyFocusDelay(version: string, requested: string, running: string | null, elapsed: number) {
+  const match = /^1\.1\.(\d+)$/.exec(version);
+  if (!match || +match[1] < 128 || +match[1] >= 136 || requested !== running || elapsed >= 20000) return null;
+  return Math.max(0, 4000 - elapsed);
+}
