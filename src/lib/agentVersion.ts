@@ -11,15 +11,9 @@ import { PC_LOCK_GITHUB_REPO } from "@/lib/agentDownload";
 const VERSION_URL =
   `https://github.com/${PC_LOCK_GITHUB_REPO}/releases/download/pc-lock-latest/version.txt`;
 
-/**
- * How long a fetched version is trusted.
- *
- * Ten minutes. A release lands a few times a week at most, and the dashboard
- * polls station status every few seconds - without this, watching the stations
- * page for a minute would be a dozen requests to GitHub for a string that
- * changes twice a week.
- */
-const CACHE_MS = 10 * 60 * 1000;
+// The release tag is reused. Request a new CDN key each minute so the
+// portal does not keep advertising the previous agent after publication.
+const CACHE_MS = 60_000;
 
 let cached: { version: string | null; at: number } = { version: null, at: 0 };
 
@@ -31,7 +25,7 @@ export async function fetchLatestAgentVersion(): Promise<string | null> {
   }
 
   try {
-    const res = await fetch(VERSION_URL, {
+    const res = await fetch(`${VERSION_URL}?minute=${Math.floor(now / CACHE_MS)}`, {
       redirect: "follow",
       cache: "no-store",
       signal: AbortSignal.timeout(8000),
