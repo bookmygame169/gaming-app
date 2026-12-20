@@ -26,6 +26,8 @@ OutputBaseFilename=BookMyGame-PC-Lock-Setup
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+; Never let Restart Manager close a returning player during an upgrade.
+CloseApplications=no
 
 ; Creating a Windows account and a scheduled task both need admin.
 PrivilegesRequired=admin
@@ -247,6 +249,7 @@ var
   I, Preselect: Integer;
   Previous: String;
 begin
+  if WizardSilent then Exit;
   LoadLocalUsers;
 
   UserPage := CreateInputOptionPage(wpSelectDir,
@@ -328,6 +331,7 @@ end;
 function ShouldSkipPage(PageID: Integer): Boolean;
 begin
   Result := False;
+  if WizardSilent then Exit;
   if PageID = NewUserPage.ID then
     Result := not CreatingNewUser
   // Only asked on the Link page itself: {app} is not known before the folder
@@ -351,6 +355,7 @@ function NextButtonClick(CurPageID: Integer): Boolean;
 begin
   Result := True;
 
+  if WizardSilent then Exit;
   if CurPageID = LinkPage.ID then
   begin
     if (Trim(LinkPage.Values[1]) <> '') and (PcNumberTyped = 0) then
@@ -385,6 +390,11 @@ end;
 // and never shows the account page - keeps the lock on the same account.
 procedure RegisterPreviousData(PreviousDataKey: Integer);
 begin
+  if WizardSilent then
+  begin
+    SetPreviousData(PreviousDataKey, 'GamingUser', GetPreviousData('GamingUser', ''));
+    Exit;
+  end;
   SetPreviousData(PreviousDataKey, 'GamingUser', GamingUser);
 end;
 
@@ -731,9 +741,21 @@ var
   ResultCode: Integer;
 begin
   Result := '';
+  if WizardSilent and not FileExists(ExpandConstant('{app}\{#AppExeName}')) then
+  begin
+    Result := 'Run interactive setup first. No installed agent in the selected folder.';
+    Exit;
+  end;
   Log('Step: pausing the lock to replace its files');
   SetLockTasks(False);
   LockTasksPaused := True;
+  if WizardSilent then
+  begin
+    // The watchdog can restart the kiosk during a long download.
+    if CheckForMutexes('Global\BookMyGame.PcLockAgent') then
+      Result := 'Kiosk running. Retry while idle.';
+    Exit;
+  end;
   RunViaCmd('taskkill /F /T /IM PcLockAgent.exe >nul 2>&1', ResultCode);
   Sleep(2000);
   // Once more, for a copy started just before the watchdog was held off.
@@ -753,6 +775,11 @@ begin
   // an update that stops says where.
   if CurStep = ssPostInstall then
   begin
+    if WizardSilent then
+    begin
+      Log('Updated files only. Keeping existing account, enrollment and scheduled tasks.');
+      Exit;
+    end;
     Log('Step: linking this PC');
     LinkThisPc;
     Log('Step: locking down the install folder');

@@ -205,6 +205,28 @@ jobs:
           Write-Host "Built installer: $exe"
           Get-Item $exe | Format-List FullName, Length
 
+      - name: Test unattended upgrade with the old updater arguments
+        shell: pwsh
+        timeout-minutes: 3
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'Existing kiosk'
+          New-Item -ItemType Directory -Path $dir | Out-Null
+          $exe = Join-Path $dir 'PcLockAgent.exe'
+          $config = Join-Path $dir 'appsettings.Local.json'
+          Set-Content $exe 'old'
+          Set-Content $config '{"test":"preserve"}'
+          $before = (Get-FileHash $config).Hash
+          $setup = Resolve-Path 'pc-lock-agent/installer/Output/BookMyGame-PC-Lock-Setup.exe'
+          $log = Join-Path $env:RUNNER_TEMP 'upgrade.log'
+          $proc = Start-Process $setup -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$dir`" /LOG=`"$log`"" -PassThru
+          if (!$proc.WaitForExit(90000) -or $proc.ExitCode -ne 0) {
+            Get-Content $log -Tail 40
+            throw 'Silent upgrade stalled or failed'
+          }
+          if ((Get-FileHash $exe).Hash -ne (Get-FileHash pc-lock-agent/publish/PcLockAgent.exe).Hash) { throw 'Agent was not replaced' }
+          if ((Get-FileHash $config).Hash -ne $before) { throw 'Station settings changed' }
+          if (!(Select-String -Path $log -SimpleMatch 'Updated files only')) { throw 'Interactive setup ran' }
+
       # An unstamped exe reports 1.0.0 forever. Every update check would then
       # see something newer, install it, read 1.0.0 again, and do it all again
       # four hours later - a cafe PC reinstalling itself in a loop. Cheap to
