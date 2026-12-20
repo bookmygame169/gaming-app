@@ -1233,8 +1233,7 @@ internal sealed class AgentShell : ApplicationContext
         // shortcut flickering.
         if (_gameMenu.IsMenuForeground())
         {
-            var runningName = _gameMenu.CurrentGameName ?? "your game";
-            _returnToGamePrompt.ShowForGame(runningName);
+            ShowReturnPrompt(_gameMenu.CurrentGameName ?? "your game");
             return;
         }
 
@@ -1259,7 +1258,24 @@ internal sealed class AgentShell : ApplicationContext
             _gameMenu.CoverDesktopBehind(GameWindowFocus.ForegroundWindow());
         }
 
-        var gameName = _gameMenu.CurrentGameName ?? "your game";
+        ShowReturnPrompt(_gameMenu.CurrentGameName ?? "your game");
+    }
+
+    /// <summary>
+    /// The "Return to game" box, for the old built-in menu only.
+    /// </summary>
+    /// <remarks>
+    /// The web kiosk has the game on its taskbar and on the game's tile, and
+    /// the box sat on top of that taskbar.
+    /// </remarks>
+    private void ShowReturnPrompt(string gameName)
+    {
+        if (_webMenu is { IsShowing: true })
+        {
+            _returnToGamePrompt.HidePrompt();
+            return;
+        }
+
         _returnToGamePrompt.ShowForGame(gameName);
     }
 

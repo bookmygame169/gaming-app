@@ -79,8 +79,15 @@ export function Taskbar({
     return () => clearTimeout(timer);
   }, [confirming]);
 
+  // The game always has a place on the bar while it runs, even before its own
+  // window is up: VALORANT spends its first minute as the Riot Client. That
+  // chip takes the customer back to the game rather than to a window.
+  const listed = windows ?? [];
   const open: KioskWindow[] =
-    windows ?? (runningGame ? [{ id: "", title: runningGame, process: "", game: true }] : []);
+    runningGame && !listed.some((window) => window.game)
+      ? [{ id: "", title: runningGame, process: "", game: true }, ...listed]
+      : listed;
+  const starting = windows !== null;
   const shown = open.filter((window) => !closing.has(window.id));
   const Signal = connected ? Wifi : WifiOff;
 
@@ -111,7 +118,6 @@ export function Taskbar({
         ) : (
           shown.map((window) => {
             const tile = tileForWindow(window, tiles);
-            const art = tile?.icon ?? tile?.cover ?? null;
             const asking = confirming === window.id;
             return (
               <div
@@ -130,10 +136,10 @@ export function Taskbar({
                   }
                 >
                   <span className="bmg-taskbar-icon" aria-hidden="true">
-                    {art ? <img src={art} alt="" draggable={false} /> : <WindowGlyph window={window} />}
+                    <WindowIcon window={window} pictures={tile ? [tile.icon, ...(tile.covers ?? [tile.cover])] : []} />
                   </span>
                   <span className="bmg-taskbar-title">
-                    {window.game && <small>Playing</small>}
+                    {window.game && <small>{!window.id && starting ? "Starting" : "Playing"}</small>}
                     {tile && window.game ? tile.name : window.title}
                   </span>
                 </button>
@@ -196,6 +202,21 @@ function Pin({ label, icon, active, onClick }: { label: string; icon: React.Reac
       aria-current={active ? "page" : undefined} onClick={onClick}>
       {icon}
     </button>
+  );
+}
+
+/** The tile's picture, trying each in turn; a glyph when none loads. */
+function WindowIcon({ window, pictures }: { window: KioskWindow; pictures: (string | null)[] }) {
+  const [failed, setFailed] = useState<ReadonlySet<string>>(() => new Set());
+  const src = pictures.find((picture): picture is string => !!picture && !failed.has(picture));
+  if (!src) return <WindowGlyph window={window} />;
+  return (
+    <img
+      src={src}
+      alt=""
+      draggable={false}
+      onError={() => setFailed((prev) => new Set(prev).add(src))}
+    />
   );
 }
 

@@ -113,7 +113,7 @@ const DEMO_GAMES: KioskGame[] = [
 ];
 
 function demoHostState(mode: string): KioskHostState {
-  const locked = mode !== "session" && mode !== "playing";
+  const locked = mode !== "session" && mode !== "playing" && mode !== "launching";
   return {
     type: "state",
     locked,
@@ -130,7 +130,7 @@ function demoHostState(mode: string): KioskHostState {
       { label: "2 hours", price: "₹110" },
       { label: "5 hours", price: "₹250" },
     ],
-    runningGame: mode === "playing" ? "Counter-Strike 2" : null,
+    runningGame: mode === "playing" ? "Counter-Strike 2" : mode === "launching" ? "VALORANT" : null,
     windows: locked
       ? null
       : mode === "playing"
@@ -139,7 +139,9 @@ function demoHostState(mode: string): KioskHostState {
             { id: "1002", title: "Steam", process: "steamwebhelper", game: false },
             { id: "1003", title: "YouTube - Google Chrome", process: "chrome", game: false },
           ]
-        : [],
+        : mode === "launching"
+          ? [{ id: "2001", title: "Riot Client", process: "Riot Client", game: false }]
+          : [],
   };
 }
 

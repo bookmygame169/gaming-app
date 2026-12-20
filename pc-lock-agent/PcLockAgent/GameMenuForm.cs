@@ -389,7 +389,7 @@ internal sealed class GameMenuForm : Form
     /// </remarks>
     private Control BuildTaskbar()
     {
-        _taskbar = new TaskbarStrip(() => _appWindows.Concat(GetActiveProcessNames()).ToArray())
+        _taskbar = new TaskbarStrip(TaskbarProcessNames)
         {
             Dock = DockStyle.Bottom,
             Height = 0,
@@ -1838,9 +1838,30 @@ internal sealed class GameMenuForm : Form
         GameWindowFocus.IsProcessForeground(_launchedExeName) ||
         GameWindowFocus.IsAnyProcessForeground(LauncherProcesses);
 
+    /// <summary>
+    /// The processes whose windows belong on the taskbar this session.
+    /// </summary>
+    /// <remarks>
+    /// While a game is running or starting, its launcher's windows too. A game
+    /// started from a shortcut often shows nothing of its own for a minute:
+    /// VALORANT opens the Riot Client first, and that window is what the
+    /// customer is looking at. Listing only the game's own process left the
+    /// taskbar saying "Nothing open" with the launcher plainly on screen.
+    /// </remarks>
+    private string[] TaskbarProcessNames()
+    {
+        var names = _appWindows.Concat(GetActiveProcessNames());
+        if (IsGameRunning || _waitingOnLauncher)
+        {
+            names = names.Concat(LauncherProcesses);
+        }
+
+        return names.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+    }
+
     private static readonly string[] LauncherProcesses =
     {
-        "RiotClientServices", "RiotClientUx", "RiotClientUxRender",
+        "RiotClientServices", "RiotClientUx", "RiotClientUxRender", "Riot Client",
         "steam", "steamwebhelper", "RockstarService", "SocialClubHelper",
         "EpicGamesLauncher",
         "Battle.net", "Agent",
