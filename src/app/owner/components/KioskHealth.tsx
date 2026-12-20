@@ -226,7 +226,8 @@ export function KioskHealth({ cafeId }: { cafeId: string }) {
       active.current = null;
     };
   }, [load]);
-  const rows = data?.stations.map((pc) => ({ pc, ...assess(pc, data, now) })) ?? [];
+  const rows = data?.stations.map((pc) => ({ pc, ...assess(pc, data, now) }))
+    .sort((a, b) => Number(b.pc.online) - Number(a.pc.online) || a.pc.station_name.localeCompare(b.pc.station_name)) ?? [];
   const unlinked = Math.max(0, (data?.pcCount ?? 0) - rows.length);
   return (
     <section className="space-y-4 text-[#f2f0ea]">
@@ -318,7 +319,7 @@ export function KioskHealth({ cafeId }: { cafeId: string }) {
                       {pc.station_name.toUpperCase()} · Last heartbeat {time(pc.last_seen_at)} ·{" "}
                       {pc.kiosk_note || "No browser status"}
                     </p>
-                    {pc.update_note && <p className="text-white/65">{pc.update_note}</p>}
+                    {pc.update_note && !pc.update_available && <p className="text-white/65">{pc.update_note}</p>}
                     {pc.update_available && (
                       <p className="text-orange-200">
                         Windows agent update available. Use Force Update while idle or wait for normal startup.
@@ -336,6 +337,12 @@ export function KioskHealth({ cafeId }: { cafeId: string }) {
                     </div>
                   </div>
                 </details>
+                {pc.update_available && (
+                  <div className="border-t border-white/10 px-4 py-2 text-xs leading-5">
+                    <strong className="text-orange-200">Windows agent {pc.agent_version ?? "unknown"} → {data.latestAgentVersion}</strong>
+                    <p className="break-words text-white/75">{pc.update_note || "No update log reported yet."}</p>
+                  </div>
+                )}
                 <ForceUpdate
                   pc={pc}
                   cafeId={cafeId}
