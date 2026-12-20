@@ -1337,11 +1337,21 @@ internal sealed class GameMenuForm : Form
         return null;
     }
 
+    private string? _pendingHandoff;
+    private DateTime _handoffUtc;
+
     private string? LaunchGame(GameEntry game)
     {
         if (GameDiscovery.IsApp(game))
         {
             return LaunchApp(game);
+        }
+
+        if (LaunchTracking.IsRepeat(_pendingHandoff, game.Name, DateTime.UtcNow - _handoffUtc)
+            || (!_watchedProcessSeen && _watchedProcessName is not null
+                && LaunchTracking.IsRepeat(_currentGameName, game.Name, DateTime.UtcNow - _watchStartedUtc)))
+        {
+            return null;
         }
 
         // Check, rather than trust, that a game really is still running.
@@ -1415,21 +1425,33 @@ internal sealed class GameMenuForm : Form
             };
 
             var process = Process.Start(startInfo);
-            if (process is null)
+            var shellTarget = LooksLikeShortcut(game.ExePath) || IsProtocolLaunch(game.ExePath)
+                || GameDiscovery.IsSharedLauncher(game.ExePath);
+            var watchName = LaunchTracking.WatchName(game, process is not null, shellTarget);
+            _pendingHandoff = null;
+            if (process is null && watchName is null)
             {
-                AgentLog.Error($"Process.Start returned null for '{game.Name}'.");
-                _statusLabel.Text = $"Could not confirm that {game.Name} started.";
-                _statusLabel.ForeColor = Palette.Accent;
-                return _statusLabel.Text;
+                if (!shellTarget)
+                {
+                    AgentLog.Warn($"No process returned for direct launch of '{game.Name}'.");
+                    _statusLabel.Text = $"Could not start {game.Name}. Check the game path.";
+                    _statusLabel.ForeColor = Palette.Accent;
+                    return _statusLabel.Text;
+                }
+
+                // An unrecognised launcher shortcut has no safe process to
+                // attach to. Yield focus without claiming a running game.
+                _pendingHandoff = game.Name;
+                _handoffUtc = DateTime.UtcNow;
+                AgentLog.Info($"Sent '{game.Name}' to its launcher. No process name available to track.");
+                EnterBackgroundMode(game.Name, confirmedRunning: false);
+                return null;
             }
 
             _currentGameName = game.Name;
-            // The exe we started, which for a launcher-based game is not the
-            // process the game ends up running as - both are worth checking
-            // before declaring nothing alive.
-            _launchedExeName = Path.GetFileNameWithoutExtension(game.ExePath);
+            _launchedExeName = shellTarget ? null : Path.GetFileNameWithoutExtension(game.ExePath);
 
-            if (string.IsNullOrWhiteSpace(game.ProcessName))
+            if (watchName is null && process is not null)
             {
                 // The launched process is the game. Required for Exited to fire.
                 // Register ownership before enabling events. A short-lived
@@ -1452,15 +1474,15 @@ internal sealed class GameMenuForm : Form
                 // The launched process hands off and exits, so watch by name
                 // instead. The starter process is let go immediately — its exit
                 // means nothing here.
-                process.Dispose();
-                StartWatchingByName(game.Name, game.ProcessName.Trim());
+                process?.Dispose();
+                StartWatchingByName(game.Name, watchName!);
             }
 
             // A launcher-based game is not running yet, whatever the flag says,
             // so it does not claim to be. Telling a customer their game is
             // running while the screen shows them the menu is how "it says
             // Valorant is running but it is not there" starts.
-            EnterBackgroundMode(game.Name, confirmedRunning: string.IsNullOrWhiteSpace(game.ProcessName));
+            EnterBackgroundMode(game.Name, confirmedRunning: watchName is null);
 
             // For the web kiosk's "Popular on this PC". Counted once the launch
             // has gone out, so a refused click is not a play.
@@ -1854,6 +1876,7 @@ internal sealed class GameMenuForm : Form
     /// </remarks>
     public void TerminateRunningGame()
     {
+        _pendingHandoff = null;
         // Apps first, and before either return below: the session is over, so
         // anything the customer opened from the menu closes with it.
         foreach (var app in _openedApps.ToArray())

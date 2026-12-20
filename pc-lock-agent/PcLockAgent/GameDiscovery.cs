@@ -2446,7 +2446,7 @@ internal static class GameDiscovery
         "galaxyclient", "playgames", "explorer",
     };
 
-    private static bool IsSharedLauncher(string target)
+    internal static bool IsSharedLauncher(string target)
     {
         var name = Path.GetFileNameWithoutExtension(target).ToLowerInvariant();
         return SharedLaunchers.Contains(name);

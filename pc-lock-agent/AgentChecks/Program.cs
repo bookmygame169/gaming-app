@@ -8,6 +8,17 @@ static void Check(bool passed, string description)
     Console.WriteLine($"PASS {description}");
 }
 
+foreach (var title in new[] { "Grand Theft Auto V Enhanced", "GTA V Enhanced", "GTA 5 Enhanced" })
+    Check(LaunchTracking.WatchName(new GameEntry { Name = title }, false, true) == "GTA5_Enhanced", title);
+var future = new GameEntry { Name = "Future game", ProcessName = " New.Game.exe " };
+Check(LaunchTracking.WatchName(future, false, true) == "New.Game", "no PID still watches discovered game");
+Check(LaunchTracking.WatchName(future, true, true) == "New.Game", "launcher PID does not replace game name");
+Check(LaunchTracking.WatchName(new GameEntry { Name = "GTA V" }, true, false) is null, "keep direct process handle");
+Check(LaunchTracking.WatchName(new GameEntry { Name = "Unknown" }, false, true) is null, "never guess unknown process");
+Check(LaunchTracking.IsRepeat("Game", "game", TimeSpan.FromSeconds(2)), "ignore duplicate launch");
+Check(!LaunchTracking.IsRepeat("Game", "Other", TimeSpan.Zero), "allow different title");
+Check(!LaunchTracking.IsRepeat("Game", "Game", TimeSpan.FromSeconds(11)), "allow retry");
+
 var folder = Directory.CreateTempSubdirectory("kiosk-session-");
 try
 {

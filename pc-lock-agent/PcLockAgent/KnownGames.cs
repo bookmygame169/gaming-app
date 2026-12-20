@@ -22,6 +22,8 @@ internal static class KnownGames
     private static readonly (string Name, string Process)[] Processes =
     {
         ("grandtheftautovenhanced", "GTA5_Enhanced"),
+        ("gta5enhanced", "GTA5_Enhanced"),
+        ("gtavenhanced", "GTA5_Enhanced"),
         ("grandtheftautov", "GTA5"),
         ("gtav", "GTA5"),
         ("gta5", "GTA5"),
