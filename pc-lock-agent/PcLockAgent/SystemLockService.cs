@@ -373,9 +373,15 @@ internal sealed class SystemLockService : IDisposable
             var winHeldNow = _winHeld && unchecked(info.time - _winLastSeen) < WinHoldFreshMs;
             if (!_passthrough && key == Keys.D && (winHeldNow || (ctrlDown && altDown && !shiftDown)))
             {
-                RaiseOnUi(() => HomeRequested?.Invoke(this, EventArgs.Empty));
+                RaiseOnUi(() => {
+                    if (winHeldNow) WinHomePressed?.Invoke(this, EventArgs.Empty);
+                    HomeRequested?.Invoke(this, EventArgs.Empty);
+                });
                 return NativeMethods.Suppress;
             }
+
+            if (!_passthrough && altDown && key == Keys.F4 && _gameRunning)
+                RaiseOnUi(() => GameClosePassed?.Invoke(this, EventArgs.Empty));
 
             if (!_passthrough && ShouldBlock(key, altDown, ctrlDown, _gameRunning))
             {
@@ -427,6 +433,8 @@ internal sealed class SystemLockService : IDisposable
 
     /// <summary>Raised when Ctrl+Alt+Shift+Q is pressed and a password is set.</summary>
     public event EventHandler? PasswordExitRequested;
+    public event EventHandler? GameClosePassed;
+    public event EventHandler? WinHomePressed;
 
     /// <summary>
     /// Turns the Ctrl+Alt+Shift+Q exit on or off, as the café sets or removes

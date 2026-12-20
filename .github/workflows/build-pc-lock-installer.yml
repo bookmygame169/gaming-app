@@ -195,6 +195,10 @@ jobs:
             Unregister-ScheduledTask -TaskName $name -Confirm:$false -ErrorAction SilentlyContinue
           }
 
+      - name: Guard session and simulate the watchdog startup race
+        shell: powershell
+        run: ./pc-lock-agent/installer/check-upgrade.ps1
+
       - name: Build installer
         shell: pwsh
         run: |

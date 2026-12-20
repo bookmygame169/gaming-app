@@ -141,6 +141,7 @@ internal sealed class GameMenuForm : Form
     /// </remarks>
     private readonly List<string> _openedApps = new();
     private readonly HashSet<string> _appWindows = new(StringComparer.OrdinalIgnoreCase);
+    public bool TaskbarVisible => _taskbar?.Visible == true && !_playingHiddenOverlay;
     public bool HasOpenAppWindows => _taskbar?.HasAppWindows == true;
     public event EventHandler? AppWindowsChanged;
     public event EventHandler? WindowChosen;

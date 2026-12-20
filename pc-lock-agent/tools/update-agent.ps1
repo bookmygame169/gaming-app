@@ -290,12 +290,10 @@ try {
 
     Write-Log "Hash verified."
 
-    if ($running -and ($Force -or $requested)) {
-        $why = if ($Force) { "-Force was given" } else { "the owner asked for this update" }
-        Write-Log "Stopping the running agent because $why." "WARN"
-        $running | Stop-Process -Force -ErrorAction SilentlyContinue
-        Start-Sleep -Seconds 3
-    }
+    # Let setup pause startup tasks and recheck the live process. Never kill
+    # a process captured before a potentially long download.
+    $detail = Join-Path $logDir 'upgrade-detail.log'
+    $started = Get-Date
 
     # VERYSILENT because nobody is watching, SUPPRESSMSGBOXES so a prompt cannot
     # wedge it forever, NORESTART because deciding to reboot a cafe PC is not
@@ -307,7 +305,7 @@ try {
     Remove-Item $setupLog -Force -ErrorAction SilentlyContinue
     Write-Log "Installing..."
     $process = Start-Process -FilePath $temp `
-        -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=`"$setupLog`"" `
+        -ArgumentList "/DIR=`"$InstallPath`"", "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=`"$setupLog`"" `
         -PassThru
     # Without touching Handle first, PowerShell loses the exit code of a
     # process it did not wait for.
@@ -329,7 +327,11 @@ try {
 
     if ($process.ExitCode -ne 0) {
         Resume-LockTasks
-        Write-Log "Installer exited with code $($process.ExitCode) at: $(Get-SetupStep $setupLog)" "ERROR"
+        $step = Get-SetupStep $setupLog
+        if ($process.ExitCode -eq 7 -and (Test-Path $detail) -and (Get-Item $detail).LastWriteTime -ge $started) {
+            $step = Get-Content $detail -Tail 1
+        }
+        Write-Log "Upgrade $installed -> $latestText failed (exit $($process.ExitCode)): $step" "ERROR"
         exit 1
     }
 
@@ -340,6 +342,10 @@ try {
     Set-Content -Path $attemptFile -Value $latestText -ErrorAction SilentlyContinue
 
     $nowInstalled = (Get-Item $exe).VersionInfo.FileVersion
+    if (!$nowInstalled -or [version]$nowInstalled -lt $latestVersion) {
+        Write-Log "Expected $latestText but found $nowInstalled after setup. Check installation path." "ERROR"
+        exit 1
+    }
     Write-Log "Updated to $nowInstalled."
 
     if ([version]$nowInstalled -ge $latestVersion) {

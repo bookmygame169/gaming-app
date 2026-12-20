@@ -39,6 +39,7 @@ PrivilegesRequired=admin
 ; installed, for no benefit here.
 
 [Files]
+Source: "prepare-upgrade.ps1"; Flags: dontcopy
 Source: "..\publish\{#AppExeName}";      DestDir: "{app}"; Flags: ignoreversion
 Source: "..\publish\appsettings.json";   DestDir: "{app}"; Flags: ignoreversion
 Source: "..\tools\install-startup.ps1";  DestDir: "{app}"; Flags: ignoreversion
@@ -741,17 +742,21 @@ var
   ResultCode: Integer;
 begin
   Result := '';
-  if WizardSilent and not FileExists(ExpandConstant('{app}\{#AppExeName}')) then
-  begin
-    Result := 'Run interactive setup first. No installed agent in the selected folder.';
-    Exit;
-  end;
+  if WizardSilent then ExtractTemporaryFile('prepare-upgrade.ps1');
   Log('Step: pausing the lock to replace its files');
   SetLockTasks(False);
   LockTasksPaused := True;
   if WizardSilent then
   begin
-    // The watchdog can restart the kiosk during a long download.
+    Log('Step: checking kiosk account, boot request and session');
+    if not RunHidden(PowerShellPath, '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' +
+      ExpandConstant('{tmp}\prepare-upgrade.ps1') + '" -Exe "' +
+      ExpandConstant('{app}\{#AppExeName}') + '"', ResultCode) or (ResultCode <> 0) then
+    begin
+      Result := 'Upgrade deferred. Check ProgramData\BookMyGame\upgrade-detail.log';
+      Log('Step: ' + Result + ' (' + IntToStr(ResultCode) + ')');
+      Exit;
+    end;
     if CheckForMutexes('Global\BookMyGame.PcLockAgent') then
       Result := 'Kiosk running. Retry while idle.';
     Exit;

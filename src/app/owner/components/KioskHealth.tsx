@@ -341,6 +341,9 @@ export function KioskHealth({ cafeId }: { cafeId: string }) {
                   <div className="border-t border-white/10 px-4 py-2 text-xs leading-5">
                     <strong className="text-orange-200">Windows agent {pc.agent_version ?? "unknown"} → {data.latestAgentVersion}</strong>
                     <p className="break-words text-white/75">{pc.update_note || "No update log reported yet."}</p>
+                    {/exited with code 7\b/i.test(pc.update_note ?? "") && (
+                      <p className="text-orange-200">Setup stopped before replacing files. Check the kiosk process, session and install folder. From v1.1.140 setup onward, see <code>C:\ProgramData\BookMyGame\upgrade-detail.log</code> on this PC.</p>
+                    )}
                   </div>
                 )}
                 <ForceUpdate

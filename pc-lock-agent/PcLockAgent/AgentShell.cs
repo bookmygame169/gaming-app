@@ -37,6 +37,9 @@ internal sealed class AgentShell : ApplicationContext
     private PayNowForm? _payNow;
     private EndSessionForm? _endSession;
     private AddTimeForm? _addTime;
+    private volatile string _homeNote = "";
+    private volatile string _closeNote = "";
+    private volatile string _barNote = "";
     private volatile string _gameFocusNote = "";
     private readonly LaunchFocus _launchFocus = new();
     private readonly System.Windows.Forms.Timer _foregroundWatchTimer;
@@ -118,6 +121,12 @@ internal sealed class AgentShell : ApplicationContext
 
         _lockService.DevExitRequested += (_, _) => Shutdown();
         _lockService.PasswordExitRequested += (_, _) => AskForExitPassword();
+        _lockService.WinHomePressed += (_, _) => {
+            if (_session.IsActive) _homeNote = " · Win+D received";
+        };
+        _lockService.GameClosePassed += (_, _) => {
+            if (_session.IsActive) _closeNote = " · Alt+F4 passed";
+        };
         _lockService.HomeRequested += (_, _) => GoHome();
         _lockService.DevPassthroughToggleRequested += (_, _) => ToggleDevPassthrough();
         _lockService.DevSimulateUnlockRequested += (_, _) => SimulateUnlock();
@@ -176,7 +185,7 @@ internal sealed class AgentShell : ApplicationContext
                 var screens = menu.StartsWith("old screen", StringComparison.Ordinal)
                     ? $"{menu} (menu) · Lock: {_webLock.Status}"
                     : $"{_webLock.Status} · Menu: {menu}";
-                return $"{screens} · {SingleInstance.ProcessSummary()}{_gameFocusNote}";
+                return $"{screens} · {SingleInstance.ProcessSummary()}{_gameFocusNote}{_barNote}{_homeNote}{_closeNote}";
             };
             _webMenu.Requested += OnKioskRequest;
 
@@ -319,6 +328,7 @@ internal sealed class AgentShell : ApplicationContext
             ? (int)Math.Max(0, (DateTimeOffset.UtcNow - started).TotalSeconds)
             : (int?)null;
 
+        _barNote = !locked && _gameMenu.TaskbarVisible ? " · Taskbar visible" : "";
         var menu = _gameMenu.MenuItems;
         var state = new KioskStateMessage
         {
@@ -935,6 +945,7 @@ internal sealed class AgentShell : ApplicationContext
         // too, and an app is deliberately not "a running game" — guarding this
         // on IsGameRunning left a browser running behind the lock screen for
         // anyone who never started a game.
+        _homeNote = _closeNote = _barNote = "";
         _gameFocusNote = "";
         _launchFocus.Cancel();
         _foregroundWatchTimer.Stop();
