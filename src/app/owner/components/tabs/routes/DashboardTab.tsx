@@ -13,7 +13,6 @@ import { KioskMessagesPanel } from '../../KioskMessagesPanel';
 import { KioskRewardClaimsPanel } from '../../KioskRewardClaimsPanel';
 import { DashboardBookingsTable } from '../../DashboardBookingsTable';
 import { ErrorBoundary } from '../../ErrorBoundary';
-import { DashboardFloor } from '../../DashboardFloor';
 import { CafeFeed, UpcomingBookings } from '../../HomeWidgets';
 import { Widget, WidgetLink } from '../../consoleUi';
 import { ownerPathForTab } from '../../../navigation';
@@ -78,58 +77,6 @@ export function DashboardTab() {
   return (
     <ErrorBoundary>
     <div className="bmg-overview">
-
-              {/* Ending Soon Alert Banner */}
-              {(() => {
-                const now = new Date();
-                const endingSoon = bookings.filter((b) => {
-                  if (b.deleted_at) return false;
-                  if (!isBookingActiveNow(b, now)) return false;
-                  if (!b.start_time || !b.duration) return false;
-                  const timeParts = b.start_time.match(/(\d{1,2}):(\d{2})\s*(am|pm)?/i);
-                  if (!timeParts) return false;
-                  let hours = parseInt(timeParts[1]);
-                  const mins = parseInt(timeParts[2]);
-                  const period = timeParts[3];
-                  if (period) {
-                    if (period.toLowerCase() === 'pm' && hours !== 12) hours += 12;
-                    else if (period.toLowerCase() === 'am' && hours === 12) hours = 0;
-                  }
-                  const currentMinutes = now.getHours() * 60 + now.getMinutes();
-                  const endMinutes = hours * 60 + mins + b.duration;
-                  const remaining = endMinutes - currentMinutes;
-                  return remaining > 0 && remaining <= 15;
-                });
-                if (endingSoon.length === 0) return null;
-                return (
-                  <div
-                    className="flex items-center gap-3 bg-[#111113] px-[13px] py-3"
-                    style={{ borderLeft: '2px solid #ff5c2b' }}
-                  >
-                    <div className="min-w-0 flex-1">
-                      <span className="text-[13px] font-bold text-[#f2f0ea]">
-                        {endingSoon.length} session{endingSoon.length > 1 ? 's' : ''} ending in under 15 min
-                      </span>
-                      <span className="ml-2 truncate font-mono text-[10.5px] text-[#f2f0ea]/45">
-                        {endingSoon.map((b) => b.customer_name || 'Guest').join(', ')}
-                      </span>
-                    </div>
-                    <button
-                      onClick={() => handleTabChange('bookings')}
-                      className="whitespace-nowrap font-mono text-[10px] tracking-[0.12em] text-[#ff5c2b] transition-opacity hover:opacity-80"
-                    >
-                      VIEW
-                    </button>
-                  </div>
-                );
-              })()}
-
-
-              {/* The floor at a glance: free now, next free, in use / free / off. */}
-              <DashboardFloor
-                cafeId={currentCafeId}
-                onOpenLock={openPcLock}
-              />
 
               {/* KPI Stats */}
               <DashboardStats
