@@ -194,6 +194,7 @@ internal sealed class AgentShell : ApplicationContext
             _pcSettings = new PcSettings();
 
             _gameMenu.ClearLayeringOnRestore = true;
+            _gameMenu.UseWebTaskbar();
             _gameMenu.PlayingOverlayChanged += (_, hidden) => _webMenu.SetSuppressed(hidden);
 
             // The page draws its own code from the address.
@@ -227,7 +228,10 @@ internal sealed class AgentShell : ApplicationContext
         // Alt+F4 is blocked unless something they launched is in front, and
         // without this the browser could only be closed with the mouse.
         _gameMenu.AppWindowsChanged += (_, _) =>
+        {
             _lockService.SetGameRunning(_session.IsActive && (_gameMenu.IsGameRunning || _gameMenu.HasOpenAppWindows));
+            PushKioskState();
+        };
         _gameMenu.WindowChosen += (_, _) => _launchFocus.Cancel();
         _gameMenu.AppLaunched += (_, _) =>
         {
@@ -343,6 +347,15 @@ internal sealed class AgentShell : ApplicationContext
             ScanUrl = locked ? _scanUrl : null,
             CanPayHere = true,
             RunningGame = !locked && _gameMenu.IsGameRunning ? _gameMenu.CurrentGameName : null,
+            Windows = locked ? null : _gameMenu.OpenWindows
+                .Select(window => new KioskWindowMessage
+                {
+                    Id = window.Handle.ToInt64().ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    Title = window.Title,
+                    Process = window.ProcessName,
+                    Game = _gameMenu.IsGameWindow(window),
+                })
+                .ToList(),
             Games = menu
                 .Select(item => new KioskGameMessage
                 {
@@ -557,6 +570,16 @@ internal sealed class AgentShell : ApplicationContext
                 {
                     _webMenu?.PostMessage(new { type = "launchError", message = error });
                 }
+                break;
+
+            // The page's taskbar. The handle must be one the agent listed,
+            // which the strip checks, so the page cannot reach any other window.
+            case "switchWindow" or "closeWindow" when inSession
+                && long.TryParse(request.Id, System.Globalization.NumberStyles.Integer,
+                    System.Globalization.CultureInfo.InvariantCulture, out var handle):
+                var done = request.Type == "switchWindow" ? _gameMenu.ActivateWindow(handle) : _gameMenu.CloseWindow(handle);
+                if (!done) AgentLog.Info($"Web kiosk: '{request.Type}' found no such window.");
+                PushKioskState();
                 break;
 
             case "returnToGame" when inSession && _gameMenu.IsGameRunning:

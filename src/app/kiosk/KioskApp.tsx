@@ -7,6 +7,7 @@ import { Notice } from "./Notice";
 import "./kiosk.css";
 import { PayOnPcDemo } from "./PayOnPcDemo";
 import { Spotlight } from "./Spotlight";
+import { Taskbar } from "./Taskbar";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type SyntheticEvent } from "react";
 import { useSearchParams } from "next/navigation";
@@ -130,6 +131,15 @@ function demoHostState(mode: string): KioskHostState {
       { label: "5 hours", price: "₹250" },
     ],
     runningGame: mode === "playing" ? "Counter-Strike 2" : null,
+    windows: locked
+      ? null
+      : mode === "playing"
+        ? [
+            { id: "1001", title: "Counter-Strike 2", process: "cs2", game: true },
+            { id: "1002", title: "Steam", process: "steamwebhelper", game: false },
+            { id: "1003", title: "YouTube - Google Chrome", process: "chrome", game: false },
+          ]
+        : [],
   };
 }
 
@@ -1239,6 +1249,25 @@ function SessionClock({ host, hostAt, openAddTime }: ClockSnapshot & { openAddTi
   );
 }
 
+/** The taskbar, with its own one-second clock so the rest of the screen does not re-render. */
+function SessionTaskbar({
+  host,
+  hostAt,
+  ...props
+}: ClockSnapshot & Omit<React.ComponentProps<typeof Taskbar>, "timeLeft" | "lowTime" | "windows" | "runningGame" | "connected">) {
+  const { secondsLeft } = useStationClock({ host, hostAt });
+  return (
+    <Taskbar
+      {...props}
+      windows={host.windows}
+      runningGame={host.runningGame}
+      connected={host.connected}
+      timeLeft={host.openEnded ? "Plan" : secondsLeft === null ? "—" : formatClock(secondsLeft)}
+      lowTime={secondsLeft !== null && secondsLeft <= 300}
+    />
+  );
+}
+
 function SessionView({
   webEndConfirmation,
   launchCard,
@@ -1527,6 +1556,18 @@ function SessionView({
           )}
         </div>
       </main>
+
+      <div className="bmg-taskbar-dock" inert={checkingOut}>
+        <SessionTaskbar
+          host={host}
+          hostAt={hostAt}
+          tab={tab}
+          setTab={setTab}
+          tiles={tiles}
+          send={send}
+          openAddTime={openAddTime}
+        />
+      </div>
 
       {addTimeOpen && (
         <LiveTimeSheet

@@ -40,6 +40,52 @@ internal sealed class TaskbarStrip : Panel
     public event EventHandler? WindowsChanged;
     public bool HasAppWindows => _shown.Count > 0;
 
+    /// <summary>What is open right now, as last scanned.</summary>
+    public IReadOnlyList<RunningWindow> Shown => _shown;
+
+    /// <summary>
+    /// Keeps scanning but draws nothing, for when the web kiosk shows its own
+    /// taskbar from <see cref="Shown"/>.
+    /// </summary>
+    public bool Headless
+    {
+        get => _headless;
+        set
+        {
+            _headless = value;
+            Height = value || _shown.Count == 0 ? 0 : PreferredHeight;
+        }
+    }
+
+    private bool _headless;
+
+    /// <summary>Brings an open window forward, if it is still one of this session's.</summary>
+    public bool TryActivate(IntPtr handle)
+    {
+        var target = _shown.FirstOrDefault(w => w.Handle == handle);
+        if (target is null || !SessionWindows.Allows(target.ProcessName, _allowedNames()) || !RunningWindows.IsCurrent(target))
+        {
+            return false;
+        }
+
+        WindowActivated?.Invoke(this, target);
+        return true;
+    }
+
+    /// <summary>Asks an open window to close, as its X button on the strip would.</summary>
+    public bool TryClose(IntPtr handle)
+    {
+        var target = _shown.FirstOrDefault(w => w.Handle == handle);
+        if (target is null || !SessionWindows.Allows(target.ProcessName, _allowedNames()) || !RunningWindows.Close(target))
+        {
+            return false;
+        }
+
+        _rebuildWanted = true;
+        WindowClosed?.Invoke(this, target);
+        return true;
+    }
+
     public void ResetSession()
     {
         _session++;
@@ -238,7 +284,7 @@ internal sealed class TaskbarStrip : Panel
 
         _rebuildWanted = false;
         _shown = windows;
-        Height = windows.Count == 0 ? 0 : PreferredHeight;
+        Height = _headless || windows.Count == 0 ? 0 : PreferredHeight;
         WindowsChanged?.Invoke(this, EventArgs.Empty);
 
         _buttons.SuspendLayout();

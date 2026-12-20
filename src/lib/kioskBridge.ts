@@ -70,7 +70,12 @@ export type KioskHostState = {
   prices: KioskPrice[];
   /** The game being played, if any. */
   runningGame: string | null;
+  /** What the customer has open, for the taskbar; null from agents that do not send it. */
+  windows: KioskWindow[] | null;
 };
+
+/** One open window on the PC. The id is handed back to switch to it or close it. */
+export type KioskWindow = { id: string; title: string; process: string; game: boolean };
 
 /** The PC's own settings, sent when the page asks and after every change. */
 export type KioskSettings = {
@@ -110,6 +115,8 @@ export type PageMessage =
   | { type: "restart" }
   | { type: "shutDown" }
   | { type: "returnToGame" }
+  | { type: "switchWindow"; id: string }
+  | { type: "closeWindow"; id: string }
   | { type: "getSettings" }
   | { type: "setOutput"; id: string }
   | { type: "setVolume"; value: number }
@@ -199,6 +206,18 @@ export function parseHostMessage(raw: unknown): HostMessage | null {
       scanUrl: isString(message.scanUrl) && /^https:\/\//.test(message.scanUrl) ? message.scanUrl : null,
       canPayHere: message.canPayHere !== false,
       runningGame: isString(message.runningGame) ? message.runningGame : null,
+      windows: Array.isArray(message.windows)
+        ? message.windows
+            .filter((w): w is Record<string, unknown> => !!w && typeof w === "object")
+            .filter((w) => isString(w.id) && /^\d{1,20}$/.test(w.id) && isString(w.title))
+            .slice(0, 12)
+            .map((w) => ({
+              id: w.id as string,
+              title: (w.title as string).slice(0, 120),
+              process: isString(w.process) ? w.process : "",
+              game: w.game === true,
+            }))
+        : null,
       games: games
         .filter((g): g is Record<string, unknown> => !!g && typeof g === "object")
         .filter((g) => isString(g.id) && isString(g.name))

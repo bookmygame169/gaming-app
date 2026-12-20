@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseHostMessage, type KioskGame } from "./kioskBridge";
-import { buildTiles, filterTiles, ownerCoverFor, genreOf, makeGameArt, matchesSearch, popularTiles, gameAliases, looksLikeApp, throughOurSite } from "./kioskLibrary";
+import { buildTiles, filterTiles, ownerCoverFor, genreOf, makeGameArt, matchesSearch, popularTiles, gameAliases, looksLikeApp, throughOurSite, tileForWindow } from "./kioskLibrary";
 
 const game = (name: string, plays = 0, category = "game"): KioskGame => ({ id: name, name, category, plays });
 
@@ -265,4 +265,44 @@ it("lists Roblox as a playable sandbox game with bundled art, keeping Studio sep
   expect(results.map(tile => tile.name)).toEqual(["Roblox"]);
   expect(results[0].covers).toContain("/kiosk-art/roblox.svg");
   expect(genreOf(results[0].name)).toBe("Sandbox");
+});
+
+describe("taskbar windows", () => {
+  const tiles = buildTiles([game("Rocket League"), game("Counter-Strike 2"), game("GTA"), game("Chrome", 0, "app")], null, {});
+
+  it("matches a game window by its title or process", () => {
+    expect(tileForWindow({ title: "Rocket League (64-bit, DX11, Cooked)", process: "RocketLeague" }, tiles)?.name).toBe("Rocket League");
+    expect(tileForWindow({ title: "Counter-Strike 2", process: "cs2" }, tiles)?.name).toBe("Counter-Strike 2");
+    expect(tileForWindow({ title: "Loading...", process: "RocketLeague" }, tiles)?.name).toBe("Rocket League");
+  });
+
+  it("leaves unrelated windows and very short names alone", () => {
+    expect(tileForWindow({ title: "YouTube - Google Chrome", process: "chrome" }, tiles)?.name).toBe("Chrome");
+    expect(tileForWindow({ title: "GTA fan wiki - Notes", process: "notepad" }, tiles)).toBeNull();
+    expect(tileForWindow({ title: "Steam", process: "steamwebhelper" }, tiles)).toBeNull();
+  });
+
+  it("keeps only windows with a real handle from the agent", () => {
+    const parsed = parseHostMessage({
+      type: "state",
+      locked: false,
+      windows: [
+        { id: "65826", title: "Steam", process: "steamwebhelper", game: false },
+        { id: "javascript:alert(1)", title: "Bad" },
+        { id: "3", title: 5 },
+        { id: "131074", title: "Counter-Strike 2", process: "cs2", game: true },
+      ],
+    });
+    expect(parsed?.type === "state" && parsed.windows).toEqual([
+      { id: "65826", title: "Steam", process: "steamwebhelper", game: false },
+      { id: "131074", title: "Counter-Strike 2", process: "cs2", game: true },
+    ]);
+  });
+
+  it("tells an older agent's missing list apart from an empty one", () => {
+    const old = parseHostMessage({ type: "state", locked: false });
+    const empty = parseHostMessage({ type: "state", locked: false, windows: [] });
+    expect(old?.type === "state" && old.windows).toBeNull();
+    expect(empty?.type === "state" && empty.windows).toEqual([]);
+  });
 });
