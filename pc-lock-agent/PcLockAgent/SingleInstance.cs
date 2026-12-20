@@ -72,6 +72,20 @@ internal static class SingleInstance
         }
     }
 
+    public static string ProcessSummary()
+    {
+        try
+        {
+            var agents = System.Diagnostics.Process.GetProcessesByName("PcLockAgent");
+            foreach (var agent in agents) agent.Dispose();
+            return agents.Length == 1 ? "1 agent process" : $"{agents.Length} agent processes";
+        }
+        catch (Exception)
+        {
+            return "Agent count unavailable";
+        }
+    }
+
     public static bool TryClaim()
     {
         try

@@ -76,7 +76,7 @@ internal sealed class WebKiosk : IDisposable
             _kioskUrl = $"{_origin}/kiosk";
         }
 
-        if (_kioskUrl is not null && _name == "lock screen")
+        if (_kioskUrl is not null)
         {
             // Cover the native controls during startup and intentional reloads.
             // A bounded wait keeps offline payment and staff controls reachable.
@@ -118,6 +118,7 @@ internal sealed class WebKiosk : IDisposable
     private void ShowTransition()
     {
         if (_transition is null || _disposed || _host.IsDisposed) return;
+        if (_host is GameMenuForm menu) menu.SetNativeMenu(false);
         _transition.Visible = true;
         _transition.BringToFront();
         _transitionTimer?.Start();
@@ -128,6 +129,7 @@ internal sealed class WebKiosk : IDisposable
         if (_disposed || _transition is null) return;
         _transitionTimer?.Stop();
         _transition.Visible = false;
+        ApplySurface();
     }
 
     private void OnHostVisibilityChanged(object? sender, EventArgs e)
@@ -146,14 +148,17 @@ internal sealed class WebKiosk : IDisposable
     public void SetSuppressed(bool suppressed)
     {
         _suppressed = suppressed;
-        if (_view is not null && !_view.IsDisposed)
-        {
-            _view.Visible = _loaded && !suppressed;
-            if (_view.Visible)
-            {
-                _view.BringToFront();
-            }
-        }
+        ApplySurface();
+    }
+
+    private void ApplySurface()
+    {
+        if (_disposed || _host.IsDisposed) return;
+        var surface = MenuSurface.For(_loaded, _suppressed);
+        if (_host is GameMenuForm menu) menu.SetNativeMenu(surface.Native && _transitionTimer?.Enabled != true);
+        if (_view is not { IsDisposed: false }) return;
+        _view.Visible = surface.Web;
+        if (surface.Web) _view.BringToFront();
     }
 
     private bool _suppressed;
@@ -412,8 +417,7 @@ internal sealed class WebKiosk : IDisposable
 
             _retryTimer.Stop();
             _loaded = true;
-            _view!.Visible = !_suppressed;
-            _view.BringToFront();
+            ApplySurface();
             HideTransition();
             AgentLog.Info($"Web kiosk ({_name}) is showing.");
             Status = "new kiosk showing";
@@ -489,10 +493,7 @@ internal sealed class WebKiosk : IDisposable
     private void StepAside()
     {
         _loaded = false;
-        if (_view is not null && !_view.IsDisposed)
-        {
-            _view.Visible = false;
-        }
+        ApplySurface();
     }
 
     private void Retry()

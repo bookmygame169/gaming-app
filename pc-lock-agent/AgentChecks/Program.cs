@@ -8,6 +8,11 @@ static void Check(bool passed, string description)
     Console.WriteLine($"PASS {description}");
 }
 
+Check(MenuSurface.For(true, false) == new MenuSurface(true, false), "web menu owns the screen on launch and return");
+Check(MenuSurface.For(true, true) == default, "gameplay hides both menus");
+Check(MenuSurface.For(false, true) == default, "web failure during gameplay cannot expose native tiles");
+Check(MenuSurface.For(false, false) == new MenuSurface(false, true), "offline menu available after browser failure");
+
 foreach (var title in new[] { "Grand Theft Auto V Enhanced", "GTA V Enhanced", "GTA 5 Enhanced" })
     Check(LaunchTracking.WatchName(new GameEntry { Name = title }, false, true) == "GTA5_Enhanced", title);
 var future = new GameEntry { Name = "Future game", ProcessName = " New.Game.exe " };

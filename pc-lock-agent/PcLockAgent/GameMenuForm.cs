@@ -298,6 +298,18 @@ internal sealed class GameMenuForm : Form
         Arena.PaintArena(e.Graphics, ClientRectangle);
     }
 
+    private TableLayoutPanel _nativeMenu = null!;
+    private bool _nativeEnabled = true;
+
+    internal void SetNativeMenu(bool enabled)
+    {
+        if (_nativeEnabled == enabled) return;
+        _nativeEnabled = enabled;
+        _nativeMenu.Enabled = enabled;
+        _nativeMenu.Visible = enabled;
+        _taskbar?.SetActive(enabled && Visible && !_playingHiddenOverlay);
+    }
+
     private void BuildLayout()
     {
         var root = new TableLayoutPanel
@@ -318,6 +330,7 @@ internal sealed class GameMenuForm : Form
         root.Controls.Add(BuildTaskbar(), 0, 2);
         root.Controls.Add(BuildFooter(), 0, 3);
 
+        _nativeMenu = root;
         Controls.Add(root);
     }
 
@@ -405,7 +418,7 @@ internal sealed class GameMenuForm : Form
     protected override void OnVisibleChanged(EventArgs e)
     {
         base.OnVisibleChanged(e);
-        _taskbar?.SetActive(Visible && !_playingHiddenOverlay);
+        _taskbar?.SetActive(_nativeEnabled && Visible && !_playingHiddenOverlay);
     }
 
     /// <summary>
@@ -887,7 +900,7 @@ internal sealed class GameMenuForm : Form
             Theme.DrawTracked(g, tag, chipFont, Palette.Ink, chip.Left + 9, chip.Top + 4, 1.6f);
         };
 
-        tile.Click += (_, _) => LaunchGame(game);
+        tile.Click += (_, _) => { if (_nativeEnabled) LaunchGame(game); };
         tile.MouseEnter += (_, _) => { hovered = true; tile.Invalidate(); };
         tile.MouseLeave += (_, _) =>
         {
@@ -1992,8 +2005,8 @@ internal sealed class GameMenuForm : Form
         }
 
         _playingHiddenOverlay = true;
-        PlayingOverlayChanged?.Invoke(this, true);
         Opacity = 0;
+        PlayingOverlayChanged?.Invoke(this, true);
         WindowClickThrough.SetEnabled(this, true);
         _taskbar?.SetActive(false);
     }
@@ -2112,7 +2125,7 @@ internal sealed class GameMenuForm : Form
         // Before the early return, not after: the menu is also made visible by
         // paths that never hid it, and the strip would be a row of stale
         // buttons on every one of them.
-        _taskbar?.SetActive(true);
+        _taskbar?.SetActive(_nativeEnabled);
 
         if (!_playingHiddenOverlay)
         {

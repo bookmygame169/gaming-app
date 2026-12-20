@@ -168,7 +168,14 @@ internal sealed class AgentShell : ApplicationContext
             _webLock = new WebKiosk(_lockedScreen, config, "lock screen");
             _webMenu = new WebKiosk(_gameMenu, config, "game menu");
             _webLock.Requested += OnKioskRequest;
-            _heartbeat.KioskNote = () => _webLock?.Status;
+            _heartbeat.KioskNote = () =>
+            {
+                var menu = _webMenu.Status;
+                var screens = menu.StartsWith("old screen", StringComparison.Ordinal)
+                    ? $"{menu} (menu) · Lock: {_webLock.Status}"
+                    : $"{_webLock.Status} · Menu: {menu}";
+                return $"{screens} · {SingleInstance.ProcessSummary()}";
+            };
             _webMenu.Requested += OnKioskRequest;
 
             // Read now, before any customer can change anything: this is the
@@ -522,7 +529,8 @@ internal sealed class AgentShell : ApplicationContext
                 else ApplyLocked();
                 break;
 
-            case "launch" when inSession && !string.IsNullOrWhiteSpace(request.Id):
+            case "launch" when inSession && sender == _webMenu && _webMenu is { IsShowing: true }
+                && !string.IsNullOrWhiteSpace(request.Id):
                 var error = _gameMenu.LaunchByName(request.Id!);
                 if (error is not null)
                 {
