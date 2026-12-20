@@ -3048,3 +3048,341 @@
     zoom: 1.2;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Taskbar: the station's own, along the bottom of every session screen.
+   Same glass, gradient and lime as the launcher bar above it.
+   ------------------------------------------------------------------------- */
+.bmg-taskbar-dock {
+  position: relative;
+  z-index: 12;
+  flex: none;
+  padding: 0 max(1.5vw, 12px) 12px;
+}
+.bmg-taskbar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 64px;
+  margin-inline: auto;
+  max-width: 1680px;
+  padding: 0 10px;
+  border: var(--edge);
+  border-radius: 20px;
+  background:
+    linear-gradient(110deg, #171c1a, #0e1017 21%, #11141d 78%, #171b20);
+  box-shadow: 0 -2px 0 #ffffff06 inset, 0 14px 40px #0006, 0 0 0 1px #00000040;
+  backdrop-filter: blur(18px);
+  white-space: nowrap;
+  user-select: none;
+}
+.bmg-taskbar button {
+  border: 0;
+  background: none;
+  color: inherit;
+}
+.bmg-taskbar button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Left: home and pinned screens. */
+.bmg-taskbar-start {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  padding-right: 14px;
+  border-right: 1px solid #ffffff14;
+}
+.bmg-taskbar-home {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-right: 6px;
+  border-radius: 13px;
+  color: #0b0d12;
+  background: var(--accent) !important;
+  box-shadow: 0 0 0 4px #d8ff3c14, 0 6px 18px #d8ff3c2e;
+}
+.bmg-taskbar-home:hover {
+  filter: brightness(1.08);
+  box-shadow: 0 0 0 5px #d8ff3c22, 0 6px 22px #d8ff3c44;
+}
+.bmg-taskbar-pin {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  color: #9ca1ad;
+}
+.bmg-taskbar-pin:hover {
+  background: #ffffff0d !important;
+  color: white;
+}
+.bmg-taskbar-pin[aria-current] {
+  color: var(--accent);
+  background: #d8ff3c0f !important;
+}
+.bmg-taskbar-pin[aria-current]::after {
+  content: "";
+  position: absolute;
+  bottom: 3px;
+  width: 14px;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--accent);
+}
+
+/* Middle: what is open. */
+.bmg-taskbar-windows {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.bmg-taskbar-empty {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-left: 4px;
+  font-size: 13px;
+  color: #6f7482;
+}
+.bmg-taskbar-empty span {
+  font: 700 10px system-ui;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #9ca1ad;
+}
+.bmg-taskbar-empty span::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: #6f7482;
+  vertical-align: middle;
+}
+.bmg-taskbar-window {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: none;
+  height: 46px;
+  max-width: 260px;
+  border: 1px solid #ffffff12;
+  border-radius: 13px;
+  background: linear-gradient(180deg, #ffffff0b, #ffffff04);
+  transition: border-color 0.2s, background-color 0.2s;
+  animation: k-up 0.22s ease;
+}
+.bmg-taskbar-window:hover {
+  border-color: #ffffff26;
+  background: #ffffff10;
+}
+.bmg-taskbar-window[data-game="true"] {
+  border-color: #d8ff3c55;
+  background: linear-gradient(180deg, #d8ff3c17, #d8ff3c06);
+  box-shadow: 0 0 22px #d8ff3c12;
+}
+.bmg-taskbar-window[data-game="true"]::after {
+  content: "";
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: -1px;
+  height: 3px;
+  transform: skewX(-28deg);
+  background: linear-gradient(
+    to left,
+    var(--accent) 4px,
+    transparent 4px 7px,
+    var(--accent) 7px 11px,
+    transparent 11px 14px,
+    var(--accent) 14px
+  );
+}
+.bmg-taskbar-switch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  height: 100%;
+  padding: 0 6px 0 6px;
+  text-align: left;
+}
+.bmg-taskbar-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  overflow: hidden;
+  border-radius: 9px;
+  color: #c9cdd6;
+  background: #1d212c;
+  box-shadow: 0 0 0 1px #ffffff14 inset;
+}
+.bmg-taskbar-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+[data-game="true"] .bmg-taskbar-icon {
+  color: var(--accent);
+}
+.bmg-taskbar-title {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font: 650 13.5px system-ui;
+  color: #eef0f4;
+}
+.bmg-taskbar-title small {
+  font: 800 9px system-ui;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.bmg-taskbar-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  min-width: 28px;
+  height: 28px;
+  margin-right: 8px;
+  border-radius: 8px;
+  color: #8a8f9b;
+}
+.bmg-taskbar-close:hover {
+  color: white;
+  background: #ff5c2b33 !important;
+}
+.bmg-taskbar-window[data-confirm="true"] {
+  border-color: #ff5c2b88;
+}
+.bmg-taskbar-window[data-confirm="true"] .bmg-taskbar-close {
+  padding: 0 10px;
+  color: white;
+  background: #ff5c2b !important;
+  font: 800 11px system-ui;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* Right: system tray, time left and the clock. */
+.bmg-taskbar-tray {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  padding-left: 14px;
+  border-left: 1px solid #ffffff14;
+}
+.bmg-taskbar-sys {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  color: #b4b8c4;
+}
+button.bmg-taskbar-sys:hover {
+  background: #ffffff0d !important;
+  color: white;
+}
+.bmg-taskbar-sys[data-offline="true"] {
+  color: #ff5c2b;
+}
+.bmg-taskbar-time {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 40px;
+  margin-inline: 6px;
+  padding: 0 12px;
+  border-radius: 14px !important;
+  border: 1px solid #d8ff3c42 !important;
+  background: #d8ff3c0c !important;
+  font-variant-numeric: tabular-nums;
+}
+.bmg-taskbar-time svg {
+  color: var(--accent);
+}
+.bmg-taskbar-time b {
+  font: 800 15px system-ui;
+  color: white;
+}
+.bmg-taskbar-time span {
+  font: 700 10px system-ui;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #9ca1ad;
+}
+.bmg-taskbar-time:hover {
+  background: #d8ff3c1c !important;
+}
+.bmg-taskbar-time[data-low="true"] {
+  border-color: #ff5c2b99 !important;
+  background: #ff5c2b18 !important;
+  animation: bmg-low-pulse 1.6s ease-in-out infinite;
+}
+.bmg-taskbar-time[data-low="true"] svg {
+  color: #ff5c2b;
+}
+@keyframes bmg-low-pulse {
+  50% { box-shadow: 0 0 0 4px #ff5c2b22; }
+}
+.bmg-taskbar-clock {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  min-width: 86px;
+  padding-right: 6px;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+.bmg-taskbar-clock b {
+  font: 700 15px system-ui;
+  color: white;
+}
+.bmg-taskbar-clock small {
+  font: 600 11px system-ui;
+  color: #8a8f9b;
+}
+
+/* The chat button sits above the taskbar, not on it. */
+.bmg-shell:has(.bmg-taskbar) .bmg-help {
+  bottom: 96px;
+}
+.bmg-shell:has(.bmg-taskbar) main:not([data-page="home"]) {
+  padding-bottom: 28px;
+}
+.bmg-shell:has(.bmg-taskbar) .bmg-notice-stack {
+  bottom: 150px;
+}
+
+@media (max-width: 1100px) {
+  .bmg-taskbar-pin,
+  .bmg-taskbar-sys { display: none; }
+  .bmg-taskbar-start { padding-right: 8px; }
+  .bmg-taskbar-home { margin-right: 0; }
+  .bmg-taskbar-clock { min-width: 0; }
+  .bmg-taskbar-clock small { display: none; }
+  .bmg-taskbar-window { max-width: 190px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bmg-taskbar-window,
+  .bmg-taskbar-time[data-low="true"] { animation: none; }
+}

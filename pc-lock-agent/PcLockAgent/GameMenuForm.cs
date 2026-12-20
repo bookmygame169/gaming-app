@@ -142,6 +142,25 @@ internal sealed class GameMenuForm : Form
     private readonly List<string> _openedApps = new();
     private readonly HashSet<string> _appWindows = new(StringComparer.OrdinalIgnoreCase);
     public bool TaskbarVisible => _taskbar?.Visible == true && !_playingHiddenOverlay;
+
+    /// <summary>Open windows for the web kiosk's taskbar. Empty while a game is in front.</summary>
+    public IReadOnlyList<RunningWindow> OpenWindows =>
+        _taskbar is null || _playingHiddenOverlay ? Array.Empty<RunningWindow>() : _taskbar.Shown;
+
+    /// <summary>The web kiosk draws the taskbar; the native strip only scans.</summary>
+    public void UseWebTaskbar()
+    {
+        if (_taskbar is not null) _taskbar.Headless = true;
+    }
+
+    /// <summary>Switches to an open window by the handle the page was given.</summary>
+    public bool ActivateWindow(long handle) => _taskbar?.TryActivate(new IntPtr(handle)) == true;
+
+    /// <summary>Closes an open window by the handle the page was given.</summary>
+    public bool CloseWindow(long handle) => _taskbar?.TryClose(new IntPtr(handle)) == true;
+
+    /// <summary>Whether this window belongs to the game being played.</summary>
+    public bool IsGameWindow(RunningWindow window) => BelongsToRunningGame(window);
     public bool HasOpenAppWindows => _taskbar?.HasAppWindows == true;
     public event EventHandler? AppWindowsChanged;
     public event EventHandler? WindowChosen;

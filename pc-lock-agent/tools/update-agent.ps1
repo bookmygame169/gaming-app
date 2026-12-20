@@ -58,9 +58,19 @@ $installMinutes = 15
 # The installer pauses the lock's tasks while it replaces files and turns them
 # back on as it finishes. One stopped part-way never does, so do it here: else
 # nothing would bring the lock back if it closed.
+#
+# Never throws. Some PCs have no watchdog task, and with "Stop" in force
+# schtasks' "does not exist" became the error the dashboard showed, hiding
+# why the install itself failed.
 function Resume-LockTasks {
-    foreach ($name in "BookMyGame PC Lock Agent", "BookMyGame PC Lock Watchdog") {
-        & schtasks.exe /Change /TN $name /ENABLE 2>$null | Out-Null
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        foreach ($name in "BookMyGame PC Lock Agent", "BookMyGame PC Lock Watchdog") {
+            try { & schtasks.exe /Change /TN $name /ENABLE 2>$null | Out-Null } catch { }
+        }
+    } finally {
+        $ErrorActionPreference = $previous
     }
 }
 

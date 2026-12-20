@@ -577,8 +577,22 @@ internal sealed class KioskStateMessage
     public string? ScanUrl { get; init; }
     public bool CanPayHere { get; init; } = true;
     public string? RunningGame { get; init; }
+
+    /// <summary>What the customer has open, for the page's taskbar. Null while locked.</summary>
+    public List<KioskWindowMessage>? Windows { get; init; }
     public List<KioskGameMessage> Games { get; init; } = [];
     public List<KioskPriceMessage> Prices { get; init; } = [];
+}
+
+internal sealed class KioskWindowMessage
+{
+    /// <summary>The window handle, as text; handed back to switch or close it.</summary>
+    public string Id { get; init; } = string.Empty;
+    public string Title { get; init; } = string.Empty;
+    public string Process { get; init; } = string.Empty;
+
+    /// <summary>Whether it belongs to the game being played.</summary>
+    public bool Game { get; init; }
 }
 
 internal sealed class KioskGameMessage

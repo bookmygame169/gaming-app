@@ -279,3 +279,30 @@ export function makeGameArt(tiles: LibraryTile[]) {
     return named ? art(named) : null;
   };
 }
+
+/**
+ * The library tile an open window belongs to, for its picture on the taskbar.
+ *
+ * Matched on the window title, which for a game is nearly always its name
+ * ("Counter-Strike 2", "Rocket League (64-bit, DX11)"), or on its process
+ * name. Only names of four letters or more count, so a short name cannot
+ * claim an unrelated window.
+ */
+export function tileForWindow(
+  window: { title: string; process: string },
+  tiles: LibraryTile[],
+): LibraryTile | null {
+  const title = normalizeForSearch(window.title);
+  const process = normalizeForSearch(window.process).replace(/ /g, "");
+  let best: LibraryTile | null = null;
+  for (const tile of tiles) {
+    const name = normalizeForSearch(tile.name);
+    if (name.replace(/ /g, "").length < 4) continue;
+    const hit =
+      title === name ||
+      title.startsWith(name + " ") ||
+      (process.length >= 4 && process === name.replace(/ /g, ""));
+    if (hit && (!best || tile.name.length > best.name.length)) best = tile;
+  }
+  return best;
+}
