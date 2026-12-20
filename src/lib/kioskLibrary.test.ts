@@ -258,3 +258,11 @@ describe("covers through our own site", () => {
     }
   });
 });
+
+it("lists Roblox as a playable sandbox game with bundled art, keeping Studio separate", () => {
+  const tiles = buildTiles([game("Roblox"), game("Roblox Studio")], null, {});
+  const results = filterTiles(tiles, "games", "roblox");
+  expect(results.map(tile => tile.name)).toEqual(["Roblox"]);
+  expect(results[0].covers).toContain("/kiosk-art/roblox.svg");
+  expect(genreOf(results[0].name)).toBe("Sandbox");
+});

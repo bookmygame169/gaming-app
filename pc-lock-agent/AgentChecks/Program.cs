@@ -45,6 +45,25 @@ Check(!LaunchTracking.IsRepeat("Game", "Game", TimeSpan.FromSeconds(11)), "allow
 var folder = Directory.CreateTempSubdirectory("kiosk-session-");
 try
 {
+    var versions = Path.Combine(folder.FullName, "Roblox", "Versions");
+    var oldVersion = Directory.CreateDirectory(Path.Combine(versions, "version-old")).FullName;
+    var newVersion = Directory.CreateDirectory(Path.Combine(versions, "version-new")).FullName;
+    var roots = new[] { "", folder.FullName };
+    File.WriteAllText(Path.Combine(newVersion, "RobloxStudioBeta.exe"), "studio");
+    Check(RobloxPlayer.Find(roots, _ => true) is null, "Studio alone does not add Roblox");
+    var oldPlayer = Path.Combine(oldVersion, "RobloxPlayerBeta.exe");
+    var newPlayer = Path.Combine(newVersion, "RobloxPlayerBeta.exe");
+    File.WriteAllText(oldPlayer, "old");
+    File.SetLastWriteTimeUtc(oldPlayer, DateTime.UtcNow.AddDays(-1));
+    File.WriteAllText(newPlayer, "");
+    Check(RobloxPlayer.Find(roots, _ => true)?.ExePath == oldPlayer, "incomplete Roblox update ignored");
+    File.WriteAllText(newPlayer, "new");
+    Check(RobloxPlayer.Find(roots, _ => true) is { Name: "Roblox", ProcessName: "RobloxPlayerBeta", Category: "game" } player
+        && player.ExePath == newPlayer, "newest Roblox player without desktop shortcut");
+    Check(RobloxPlayer.Find(roots, _ => false) is null, "reject unrelated binaries renamed to RobloxPlayerBeta");
+    Check(RobloxPlayer.IsPlayer("Roblox Player (2)") && !RobloxPlayer.IsPlayer("Roblox Studio"), "deduplicate player aliases only");
+    Check(RobloxPlayer.IsStorePlayer("Roblox", "ROBLOXCORPORATION.ROBLOX_55nm5eh3cm0pr!App")
+        && !RobloxPlayer.IsStorePlayer("Roblox", "Other.Package_123!App"), "filter unrelated Store packages");
     var cache = Directory.CreateDirectory(Path.Combine(folder.FullName, "librarycache")).FullName;
     var hashed = Directory.CreateDirectory(Path.Combine(cache, "2567870", "asset-hash")).FullName;
     var portrait = Path.Combine(hashed, "library_capsule.jpg");

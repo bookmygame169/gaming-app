@@ -271,6 +271,7 @@ internal static class GameDiscovery
         var lower = Regex.Replace(name.ToLowerInvariant(), @"[™®©]", string.Empty);
         lower = Regex.Replace(lower, @"\s*\(\d+\)\s*$|\s*-\s*shortcut\s*$|\.exe$", string.Empty).Trim();
 
+        if (RobloxPlayer.IsPlayer(lower)) return "game";
         if (IsAnApp.Any(app => lower == app))
         {
             return "app";
@@ -396,13 +397,8 @@ internal static class GameDiscovery
     /// game, and two titles nobody could play sat on the menu of every PC in
     /// the room.
     /// <para>
-    /// The desktop cannot be wrong in that way. What is on it is what somebody
-    /// put there, so it is the one list that is correct by definition: if a
-    /// game is missing from the menu, its shortcut is missing from the desktop,
-    /// and that is visible at a glance instead of needing a log read off the
-    /// machine. It is also the only place this account can always read - every
-    /// version that guessed from Steam libraries, Epic manifests, Xbox packages
-    /// or the registry failed on permissions rather than on logic.
+    /// Most titles require a desktop shortcut. Roblox also has a dedicated
+    /// player check because updates replace the versioned installation folder.
     /// </para>
     /// <para>
     /// The café's list still earns its place, for the one thing the desktop
@@ -437,6 +433,20 @@ internal static class GameDiscovery
 
             Take("this account's desktop", FromOwnDesktop());
             Take("apps", FromKnownApps());
+            if (!found.Any(g => RobloxPlayer.IsPlayer(g.Name) && IsPlayableGame(g)))
+            {
+                // Optional sources must never take the rest of the desktop down.
+                try
+                {
+                    var before = found.Count;
+                    Take("Roblox", FromRoblox());
+                    if (found.Count == before) Take("Roblox Store", FromStoreApps(robloxOnly: true));
+                }
+                catch (Exception ex)
+                {
+                    AgentLog.Warn($"Roblox discovery unavailable: {ex.Message}");
+                }
+            }
         }
         catch (Exception ex)
         {
@@ -450,7 +460,9 @@ internal static class GameDiscovery
 
         foreach (var item in found)
         {
-            var key = Normalise(item.Name);
+            var player = RobloxPlayer.IsPlayer(item.Name);
+            if (player && !IsPlayableGame(item)) continue;
+            var key = player ? "roblox" : Normalise(item.Name);
 
             if (key.Length < 2 || !seen.Add(key))
             {
@@ -462,7 +474,13 @@ internal static class GameDiscovery
                 continue;
             }
 
-            menu.Add(WithCatalogueDetails(item, config.Games));
+            var tile = player ? new GameEntry
+            {
+                Name = "Roblox", ExePath = item.ExePath, Arguments = item.Arguments,
+                IconPath = item.IconPath, IconSourcePath = item.IconSourcePath,
+                WorkingDirectory = item.WorkingDirectory, ProcessName = item.ProcessName
+            } : item;
+            menu.Add(WithCatalogueDetails(tile, config.Games));
         }
 
         // An empty desktop would otherwise be an empty menu, which on a fresh
@@ -956,7 +974,7 @@ internal static class GameDiscovery
                     // when started directly, and its path is particular to this
                     // machine. Offering the owner both would be offering them a
                     // coin flip.
-                    var byName = Normalise(entry.Name);
+                    var byName = RobloxPlayer.IsPlayer(entry.Name) ? "roblox" : Normalise(entry.Name);
                     if (byName.Length >= 3 && !namesTaken.Add(byName))
                     {
                         continue;
@@ -984,7 +1002,8 @@ internal static class GameDiscovery
         // Game Pass titles; only this one finds them in a form that runs, and
         // that runs on every PC in the café rather than only the one it was
         // read from.
-        Take("store", FromStoreApps);
+        Take("other", FromRoblox);
+        Take("store", () => FromStoreApps());
         Take("xbox", FromXboxGames);
 
         Take("registry", FromRegistry);
@@ -1524,17 +1543,13 @@ internal static class GameDiscovery
     /// the same way, did not.
     /// </para>
     /// </remarks>
-    private static IEnumerable<GameEntry> FromStoreApps()
+    private static IEnumerable<GameEntry> FromStoreApps(bool robloxOnly = false)
     {
         var results = new List<GameEntry>();
 
         // The folder names alone. Windows locks what is inside a Game Pass
         // install, but listing the games' own folders needs no permission.
-        var installedGameFolders = XboxGameFolderNames();
-        if (installedGameFolders.Count == 0)
-        {
-            return results;
-        }
+        var installedGameFolders = robloxOnly ? null : XboxGameFolderNames();
 
         var shellType = Type.GetTypeFromProgID("Shell.Application");
         if (shellType is null)
@@ -1600,21 +1615,23 @@ internal static class GameDiscovery
                     // under a gaming root. That listing is readable even though
                     // what is inside it is not, so it says which of these
                     // packages is a game without guessing from a name.
-                    if (!installedGameFolders.Contains(name.Trim()))
+                    var roblox = RobloxPlayer.IsStorePlayer(name, appId);
+                    if (!roblox && installedGameFolders?.Contains(name.Trim()) != true)
                     {
                         continue;
                     }
 
                     results.Add(new GameEntry
                     {
-                        Name = name,
+                        Name = roblox ? "Roblox" : name,
                         ExePath = Path.Combine(
                             Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"),
                         Arguments = $@"shell:AppsFolder\{appId}",
 
-                        // Nothing to watch: explorer hands off and exits, and
-                        // the game runs as a process named after itself.
-                        ProcessName = null,
+                        // Explorer hands off to the packaged player. The newer
+                        // Roblox Game package uses the desktop player mapping.
+                        ProcessName = roblox && appId.StartsWith("ROBLOXCORPORATION.ROBLOX_", StringComparison.OrdinalIgnoreCase)
+                            ? "Windows10Universal" : null,
                         IconSourcePath = $@"shell:AppsFolder\{appId}",
                         Category = CategoryFor(name),
                     });
@@ -2271,51 +2288,25 @@ internal static class GameDiscovery
 
     private static IEnumerable<GameEntry> FromRoblox()
     {
-        var versions = Path.Combine(
+        var player = RobloxPlayer.Find(new[]
+        {
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Roblox",
-            "Versions");
-
-        if (!Directory.Exists(versions))
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86)
+        }, path =>
         {
-            yield break;
-        }
-
-        string? newest = null;
-        DateTime newestTime = DateTime.MinValue;
-
-        try
-        {
-            foreach (var folder in Directory.GetDirectories(versions))
+            try
             {
-                var exe = Path.Combine(folder, "RobloxPlayerBeta.exe");
-                if (!File.Exists(exe))
-                {
-                    continue;
-                }
-
-                var written = Directory.GetLastWriteTimeUtc(folder);
-                if (written >= newestTime)
-                {
-                    newestTime = written;
-                    newest = exe;
-                }
+                var info = System.Diagnostics.FileVersionInfo.GetVersionInfo(path);
+                return info.CompanyName?.Contains("Roblox", StringComparison.OrdinalIgnoreCase) == true
+                    && info.ProductName?.Contains("Studio", StringComparison.OrdinalIgnoreCase) != true;
             }
-        }
-        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
-        {
-            yield break;
-        }
-
-        if (newest is not null)
-        {
-            yield return new GameEntry
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
             {
-                Name = "Roblox Player",
-                ExePath = newest,
-                ProcessName = "RobloxPlayerBeta",
-            };
-        }
+                return false;
+            }
+        });
+        if (player is not null) yield return player;
     }
 
     /// <summary>
