@@ -30,11 +30,8 @@ const CafePcGamesEditor = dynamic(
   { ssr: false }
 );
 
-type LiveStationRow = {
-  station_name: string;
-  status: string;
+type LiveStationRow = import("../../PcManagePanel").ManagedPc & {
   seconds_since_seen: number;
-  online: boolean;
 };
 
 type SetupStation = {
@@ -176,6 +173,7 @@ export function StationsTabRoute() {
   const stationsTab = (stationsView: "floor" | "earnings") => (
     <StationsTab
       liveStations={liveStations}
+      onPcChanged={loadLiveStatus}
       key={currentCafe?.id}
       view={stationsView}
       currentCafe={currentCafe}

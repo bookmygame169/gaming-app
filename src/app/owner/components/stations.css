@@ -174,3 +174,38 @@
 .station-yield :is(progress,div span){grid-column:1/-1}
 .station-yield progress{display:block;height:7px;width:100%;accent-color:#bf9dff;margin-top:4px}
 @container(max-width:820px){.station-earnings{grid-template-columns:minmax(0,1fr)}}
+
+/* Floor PC drawer */
+.station-detail.pc-drawer {
+  margin:0 0 0 auto;width:min(100vw,640px);height:100dvh;max-height:100dvh;
+  padding:0 clamp(14px,3vw,24px) 28px;border-radius:22px 0 0 22px;
+  background:radial-gradient(ellipse at top right,#302744,transparent 440px),#10111a;
+  overscroll-behavior:contain;box-shadow:-20px 0 64px #0005;
+}
+.pc-drawer header {
+  position:sticky;top:0;z-index:2;padding:20px 0 14px;
+  background:linear-gradient(110deg,#10111afb,#231e33fb);border-bottom:var(--line);
+}
+.pc-drawer header small::before {
+  content:"";display:inline-block;width:23px;height:10px;margin-right:8px;transform:skew(-24deg);
+  background:repeating-linear-gradient(90deg,var(--lime) 0 5px,transparent 5px 8px);
+}
+.pc-drawer h2{margin-top:5px}
+.pc-summary{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px;color:var(--soft)}
+.pc-summary strong{border:var(--line);padding:5px 11px;border-radius:99px;background:#ffffff08}
+.pc-summary time{margin-left:auto;font-variant-numeric:tabular-nums;font-size:12px}
+.pc-drawer .pc-group{background:none;padding:0}
+.pc-group h3,.pc-settings{display:flex;align-items:center;gap:12px;color:#c8bfdc;font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase}
+.pc-group h3::after,.pc-settings::after{content:"";flex:1;border-top:var(--line)}
+.pc-settings{margin-top:22px}
+.pc-group>div{grid-template-columns:repeat(4,minmax(0,1fr))}
+.pc-group>div:has(>button:nth-child(2):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}
+.pc-group button{border-radius:15px;border-width:1px;min-height:96px;overflow-wrap:anywhere}
+.pc-group button:not(:disabled):hover{border-color:var(--lime);box-shadow:0 4px 18px #0003}
+.pc-group button:disabled{opacity:.65}
+.pc-group button:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
+.pc-drawer [role=status]{position:sticky;top:95px;z-index:1;background:#222331!important;border-radius:8px}
+@media(max-width:560px){
+  .station-detail.pc-drawer{border-radius:0}
+  .pc-group>div{grid-template-columns:repeat(2,minmax(0,1fr))}
+}

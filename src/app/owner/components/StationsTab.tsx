@@ -2,6 +2,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 import { floorState, type FloorState } from '@/lib/ownerAvailability';
+import { PcManagePanel, type ManagedPc } from './PcManagePanel';
 import { StationPlayRequests } from './StationPlayRequests';
 import { groupIcons, stationGroup, StationDevice } from './StationDevice';
 import { Wrench, Power, LockKeyhole, Trash2, Pencil, Plus, Search, Layers, MonitorPlay, CircleCheck, Download, ChevronDown, X } from 'lucide-react';
@@ -15,7 +16,8 @@ interface StationsTabProps {
     currentCafe: CafeRow | null;
     bookings: BookingRow[];
     stationPricing: Record<string, any>;
-    liveStations: ReadonlyArray<{ station_name: string; online: boolean }>;
+    liveStations: ReadonlyArray<ManagedPc>;
+    onPcChanged: () => void;
     poweredOffStations: Set<string>;
     maintenanceStations?: Set<string>;
     isMobile?: boolean;
@@ -79,6 +81,7 @@ export function StationsTab({
     bookings,
     stationPricing,
     liveStations,
+    onPcChanged,
     poweredOffStations,
     maintenanceStations = new Set(),
     onTogglePower,
@@ -321,10 +324,10 @@ export function StationsTab({
     };
 
     // Resolve each station once so counts, filters and cards always agree.
-    const connectivity = new Map(liveStations.map(row => [row.station_name.trim().toLowerCase(), row.online]));
+    const devices = new Map(liveStations.map(row => [row.station_name.trim().toLowerCase(), row]));
     const stateFor = (station: { name: string; type: string }) => floorState(
         maintenanceStations.has(station.name), poweredOffStations.has(station.name),
-        stationOccupancy.has(station.name), station.type === 'PC', connectivity.get(station.name)
+        stationOccupancy.has(station.name) || (devices.get(station.name)?.online === true && devices.get(station.name)?.status === 'unlocked'), station.type === 'PC', devices.get(station.name)?.online
     );
     const states = new Map<string, FloorState>(allStations.map(station => [station.name, stateFor(station)]));
     const totalStations = allStations.length;
@@ -333,12 +336,14 @@ export function StationsTab({
     const unavailableCount = totalStations - occupiedCount - freeCount;
 
     const selectedStation = allStations.find(station => station.name === selected);
+    const pc = selectedStation?.type === 'PC' ? devices.get(selectedStation.name) : undefined;
     const selectedWeek = selectedStation && weekFor(selectedStation.name, selectedStation.name.split('-')[0]);
     const filteredStations = allStations.filter(station => {
         const matchesSearch =
             station.name.toLowerCase().includes(stationSearch.toLowerCase()) ||
             station.type.toLowerCase().includes(stationSearch.toLowerCase()) ||
             station.displayName.toLowerCase().includes(stationSearch.toLowerCase()) ||
+            devices.get(station.name)?.display_name?.toLowerCase().includes(stationSearch.toLowerCase()) ||
             stationGroup(station.type).toLowerCase().includes(stationSearch.toLowerCase());
         const matchesType = stationTypeFilter === 'all' || station.type === stationTypeFilter;
 
@@ -527,7 +532,7 @@ export function StationsTab({
                                 const status = states.get(station.name);
                                 const rate = hourlyRateFor(station);
                                 const occupant = stationOccupancy.get(station.name);
-                                const name = station.displayName.toUpperCase();
+                                const name = devices.get(station.name)?.display_name || station.displayName.toUpperCase();
                                 return (
                                     <button type="button" key={station.name} className="station-card" data-state={status}
                                         aria-label={`Manage ${name}, ${status}`} aria-haspopup="dialog" onClick={() => setSelected(station.name)}>
@@ -535,7 +540,7 @@ export function StationsTab({
                                         <strong>{name}</strong>
                                         <span className="station-state">{status}</span>
                                         {status === 'In use' && occupant && <span className="station-now">
-                                            {station.type === 'PC' && connectivity.get(station.name) === false && 'Offline · '}
+                                            {station.type === 'PC' && devices.get(station.name)?.online === false && 'Offline · '}
                                             {occupant.customerName} {occupant.endTime && 'until ' + occupant.endTime}
                                         </span>}
                                         <span className="station-price">{rate != null ? '₹' + rate + '/hr' : 'Set rate'}</span>
@@ -560,13 +565,19 @@ export function StationsTab({
                     </button>
             </div>
             {selectedStation && selectedWeek && (
-                <dialog className="station-detail" aria-labelledby="station-title"
+                <dialog className={pc ? 'station-detail pc-drawer' : 'station-detail'} aria-labelledby="station-title"
                     ref={el => { if (el && !el.open) el.showModal(); }} onClose={() => setSelected(null)}>
                     <header>
-                        <div><small>Station controls</small><h2 id="station-title">{selectedStation.displayName}</h2></div>
+                        <div><small>{pc ? 'BookMyGame / PC controls' : 'Station controls'}</small>
+                            <h2 id="station-title">{selectedStation.displayName}{pc?.display_name && ` · ${pc.display_name}`}</h2></div>
                         <button type="button" aria-label="Close station controls" onClick={() => setSelected(null)}><X size={20}/></button>
                     </header>
-                    <p>{states.get(selectedStation.name)} {stationOccupancy.get(selectedStation.name)?.customerName}</p>
+                    {pc && currentCafe?.id ? <>
+                        <PcManagePanel embedded customer={stationOccupancy.get(selectedStation.name)?.customerName}
+                            key={pc.station_name} cafeId={currentCafe.id} pc={pc} busy={false}
+                            onClose={() => setSelected(null)} onChanged={onPcChanged}/>
+                        <h3 className="pc-settings">Floor settings</h3>
+                    </> : <p>{states.get(selectedStation.name)} {stationOccupancy.get(selectedStation.name)?.customerName}</p>}
                     <div className="station-actions">
                         <button onClick={() => { setSelected(null); onEditPricing(selectedStation); }}>
                             <Pencil/>Hourly rate <b>{hourlyRateFor(selectedStation) != null ? '₹' + hourlyRateFor(selectedStation) : 'Set rate'}</b>
@@ -575,7 +586,7 @@ export function StationsTab({
                             <Wrench/>{maintenanceStations.has(selectedStation.name) ? 'Put back in service' : 'Mark for maintenance'}
                         </button>}
                         <button onClick={() => { setSelected(null); onTogglePower(selectedStation.name); }}>
-                            <Power/>{poweredOffStations.has(selectedStation.name) ? 'Switch on' : 'Switch off'}
+                            <Power/>{pc ? (poweredOffStations.has(selectedStation.name) ? 'Enable on Floor' : 'Disable on Floor') : poweredOffStations.has(selectedStation.name) ? 'Switch on' : 'Switch off'}
                         </button>
                         {onSetupLock && <button onClick={() => { setSelected(null); onSetupLock(selectedStation); }}>
                             <LockKeyhole/>{selectedStation.type === 'PS5' ? 'Set up PS5 control' : 'Set up station lock'}

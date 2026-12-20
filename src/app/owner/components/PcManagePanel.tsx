@@ -27,6 +27,8 @@ export type ManagedPc = {
     status: string;
     session_id: string | null;
     online: boolean;
+    agent_version?: string | null;
+    last_seen_at?: string | null;
     can_wake?: boolean;
     seconds_left?: number | null;
     specs?: PcSpecs | null;
@@ -87,17 +89,21 @@ export function PcManagePanel({
     onClose,
     onLock,
     onUnlock,
+    customer,
+    embedded = false,
     onChanged,
 }: {
     cafeId: string;
     pc: ManagedPc;
     busy: boolean;
     onClose: () => void;
-    onLock: () => void;
-    onUnlock: () => void;
+    customer?: string;
+    embedded?: boolean;
+    onLock?: () => void;
+    onUnlock?: () => void;
     onChanged: () => void;
 }) {
-    const [working, setWorking] = useState<PcAction | null>(null);
+    const [working, setWorking] = useState<PcAction | 'lock' | 'unlock' | null>(null);
     const [notice, setNotice] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
     const [timeMode, setTimeMode] = useState<'add_time' | 'remove_time' | null>(null);
     const [renaming, setRenaming] = useState(false);
@@ -124,16 +130,18 @@ export function PcManagePanel({
     };
 
     useEffect(() => {
+        if (embedded) return;
         const onKey = (event: KeyboardEvent) => event.key === 'Escape' && onClose();
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
-    }, [onClose]);
+    }, [embedded, onClose]);
 
-    const run = async (action: PcAction, extra: Record<string, unknown> = {}, done?: string) => {
+    const run = async (action: PcAction | 'lock' | 'unlock', extra: Record<string, unknown> = {}, done?: string) => {
         setWorking(action);
         setNotice(null);
         try {
-            const res = await fetch('/api/owner/stations/manage', {
+            const control = action === 'lock' || action === 'unlock';
+            const res = await fetch(control ? '/api/owner/stations/control' : '/api/owner/stations/manage', {
                 method: 'POST',
                 credentials: 'include',
                 headers: { 'Content-Type': 'application/json' },
@@ -163,39 +171,8 @@ export function PcManagePanel({
           : 'Locked · free';
     const stateColor = !pc.online ? ORANGE : inUse ? LIME : '#9b9a94';
 
-    return (
-        <div
-            className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-0 sm:items-center sm:p-6"
-            onClick={onClose}
-            role="presentation"
-        >
-            <div
-                role="dialog"
-                aria-modal="true"
-                aria-label={`Manage ${label}`}
-                className="max-h-[92vh] w-full max-w-[40rem] overflow-y-auto border border-[#232327] bg-[#0b0b0c] p-5 sm:p-6"
-                onClick={(event) => event.stopPropagation()}
-            >
-                <div className="flex items-start justify-between gap-4">
-                    <div className="min-w-0">
-                        <p className="text-[11px] font-extrabold uppercase tracking-[0.16em]" style={{ color: stateColor }}>
-                            {stateText}
-                        </p>
-                        <h2 className="mt-1.5 truncate text-[1.9rem] font-black uppercase leading-none text-[#f2f0ea]">{label}</h2>
-                        {pc.display_name && (
-                            <p className="mt-1 text-[12px] text-[#9b9a94]">{pc.station_name.toUpperCase()}</p>
-                        )}
-                    </div>
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        aria-label="Close"
-                        className="flex h-10 w-10 shrink-0 items-center justify-center border border-[#232327] text-[#b5b3ac] hover:text-[#f2f0ea]"
-                    >
-                        <X size={18} />
-                    </button>
-                </div>
-
+    const controls = (
+        <fieldset disabled={working !== null || busy} className="min-w-0">
                 {notice && (
                     <p
                         role="status"
@@ -210,24 +187,28 @@ export function PcManagePanel({
                     </p>
                 )}
 
-                <Group title="Access">
+                <Group title="Session access">
                     <Tile
                         icon={<Unlock size={20} />}
                         label="Unlock"
                         hint="60 min"
                         primary={pc.online && !inUse}
-                        disabledReason={!pc.online ? 'PC is off' : null}
-                        busy={busy}
-                        onClick={onUnlock}
+                        disabledReason={!pc.online ? 'Offline' : inUse ? 'Already in use' : null}
+                        busy={busy || working === 'unlock'}
+                        onClick={onUnlock ?? (() => run('unlock', { durationMinutes: 60 }, '60-minute unlock sent.'))}
                     />
                     <Tile
                         icon={<Lock size={20} />}
                         label="Lock"
-                        hint="Ends the session"
+                        hint={inUse ? "Ends the session" : undefined}
                         primary={pc.online && inUse}
-                        disabledReason={!pc.online ? 'PC is off' : null}
-                        busy={busy}
-                        onClick={onLock}
+                        disabledReason={!pc.online ? 'Offline' : !inUse && pc.status === 'locked' ? 'Already locked' : null}
+                        busy={busy || working === 'lock'}
+                        onClick={onLock ?? (() => {
+                            if (!inUse || window.confirm(`End the session on ${label} and lock this PC?`)) {
+                                void run('lock', {}, 'Lock request sent.');
+                            }
+                        })}
                     />
                     <Tile
                         icon={<UserRound size={20} />}
@@ -239,7 +220,7 @@ export function PcManagePanel({
                     />
                     <Tile
                         icon={<MessageSquare size={20} />}
-                        label="Message"
+                        label="Chat"
                         hint="To whoever is at it"
                         active={chatOpen}
                         onClick={() => setChatOpen((open) => !open)}
@@ -248,7 +229,7 @@ export function PcManagePanel({
 
                 {chatOpen && <PcChat cafeId={cafeId} stationName={pc.station_name} />}
 
-                <Group title="Time">
+                <Group title="Play time">
                     <Tile
                         icon={<Plus size={20} />}
                         label="Add time"
@@ -341,7 +322,7 @@ export function PcManagePanel({
                     />
                 </Group>
 
-                <Group title="Setup">
+                <Group title="PC tools">
                     <Tile
                         icon={<ScanSearch size={20} />}
                         label="Scan games"
@@ -368,7 +349,7 @@ export function PcManagePanel({
                     />
                     <Tile
                         icon={<Trash2 size={20} />}
-                        label="Remove"
+                        label="Remove from PC Lock"
                         danger
                         busy={working === 'remove'}
                         onClick={async () => {
@@ -411,6 +392,55 @@ export function PcManagePanel({
                 )}
 
                 <PcDetails pc={pc} />
+        </fieldset>
+    );
+
+    if (embedded) return <>
+        <div className="pc-summary">
+            <strong style={{ color: stateColor }}>{stateText}</strong>
+            {customer}
+            {pc.agent_version && <span>Agent {pc.agent_version}</span>}
+            {pc.last_seen_at && <time dateTime={pc.last_seen_at}>
+                Last seen {new Date(pc.last_seen_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
+            </time>}
+        </div>
+        {controls}
+    </>;
+
+    return (
+        <div
+            className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-0 sm:items-center sm:p-6"
+            onClick={onClose}
+            role="presentation"
+        >
+            <div
+                role="dialog"
+                aria-modal="true"
+                aria-label={`Manage ${label}`}
+                className="max-h-[92vh] w-full max-w-[40rem] overflow-y-auto border border-[#232327] bg-[#0b0b0c] p-5 sm:p-6"
+                onClick={(event) => event.stopPropagation()}
+            >
+                <div className="flex items-start justify-between gap-4">
+                    <div className="min-w-0">
+                        <p className="text-[11px] font-extrabold uppercase tracking-[0.16em]" style={{ color: stateColor }}>
+                            {stateText}
+                        </p>
+                        <h2 className="mt-1.5 truncate text-[1.9rem] font-black uppercase leading-none text-[#f2f0ea]">{label}</h2>
+                        {pc.display_name && (
+                            <p className="mt-1 text-[12px] text-[#9b9a94]">{pc.station_name.toUpperCase()}</p>
+                        )}
+                    </div>
+                    <button
+                        type="button"
+                        onClick={onClose}
+                        aria-label="Close"
+                        className="flex h-10 w-10 shrink-0 items-center justify-center border border-[#232327] text-[#b5b3ac] hover:text-[#f2f0ea]"
+                    >
+                        <X size={18} />
+                    </button>
+                </div>
+
+                {controls}
             </div>
         </div>
     );
@@ -525,7 +555,7 @@ function formatSize(mb: number | null | undefined): string {
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
     return (
-        <section className="mt-5">
+        <section className="pc-group mt-5">
             <h3 className="mb-2 text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#9b9a94]">{title}</h3>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{children}</div>
         </section>
@@ -667,7 +697,7 @@ function PcChat({ cafeId, stationName }: { cafeId: string; stationName: string }
                     onChange={(event) => setDraft(event.target.value)}
                     maxLength={500}
                     placeholder="Write a message…"
-                    aria-label="Message"
+                    aria-label="Chat"
                     className="h-10 min-w-0 flex-1 border border-[#2a2a2e] bg-[#0b0b0c] px-3 text-[13px] text-[#f2f0ea] outline-none focus:border-[#d8ff3c]"
                 />
                 <button
