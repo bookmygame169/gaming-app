@@ -8,7 +8,7 @@
   <ItemGroup>
     <PackageReference Include="MQTTnet" Version="4.3.7.1207" />
     <Compile Include="../PcLockAgent/MqttService.cs;../PcLockAgent/AgentConfig.cs;../PcLockAgent/GameEntry.cs;../PcLockAgent/StationCommand.cs;../PcLockAgent/CommandSignature.cs" />
-    <Compile Include="../PcLockAgent/MenuSurface.cs;../PcLockAgent/LaunchTracking.cs;../PcLockAgent/KnownGames.cs" />
+    <Compile Include="../PcLockAgent/LaunchFocus.cs;../PcLockAgent/MenuSurface.cs;../PcLockAgent/LaunchTracking.cs;../PcLockAgent/KnownGames.cs" />
     <Compile Include="../PcLockAgent/SteamPortraitFiles.cs" Link="SteamPortraitFiles.cs" />
     <Compile Include="../PcLockAgent/SessionManager.cs" Link="SessionManager.cs" />
   </ItemGroup>

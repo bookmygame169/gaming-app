@@ -268,7 +268,7 @@ internal static class GameWindowFocus
         return IntPtr.Zero;
     }
 
-    private static IntPtr FindVisibleTopLevelWindow(uint processId)
+    internal static IntPtr FindVisibleTopLevelWindow(uint processId)
     {
         IntPtr best = IntPtr.Zero;
         var bestArea = 0L;

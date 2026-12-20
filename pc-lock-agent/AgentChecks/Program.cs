@@ -8,6 +8,24 @@ static void Check(bool passed, string description)
     Console.WriteLine($"PASS {description}");
 }
 
+var focus = new LaunchFocus();
+focus.Start(0);
+for (var i = 0; i < 60; i++) if (focus.ShouldRaise(i * 1500, false, true, false)) throw new Exception("no window");
+Check(focus.ShouldRaise(90000, false, true, true), "raise delayed game behind menu");
+Check(!focus.ShouldRaise(91500, true, true, true) && focus.ShouldRaise(93000, false, true, true), "recover after splash loses focus");
+Check(!focus.ShouldRaise(94000, false, false, true), "leave unrelated apps alone");
+focus.ShouldRaise(95000, true, true, true);
+focus.ShouldRaise(96500, true, true, true);
+Check(!focus.ShouldRaise(98000, false, true, true), "stop after stable foreground");
+focus.Start(0);
+focus.Cancel();
+Check(!focus.ShouldRaise(10, false, true, true), "Home or session end cancels focus");
+focus.Start(0);
+for (var i = 0; i < 6; i++) focus.ShouldRaise(i, false, true, true);
+Check(!focus.ShouldRaise(20, false, true, true), "bounded foreground retries");
+focus.Start(0);
+Check(!focus.ShouldRaise(720001, false, true, true), "expire stale launch");
+
 Check(MenuSurface.For(true, false) == new MenuSurface(true, false), "web menu owns the screen on launch and return");
 Check(MenuSurface.For(true, true) == default, "gameplay hides both menus");
 Check(MenuSurface.For(false, true) == default, "web failure during gameplay cannot expose native tiles");

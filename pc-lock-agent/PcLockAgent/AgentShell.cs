@@ -37,6 +37,8 @@ internal sealed class AgentShell : ApplicationContext
     private PayNowForm? _payNow;
     private EndSessionForm? _endSession;
     private AddTimeForm? _addTime;
+    private volatile string _gameFocusNote = "";
+    private readonly LaunchFocus _launchFocus = new();
     private readonly System.Windows.Forms.Timer _foregroundWatchTimer;
     private readonly System.Windows.Forms.Timer _brokerCheckTimer;
 
@@ -174,7 +176,7 @@ internal sealed class AgentShell : ApplicationContext
                 var screens = menu.StartsWith("old screen", StringComparison.Ordinal)
                     ? $"{menu} (menu) · Lock: {_webLock.Status}"
                     : $"{_webLock.Status} · Menu: {menu}";
-                return $"{screens} · {SingleInstance.ProcessSummary()}";
+                return $"{screens} · {SingleInstance.ProcessSummary()}{_gameFocusNote}";
             };
             _webMenu.Requested += OnKioskRequest;
 
@@ -205,6 +207,8 @@ internal sealed class AgentShell : ApplicationContext
             // Lets a game that spans both monitors draw over the covers. They
             // stay visible underneath, so the desktop is still hidden.
             _screenBlanker.SetTopMost(false);
+            _gameFocusNote = " · Waiting for game window";
+            _launchFocus.Start(Environment.TickCount64);
             _foregroundWatchTimer.Start();
             PushKioskState();
         };
@@ -924,6 +928,8 @@ internal sealed class AgentShell : ApplicationContext
         // too, and an app is deliberately not "a running game" — guarding this
         // on IsGameRunning left a browser running behind the lock screen for
         // anyone who never started a game.
+        _gameFocusNote = "";
+        _launchFocus.Cancel();
         _foregroundWatchTimer.Stop();
         _returnToGamePrompt.HidePrompt();
         _gameMenu.TerminateRunningGame();
@@ -995,6 +1001,8 @@ internal sealed class AgentShell : ApplicationContext
     private void OnGameExited()
     {
         PushKioskState();
+        _gameFocusNote = "";
+        _launchFocus.Cancel();
         _foregroundWatchTimer.Stop();
         _returnToGamePrompt.HidePrompt();
 
@@ -1136,7 +1144,8 @@ internal sealed class AgentShell : ApplicationContext
 
     private void CheckGameForeground()
     {
-        if (!_gameMenu.IsGameRunning || _warningOverlay.Visible)
+        if (!_session.IsActive || _lockedScreen.Visible || !_gameMenu.IsGameRunning || _warningOverlay.Visible
+            || _addTime is { Visible: true } || _endSession is { Visible: true } || Form.ActiveForm?.Modal == true)
         {
             _returnToGamePrompt.HidePrompt();
             return;
@@ -1150,7 +1159,23 @@ internal sealed class AgentShell : ApplicationContext
             return;
         }
 
-        if (_gameMenu.IsGameForeground())
+        var foreground = _gameMenu.IsGameForeground();
+        var now = Environment.TickCount64;
+        if (_launchFocus.Pending(now))
+        {
+            var window = foreground ? IntPtr.Zero : _gameMenu.FindGameWindow();
+            var safe = window != IntPtr.Zero && (_gameMenu.IsMenuForeground()
+                || GameWindowFocus.IsDesktopForeground() || _gameMenu.IsLauncherForeground());
+            if (_launchFocus.ShouldRaise(now, foreground, safe, window != IntPtr.Zero))
+            {
+                foreground = _gameMenu.RaiseGameWindow(window);
+                AgentLog.Info($"Launch focus for '{_gameMenu.CurrentGameName}': {(foreground ? "confirmed" : "pending")}.");
+            }
+        }
+
+        _gameFocusNote = foreground ? " · Game in foreground" :
+            _launchFocus.Pending(now) ? " · Waiting for game focus" : " · Game in background";
+        if (foreground)
         {
             // Step back out of the way. Without this the menu could be made
             // opaque to hide the desktop and then stay opaque over the game.
@@ -1228,6 +1253,7 @@ internal sealed class AgentShell : ApplicationContext
 
         // The time warning is left alone: hiding it hands the foreground back
         // to the game, which would undo this a moment later.
+        _launchFocus.Cancel();
         _gameMenu.ShowHome();
     }
 
@@ -1462,6 +1488,8 @@ internal sealed class AgentShell : ApplicationContext
         _gameMenu.AllowClose = true;
         _lockedScreen.AllowClose = true;
 
+        _gameFocusNote = "";
+        _launchFocus.Cancel();
         _foregroundWatchTimer.Stop();
         _brokerCheckTimer.Stop();
         _kioskStateTimer?.Stop();

@@ -163,7 +163,7 @@ internal sealed class GameMenuForm : Form
             names.Add(_watchedProcessName);
         }
 
-        if (!string.IsNullOrWhiteSpace(_launchedExeName))
+        if (_watchedProcessName is null && !string.IsNullOrWhiteSpace(_launchedExeName))
         {
             names.Add(_launchedExeName);
         }
@@ -236,7 +236,27 @@ internal sealed class GameMenuForm : Form
             return false;
         }
 
-        var restored = GameWindowFocus.TryBringToFront(GetActiveProcessNames());
+        return RaiseGameWindow(FindGameWindow());
+    }
+
+    public IntPtr FindGameWindow()
+    {
+        if (_watchedProcessName is not null)
+            return GameWindowFocus.FindBestWindow(new[] { _watchedProcessName });
+        var process = _runningProcess;
+        try
+        {
+            return process is not null && !process.HasExited
+                ? GameWindowFocus.FindVisibleTopLevelWindow((uint)process.Id) : IntPtr.Zero;
+        }
+        catch (InvalidOperationException) { return IntPtr.Zero; }
+    }
+
+    public bool RaiseGameWindow(IntPtr window)
+    {
+        if (window == IntPtr.Zero || !IsGameRunning) return false;
+        TopMost = false;
+        var restored = GameWindowFocus.TryBringToFront(window);
         if (restored)
         {
             ApplyPlayingHiddenOverlay();
@@ -1397,7 +1417,7 @@ internal sealed class GameMenuForm : Form
                 if (string.Equals(_currentGameName, game.Name, StringComparison.OrdinalIgnoreCase))
                 {
                     AgentLog.Info($"'{game.Name}' is already running. Standing aside rather than starting it again.");
-                    EnterBackgroundMode(game.Name, confirmedRunning: _watchedProcessSeen);
+                    TryRestoreGameForeground();
                     return null;
                 }
 
@@ -1557,7 +1577,7 @@ internal sealed class GameMenuForm : Form
                     AgentLog.Info($"'{gameName}' is now running.");
                     _statusLabel.Text = $"{gameName} is running — close it to come back here.";
                     _statusLabel.ForeColor = Palette.TextMuted;
-                    ApplyPlayingHiddenOverlay();
+                    if (IsGameForeground()) StepAsideForGame();
                 }
 
                 CheckForStuckGame(gameName);
@@ -1774,10 +1794,14 @@ internal sealed class GameMenuForm : Form
     /// that was started.
     /// </para>
     /// </remarks>
+    public bool IsLauncherForeground() =>
+        GameWindowFocus.IsProcessForeground(_launchedExeName) ||
+        GameWindowFocus.IsAnyProcessForeground(LauncherProcesses);
+
     private static readonly string[] LauncherProcesses =
     {
         "RiotClientServices", "RiotClientUx", "RiotClientUxRender",
-        "steam", "steamwebhelper",
+        "steam", "steamwebhelper", "RockstarService", "SocialClubHelper",
         "EpicGamesLauncher",
         "Battle.net", "Agent",
         "EADesktop", "EABackgroundService", "Origin",
@@ -1969,9 +1993,9 @@ internal sealed class GameMenuForm : Form
             : $"Starting {gameName}… this can take a minute.";
         _statusLabel.ForeColor = Palette.TextMuted;
 
-        if (confirmedRunning)
+        if (confirmedRunning && IsGameForeground())
         {
-            ApplyPlayingHiddenOverlay();
+            StepAsideForGame();
         }
         else
         {
@@ -2053,6 +2077,7 @@ internal sealed class GameMenuForm : Form
             return;
         }
 
+        TopMost = false;
         ApplyPlayingHiddenOverlay();
     }
 
