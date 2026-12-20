@@ -17,6 +17,7 @@ type GameRow = {
 
 interface CafePcGamesEditorProps {
   cafeId?: string;
+  onEditingChange?: (editing: boolean) => void;
 }
 
 const EMPTY_ROW = (): GameRow => ({
@@ -28,7 +29,7 @@ const EMPTY_ROW = (): GameRow => ({
   sort_order: 0,
 });
 
-export function CafePcGamesEditor({ cafeId }: CafePcGamesEditorProps) {
+export function CafePcGamesEditor({ cafeId, onEditingChange }: CafePcGamesEditorProps) {
   const [games, setGames] = useState<GameRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -36,6 +37,16 @@ export function CafePcGamesEditor({ cafeId }: CafePcGamesEditorProps) {
   const [success, setSuccess] = useState<string | null>(null);
   const [filling, setFilling] = useState(false);
   const [unsaved, setUnsaved] = useState(false);
+
+  useEffect(() => {
+    onEditingChange?.(unsaved || saving || filling);
+  }, [onEditingChange, unsaved, saving, filling]);
+
+  const editGames = (update: (rows: GameRow[]) => GameRow[]) => {
+    setGames(update);
+    setUnsaved(true);
+    setSuccess(null);
+  };
 
   const setCover = (index: number, url: string) => {
     setGames((prev) => prev.map((row, i) => (i === index ? { ...row, cover_url: url } : row)));
@@ -216,7 +227,7 @@ export function CafePcGamesEditor({ cafeId }: CafePcGamesEditorProps) {
                 </span>
                 <button
                   type="button"
-                  onClick={() => setGames((prev) => prev.filter((_, i) => i !== index))}
+                  onClick={() => editGames((prev) => prev.filter((_, i) => i !== index))}
                   className="text-[#f2f0ea]/40 hover:text-[#ff5c2b]"
                   aria-label="Remove game"
                 >
@@ -226,7 +237,7 @@ export function CafePcGamesEditor({ cafeId }: CafePcGamesEditorProps) {
               <input
                 value={game.name}
                 onChange={(e) =>
-                  setGames((prev) =>
+                  editGames((prev) =>
                     prev.map((row, i) => (i === index ? { ...row, name: e.target.value } : row))
                   )
                 }
@@ -236,7 +247,7 @@ export function CafePcGamesEditor({ cafeId }: CafePcGamesEditorProps) {
               <input
                 value={game.exe_path}
                 onChange={(e) =>
-                  setGames((prev) =>
+                  editGames((prev) =>
                     prev.map((row, i) => (i === index ? { ...row, exe_path: e.target.value } : row))
                   )
                 }
@@ -246,7 +257,7 @@ export function CafePcGamesEditor({ cafeId }: CafePcGamesEditorProps) {
               <input
                 value={game.arguments}
                 onChange={(e) =>
-                  setGames((prev) =>
+                  editGames((prev) =>
                     prev.map((row, i) => (i === index ? { ...row, arguments: e.target.value } : row))
                   )
                 }
@@ -256,7 +267,7 @@ export function CafePcGamesEditor({ cafeId }: CafePcGamesEditorProps) {
               <input
                 value={game.process_name}
                 onChange={(e) =>
-                  setGames((prev) =>
+                  editGames((prev) =>
                     prev.map((row, i) =>
                       i === index ? { ...row, process_name: e.target.value } : row
                     )
@@ -278,7 +289,7 @@ export function CafePcGamesEditor({ cafeId }: CafePcGamesEditorProps) {
 
           <button
             type="button"
-            onClick={() => setGames((prev) => [...prev, { ...EMPTY_ROW(), sort_order: prev.length + 1 }])}
+            onClick={() => editGames((prev) => [...prev, { ...EMPTY_ROW(), sort_order: prev.length + 1 }])}
             className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#d8ff3c] hover:text-[#d8ff3c]"
           >
             <Plus size={14} />

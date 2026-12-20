@@ -3,7 +3,7 @@
 
 import { floorState, type FloorState } from '@/lib/ownerAvailability';
 import { StationPlayRequests } from './StationPlayRequests';
-import { Monitor, Gamepad2, Wrench, Power, LockKeyhole, Trash2, Pencil, Plus, Search, Layers, MonitorPlay, CircleCheck, Download } from 'lucide-react';
+import { Monitor, Gamepad2, Wrench, Power, LockKeyhole, Trash2, Pencil, Plus, Search, Layers, MonitorPlay, CircleCheck, Download, ChevronRight, X } from 'lucide-react';
 import React, { useState } from 'react';
 import { getBookingItemDurationMinutes, isBookingActiveNow, isBookingItemActiveNow } from '@/lib/bookingFilters';
 import { isBillableRevenueBooking } from '@/lib/ownerRevenue';
@@ -88,6 +88,7 @@ export function StationsTab({
     onSetupLock,
     view = 'floor',
 }: StationsTabProps) {
+    const [selected, setSelected] = useState<string | null>(null);
     const [stationSearch, setStationSearch] = useState('');
     const [stationTypeFilter, setStationTypeFilter] = useState('all');
     const [stationStatusFilter, setStationStatusFilter] = useState('all');
@@ -294,9 +295,7 @@ export function StationsTab({
         const header = ['Station', 'Type', 'Rate', 'Status', 'Hours 7d', 'Utilisation %', 'Revenue 7d', 'Per open hour'];
         const rows = filteredStations.map((st) => {
             const w = weekFor(st.name, String(st.name).split('-')[0]);
-            const state = poweredOffStations.has(st.name) ? 'off'
-                : maintenanceStations.has(st.name) ? 'maintenance'
-                : stationOccupancy.has(st.name) ? 'in use' : 'free';
+            const state = states.get(st.name)!.toLowerCase();
             return [
                 String(st.name).toUpperCase(),
                 st.type,
@@ -331,6 +330,8 @@ export function StationsTab({
     const freeCount = allStations.filter(station => states.get(station.name) === 'Free').length;
     const unavailableCount = totalStations - occupiedCount - freeCount;
 
+    const selectedStation = allStations.find(station => station.name === selected);
+    const selectedWeek = selectedStation && weekFor(selectedStation.name, selectedStation.name.split('-')[0]);
     const filteredStations = allStations.filter(station => {
         const matchesSearch =
             station.name.toLowerCase().includes(stationSearch.toLowerCase()) ||
@@ -438,60 +439,27 @@ export function StationsTab({
         { id: 'unavailable', label: 'Unavailable', count: unavailableCount, Icon: Wrench },
     ];
 
-    // Which kind of machine earns per hour it is open. Counts and even
-    // revenue flatter whatever there is most of; this does not.
-    const renderYield = () =>
-        yieldByType.length > 0 && (
-                <section>
-                    <div className="mb-3 flex items-center gap-3">
-                        <span className="whitespace-nowrap font-mono text-[10px] tracking-[0.2em] text-[#f2f0ea]/50">
-                            YIELD BY TYPE · ₹ PER OPEN HOUR
-                        </span>
-                        <span className="h-px flex-1 bg-[#f2f0ea]/10" />
-                        <span className="whitespace-nowrap font-mono text-[10px] text-[#f2f0ea]/40">
-                            last 7 days
-                        </span>
-                    </div>
-                    <div className="flex flex-col gap-px border border-[#f2f0ea]/10 bg-[#f2f0ea]/10">
-                        {yieldByType.map((row) => {
-                            const tone = row.perOpenHour >= 20 ? '#d8ff3c' : row.perOpenHour >= 8 ? 'rgba(242,240,234,.7)' : '#ff5c2b';
-                            return (
-                                <div
-                                    key={row.type}
-                                    className="grid items-center gap-3 bg-[#111113] px-4 py-3"
-                                    style={{ gridTemplateColumns: 'minmax(0,1fr) minmax(0,100px) 96px' }}
-                                >
-                                    <div className="flex min-w-0 flex-col gap-[3px]">
-                                        <span className="truncate text-[13px] font-bold text-[#f2f0ea]">{row.label}</span>
-                                        <span className="truncate font-mono text-[10px] text-[#f2f0ea]/35">
-                                            {row.count} {row.count === 1 ? 'station' : 'stations'} · ₹{Math.round(row.revenue).toLocaleString('en-IN')} in 7d
-                                        </span>
-                                    </div>
-                                    <div className="h-1.5 bg-[#f2f0ea]/[0.08]">
-                                        <div
-                                            className="h-1.5"
-                                            style={{ width: `${Math.min(100, (row.perOpenHour / bestYield) * 100)}%`, background: tone }}
-                                        />
-                                    </div>
-                                    <span className="whitespace-nowrap text-right font-mono text-[11.5px]" style={{ color: tone }}>
-                                        ₹{Math.round(row.perOpenHour)}/hr
-                                    </span>
-                                </div>
-                            );
-                        })}
-                    </div>
-                </section>
-            );
-
     if (view === 'earnings') {
         return (
-            <div className="flex flex-col gap-[18px]">
+            <div className="station-earnings">
                 {yieldByType.length === 0 && insights.length === 0 && (
                     <p className="border border-[#f2f0ea]/10 bg-[#111113] px-4 py-6 text-center text-[12px] text-[#f2f0ea]/40">
                         Nothing to show yet. This fills in once stations have a week of bookings.
                     </p>
                 )}
-                {renderYield()}
+                {yieldByType.length > 0 && (
+                    <section className="station-yield">
+                        <header><h2>Revenue per open hour</h2><span>Last 7 days</span></header>
+                        {yieldByType.map(row => (
+                            <div key={row.type}>
+                                <b>{row.label}</b>
+                                <strong>₹{Math.round(row.perOpenHour).toLocaleString('en-IN')}/hr</strong>
+                                <span>{row.count} {row.count === 1 ? 'station' : 'stations'} · ₹{Math.round(row.revenue).toLocaleString('en-IN')} earned</span>
+                                <progress value={row.perOpenHour} max={bestYield} aria-label={row.label + ' relative hourly revenue'} />
+                            </div>
+                        ))}
+                    </section>
+                )}
                 <WhatToFix items={insights} />
             </div>
         );
@@ -513,22 +481,20 @@ export function StationsTab({
                 ))}
             </div>
             <div className="station-tools">
-                <div role="group" aria-label="Station type">
-                    {[{ id: 'all', label: 'All types', n: totalStations }, ...typeCounts].map(entry => (
-                        <button key={entry.id} type="button" aria-pressed={stationTypeFilter === entry.id}
-                            onClick={() => setStationTypeFilter(entry.id)}>
-                            {entry.label} <span>{entry.n}</span>
-                        </button>
-                    ))}
-                </div>
                 <label><Search size={16} /><input type="search" value={stationSearch}
                     onChange={e => setStationSearch(e.target.value)} placeholder="Find a station" aria-label="Find a station" /></label>
+                <select aria-label="Station type" value={stationTypeFilter} onChange={e => setStationTypeFilter(e.target.value)}>
+                    <option value="all">All types ({totalStations})</option>
+                    {typeCounts.map(entry => <option key={entry.id} value={entry.id}>{entry.label} ({entry.n})</option>)}
+                </select>
                 <button type="button" onClick={onAddStation}><Plus size={17} /> Add station</button>
             </div>
             <div className="station-deck">
                 {filteredStations.length === 0 ? (
                     <div className="col-span-full py-8 text-center text-sm text-white/65">
-                        {totalStations ? 'No stations match these filters.' : 'Add your first station to set up the floor.'}
+                        {totalStations ? <>No stations match these filters. <button className="underline" onClick={() => {
+                            setStationSearch(''); setStationStatusFilter('all'); setStationTypeFilter('all');
+                        }}>Clear filters</button></> : 'Add your first station to set up the floor.'}
                     </div>
                 ) : (
                     filteredStations.map((station) => {
@@ -537,50 +503,23 @@ export function StationsTab({
                         const occupancy = stationOccupancy.get(station.name);
                         const isOccupied = !!occupancy && !isPoweredOff && !isMaintenance;
                         const rate = hourlyRateFor(station);
-                        const week = weekFor(station.name, String(station.name).split('-')[0]);
-
                         const status = states.get(station.name);
                         const Device = station.type === 'PC' ? Monitor : Gamepad2;
-                        const name = station.name.toUpperCase();
+                        const name = station.displayName.toUpperCase();
                         return (
-                            <article key={station.name} className="station-card" data-state={status} aria-label={name}>
-                                <header>
-                                    <Device size={19} /><h3>{name}</h3>
-                                    <span>{status}{isMaintenance && isPoweredOff && ' · Off'}</span>
-                                </header>
-                                <div className="station-now" title={isOccupied ? occupancy.customerName : undefined}>
-                                    {isOccupied ? <><b>{station.type === 'PC' && connectivity.get(station.name) === false && 'Offline · '}{occupancy.customerName}</b> {occupancy.endTime && 'until ' + occupancy.endTime}</> :
-                                        isMaintenance && onToggleMaintenance ?
-                                            <button type="button" className="hover:underline" onClick={() => onToggleMaintenance(station.name)}>Put back in service →</button> :
-                                        isMaintenance ? 'Out for maintenance' : isPoweredOff ?
-                                            <button type="button" className="hover:underline" onClick={() => onTogglePower(station.name)}>Switch on →</button> :
-                                        status === 'Offline' ? 'No kiosk heartbeat' :
+                            <button type="button" key={station.name} className="station-card" data-state={status}
+                                aria-label={`Manage ${name}, ${status}`} aria-haspopup="dialog" onClick={() => setSelected(station.name)}>
+                                <span className="station-name"><Device size={19} /><strong>{name}</strong></span>
+                                <span className="station-state">{status}</span>
+                                <span className="station-now">
+                                    {isOccupied ? <>{station.type === 'PC' && connectivity.get(station.name) === false && 'Offline · '}{occupancy.customerName} {occupancy.endTime && 'until ' + occupancy.endTime}</> :
+                                        isMaintenance ? (isPoweredOff ? 'Maintenance · Powered off' : 'Out for maintenance') :
+                                        isPoweredOff ? 'Powered off' : status === 'Offline' ? 'No kiosk heartbeat' :
                                         status === 'Unverified' ? 'PC connection unknown' :
-                                        station.type === 'PC' ? 'Online · Available for booking' : 'Available for booking'}
-                                </div>
-                                <div className="station-week">
-                                    <div>Utilisation · 7d <strong>{week.util}%</strong></div>
-                                    <div className="station-meter"><div style={{ width: Math.min(week.util, 100) + '%' }} /></div>
-                                    <div>
-                                        <span>{week.hours >= 1 ? week.hours.toFixed(1) + 'h' : week.hours > 0 ? '<1h' : '0h'} played</span>
-                                        <span>₹{Math.round(week.revenue).toLocaleString('en-IN')} earned</span>
-                                        <span>₹{Math.round(week.perOpenHour)}/open hr</span>
-                                    </div>
-                                </div>
-                                <footer>
-                                    <button type="button" title="Edit this station's rate" onClick={() => onEditPricing(station)}>
-                                        {rate ? '₹' + rate + '/hr' : 'Set rate'} <Pencil size={12} />
-                                    </button>
-                                    {onToggleMaintenance && <button type="button" title={isMaintenance ? 'Put back in service' : 'Mark for maintenance'}
-                                        aria-pressed={isMaintenance} onClick={() => onToggleMaintenance(station.name)}><Wrench /></button>}
-                                    <button type="button" title={isPoweredOff ? 'Switch on' : 'Switch off'}
-                                        aria-pressed={isPoweredOff} onClick={() => onTogglePower(station.name)}><Power /></button>
-                                    {onSetupLock && <button type="button" title="Set up the lock on this PC"
-                                        onClick={() => onSetupLock({ name: station.name, displayName: station.displayName, type: station.type })}><LockKeyhole /></button>}
-                                    <button type="button" title="Remove this station"
-                                        onClick={() => onDeleteStation({ name: station.name, displayName: station.displayName, type: station.type })}><Trash2 /></button>
-                                </footer>
-                            </article>
+                                        station.type === 'PC' ? 'Online · Ready to play' : 'Available for booking'}
+                                </span>
+                                <span className="station-price">{rate != null ? '₹' + rate + '/hr' : 'Set rate'}<span>Manage <ChevronRight size={15}/></span></span>
+                            </button>
                         );
                     })
                 )}
@@ -599,6 +538,41 @@ export function StationsTab({
                         <Download className="inline" size={14} /> Export CSV
                     </button>
             </div>
+            {selectedStation && selectedWeek && (
+                <dialog className="station-detail" aria-labelledby="station-title"
+                    ref={el => { if (el && !el.open) el.showModal(); }} onClose={() => setSelected(null)}>
+                    <header>
+                        <div><small>Station controls</small><h2 id="station-title">{selectedStation.displayName}</h2></div>
+                        <button type="button" aria-label="Close station controls" onClick={() => setSelected(null)}><X size={20}/></button>
+                    </header>
+                    <p>{states.get(selectedStation.name)} {stationOccupancy.get(selectedStation.name)?.customerName}</p>
+                    <div className="station-actions">
+                        <button onClick={() => { setSelected(null); onEditPricing(selectedStation); }}>
+                            <Pencil/>Hourly rate <b>{hourlyRateFor(selectedStation) != null ? '₹' + hourlyRateFor(selectedStation) : 'Set rate'}</b>
+                        </button>
+                        {onToggleMaintenance && <button onClick={() => { setSelected(null); onToggleMaintenance(selectedStation.name); }}>
+                            <Wrench/>{maintenanceStations.has(selectedStation.name) ? 'Put back in service' : 'Mark for maintenance'}
+                        </button>}
+                        <button onClick={() => { setSelected(null); onTogglePower(selectedStation.name); }}>
+                            <Power/>{poweredOffStations.has(selectedStation.name) ? 'Switch on' : 'Switch off'}
+                        </button>
+                        {onSetupLock && <button onClick={() => { setSelected(null); onSetupLock(selectedStation); }}>
+                            <LockKeyhole/>{selectedStation.type === 'PS5' ? 'Set up PS5 control' : 'Set up station lock'}
+                        </button>}
+                    </div>
+                    <section>
+                        <small>Last 7 days</small>
+                        <p>Utilisation <b>{selectedWeek.util}%</b></p>
+                        <progress value={Math.min(selectedWeek.util, 100)} max={100} aria-label="Utilisation"/>
+                        <p>Played <b>{selectedWeek.hours.toFixed(1)}h</b></p>
+                        <p>Revenue <b>₹{Math.round(selectedWeek.revenue).toLocaleString('en-IN')}</b></p>
+                        <p>Per open hour <b>₹{Math.round(selectedWeek.perOpenHour)}</b></p>
+                    </section>
+                    <button className="station-remove" onClick={() => { setSelected(null); onDeleteStation(selectedStation); }}>
+                        <Trash2 size={16}/>Remove station
+                    </button>
+                </dialog>
+            )}
         </div>
     );
 }

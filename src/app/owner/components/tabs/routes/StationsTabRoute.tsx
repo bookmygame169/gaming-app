@@ -45,22 +45,26 @@ type SetupStation = {
 
 type StationsView = "floor" | "lock" | "health" | "games" | "earnings";
 
-/**
- * The Stations tab, in five parts.
- *
- * It had grown into one long page: the station grid, then live lock status,
- * games found on the PCs, the menu editor, unlock history, earnings per type,
- * a to-do list and the exit code, one after another. Each part is used at a
- * different moment - the grid all day, the lock tools when a PC misbehaves,
- * games when something is installed, earnings once a week - so each gets its
- * own tab inside the page rather than a place in a scroll.
- */
+const sections = {
+  lock: [
+    { id: 'controls', label: 'Live controls' },
+    { id: 'history', label: 'Unlock history' },
+    { id: 'exit', label: 'Exit password' },
+  ],
+  games: [
+    { id: 'library', label: 'Game library' },
+    { id: 'discovered', label: 'Detected games' },
+    { id: 'pricing', label: 'Game prices' },
+    { id: 'news', label: 'Kiosk news' },
+  ],
+};
+
 const icons = { floor: LayoutGrid, lock: LockKeyhole, health: Activity, games: Gamepad2, earnings: ChartColumn };
 const VIEWS: { id: StationsView; label: string; hint: string }[] = [
-  { id: "floor", label: "Floor", hint: "Machines, rates and who is waiting" },
-  { id: "lock", label: "PC Lock", hint: "Lock, unlock, updates and the exit code" },
+  { id: "floor", label: "Floor", hint: "Station availability, pricing and play requests" },
+  { id: "lock", label: "PC Lock", hint: "Control PCs, review unlocks and manage the exit password" },
   { id: "health", label: "Kiosk Health", hint: "Web releases, Windows agents and artwork checks for every PC" },
-  { id: "games", label: "Games", hint: "Special game prices like GTA 6, and what the PCs show on their menu" },
+  { id: "games", label: "Games", hint: "Games, prices and news displayed on the PCs" },
   { id: "earnings", label: "Earnings", hint: "What each kind of machine earns" },
 ];
 
@@ -112,7 +116,10 @@ export function StationsTabRoute() {
   const urlView = params.get("view");
   const view: StationsView = VIEWS.some((item) => item.id === urlView) ? (urlView as StationsView) : "floor";
 
+  const choices = view === "lock" || view === "games" ? sections[view] : [];
+  const section = choices.find(item => item.id === params.get("section"))?.id ?? choices[0]?.id;
   const setView = (next: StationsView) => {
+    if (next === view) return;
     router.replace(`${pathname}?view=${next}`, { scroll: false });
     try {
       window.localStorage.setItem(VIEW_STORAGE_KEY, next);
@@ -169,6 +176,7 @@ export function StationsTabRoute() {
   const stationsTab = (stationsView: "floor" | "earnings") => (
     <StationsTab
       liveStations={liveStations}
+      key={currentCafe?.id}
       view={stationsView}
       currentCafe={currentCafe}
       bookings={bookings}
@@ -192,7 +200,7 @@ export function StationsTabRoute() {
     />
   );
 
-  const activeView = VIEWS.find((item) => item.id === view) ?? VIEWS[0];
+
 
   return (
     <ErrorBoundary>
@@ -208,31 +216,33 @@ export function StationsTabRoute() {
             );
           })}
         </nav>
-        {view !== "floor" && <p className="station-hint">{activeView.hint}</p>}
-      {view === "floor" && (
-        <div className="flex flex-col gap-5">
-          <FloorNow cafeId={selectedCafeId} onOpenLock={() => setView("lock")} />
-          {stationsTab("floor")}
-        </div>
-      )}
+        {!!choices.length && (
+          <nav className="station-sections" aria-label={view === 'lock' ? 'PC lock tools' : 'Game tools'}>
+            {choices.map(item => (
+              <button type="button" key={item.id} aria-pressed={item.id === section}
+                onClick={() => router.replace(`${pathname}?view=${view}&section=${item.id}`, { scroll: false })}>
+                {item.label}
+              </button>
+            ))}
+          </nav>
+        )}
+      {view === "floor" && stationsTab("floor")}
 
       {view === "lock" && (
-        <div className="flex flex-col gap-4">
-          <StationLiveStatus cafeId={selectedCafeId || undefined} />
-          <UnlockHistory cafeId={selectedCafeId || undefined} />
-          {selectedCafeId && <StationExitPassword cafeId={selectedCafeId} />}
+        <div className="station-workspace">
+          {section === 'controls' && <>
+            <FloorNow cafeId={selectedCafeId} />
+            <StationLiveStatus cafeId={selectedCafeId || undefined} />
+          </>}
+          {section === 'history' && <UnlockHistory cafeId={selectedCafeId || undefined} />}
+          {section === 'exit' && selectedCafeId && <StationExitPassword cafeId={selectedCafeId} />}
         </div>
       )}
 
       {view === "health" && (selectedCafeId ? <KioskHealth key={selectedCafeId} cafeId={selectedCafeId} /> : <p>Select a café to view kiosk health.</p>)}
 
       {view === "games" && (
-        <div className="flex flex-col gap-4">
-          {selectedCafeId && <GamePricesEditor cafeId={selectedCafeId} />}
-          <CafePcGamesEditor cafeId={selectedCafeId || undefined} />
-          {selectedCafeId && <KioskNewsEditor cafeId={selectedCafeId} />}
-          {selectedCafeId && <DiscoveredGames cafeId={selectedCafeId} />}
-        </div>
+        selectedCafeId && <GameTools key={selectedCafeId} cafeId={selectedCafeId} section={section} />
       )}
 
       {view === "earnings" && stationsTab("earnings")}
@@ -250,5 +260,24 @@ export function StationsTabRoute() {
         />
       )}
     </ErrorBoundary>
+  );
+}
+
+// Retain editor drafts across tools, and refresh the library after a detected game is added.
+function GameTools({ cafeId, section }: { cafeId: string; section?: string }) {
+  const [libraryVersion, setLibraryVersion] = useState(0);
+  const [editing, setEditing] = useState(false);
+
+  return (
+    <div className="station-workspace">
+      <div hidden={section !== 'library'}>
+        <CafePcGamesEditor key={libraryVersion} cafeId={cafeId} onEditingChange={setEditing} />
+      </div>
+      <div hidden={section !== 'pricing'}><GamePricesEditor cafeId={cafeId} /></div>
+      <div hidden={section !== 'news'}><KioskNewsEditor cafeId={cafeId} /></div>
+      {section === 'discovered' && (
+        <DiscoveredGames cafeId={cafeId} editing={editing} onAdded={() => setLibraryVersion(v => v + 1)} />
+      )}
+    </div>
   );
 }

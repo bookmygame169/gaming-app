@@ -18,6 +18,8 @@ type DiscoveredGame = {
 
 type Props = {
     cafeId: string;
+    editing: boolean;
+    onAdded: () => void;
 };
 
 const SOURCE_LABEL: Record<string, string> = {
@@ -55,7 +57,8 @@ function describeLaunch(game: DiscoveredGame): string {
  * things than at telling a game from adware, and a person reading a list is
  * better at the second part than any rule.
  */
-export function DiscoveredGames({ cafeId }: Props) {
+export function DiscoveredGames({ cafeId, editing, onAdded }: Props) {
+    const [loaded, setLoaded] = useState(false);
     const [games, setGames] = useState<DiscoveredGame[]>([]);
     const [busy, setBusy] = useState<string | null>(null);
     const [migrationMissing, setMigrationMissing] = useState(false);
@@ -70,12 +73,14 @@ export function DiscoveredGames({ cafeId }: Props) {
             });
             const data = await res.json().catch(() => ({}));
 
-            if (res.ok) {
-                setGames(data.games || []);
-                setMigrationMissing(Boolean(data.migrationMissing));
-            }
+            if (!res.ok) throw new Error();
+            setGames(data.games || []);
+            setMigrationMissing(Boolean(data.migrationMissing));
+            setError(null);
         } catch {
-            // Leaves the last list on screen rather than claiming an empty one.
+            setError('Could not load detected games.');
+        } finally {
+            setLoaded(true);
         }
     }, [cafeId]);
 
@@ -103,6 +108,7 @@ export function DiscoveredGames({ cafeId }: Props) {
                 return;
             }
 
+            if (action === 'add') onAdded();
             setGames((current) => current.filter((row) => row.key !== game.key));
         } catch {
             setError('Could not reach the server.');
@@ -123,13 +129,25 @@ export function DiscoveredGames({ cafeId }: Props) {
         );
     }
 
-    // Nothing waiting means nothing to show. A permanent empty panel would be in
-    // the way every day for the sake of the few minutes a month it has something
-    // in it.
-    if (games.length === 0) return null;
+    if (!games.length) {
+        return (
+            <section className="p-6 text-center">
+                <h3 className="font-semibold">Detected games</h3>
+                <p role="status" className="my-3 text-white/70">
+                    {error || (loaded ? 'No new games to review. New titles reported by your PCs will appear here.' : 'Checking for games…')}
+                </p>
+                {loaded && <button className="px-4 py-2 bg-white/10" onClick={() => {
+                    setError(null);
+                    setLoaded(false);
+                    void load();
+                }}>Check again</button>}
+            </section>
+        );
+    }
 
     return (
         <div className=" border border-[#d8ff3c]/25 bg-[#d8ff3c]/[0.04] p-5">
+            {editing && <p className="mb-3 text-amber-200">Finish saving the game library before adding detected games.</p>}
             <div className="flex items-center gap-2.5">
                 <div className="flex h-8 w-8 items-center justify-center bg-[#d8ff3c]/15">
                     <Gamepad2 size={15} className="text-[#d8ff3c]" />
@@ -206,7 +224,7 @@ export function DiscoveredGames({ cafeId }: Props) {
                                 <button
                                     type="button"
                                     onClick={() => answer(game, 'add')}
-                                    disabled={busy === game.key}
+                                    disabled={editing || busy === game.key}
                                     className="inline-flex items-center gap-1.5 bg-[#d8ff3c]/15 px-4 py-2 text-xs font-bold text-[#d8ff3c] transition-colors hover:bg-[#d8ff3c]/25 disabled:opacity-40"
                                 >
                                     <Check size={13} />
