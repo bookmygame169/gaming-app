@@ -30,9 +30,9 @@ import {
 const GROUPS = [
     { title: 'Daily operations', items: [
         { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-        { id: 'stations', label: 'Stations', icon: Gamepad2 },
-        { id: 'bookings', label: 'Bookings', icon: CalendarCheck },
         { id: 'billing', label: 'Billing', icon: CreditCard },
+        { id: 'bookings', label: 'Bookings', icon: CalendarCheck },
+        { id: 'stations', label: 'Stations', icon: Gamepad2 },
     ] },
     { title: 'Players', items: [
         { id: 'customers', label: 'Customers', icon: Users },
