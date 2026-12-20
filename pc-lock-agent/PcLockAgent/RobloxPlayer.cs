@@ -8,9 +8,25 @@ internal static class RobloxPlayer
         @"^Roblox(?:\s*(?:Player(?:Beta)?|Game|Launcher|Player Launcher))?(?:\.exe)?(?:\s*(?:\(\d+\)|-\s*Shortcut))*$",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
+    // Roblox has shipped three Store packages: Roblox (the old UWP app),
+    // RobloxGame, and RobloxGDK, the current Xbox app build installed under
+    // C:\XboxGames. Missing GDK is why Roblox vanished from the menu on PCs
+    // that had it from the Xbox app.
     public static bool IsStorePlayer(string name, string appId) =>
-        IsPlayer(name) && Regex.IsMatch(appId, @"^ROBLOXCORPORATION\.ROBLOX(?:GAME)?_55nm5eh3cm0pr![a-z0-9.]+$",
+        IsPlayer(name) && Regex.IsMatch(appId, @"^ROBLOXCORPORATION\.ROBLOX(?:GAME|GDK)?_55nm5eh3cm0pr![a-z0-9.]+$",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// The process to watch once Windows has handed off to a Store package.
+    /// </summary>
+    /// <remarks>
+    /// The old UWP app runs inside Windows10Universal. RobloxGame and RobloxGDK
+    /// run the ordinary desktop player, RobloxPlayerBeta.exe.
+    /// </remarks>
+    public static string StoreProcessName(string appId) =>
+        appId.StartsWith("ROBLOXCORPORATION.ROBLOX_", StringComparison.OrdinalIgnoreCase)
+            ? "Windows10Universal"
+            : "RobloxPlayerBeta";
 
     // Upgrades leave several versions and sometimes an incomplete new folder.
     // Never scan other users' profiles, installers or Studio executables.

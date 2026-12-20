@@ -1632,10 +1632,8 @@ internal static class GameDiscovery
                             Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"),
                         Arguments = $@"shell:AppsFolder\{appId}",
 
-                        // Explorer hands off to the packaged player. The newer
-                        // Roblox Game package uses the desktop player mapping.
-                        ProcessName = roblox && appId.StartsWith("ROBLOXCORPORATION.ROBLOX_", StringComparison.OrdinalIgnoreCase)
-                            ? "Windows10Universal" : null,
+                        // Explorer hands off to the packaged player.
+                        ProcessName = roblox ? RobloxPlayer.StoreProcessName(appId) : null,
                         IconSourcePath = $@"shell:AppsFolder\{appId}",
                         Category = CategoryFor(name),
                     });

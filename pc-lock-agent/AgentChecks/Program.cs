@@ -79,6 +79,11 @@ try
     Check(RobloxPlayer.IsPlayer("Roblox Player (2)") && !RobloxPlayer.IsPlayer("Roblox Studio"), "deduplicate player aliases only");
     Check(RobloxPlayer.IsStorePlayer("Roblox", "ROBLOXCORPORATION.ROBLOX_55nm5eh3cm0pr!App")
         && !RobloxPlayer.IsStorePlayer("Roblox", "Other.Package_123!App"), "filter unrelated Store packages");
+    Check(RobloxPlayer.IsStorePlayer("Roblox", "ROBLOXCorporation.RobloxGDK_55nm5eh3cm0pr!Game")
+        && RobloxPlayer.IsStorePlayer("Roblox", "ROBLOXCORPORATION.ROBLOXGAME_55nm5eh3cm0pr!Game"), "Roblox from the Xbox app (GDK) is found");
+    Check(RobloxPlayer.StoreProcessName("ROBLOXCorporation.RobloxGDK_55nm5eh3cm0pr!Game") == "RobloxPlayerBeta"
+        && RobloxPlayer.StoreProcessName("ROBLOXCORPORATION.ROBLOX_55nm5eh3cm0pr!App") == "Windows10Universal", "watch the right Roblox process");
+    Check(!RobloxPlayer.IsStorePlayer("Roblox", "ROBLOXCorporation.RobloxGDK_wrongpublisher!Game"), "reject a lookalike publisher");
     var installed = RobloxPlayer.Find(roots, _ => true)!;
     var shortcut = new GameEntry { Name = "Roblox Player (2)", ExePath = newPlayer };
     var studio = new GameEntry { Name = "Roblox Studio", ExePath = Path.Combine(newVersion, "RobloxStudioBeta.exe") };
