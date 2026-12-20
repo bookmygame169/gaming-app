@@ -124,3 +124,5 @@
   .station-nav {gap:1px;padding:4px}
   .station-totals button {flex-wrap:wrap}
 }
+.station-card[data-state="Offline"] { --tone: #ffad88; }
+.station-card[data-state="Unverified"] { --tone: #c0bbd0; }

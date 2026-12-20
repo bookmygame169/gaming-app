@@ -625,7 +625,7 @@ export function BookingsTable({
                 </div>
             )}
 
-            {limit && onViewAll && (
+            {!!limit && onViewAll && (
                 <div className="p-4 border-t border-white/5">
                     <Button
                         variant="ghost"

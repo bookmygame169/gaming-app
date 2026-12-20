@@ -1,5 +1,6 @@
 'use client';
 
+import { passStatus } from '@/lib/ownerAvailability';
 import { useState, useMemo, useEffect } from 'react';
 import { Card, Button, Input, Select } from './ui';
 import './memberships.css';
@@ -258,7 +259,10 @@ export function Memberships({
 
     // Day passes belong in plan sales, but are managed from Bookings.
     const planSales = useMemo(() => subscriptions.filter(sub => !cafeId || sub.cafe_id === cafeId), [subscriptions, cafeId]);
-    const cafeSubscriptions = useMemo(() => planSales.filter(sub => !isDayPassSubscription(sub)), [planSales]);
+    const cafeSubscriptions = useMemo(() => planSales
+        .filter(sub => !isDayPassSubscription(sub))
+        .map(sub => ({ ...sub, status: passStatus(sub.status, sub.expiry_date, nowMs) })),
+        [planSales, nowMs]);
 
     /** Everything every plan has taken, which the per-plan bar is a share of. */
     const planRevenueTotal = planSales.reduce(

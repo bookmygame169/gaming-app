@@ -1,6 +1,7 @@
 'use client';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
+import { floorState, type FloorState } from '@/lib/ownerAvailability';
 import { StationPlayRequests } from './StationPlayRequests';
 import { Monitor, Gamepad2, Wrench, Power, LockKeyhole, Trash2, Pencil, Plus, Search, Layers, MonitorPlay, CircleCheck, Download } from 'lucide-react';
 import React, { useState } from 'react';
@@ -13,6 +14,7 @@ interface StationsTabProps {
     currentCafe: CafeRow | null;
     bookings: BookingRow[];
     stationPricing: Record<string, any>;
+    liveStations: ReadonlyArray<{ station_name: string; online: boolean }>;
     poweredOffStations: Set<string>;
     maintenanceStations?: Set<string>;
     isMobile?: boolean;
@@ -75,6 +77,7 @@ export function StationsTab({
     currentCafe,
     bookings,
     stationPricing,
+    liveStations,
     poweredOffStations,
     maintenanceStations = new Set(),
     onTogglePower,
@@ -316,20 +319,17 @@ export function StationsTab({
         URL.revokeObjectURL(url);
     };
 
-    // Summary counts for header. Use a union so a powered-off occupied station
-    // is not subtracted twice.
-    const stationIds = new Set(allStations.map((station) => station.name));
-    const occupiedStationIds = new Set([...stationOccupancy.keys()].filter((name) => stationIds.has(name)));
-    const maintenanceStationIds = new Set([...maintenanceStations].filter((name) => stationIds.has(name)));
-    const poweredOffStationIds = new Set([...poweredOffStations].filter((name) => stationIds.has(name)));
-    const unavailableStationIds = new Set([
-        ...occupiedStationIds,
-        ...maintenanceStationIds,
-        ...poweredOffStationIds,
-    ]);
+    // Resolve each station once so counts, filters and cards always agree.
+    const connectivity = new Map(liveStations.map(row => [row.station_name.trim().toLowerCase(), row.online]));
+    const stateFor = (station: { name: string; type: string }) => floorState(
+        maintenanceStations.has(station.name), poweredOffStations.has(station.name),
+        stationOccupancy.has(station.name), station.type === 'PC', connectivity.get(station.name)
+    );
+    const states = new Map<string, FloorState>(allStations.map(station => [station.name, stateFor(station)]));
     const totalStations = allStations.length;
-    const occupiedCount = [...occupiedStationIds].filter(id => !maintenanceStations.has(id) && !poweredOffStations.has(id)).length;
-    const freeCount = Math.max(0, totalStations - unavailableStationIds.size);
+    const occupiedCount = allStations.filter(station => states.get(station.name) === 'In use').length;
+    const freeCount = allStations.filter(station => states.get(station.name) === 'Free').length;
+    const unavailableCount = totalStations - occupiedCount - freeCount;
 
     const filteredStations = allStations.filter(station => {
         const matchesSearch =
@@ -337,15 +337,11 @@ export function StationsTab({
             station.type.toLowerCase().includes(stationSearch.toLowerCase());
         const matchesType = stationTypeFilter === 'all' || station.type === stationTypeFilter;
 
-        const isOff = poweredOffStations.has(station.name);
-        const isMaintenance = maintenanceStations.has(station.name);
-        const isOccupied = stationOccupancy.has(station.name);
-
-        const matchesStatus =
-            stationStatusFilter === 'all' ||
-            (stationStatusFilter === 'occupied' && !isOff && !isMaintenance && isOccupied) ||
-            (stationStatusFilter === 'free' && !isOff && !isMaintenance && !isOccupied) ||
-            (stationStatusFilter === 'unavailable' && (isMaintenance || isOff));
+        const state = states.get(station.name);
+        const matchesStatus = stationStatusFilter === 'all' ||
+            (stationStatusFilter === 'occupied' && state === 'In use') ||
+            (stationStatusFilter === 'free' && state === 'Free') ||
+            (stationStatusFilter === 'unavailable' && state !== 'Free' && state !== 'In use');
 
         return matchesSearch && matchesType && matchesStatus;
     });
@@ -439,7 +435,7 @@ export function StationsTab({
         { id: 'all', label: 'All stations', count: totalStations, Icon: Layers },
         { id: 'occupied', label: 'In use', count: occupiedCount, Icon: MonitorPlay },
         { id: 'free', label: 'Free', count: freeCount, Icon: CircleCheck },
-        { id: 'unavailable', label: 'Unavailable', count: notEarning.length, Icon: Wrench },
+        { id: 'unavailable', label: 'Unavailable', count: unavailableCount, Icon: Wrench },
     ];
 
     // Which kind of machine earns per hour it is open. Counts and even
@@ -543,7 +539,7 @@ export function StationsTab({
                         const rate = hourlyRateFor(station);
                         const week = weekFor(station.name, String(station.name).split('-')[0]);
 
-                        const status = isMaintenance ? 'Maintenance' : isPoweredOff ? 'Off' : isOccupied ? 'In use' : 'Free';
+                        const status = states.get(station.name);
                         const Device = station.type === 'PC' ? Monitor : Gamepad2;
                         const name = station.name.toUpperCase();
                         return (
@@ -553,12 +549,14 @@ export function StationsTab({
                                     <span>{status}{isMaintenance && isPoweredOff && ' · Off'}</span>
                                 </header>
                                 <div className="station-now" title={isOccupied ? occupancy.customerName : undefined}>
-                                    {isOccupied ? <><b>{occupancy.customerName}</b> {occupancy.endTime && 'until ' + occupancy.endTime}</> :
+                                    {isOccupied ? <><b>{station.type === 'PC' && connectivity.get(station.name) === false && 'Offline · '}{occupancy.customerName}</b> {occupancy.endTime && 'until ' + occupancy.endTime}</> :
                                         isMaintenance && onToggleMaintenance ?
                                             <button type="button" className="hover:underline" onClick={() => onToggleMaintenance(station.name)}>Put back in service →</button> :
                                         isMaintenance ? 'Out for maintenance' : isPoweredOff ?
                                             <button type="button" className="hover:underline" onClick={() => onTogglePower(station.name)}>Switch on →</button> :
-                                        'Available for booking'}
+                                        status === 'Offline' ? 'No kiosk heartbeat' :
+                                        status === 'Unverified' ? 'PC connection unknown' :
+                                        station.type === 'PC' ? 'Online · Available for booking' : 'Available for booking'}
                                 </div>
                                 <div className="station-week">
                                     <div>Utilisation · 7d <strong>{week.util}%</strong></div>

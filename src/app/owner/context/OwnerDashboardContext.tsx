@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState, createContext, useContext, useMemo, t
 import { useRouter } from "next/navigation";
 import { type ConsoleId } from "@/lib/constants";
 import { dispatchOwnerBookingsChanged } from "@/lib/ownerBookingsSync";
+import { passStatus } from "@/lib/ownerAvailability";
 import { getBookingGamingTotal } from "@/lib/ownerRevenue";
 import { BookingRow, NavTab } from "../types";
 import { getLocalDateString, normaliseConsoleType } from "../utils";
@@ -1564,6 +1565,11 @@ function useOwnerDashboardValue({ activeTab }: { activeTab: OwnerRouteTab }) {
       return;
     }
 
+    if (passStatus(subscription.status, subscription.expiry_date, startTime) !== 'active') {
+      toast.error('This pass is expired or inactive. Check the membership before starting.');
+      return;
+    }
+
     const rawConsoleType = subscription.membership_plans?.console_type;
     if (!rawConsoleType) {
       toast.error('Console type not found for this membership');
@@ -1660,7 +1666,7 @@ function useOwnerDashboardValue({ activeTab }: { activeTab: OwnerRouteTab }) {
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
         console.error('[Timer] Failed to save timer state:', errorData);
-        toast.error('Failed to start timer');
+        toast.error(response.status === 409 ? 'This pass is no longer active.' : 'Failed to start timer');
         return;
       }
 

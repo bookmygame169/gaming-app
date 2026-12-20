@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import "../../stations.css";
@@ -128,21 +128,26 @@ export function StationsTabRoute() {
     const saved = readSavedView();
     if (saved !== "floor") router.replace(`${pathname}?view=${saved}`, { scroll: false });
   }, [urlView, pathname, router]);
-  const [liveStations, setLiveStations] = useState<LiveStationRow[]>([]);
+  const [snapshot, setSnapshot] = useState<{ cafeId: string; rows: LiveStationRow[] }>();
+  const liveStations = snapshot && snapshot.cafeId === selectedCafeId ? snapshot.rows : [];
+  const request = useRef<AbortController | null>(null);
 
   const loadLiveStatus = useCallback(async () => {
     if (!selectedCafeId) return;
-
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
     try {
       const res = await fetch(
         `/api/owner/stations/status?cafeId=${encodeURIComponent(selectedCafeId)}`,
-        { credentials: "include" }
+        { credentials: "include", signal: controller.signal }
       );
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) return;
-      setLiveStations(Array.isArray(data.stations) ? data.stations : []);
+      const data = res.ok ? await res.json() : null;
+      if (!controller.signal.aborted) {
+        setSnapshot({ cafeId: selectedCafeId, rows: Array.isArray(data?.stations) ? data.stations : [] });
+      }
     } catch {
-      // Live status is optional during setup.
+      if (!controller.signal.aborted) setSnapshot(undefined);
     }
   }, [selectedCafeId]);
 
@@ -152,7 +157,7 @@ export function StationsTabRoute() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     loadLiveStatus();
     const timer = setInterval(loadLiveStatus, 20000);
-    return () => clearInterval(timer);
+    return () => { clearInterval(timer); request.current?.abort(); };
   }, [loadLiveStatus]);
 
   const liveInfoForSetup = setupStation
@@ -163,6 +168,7 @@ export function StationsTabRoute() {
 
   const stationsTab = (stationsView: "floor" | "earnings") => (
     <StationsTab
+      liveStations={liveStations}
       view={stationsView}
       currentCafe={currentCafe}
       bookings={bookings}

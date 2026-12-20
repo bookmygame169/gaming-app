@@ -134,11 +134,19 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ error: "Nothing to update" }, { status: 400 });
   }
 
-  const { error: updateError } = await supabase
-    .from('subscriptions')
-    .update(safe)
-    .eq('id', id);
+  if ('timer_active' in safe && typeof safe.timer_active !== 'boolean') {
+    return NextResponse.json({ error: 'Invalid timer state' }, { status: 400 });
+  }
+  const update = supabase.from('subscriptions').update(safe).eq('id', id);
+  // Check the persisted pass in the start write itself, even for stale clients.
+  // Stops and renewals must remain possible after expiry.
+  const { error: updateError, data: started } = safe.timer_active === true
+    ? await update.eq('status', 'active').gt('expiry_date', new Date().toISOString()).select('id').maybeSingle()
+    : await update;
 
+  if (!updateError && safe.timer_active === true && !started) {
+    return NextResponse.json({ error: 'Pass expired or inactive' }, { status: 409 });
+  }
   if (updateError) {
     return NextResponse.json({ error: updateError.message }, { status: 500 });
   }
