@@ -33,16 +33,9 @@ export function withBookingInstants<T extends Record<string, unknown>>(
   return instants ? { ...row, ...instants } : row;
 }
 
-export function isMissingInstantColumnError(message?: string | null): boolean {
-  const text = message?.toLowerCase() || "";
-  return (text.includes("starts_at") || text.includes("ends_at")) && (
-    text.includes("does not exist") || text.includes("schema cache") || text.includes("42703")
-  );
-}
-
 /**
- * Writes a booking and fills starts_at / ends_at when the columns exist.
- * Falls back to the original row if the migration has not been applied yet.
+ * Writes a booking and fills in the moments it starts and ends (starts_at,
+ * ends_at), which is what the PCs go by.
  */
 export async function insertBooking<T extends Record<string, unknown>>(
   supabase: SupabaseClient,
@@ -56,17 +49,6 @@ export async function insertBooking<T extends Record<string, unknown>>(
     typeof row.duration === "number" ? row.duration : Number(row.duration) || null
   );
 
-  const first = await supabase.from("bookings").insert(payload).select(select).single();
-  if (!first.error || !isMissingInstantColumnError(first.error.message)) {
-    return {
-      data: (first.data as (T & { id: string }) | null) ?? null,
-      error: first.error,
-    };
-  }
-
-  const fallback = await supabase.from("bookings").insert(row).select(select).single();
-  return {
-    data: (fallback.data as (T & { id: string }) | null) ?? null,
-    error: fallback.error,
-  };
+  const { data, error } = await supabase.from("bookings").insert(payload).select(select).single();
+  return { data: data as (T & { id: string }) | null, error };
 }

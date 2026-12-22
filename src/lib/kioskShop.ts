@@ -3,7 +3,6 @@
  * café's stock list; nothing the PC sends about prices is believed.
  */
 
-export type CartRequest = { id: string; quantity: number }[];
 
 export type StockRow = {
   id: string;

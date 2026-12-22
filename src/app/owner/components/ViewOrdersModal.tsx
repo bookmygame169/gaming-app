@@ -5,7 +5,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { X, Trash2, Loader2, ShoppingBag, Package, Plus, Minus } from "lucide-react";
 import { BookingOrder, InventoryItem } from "@/types/inventory";
-import { fetchBookingUpdatedAt, fetchInventory, fetchOrdersForBooking } from "@/app/owner/ownerLookup";
+import { fetchInventory, fetchOrdersForBooking } from "@/app/owner/ownerLookup";
 
 interface ViewOrdersModalProps {
   isOpen: boolean;
@@ -17,7 +17,6 @@ interface ViewOrdersModalProps {
     amountDelta: number;
     bookingId: string;
     orders: BookingOrder[];
-    updatedAt: string | null;
   }) => void;
 }
 
@@ -55,10 +54,6 @@ export default function ViewOrdersModal({
       setLoading(false);
     }
   }, [bookingId, cafeId]);
-
-  async function loadBookingUpdatedAt(): Promise<string | null> {
-    return fetchBookingUpdatedAt(cafeId, bookingId);
-  }
 
   const loadInventory = useCallback(async () => {
     try {
@@ -109,12 +104,10 @@ export default function ViewOrdersModal({
       // Refresh orders list and inventory
       const latestOrders = await loadOrders();
       await loadInventory();
-      const updatedAt = await loadBookingUpdatedAt();
       onOrdersUpdated({
         amountDelta: -(Number(result.amountRemoved ?? order.total_price) || 0),
         bookingId,
         orders: latestOrders,
-        updatedAt,
       });
     } catch (err) {
       console.error("Error removing order:", err);
@@ -187,12 +180,10 @@ export default function ViewOrdersModal({
       setShowAddSection(false);
       const latestOrders = await loadOrders();
       await loadInventory();
-      const updatedAt = await loadBookingUpdatedAt();
       onOrdersUpdated({
         amountDelta: Number(result.amountAdded || 0),
         bookingId,
         orders: latestOrders,
-        updatedAt,
       });
     } catch (err) {
       console.error("Error adding items:", err);

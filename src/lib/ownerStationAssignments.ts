@@ -75,10 +75,6 @@ function normaliseStationName(raw: string | null | undefined): string {
   return raw?.trim().toLowerCase() || "";
 }
 
-function parseStartMinutes(startTime?: string | null): number | null {
-  return parseTimeToMinutes(startTime);
-}
-
 function getExistingBookingDuration(booking: ExistingBookingRow): number {
   const itemDuration = (booking.booking_items || []).reduce((max, item) => {
     const duration = getItemDurationFromPayload(item);
@@ -93,11 +89,11 @@ function overlapsRequestedWindow(
   requestedStartTime?: string | null,
   requestedDuration?: number | null
 ): boolean {
-  const requestedStart = parseStartMinutes(requestedStartTime);
+  const requestedStart = parseTimeToMinutes(requestedStartTime);
   const requestedLength = Number(requestedDuration || 0);
   if (requestedStart === null || requestedLength <= 0) return true;
 
-  const existingStart = parseStartMinutes(booking.start_time);
+  const existingStart = parseTimeToMinutes(booking.start_time);
   const existingDuration = getExistingBookingDuration(booking);
   if (existingStart === null || existingDuration <= 0) return true;
 

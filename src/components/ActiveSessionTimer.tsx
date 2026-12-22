@@ -1,21 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { parseTimeToMinutes } from "@/lib/timeUtils";
+import { parseHoursAndMinutes } from "@/lib/timeUtils";
 import { Zap, ChevronRight, Gamepad2, Clock } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import useUser from "@/hooks/useUser";
 
 // Demo mode allows testing the UI without a real booking
-
-// Shares the one parser in timeUtils; only the shape differs, because the
-// countdown below wants hours and minutes rather than minutes from midnight.
-function parseTimeString(timeStr: string): { hours: number; minutes: number } | null {
-    const total = parseTimeToMinutes(timeStr);
-    if (total === null) return null;
-    return { hours: Math.floor(total / 60), minutes: total % 60 };
-}
 
 /**
  * A running session, as this widget uses it.
@@ -106,7 +98,7 @@ export default function ActiveSessionTimer() {
 
                         if (!b.start_time) return false;
 
-                        const parsedStart = parseTimeString(b.start_time);
+                        const parsedStart = parseHoursAndMinutes(b.start_time);
                         if (!parsedStart) return false;
 
                         // Create start time Date object
@@ -118,7 +110,7 @@ export default function ActiveSessionTimer() {
 
                         if (b.end_time) {
                             // Online booking with explicit end_time
-                            const parsedEnd = parseTimeString(b.end_time);
+                            const parsedEnd = parseHoursAndMinutes(b.end_time);
                             if (!parsedEnd) return false;
 
                             sessionEnd = new Date();

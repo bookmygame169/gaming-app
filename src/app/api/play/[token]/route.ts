@@ -17,6 +17,7 @@ import { minutesToTimeString, convertTo12Hour } from "@/lib/timeUtils";
 import { encodeAssignedStationsTitle } from "@/lib/ownerStationAssignments";
 import { randomUUID } from "crypto";
 import { insertBooking } from "@/lib/bookingInstants";
+import { OFFLINE_AFTER_SECONDS } from "@/lib/stationOnline";
 
 export const dynamic = "force-dynamic";
 
@@ -26,9 +27,6 @@ type RouteContext = { params: Promise<{ token: string }> };
 function machineWord(stationName: string): string {
   return consoleTypeOf(stationName) === "ps5" ? "PS5" : "PC";
 }
-
-/** A station is considered reachable if it reported in this recently. */
-const ONLINE_WITHIN_SECONDS = 90;
 
 /**
  * Reads a token without spending it.
@@ -226,7 +224,7 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
     return NextResponse.json({
       station: station.station_name,
       cafeName: cafe?.name || "the café",
-      online: secondsSinceSeen <= ONLINE_WITHIN_SECONDS,
+      online: secondsSinceSeen <= OFFLINE_AFTER_SECONDS,
       alreadyUnlocked: (live?.status || "").toLowerCase() === "unlocked",
       walletBalance,
       planHours: Number(plan.hours.toFixed(2)),
@@ -512,7 +510,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
       ? Math.floor((Date.now() - new Date(live.last_seen_at).getTime()) / 1000)
       : Number.MAX_SAFE_INTEGER;
 
-    if (secondsSinceSeen > ONLINE_WITHIN_SECONDS) {
+    if (secondsSinceSeen > OFFLINE_AFTER_SECONDS) {
       return NextResponse.json(
         { error: `That ${machineWord(station.station_name)} is not responding right now. Please ask at the counter.` },
         { status: 409 }
@@ -659,6 +657,10 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
     const startTime = convertTo12Hour(minutesToTimeString(getIndiaCurrentMinutes()));
     const stationTitle = encodeAssignedStationsTitle(durationMinutes, [station.station_name]);
 
+    // What this booking brings in. Hours from a plan were paid for when the
+    // plan was sold, so only the wallet's part counts here; UPI pays in full.
+    const amountCharged = method === "upi" ? price : cashNeeded;
+
     const { data: booking, error: bookingError } = await insertBooking(supabase, {
         cafe_id: station.cafe_id,
         user_id: userId,
@@ -667,8 +669,10 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
         booking_date: getIndiaDateString(),
         start_time: startTime,
         duration: durationMinutes,
-        total_amount: price,
-        status: method === "upi" ? "pending" : "confirmed",
+        total_amount: amountCharged,
+        // Paid from the wallet, play starts now: anything but "in-progress"
+        // and the PC's shop, "add time" and the dashboard cannot find it.
+        status: method === "upi" ? "pending" : "in-progress",
         payment_mode: method,
         source: "qr",
       });
@@ -682,7 +686,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
       booking_id: booking.id,
       console: consoleTypeOf(station.station_name),
       quantity: 1,
-      price,
+      price: amountCharged,
       title: stationTitle,
     });
 
@@ -873,8 +877,8 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
       action: "unlock",
       trigger_source: "qr",
       booking_id: booking.id,
-      booking_amount: price,
-      booking_status: "confirmed",
+      booking_amount: amountCharged,
+      booking_status: "in-progress",
       duration_seconds: Math.round(durationMinutes * 60),
       payment_mode: hoursFromPlan > 0 ? (cashNeeded > 0 ? "plan+wallet" : "plan") : "wallet",
     });

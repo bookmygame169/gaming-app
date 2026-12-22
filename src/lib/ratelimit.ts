@@ -46,15 +46,6 @@ export const bookingRateLimiter = redis
     })
   : null;
 
-// Rate limiter for API routes (100 requests per minute per IP)
-export const apiRateLimiter = redis
-  ? new Ratelimit({
-      redis,
-      limiter: Ratelimit.slidingWindow(100, "1 m"),
-      analytics: true,
-      prefix: "ratelimit:api",
-    })
-  : null;
 
 // Rate limiter for authentication (5 requests per 5 minutes per IP)
 export const authRateLimiter = redis

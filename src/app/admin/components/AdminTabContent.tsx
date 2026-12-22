@@ -1,5 +1,6 @@
 "use client";
 
+import { downloadCsv } from '@/lib/downloadCsv';
 import {
   Store, Users, CalendarCheck, BarChart3, IndianRupee, KeyRound, Shield, Megaphone,
   Gamepad2, ExternalLink, ChevronRight, AlertTriangle,
@@ -1706,10 +1707,7 @@ export function AdminTabContent() {
                   const rows = [['Café', 'Owner', 'City', 'Bookings', 'Revenue (₹)', 'Share %', 'Status']];
                   const total = revenueFilteredCafes.reduce((s, c) => s + (c.total_revenue || 0), 0) || 1;
                   revenueFilteredCafes.forEach(c => rows.push([c.name, c.owner_name||'', c.city||'', String(c.total_bookings||0), String(c.total_revenue||0), ((c.total_revenue||0)/total*100).toFixed(1), c.is_active ? 'Active' : 'Inactive']));
-                  const csv = rows.map(r => r.map(v => `"${v.replace(/"/g, '""')}"`).join(',')).join('\n');
-                  const blob = new Blob([csv], { type: 'text/csv' });
-                  const url = URL.createObjectURL(blob);
-                  const a = document.createElement('a'); a.href = url; a.download = `revenue-by-cafe-${new Date().toISOString().slice(0,10)}.csv`; a.click(); URL.revokeObjectURL(url);
+                  downloadCsv('revenue-by-cafe', rows);
                 }} className="px-4 py-2.5 rounded-xl text-sm font-semibold bg-white/[0.06] hover:bg-white/[0.09] text-slate-300 transition-colors">
                   ↓ Export CSV
                 </button>
@@ -1811,8 +1809,7 @@ export function AdminTabContent() {
                     <h3 className="text-sm font-semibold text-white">Daily Trend</h3>
                     <button onClick={() => {
                       const rows = [['Date','Bookings','Revenue (₹)','Cancelled'], ...reportDailyData.map(d => [d.date, d.bookings, d.revenue, d.cancelled])];
-                      const csv = rows.map(r => r.join(',')).join('\n');
-                      const blob = new Blob([csv], { type: 'text/csv' }); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = `daily-report-${reportDays}d.csv`; a.click(); URL.revokeObjectURL(url);
+                      downloadCsv('daily-report', rows);
                     }} className="text-xs text-slate-500 hover:text-white transition-colors">↓ CSV</button>
                   </div>
                   <div className="overflow-y-auto max-h-80">
@@ -2237,8 +2234,7 @@ export function AdminTabContent() {
                 <button onClick={() => {
                   const rows = [['Customer', 'Phone', 'Café', 'Plan', 'Console', 'Amount Paid (₹)', 'Hours Remaining', 'Timer Active', 'Purchase Date']];
                   filteredSubscriptions.forEach((s) => rows.push([s.customer_name||'', s.customer_phone||'', s.cafe_name||'', s.membership_plans?.name||'', s.membership_plans?.console_type||'', s.amount_paid||0, s.hours_remaining||0, s.timer_active?'Yes':'No', s.purchase_date||'']));
-                  const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
-                  const blob = new Blob([csv], { type: 'text/csv' }); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href=url; a.download=`subscriptions-${new Date().toISOString().slice(0,10)}.csv`; a.click(); URL.revokeObjectURL(url);
+                  downloadCsv('subscriptions', rows);
                 }} className="px-4 py-2.5 rounded-xl text-sm font-semibold bg-white/[0.06] hover:bg-white/[0.09] text-slate-300 transition-colors">
                   ↓ Export CSV
                 </button>

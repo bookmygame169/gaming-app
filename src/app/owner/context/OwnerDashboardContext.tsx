@@ -720,12 +720,10 @@ function useOwnerDashboardValue({ activeTab }: { activeTab: OwnerRouteTab }) {
   const handleOrdersUpdated = useStableHandler(({
     bookingId,
     orders,
-    updatedAt,
   }: {
     amountDelta: number;
     bookingId: string;
     orders: any[];
-    updatedAt: string | null;
   }) => {
     refreshData();
     setBookingsMgmtRefreshKey(k => k + 1);
@@ -738,7 +736,6 @@ function useOwnerDashboardValue({ activeTab }: { activeTab: OwnerRouteTab }) {
       return {
         ...booking,
         booking_orders: orders,
-        ...(updatedAt ? { updated_at: updatedAt } : {}),
       };
     }));
 
@@ -748,7 +745,6 @@ function useOwnerDashboardValue({ activeTab }: { activeTab: OwnerRouteTab }) {
           ? {
               ...prev,
               booking_orders: orders,
-              ...(updatedAt ? { updated_at: updatedAt } : {}),
             }
           : prev
       ));

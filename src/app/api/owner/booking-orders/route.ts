@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getOwnedCafeIdForBooking, requireOwnerContext } from "@/lib/ownerAuth";
 import { adjustInventoryStockBatch, adjustInventoryStock } from "@/lib/inventoryStock";
+import { toWholeCount, toWholeRupees } from "@/lib/rupees";
 
 export const dynamic = "force-dynamic";
 
@@ -17,18 +18,6 @@ type InventoryItemRow = {
   stock_quantity: number | string | null;
   is_available: boolean | null;
 };
-
-function toPositiveInteger(value: unknown): number {
-  const numeric = Number(value);
-  if (!Number.isFinite(numeric)) return 0;
-  return Math.max(0, Math.floor(numeric));
-}
-
-function toAmount(value: unknown): number {
-  const numeric = Number(value);
-  if (!Number.isFinite(numeric)) return 0;
-  return Math.max(0, Math.round(numeric));
-}
 
 export async function POST(request: NextRequest) {
   try {
@@ -52,7 +41,7 @@ export async function POST(request: NextRequest) {
     const quantitiesByItemId = new Map<string, number>();
     for (const item of requestedItems) {
       const inventoryItemId = String(item.inventory_item_id || "");
-      const quantity = toPositiveInteger(item.quantity);
+      const quantity = toWholeCount(item.quantity);
       if (!inventoryItemId || quantity <= 0) continue;
       quantitiesByItemId.set(inventoryItemId, (quantitiesByItemId.get(inventoryItemId) || 0) + quantity);
     }
@@ -81,7 +70,7 @@ export async function POST(request: NextRequest) {
       }
 
       const requestedQuantity = quantitiesByItemId.get(itemId) || 0;
-      const stockQuantity = toPositiveInteger(inventoryItem.stock_quantity);
+      const stockQuantity = toWholeCount(inventoryItem.stock_quantity);
       if (requestedQuantity > stockQuantity) {
         return NextResponse.json(
           { error: `${inventoryItem.name} has only ${stockQuantity} left in stock` },
@@ -100,7 +89,7 @@ export async function POST(request: NextRequest) {
     const orders = itemIds.map((itemId) => {
       const inventoryItem = inventoryById.get(itemId)!;
       const quantity = quantitiesByItemId.get(itemId) || 0;
-      const unitPrice = toAmount(inventoryItem.price);
+      const unitPrice = toWholeRupees(inventoryItem.price);
       return {
         booking_id: bookingId,
         inventory_item_id: itemId,

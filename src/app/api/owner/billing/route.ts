@@ -18,7 +18,8 @@ import { getInitialOwnerBookingStatus } from "@/lib/bookingFilters";
 import { syncStationsForBooking } from "@/lib/stationSync";
 import { sendStationCommands } from "@/lib/stationCommands";
 import { awardPointsForBooking } from "@/lib/loyalty";
-import { insertBooking } from "@/lib/bookingInstants";
+import { bookingInstantFields, insertBooking } from "@/lib/bookingInstants";
+import { toWholeRupees } from "@/lib/rupees";
 
 export const dynamic = 'force-dynamic';
 
@@ -31,19 +32,9 @@ function validatePhone(phone: unknown): boolean {
   return PHONE_REGEX.test(phone.trim());
 }
 
-function toDbInteger(value: unknown, fallback = 0): number {
-  const numeric = Number(value);
-  if (!Number.isFinite(numeric)) return fallback;
-  return Math.max(0, Math.round(numeric));
-}
-
 function toPositiveDbInteger(value: unknown, fallback = 1): number {
-  return Math.max(1, toDbInteger(value, fallback));
-}
-
-function isMissingBookingsUpdatedAtError(error: { message?: string | null } | null | undefined): boolean {
-  const message = error?.message?.toLowerCase() || "";
-  return message.includes("bookings.updated_at") && message.includes("does not exist");
+  const numeric = Number(value);
+  return Math.max(1, Math.round(Number.isFinite(numeric) ? numeric : fallback));
 }
 
 function getItemDuration(item: { duration?: number; title?: string | null }): number | null {
@@ -114,7 +105,7 @@ function normalizeBookingItemPayload(raw: Partial<BookingItemPayload>, fallback?
     id: raw.id ?? fallback?.id,
     console: String(raw.console ?? fallback?.console ?? ""),
     quantity: toPositiveDbInteger(raw.quantity ?? fallback?.quantity ?? 1, 1),
-    price: toDbInteger(raw.price ?? fallback?.price ?? 0, 0),
+    price: toWholeRupees(raw.price ?? fallback?.price ?? 0),
     title: raw.title ?? fallback?.title ?? null,
     duration: raw.duration == null ? undefined : toPositiveDbInteger(raw.duration, 60),
     game_title:
@@ -134,6 +125,13 @@ function getRequestedStationsForItem(item: BookingItemPayload): string[] {
   return requestedStations.length === requiredUnits ? requestedStations : [];
 }
 
+function stationTakenResponse(stations: string[]) {
+  return NextResponse.json(
+    { error: `${stations.map((name) => name.toUpperCase()).join(", ")} was just booked by someone else. Please try again.` },
+    { status: 409 }
+  );
+}
+
 // PUT /api/owner/billing — update booking + optional booking_item or items array
 export async function PUT(request: NextRequest) {
   try {
@@ -143,7 +141,7 @@ export async function PUT(request: NextRequest) {
     }
 
     const { ownerId, supabase } = auth.context;
-    const { bookingId, bookingItemId, booking, item, items, updatedAtCheck, checkout } = await request.json();
+    const { bookingId, bookingItemId, booking, item, items, checkout } = await request.json();
 
     if (!bookingId) {
       return NextResponse.json({ error: "bookingId is required" }, { status: 400 });
@@ -190,7 +188,7 @@ export async function PUT(request: NextRequest) {
       }
     }
     if (safeBooking.total_amount !== undefined) {
-      safeBooking.total_amount = toDbInteger(safeBooking.total_amount, 0);
+      safeBooking.total_amount = toWholeRupees(safeBooking.total_amount);
     }
     if (safeBooking.duration !== undefined) {
       safeBooking.duration = toPositiveDbInteger(safeBooking.duration, Number(existingBooking.duration || 60));
@@ -206,36 +204,18 @@ export async function PUT(request: NextRequest) {
       const settled =
         (itemRows ?? []).reduce((sum, row) => sum + (Number(row.price) || 0), 0) +
         (orderRows ?? []).reduce((sum, row) => sum + (Number(row.total_price) || 0), 0);
-      safeBooking.paid_amount = toDbInteger(settled, 0);
+      safeBooking.paid_amount = toWholeRupees(settled);
       safeBooking.paid_at = new Date().toISOString();
     }
 
-    // Conflict detection: if caller provided a base updated_at, verify it hasn't changed
-    if (updatedAtCheck) {
-      const { data: currentVersionRow, error: versionError } = await supabase
-        .from("bookings")
-        .select("updated_at")
-        .eq("id", bookingId)
-        .maybeSingle();
-
-      if (versionError && !isMissingBookingsUpdatedAtError(versionError)) {
-        console.error("Error fetching booking version:", versionError);
-      }
-
-      const currentVersion = currentVersionRow?.updated_at ?? null;
-      if (currentVersion && currentVersion !== updatedAtCheck) {
-        return NextResponse.json({ error: 'Conflict: booking was modified after you opened it' }, { status: 409 });
-      }
-    }
-
     let resolvedItemsForWrite: BookingItemPayload[] | null = null;
+    let currentItems: BookingItemRecord[] = [];
     let shouldDeleteMissingItems = false;
     let stationConflictCheck: {
       bookingDate: string;
       startTime: string;
       duration: number;
       stationNames: string[];
-      revertItems: BookingItemRecord[];
     } | null = null;
 
     if ((bookingItemId && item) || (items && Array.isArray(items))) {
@@ -248,7 +228,7 @@ export async function PUT(request: NextRequest) {
         return NextResponse.json({ error: getError.message }, { status: 500 });
       }
 
-      const currentItems = (currentDbItems || []) as BookingItemRecord[];
+      currentItems = (currentDbItems || []) as BookingItemRecord[];
       const currentById = new Map(currentItems.map((currentItem) => [currentItem.id, currentItem]));
       let proposedItems: BookingItemPayload[];
 
@@ -314,62 +294,57 @@ export async function PUT(request: NextRequest) {
           startTime: nextStartTime,
           duration: requestedDuration,
           stationNames: assignedStationNames,
-          revertItems: currentItems,
         };
       }
 
       safeBooking.duration = toPositiveDbInteger(requestedDuration, Number(existingBooking.duration || 60));
     }
 
-    // Support item sync — upsert FIRST, delete AFTER to avoid data loss on failure
     if (resolvedItemsForWrite) {
-      const itemIdsToKeep = resolvedItemsForWrite.filter(it => it.id).map(it => it.id);
-      const { data: currentDbItems, error: getError } = await supabase
-        .from("booking_items")
-        .select("id")
-        .eq("booking_id", bookingId);
+      const keptIds = new Set(resolvedItemsForWrite.map((it) => it.id).filter(Boolean));
+      const itemIdsToDelete = shouldDeleteMissingItems
+        ? currentItems.map((it) => it.id).filter((id) => !keptIds.has(id))
+        : [];
 
-      if (getError) {
-        return NextResponse.json({ error: getError.message }, { status: 500 });
-      }
-
-      const dbItemIds = (currentDbItems || []).map(it => it.id);
-      const itemIdsToDelete = dbItemIds.filter(id => !itemIdsToKeep.includes(id));
-
-      // 2. Upsert (update existing + insert new) BEFORE deleting — if this fails, nothing is lost
-      const itemResults = await Promise.all(resolvedItemsForWrite.map((it: BookingItemPayload) => {
-        if (it.id) {
-          return supabase
-            .from("booking_items")
-            .update({ console: it.console, quantity: it.quantity, price: toDbInteger(it.price, 0), title: it.title })
-            .eq("id", it.id)
-            .eq("booking_id", bookingId);
-        } else {
-          return supabase
-            .from("booking_items")
-            .insert({ booking_id: bookingId, console: it.console, quantity: it.quantity, price: toDbInteger(it.price, 0), title: it.title });
-        }
+      // Write the changed and new lines first. Lines are only removed at the
+      // very end, so anything that goes wrong before then can be undone.
+      const itemResults = await Promise.all(resolvedItemsForWrite.map((it) => {
+        const fields = {
+          console: it.console,
+          quantity: it.quantity,
+          price: toWholeRupees(it.price),
+          title: it.title,
+        };
+        return it.id
+          ? supabase.from("booking_items").update(fields).eq("id", it.id).eq("booking_id", bookingId).select("id")
+          : supabase
+              .from("booking_items")
+              .insert({ booking_id: bookingId, ...fields, ...(it.game_title ? { game_title: it.game_title } : {}) })
+              .select("id");
       }));
-      const firstItemError = itemResults.find(r => r.error);
-      if (firstItemError?.error) {
-        // Upserts failed — no deletes happened, DB is still intact
-        return NextResponse.json({ error: firstItemError.error.message }, { status: 500 });
+      const newItemIds = itemResults.flatMap((result, index) =>
+        resolvedItemsForWrite![index].id ? [] : (result.data ?? []).map((row) => row.id)
+      );
+
+      const undoItemWrites = async () => {
+        await Promise.all([
+          ...currentItems.map(({ id, ...fields }) =>
+            supabase.from("booking_items").update(fields).eq("id", id).eq("booking_id", bookingId)
+          ),
+          ...(newItemIds.length > 0
+            ? [supabase.from("booking_items").delete().in("id", newItemIds).eq("booking_id", bookingId)]
+            : []),
+        ]);
+      };
+
+      const firstItemError = itemResults.find((result) => result.error)?.error;
+      if (firstItemError) {
+        await undoItemWrites();
+        return NextResponse.json({ error: firstItemError.message }, { status: 500 });
       }
 
-      // 3. Only delete removed items AFTER successful upserts
-      if (shouldDeleteMissingItems && itemIdsToDelete.length > 0) {
-        const { error: delError } = await supabase
-          .from("booking_items")
-          .delete()
-          .in("id", itemIdsToDelete)
-          .eq("booking_id", bookingId);
-        if (delError) return NextResponse.json({ error: delError.message }, { status: 500 });
-      }
-
-      // Re-verify no concurrent request claimed the same station(s) between
-      // our read and this write. If it did, revert the items we just wrote
-      // back to their pre-edit state and ask the caller to retry — better
-      // than silently leaving two bookings on the same physical station.
+      // Someone else may have taken the same station between our read and this
+      // write. Undo and ask to retry, rather than leave two bookings on it.
       if (stationConflictCheck) {
         const conflicts = await findConflictingStations(
           supabase,
@@ -381,24 +356,35 @@ export async function PUT(request: NextRequest) {
           stationConflictCheck.stationNames
         );
         if (conflicts.length > 0) {
-          await Promise.all(stationConflictCheck.revertItems.map((revertItem) =>
-            supabase
-              .from("booking_items")
-              .update({
-                console: revertItem.console,
-                quantity: revertItem.quantity,
-                price: revertItem.price,
-                title: revertItem.title,
-              })
-              .eq("id", revertItem.id)
-              .eq("booking_id", bookingId)
-          ));
-          return NextResponse.json(
-            { error: `${conflicts.map((s) => s.toUpperCase()).join(", ")} was just booked by someone else. Please try again.` },
-            { status: 409 }
-          );
+          await undoItemWrites();
+          return stationTakenResponse(conflicts);
         }
       }
+
+      if (itemIdsToDelete.length > 0) {
+        const { error: delError } = await supabase
+          .from("booking_items")
+          .delete()
+          .in("id", itemIdsToDelete)
+          .eq("booking_id", bookingId);
+        if (delError) return NextResponse.json({ error: delError.message }, { status: 500 });
+      }
+    }
+
+    // The PCs go by the exact start and end moments, so those move with the
+    // date, time and length. Left behind, a shortened session kept running.
+    const timeChanged = (["booking_date", "start_time", "duration"] as const).some(
+      (field) => safeBooking[field] !== undefined && safeBooking[field] !== existingBooking[field]
+    );
+    if (timeChanged) {
+      Object.assign(
+        safeBooking,
+        bookingInstantFields(
+          String(safeBooking.booking_date ?? existingBooking.booking_date ?? ""),
+          String(safeBooking.start_time ?? existingBooking.start_time ?? ""),
+          Number(safeBooking.duration ?? existingBooking.duration)
+        )
+      );
     }
 
     // Update booking
@@ -539,7 +525,7 @@ export async function DELETE(request: NextRequest) {
 
       const { error: updateError } = await supabase
         .from("bookings")
-        .update({ total_amount: toDbInteger(recomputedTotal, 0) })
+        .update({ total_amount: toWholeRupees(recomputedTotal) })
         .eq("id", bookingId);
 
       if (updateError) {
@@ -658,13 +644,13 @@ export async function POST(request: NextRequest) {
   const { paid_at: _ignoredPaidAt, paid_amount: rawPaidAmount, ...bookingFields } = booking;
   void _ignoredPaidAt;
   const paidAmount = booking.source !== "advance" && rawPaidAmount != null
-    ? toDbInteger(rawPaidAmount, 0)
+    ? toWholeRupees(rawPaidAmount)
     : null;
 
   const resolvedBooking = {
     ...bookingFields,
     ...(paidAmount !== null ? { paid_amount: paidAmount, paid_at: new Date().toISOString() } : {}),
-    total_amount: toDbInteger(booking.total_amount, 0),
+    total_amount: toWholeRupees(booking.total_amount),
     duration: toPositiveDbInteger(resolvedDuration, 60),
     status: booking.status === "in-progress" || booking.status === "confirmed"
       ? getInitialOwnerBookingStatus(booking.booking_date, booking.start_time)
@@ -684,7 +670,7 @@ export async function POST(request: NextRequest) {
       booking_id: newBooking.id,
       console: item.console,
       quantity: item.quantity,
-      price: toDbInteger(item.price, 0),
+      price: toWholeRupees(item.price),
       title: normalizeBookingItemTitle(item),
       // Only sent when set, so a database without the column (migration
       // 20261129150000 not yet run) still takes every normal booking.
@@ -717,10 +703,7 @@ export async function POST(request: NextRequest) {
       if (conflicts.length > 0) {
         await supabase.from('booking_items').delete().eq('booking_id', newBooking.id);
         await supabase.from('bookings').delete().eq('id', newBooking.id);
-        return NextResponse.json(
-          { error: `${conflicts.map((s) => s.toUpperCase()).join(", ")} was just booked by someone else. Please try again.` },
-          { status: 409 }
-        );
+        return stationTakenResponse(conflicts);
       }
     }
   }

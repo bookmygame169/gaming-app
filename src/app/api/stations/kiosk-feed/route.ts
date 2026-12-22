@@ -1,16 +1,12 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { readStationIdentity, requireKnownStation, requireStationToken } from "@/lib/stationAgentAuth";
 import { findLiveBookingForStation } from "@/lib/stationLiveSession";
 import { chatSince, cleanMessage, orderNews, type KioskMessage, type KioskNewsItem } from "@/lib/kioskNews";
 import { cleanCoverUrl } from "@/lib/kioskState";
+import { noStoreJson } from "@/lib/noStoreJson";
 
 export const dynamic = "force-dynamic";
-
-const NO_STORE = { "Cache-Control": "no-store" };
-function reply(body: unknown, status = 200) {
-  return NextResponse.json(body, { status, headers: NO_STORE });
-}
 
 /** Today in India, as the tournaments table stores dates. */
 function todayInIndia(): string {
@@ -32,7 +28,7 @@ export async function POST(request: NextRequest) {
     const identity = readStationIdentity(body);
     const unauthorized = requireStationToken(request, identity?.cafeId, identity?.stationName);
     if (unauthorized) return unauthorized;
-    if (!identity) return reply({ error: "cafeId and stationName are required" }, 400);
+    if (!identity) return noStoreJson({ error: "cafeId and stationName are required" }, 400);
 
     const supabase = getSupabaseAdmin();
     const unknown = await requireKnownStation(supabase, identity);
@@ -97,7 +93,7 @@ export async function POST(request: NextRequest) {
         }),
       ];
 
-      return reply({ items: orderNews(items) });
+      return noStoreJson({ items: orderNews(items) });
     }
 
     if (action === "messages" || action === "send") {
@@ -105,7 +101,7 @@ export async function POST(request: NextRequest) {
 
       if (action === "send") {
         const text = cleanMessage(body?.body);
-        if (!text) return reply({ error: "Type a message first." }, 400);
+        if (!text) return noStoreJson({ error: "Type a message first." }, 400);
 
         // Enough to ask for help a few times; not enough to flood the counter.
         const { count } = await supabase
@@ -115,7 +111,7 @@ export async function POST(request: NextRequest) {
           .eq("station_name", identity.stationName)
           .eq("sender", "customer")
           .gte("created_at", new Date(Date.now() - 60_000).toISOString());
-        if ((count ?? 0) >= 5) return reply({ error: "Slow down a little - staff have your messages." }, 429);
+        if ((count ?? 0) >= 5) return noStoreJson({ error: "Slow down a little - staff have your messages." }, 429);
 
         const booking = await findLiveBookingForStation(supabase, identity.cafeId, identity.stationName);
         const { error } = await supabase.from("kiosk_messages").insert({
@@ -127,7 +123,7 @@ export async function POST(request: NextRequest) {
         });
         if (error) {
           console.error("Could not save kiosk message:", error.message);
-          return reply({ error: "Could not send. Please ask at the counter." }, 500);
+          return noStoreJson({ error: "Could not send. Please ask at the counter." }, 500);
         }
       }
 
@@ -139,7 +135,7 @@ export async function POST(request: NextRequest) {
         .gte("created_at", since)
         .order("created_at", { ascending: true })
         .limit(100);
-      if (error) return reply({ error: "Could not load messages." }, 500);
+      if (error) return noStoreJson({ error: "Could not load messages." }, 500);
 
       // The customer has seen staff's replies now.
       if (action === "messages" && body?.markRead === true) {
@@ -160,12 +156,12 @@ export async function POST(request: NextRequest) {
         createdAt: row.created_at as string,
         seen: row.sender === "customer" ? Boolean(row.read_at) : undefined,
       }));
-      return reply({ messages });
+      return noStoreJson({ messages });
     }
 
-    return reply({ error: "Unknown action" }, 400);
+    return noStoreJson({ error: "Unknown action" }, 400);
   } catch (err) {
     console.error("Kiosk feed error:", err);
-    return reply({ error: "Internal server error" }, 500);
+    return noStoreJson({ error: "Internal server error" }, 500);
   }
 }

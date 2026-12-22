@@ -2,6 +2,7 @@
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
+import { downloadCsv } from "@/lib/downloadCsv";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
@@ -1285,14 +1286,7 @@ export function useAdminDashboardController(activeTab: AdminRouteTab) {
         c.last_visit,
       ]),
     ];
-    const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
-    const blob = new Blob([csv], { type: 'text/csv' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `offline-customers-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadCsv('offline-customers', rows);
   };
 
   // ─── Cafe management handlers ───────────────────────────────────────────────
@@ -1696,14 +1690,7 @@ export function useAdminDashboardController(activeTab: AdminRouteTab) {
         formatDate(c.created_at),
       ]),
     ];
-    const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
-    const blob = new Blob([csv], { type: 'text/csv' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `cafes-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadCsv('cafes', rows);
   }
 
   function downloadBookingsCSV() {
@@ -1715,14 +1702,7 @@ export function useAdminDashboardController(activeTab: AdminRouteTab) {
         b.source, b.status,
       ]),
     ];
-    const csv = rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
-    const blob = new Blob([csv], { type: 'text/csv' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `bookings-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadCsv('bookings', rows);
   }
 
   function downloadAuditCSV() {
@@ -1736,14 +1716,7 @@ export function useAdminDashboardController(activeTab: AdminRouteTab) {
         l.details ? JSON.stringify(l.details) : '',
       ]),
     ];
-    const csv = rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
-    const blob = new Blob([csv], { type: 'text/csv' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `audit-logs-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadCsv('audit-logs', rows);
   }
 
   async function bulkToggleCafeStatus(newStatus: boolean) {

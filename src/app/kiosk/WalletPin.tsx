@@ -3,9 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Delete, Loader2, Lock, X } from "lucide-react";
-
-const LIME = "#d8ff3c";
-const ORANGE = "#ff5c2b";
+import { LIME, ORANGE } from "@/lib/brandColors";
 
 /** What the server wants before a wallet payment from the PC goes through. */
 export type PinNeed = "create" | "enter" | "locked";

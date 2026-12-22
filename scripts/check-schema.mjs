@@ -208,6 +208,46 @@ function topLevelKeys(source, open) {
   return keys;
 }
 
+/** Splits "a, b(c, d), e" at the commas that are not inside brackets. */
+function splitTopLevel(text) {
+  const parts = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i <= text.length; i++) {
+    if (text[i] === "(") depth++;
+    else if (text[i] === ")") depth--;
+    else if (i === text.length || (text[i] === "," && depth === 0)) {
+      parts.push(text.slice(start, i).trim());
+      start = i + 1;
+    }
+  }
+  return parts.filter(Boolean);
+}
+
+/**
+ * The columns a select names that the table does not have.
+ *
+ * Handles "alias:column", "column::cast" and embedded tables such as
+ * "bookings!inner(id, status)". An embed under a name that is not a table (a
+ * foreign key alias) is skipped rather than guessed at.
+ */
+function unknownSelectColumns(schema, table, select) {
+  const columns = schema.tables.get(table);
+  if (!columns) return [];
+
+  return splitTopLevel(select).flatMap((part) => {
+    const embed = part.match(/^([^(]+)\(([\s\S]*)\)$/);
+    if (embed) {
+      const name = embed[1].split(":").pop().split("!")[0].trim();
+      return unknownSelectColumns(schema, name, embed[2]);
+    }
+    const column = part.replace(/::.*$/, "").split(":").pop().trim();
+    return column === "*" || columns.has(column) || !/^[a-z_0-9]+$/.test(column)
+      ? []
+      : [`${table}.${column}`];
+  });
+}
+
 function lineOf(source, index) {
   return source.slice(0, index).split("\n").length;
 }
@@ -285,8 +325,27 @@ const problems = [];
       }
     }
 
-    // Reads. Only the table name is checked: select strings carry embedded
-    // relationships and aliases that are not worth parsing badly.
+    // Columns read. Reading one that is not there fails the whole query, and
+    // code that ignores the error just shows an empty list: that is how the
+    // snacks on a booking stopped being listed at all.
+    const readCall =
+      /\.from\(\s*['"]([a-z_0-9]+)['"]\s*\)\s*\.select\(\s*(?:"([^"]*)"|'([^']*)'|`([^`$]*)`|([A-Z][A-Z_]+)\b)/g;
+    // A column list kept in a constant at the top of the same file.
+    const constantText = (name) =>
+      source.match(new RegExp(`const ${name}(?:: string)? =\\s*["'\`]([^"'\`$]*)["'\`];`))?.[1] ?? "";
+    for (const match of source.matchAll(readCall)) {
+      const unknown = unknownSelectColumns(schema, match[1], match[2] ?? match[3] ?? match[4] ?? constantText(match[5])).filter(
+        (column) => !optional.has(column)
+      );
+      if (unknown.length > 0) {
+        problems.push({
+          where: `${where}:${lineOf(source, match.index)}`,
+          what: `reads unknown column${unknown.length > 1 ? "s" : ""}: ${unknown.join(", ")}`,
+        });
+      }
+    }
+
+    // Tables read.
     for (const match of source.matchAll(/\.from\(\s*['"]([a-z_0-9]+)['"]\s*\)/g)) {
       if (!schema.tables.has(match[1])) {
         const at = `${where}:${lineOf(source, match.index)}`;

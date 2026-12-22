@@ -1,5 +1,6 @@
 'use client';
 
+import { downloadCsv } from '@/lib/downloadCsv';
 import { useCallback, useEffect, useState } from 'react';
 import { Chips, Field, Panel, PrimaryButton } from './consoleUi';
 import { Trophy, Users, Gift, Target, SlidersHorizontal, Search, Download, Sparkles, History } from 'lucide-react';
@@ -253,15 +254,7 @@ function PointsDesk({ cafeId }: { cafeId: string }) {
             m.name || '', m.phone, String(m.balance), String(m.worthRupees),
             String(m.earned), String(m.earned30d), String(m.redeemed), m.lastActivity || '',
         ]);
-        const escape = (cell: string) => `"${String(cell).replace(/"/g, '""')}"`;
-        const csv = [header, ...rows].map((cols) => cols.map(escape).join(',')).join('\n');
-        const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = `loyalty-${new Date().toISOString().slice(0, 10)}.csv`;
-        link.click();
-        URL.revokeObjectURL(url);
+        downloadCsv('loyalty', [header, ...rows]);
     };
 
     return (

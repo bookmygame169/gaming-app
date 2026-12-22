@@ -1,3 +1,4 @@
+import { fetchAllRows } from "@/lib/db/pagination";
 import { NextRequest, NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireOwnerCafeAccess, requireOwnerContext } from "@/lib/ownerAuth";
@@ -30,8 +31,6 @@ type Shape =
   | "orders-by-booking"
   | "orders-in-range"
   | "station-pricing"
-  | "booking-updated-at"
-  | "booking-customers"
   | "customer-search";
 
 /** Rejects anything that is not a sane ISO timestamp before it reaches a filter. */
@@ -104,7 +103,7 @@ export async function POST(request: NextRequest) {
         // read any booking's orders by guessing an id.
         const { data: booking } = await supabase
           .from("bookings")
-          .select("id, updated_at")
+          .select("id")
           .eq("id", bookingId)
           .eq("cafe_id", cafeId)
           .maybeSingle();
@@ -120,7 +119,7 @@ export async function POST(request: NextRequest) {
           .order("ordered_at", { ascending: false });
 
         if (error) throw error;
-        return NextResponse.json({ rows: data || [], updatedAt: booking.updated_at });
+        return NextResponse.json({ rows: data || [] });
       }
 
       case "orders-in-range": {
@@ -133,22 +132,26 @@ export async function POST(request: NextRequest) {
         const itemIds = await itemIdsFor(supabase, cafeId);
         if (itemIds.length === 0) return NextResponse.json({ rows: [] });
 
-        const { data, error } = await supabase
-          .from("booking_orders")
-          .select(
-            `*, bookings!inner(id, cafe_id, customer_name, customer_phone,
-              booking_date, start_time, payment_mode, status)`
-          )
-          .in("inventory_item_id", itemIds)
-          .neq("bookings.status", "cancelled")
-          .neq("bookings.payment_mode", "owner")
-          .is("bookings.deleted_at", null)
-          .gte("ordered_at", startIso)
-          .lte("ordered_at", endIso)
-          .order("ordered_at", { ascending: false });
+        // Every row, not the first 1,000: the inventory report adds these up.
+        const { rows, error } = await fetchAllRows(() =>
+          supabase
+            .from("booking_orders")
+            .select(
+              `*, bookings!inner(id, cafe_id, customer_name, customer_phone,
+                booking_date, start_time, payment_mode, status)`
+            )
+            .in("inventory_item_id", itemIds)
+            .neq("bookings.status", "cancelled")
+            .neq("bookings.payment_mode", "owner")
+            .is("bookings.deleted_at", null)
+            .gte("ordered_at", startIso)
+            .lte("ordered_at", endIso)
+            .order("ordered_at", { ascending: false })
+            .order("id", { ascending: false })
+        );
 
-        if (error) throw error;
-        return NextResponse.json({ rows: data || [] });
+        if (error) throw new Error(error);
+        return NextResponse.json({ rows });
       }
 
       case "station-pricing": {
@@ -156,36 +159,6 @@ export async function POST(request: NextRequest) {
           .from("station_pricing")
           .select("*")
           .eq("cafe_id", cafeId);
-
-        if (error) throw error;
-        return NextResponse.json({ rows: data || [] });
-      }
-
-      case "booking-updated-at": {
-        const bookingId = String(body?.bookingId || "");
-        if (!bookingId) {
-          return NextResponse.json({ error: "bookingId is required" }, { status: 400 });
-        }
-
-        const { data } = await supabase
-          .from("bookings")
-          .select("updated_at")
-          .eq("id", bookingId)
-          .eq("cafe_id", cafeId)
-          .maybeSingle();
-
-        return NextResponse.json({ updatedAt: data?.updated_at ?? null });
-      }
-
-      case "booking-customers": {
-        const { data, error } = await supabase
-          .from("bookings")
-          .select("customer_name, customer_phone")
-          .eq("cafe_id", cafeId)
-          .is("deleted_at", null)
-          .not("customer_phone", "is", null)
-          .order("created_at", { ascending: false })
-          .limit(500);
 
         if (error) throw error;
         return NextResponse.json({ rows: data || [] });

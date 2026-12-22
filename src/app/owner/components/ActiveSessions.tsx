@@ -17,10 +17,6 @@ interface SessionEndedInfo {
     duration: number;
 }
 
-function parseStartMinutes(startTime: string): number | null {
-    return parseTimeToMinutes(startTime);
-}
-
 function calcTimeRemaining(startMinutes: number, duration: number, currentMinutes: number): number {
     const endMinutes = startMinutes + duration;
     if (endMinutes > 1440) {
@@ -132,7 +128,7 @@ export function ActiveSessions({
                 const bi = booking.booking_items?.[0];
                 const duration = getBookingItemDurationMinutes(bi, booking.duration || 60);
                 if (!duration) return 999;
-                const startMinutes = parseStartMinutes(booking.start_time);
+                const startMinutes = parseTimeToMinutes(booking.start_time);
                 if (startMinutes === null) return 999;
                 return Math.max(0, calcTimeRemaining(startMinutes, duration, sortMinute));
             };
@@ -155,7 +151,7 @@ export function ActiveSessions({
             const bi = booking.booking_items?.[0];
             const duration = getBookingItemDurationMinutes(bi, booking.duration || 60);
             if (!duration) return;
-            const startMinutes = parseStartMinutes(booking.start_time);
+            const startMinutes = parseTimeToMinutes(booking.start_time);
             if (startMinutes === null) return;
             const timeRemaining = calcTimeRemaining(startMinutes, duration, currentMinutes);
             if (timeRemaining <= 0) {
@@ -269,7 +265,7 @@ export function ActiveSessions({
                 const itemDuration = getBookingItemDurationMinutes(consoleInfo, booking.duration || 60);
 
                 if (booking.start_time && itemDuration) {
-                    const startMinutes = parseStartMinutes(booking.start_time);
+                    const startMinutes = parseTimeToMinutes(booking.start_time);
                     if (startMinutes !== null) {
                         timeRemaining = Math.max(0, calcTimeRemaining(startMinutes, itemDuration, currentMinutes));
                         const endTotalMinutes = (startMinutes + itemDuration) % 1440;

@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Plus, Minus, Trash2, Loader2, ShoppingCart, Check, Package } from 'lucide-react';
 import { InventoryItem, BookingOrder } from '@/types/inventory';
-import { fetchBookingUpdatedAt, fetchInventory, fetchOrdersForBooking } from "@/app/owner/ownerLookup";
+import { fetchInventory, fetchOrdersForBooking } from "@/app/owner/ownerLookup";
 
 interface Props {
   bookingId: string;
@@ -13,17 +13,12 @@ interface Props {
     amountDelta: number;
     bookingId: string;
     orders: BookingOrder[];
-    updatedAt: string | null;
   }) => void;
 }
 
 interface CartItem {
   item: InventoryItem;
   quantity: number;
-}
-
-async function getBookingUpdatedAt(cafeId: string, bookingId: string): Promise<string | null> {
-  return fetchBookingUpdatedAt(cafeId, bookingId);
 }
 
 export default function InlineSnackManager({ bookingId, cafeId, existingOrders, onOrdersUpdated }: Props) {
@@ -112,8 +107,7 @@ export default function InlineSnackManager({ bookingId, cafeId, existingOrders, 
       setCart([]);
       loadInventory();
 
-      const updatedAt = await getBookingUpdatedAt(cafeId, bookingId);
-      onOrdersUpdated({ amountDelta: Number(result.amountAdded) || 0, bookingId, orders: next, updatedAt });
+      onOrdersUpdated({ amountDelta: Number(result.amountAdded) || 0, bookingId, orders: next });
 
       setAddedAnim(true);
       setTimeout(() => setAddedAnim(false), 1800);
@@ -142,8 +136,7 @@ export default function InlineSnackManager({ bookingId, cafeId, existingOrders, 
       setOrders(next);
       loadInventory();
 
-      const updatedAt = await getBookingUpdatedAt(cafeId, bookingId);
-      onOrdersUpdated({ amountDelta: -(Number(result.amountRemoved ?? order.total_price) || 0), bookingId, orders: next, updatedAt });
+      onOrdersUpdated({ amountDelta: -(Number(result.amountRemoved ?? order.total_price) || 0), bookingId, orders: next });
     } catch (e) {
       console.error('InlineSnackManager: remove failed', e);
       alert(e instanceof Error ? e.message : 'Failed to remove item. Please try again.');

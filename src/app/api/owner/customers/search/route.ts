@@ -3,6 +3,7 @@ import {
   requireOwnerCafeAccess,
   requireOwnerContext,
 } from "@/lib/ownerAuth";
+import { sanitizeSearchTerm } from "@/lib/db/search";
 
 export const dynamic = "force-dynamic";
 
@@ -16,10 +17,6 @@ type ProfileRow = {
   last_name: string | null;
   phone: string | null;
 };
-
-function sanitizeSearchTerm(search: string): string {
-  return search.replace(/[(),]/g, " ").replace(/\s+/g, " ").trim();
-}
 
 export async function GET(request: NextRequest) {
   const auth = await requireOwnerContext(request);

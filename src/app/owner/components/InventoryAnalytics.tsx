@@ -29,6 +29,7 @@ import {
 } from '@/types/inventory';
 import { getTimezoneOffset } from '../utils';
 import { fetchInventory, fetchOrdersInRange } from "@/app/owner/ownerLookup";
+import { formatLocalDate, parseLocalDate } from "@/app/owner/utils/browserDates";
 
 interface InventoryAnalyticsProps {
   cafeId: string;
@@ -59,15 +60,6 @@ interface SaleTransaction {
   totalAmount: number;
   isOwnerUse: boolean;
 }
-
-const formatLocalDate = (date: Date): string => (
-  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
-);
-
-const parseLocalDate = (value: string): Date => {
-  const [year, month, day] = value.split('-').map(Number);
-  return new Date(year, month - 1, day);
-};
 
 const CATEGORY_COLORS: Record<InventoryCategory, { bg: string; text: string; bar: string }> = {
   snacks: { bg: 'bg-[#ff5c2b]/10', text: 'text-[#ff5c2b]', bar: 'bg-[#ff5c2b]' },

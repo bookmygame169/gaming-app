@@ -1,5 +1,6 @@
 'use client';
 
+import { downloadCsv } from '@/lib/downloadCsv';
 import { passStatus } from '@/lib/ownerAvailability';
 import { useState, useMemo, useEffect } from 'react';
 import { Card, Button, Input, Select } from './ui';
@@ -270,21 +271,9 @@ export function Memberships({
     );
 
 
-    const downloadCsv = (name: string, header: string[], rows: string[][]) => {
-        const escape = (cell: string) => `"${String(cell).replace(/"/g, '""')}"`;
-        const csv = [header, ...rows].map((cols) => cols.map(escape).join(',')).join('\n');
-        const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = `${name}-${new Date().toISOString().slice(0, 10)}.csv`;
-        link.click();
-        URL.revokeObjectURL(url);
-    };
-
-    const exportMembersCsv = () => downloadCsv('memberships', 
+    const exportMembersCsv = () => downloadCsv('memberships', [
         ['Member', 'Phone', 'Plan', 'Paid', 'Hours bought', 'Hours left', 'Expires', 'Status'],
-        filteredSubscriptions.map((sub) => [
+        ...filteredSubscriptions.map((sub) => [
             sub.customer_name || '',
             sub.customer_phone || '',
             sub.membership_plans?.name || '',
@@ -293,11 +282,12 @@ export function Memberships({
             sub.is_unlimited ? 'unlimited' : String(sub.hours_remaining ?? ''),
             sub.expiry_date || '',
             sub.status || '',
-        ]));
+        ]),
+    ]);
 
-    const exportPlansCsv = () => downloadCsv('membership-plans',
+    const exportPlansCsv = () => downloadCsv('membership-plans', [
         ['Plan', 'Console', 'Price', 'Hours', 'Validity days', 'Sold', 'Revenue'],
-        cafeMembershipPlans.map((plan) => {
+        ...cafeMembershipPlans.map((plan) => {
             const on = planSales.filter((sub) => sub.membership_plan_id === plan.id);
             return [
                 plan.name,
@@ -308,7 +298,8 @@ export function Memberships({
                 String(on.length),
                 String(Math.round(on.reduce((sum, sub) => sum + (Number(sub.amount_paid) || 0), 0))),
             ];
-        }));
+        }),
+    ]);
 
     /** Passes inside their last week, worth a message before they lapse. */
     const expiringSoon = cafeSubscriptions

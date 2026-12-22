@@ -1,6 +1,7 @@
 'use client';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
+import { downloadCsv } from '@/lib/downloadCsv';
 import { floorState, type FloorState } from '@/lib/ownerAvailability';
 import { PcManagePanel, type ManagedPc } from './PcManagePanel';
 import { StationPlayRequests } from './StationPlayRequests';
@@ -9,8 +10,11 @@ import { Wrench, Power, LockKeyhole, Trash2, Pencil, Plus, Search, Layers, Monit
 import React, { useState } from 'react';
 import { getBookingItemDurationMinutes, isBookingActiveNow, isBookingItemActiveNow } from '@/lib/bookingFilters';
 import { isBillableRevenueBooking } from '@/lib/ownerRevenue';
+import { getIndiaDateDaysAgo, getIndiaDateString } from '@/lib/indiaTime';
 import { WhatToFix, type Insight } from './consoleUi';
 import { CafeRow, BookingRow } from '../types';
+import { getAssignedStationsFromItemTitle } from '@/app/owner/utils/dashboardHelpers';
+import { parseTimeToMinutes } from '@/lib/timeUtils';
 
 interface StationsTabProps {
     currentCafe: CafeRow | null;
@@ -37,17 +41,6 @@ interface StationsTabProps {
     view?: 'floor' | 'earnings';
 }
 
-function parseStartMinutes(startTime: string): number | null {
-    const m = startTime.match(/(\d{1,2}):(\d{2})\s*(am|pm)?/i);
-    if (!m) return null;
-    let h = parseInt(m[1]);
-    const min = parseInt(m[2]);
-    const p = m[3]?.toLowerCase();
-    if (p === 'pm' && h !== 12) h += 12;
-    else if (p === 'am' && h === 12) h = 0;
-    return h * 60 + min;
-}
-
 function formatEndTime(startMin: number, duration: number): string {
     const endMin = (startMin + duration) % 1440;
     const h = Math.floor(endMin / 60);
@@ -55,16 +48,6 @@ function formatEndTime(startMin: number, duration: number): string {
     const p = h >= 12 ? 'pm' : 'am';
     const h12 = h === 0 ? 12 : h > 12 ? h - 12 : h;
     return `${h12}:${m.toString().padStart(2, '0')} ${p}`;
-}
-
-function getAssignedStations(title: string | null | undefined): string[] {
-    const stationPart = title?.split('|')[1]?.trim();
-    if (!stationPart) return [];
-
-    return stationPart
-        .split(',')
-        .map((station) => station.trim().toLowerCase())
-        .filter(Boolean);
 }
 
 function getOccupiedUnits(consoleType: string, quantity: number | null | undefined): number {
@@ -130,11 +113,11 @@ export function StationsTab({
                 const itemDuration = getBookingItemDurationMinutes(item, b.duration || 60);
                 let endTimeStr = '';
                 if (b.start_time) {
-                    const startMin = parseStartMinutes(b.start_time);
+                    const startMin = parseTimeToMinutes(b.start_time);
                     if (startMin !== null) endTimeStr = formatEndTime(startMin, itemDuration);
                 }
 
-                const assignedStations = getAssignedStations(item.title);
+                const assignedStations = getAssignedStationsFromItemTitle(item.title);
                 if (assignedStations.length > 0) {
                     assignedStations.forEach((stationName) => {
                         stationOccupancy.set(stationName, { customerName, endTime: endTimeStr });
@@ -190,12 +173,8 @@ export function StationsTab({
 
     // Both ends. Without an upper bound an advance booking for next Friday
     // counts as revenue this station has already earned.
-    const todayIso = new Date().toISOString().slice(0, 10);
-    const weekAgoIso = (() => {
-        const d = new Date();
-        d.setDate(d.getDate() - 6);
-        return d.toISOString().slice(0, 10);
-    })();
+    const todayIso = getIndiaDateString();
+    const weekAgoIso = getIndiaDateDaysAgo(6);
 
     const stationWeek = new Map<string, { minutes: number; revenue: number }>();
     const typeWeek = new Map<string, { minutes: number; revenue: number }>();
@@ -217,7 +196,7 @@ export function StationsTab({
                 // plan, not at the station — Reports leaves it out of console
                 // revenue for that reason. It still occupies the hours.
                 const revenue = b.source === 'membership' ? 0 : Number(item.price) || 0;
-                const named = getAssignedStations(item.title);
+                const named = getAssignedStationsFromItemTitle(item.title);
                 if (named.length > 0) {
                     named.forEach((name) => {
                         const bucket = stationWeek.get(name) || { minutes: 0, revenue: 0 };
@@ -312,15 +291,7 @@ export function StationsTab({
                 String(Math.round(w.perOpenHour)),
             ];
         });
-        const escape = (cell: string) => `"${String(cell).replace(/"/g, '""')}"`;
-        const csv = [header, ...rows].map((cols) => cols.map(escape).join(',')).join('\n');
-        const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = `stations-${new Date().toISOString().slice(0, 10)}.csv`;
-        link.click();
-        URL.revokeObjectURL(url);
+        downloadCsv('stations', [header, ...rows]);
     };
 
     // Resolve each station once so counts, filters and cards always agree.

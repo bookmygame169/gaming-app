@@ -13,6 +13,7 @@
  */
 
 import { phoneKey } from "./phone";
+import { toOwnerAmount } from "@/lib/ownerRevenue";
 
 export type WalletRow = {
   customer_phone?: string | null;
@@ -67,17 +68,6 @@ type Lot = {
   expiresAt: number | null;
 };
 
-/**
- * `integer` columns arrive as numbers, but `numeric` ones arrive as strings
- * from PostgREST, and a ledger that grew a decimal column later would start
- * concatenating instead of adding. Coerced once, here.
- */
-function toAmount(value?: number | string | null): number {
-  if (typeof value === "number") return Number.isFinite(value) ? value : 0;
-  const parsed = Number.parseFloat(value ?? "0");
-  return Number.isFinite(parsed) ? parsed : 0;
-}
-
 function laterOf(a: string | null, b: string | null | undefined): string | null {
   if (!b) return a;
   if (!a) return b;
@@ -96,7 +86,7 @@ export function summariseWalletLedger(rows: WalletRow[]): Map<string, WalletTota
     if (!key) continue;
 
     const entry = byPhone.get(key) ?? { toppedUp: 0, spent: 0, lastAt: null };
-    const amount = toAmount(row.amount);
+    const amount = toOwnerAmount(row.amount);
 
     if (amount > 0) entry.toppedUp += amount;
     else entry.spent += Math.abs(amount);
@@ -163,7 +153,7 @@ export function summariseLoyaltyLedger(
     let unmatched = 0;
 
     for (const { row, time } of ordered) {
-      const points = toAmount(row.points);
+      const points = toOwnerAmount(row.points);
       entry.lastActivity = laterOf(entry.lastActivity, row.created_at);
 
       if (points >= 0) {

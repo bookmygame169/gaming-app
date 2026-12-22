@@ -1,19 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireOwnerCafeAccess, requireOwnerContext } from "@/lib/ownerAuth";
 import { summarise } from "@/lib/reviews";
+import { tableErrorResponse } from "@/lib/db/tableError";
 
 export const dynamic = "force-dynamic";
 
-function missingTableResponse(message: string) {
-  return NextResponse.json(
-    {
-      error: message.includes("cafe_reviews")
-        ? "Reviews are not set up yet. Run migration 20260810000001_add_cafe_reviews.sql in Supabase."
-        : message,
-    },
-    { status: 500 }
+const missingTableResponse = (message: string) =>
+  tableErrorResponse(
+    message,
+    "cafe_reviews",
+    "Reviews are not set up yet. Run migration 20260810000001_add_cafe_reviews.sql in Supabase."
   );
-}
 
 /**
  * GET /api/owner/reviews?cafeId=...

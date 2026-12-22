@@ -11,22 +11,9 @@ import {
   getOAuthCallbackOrigin,
   isValidOAuthState,
 } from "@/lib/googleOAuth";
+import { findAuthUserIdByEmail } from "@/lib/adminLoginAccount";
 
 export const dynamic = "force-dynamic";
-
-async function findAuthUserIdByEmail(
-  supabase: ReturnType<typeof getSupabaseAdmin>,
-  email: string
-): Promise<string | null> {
-  const { data, error } = await supabase.auth.admin.listUsers({ page: 1, perPage: 1000 });
-  if (error) {
-    console.error("Could not list auth users:", error.message);
-    return null;
-  }
-
-  const match = data?.users?.find((user) => user.email?.toLowerCase() === email);
-  return match?.id ?? null;
-}
 
 export async function GET(request: NextRequest) {
   // The same origin the start route gave Google. request.url can be the host's

@@ -5,6 +5,8 @@ import { useState, useEffect, useCallback, useMemo } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabaseClient";
 import AccountTabs from "@/components/AccountTabs";
+import { PageSection } from "@/components/site/PageSection";
+import { formatDayMonth } from "@/lib/timeUtils";
 
 type Membership = {
   id: string;
@@ -36,11 +38,6 @@ type Plan = {
   validityDays: number;
   isUnlimited: boolean;
 };
-
-const formatDate = (iso: string) =>
-  new Date(iso)
-    .toLocaleDateString("en-IN", { day: "2-digit", month: "short" })
-    .toUpperCase();
 
 /**
  * Memberships, in the BookMyGame Site design.
@@ -158,7 +155,7 @@ export default function MembershipPage() {
         {ready && (
           <>
             {/* 1. What they already hold. */}
-            <Section number={1} title="Your passes" hint={active.length ? `${active.length} ACTIVE` : undefined}>
+            <PageSection number={1} title="Your passes" hint={active.length ? `${active.length} ACTIVE` : undefined}>
               <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {active.map((pass) => {
                   const used =
@@ -188,7 +185,7 @@ export default function MembershipPage() {
                           />
                         </div>
                         <div className="mt-auto flex justify-between gap-3 font-mono text-[11px] tracking-[0.12em] text-[#f2f0ea]/45">
-                          <span>ENDS {formatDate(pass.expiryDate)}</span>
+                          <span>ENDS {formatDayMonth(pass.expiryDate)}</span>
                           <span>{pass.isUnlimited ? `${pass.daysLeft} DAYS LEFT` : `${pass.hoursPurchased} BOUGHT`}</span>
                         </div>
                       </div>
@@ -225,10 +222,10 @@ export default function MembershipPage() {
                   )}
                 </div>
               </div>
-            </Section>
+            </PageSection>
 
             {/* 2. What each café sells. */}
-            <Section number={2} title="Passes on sale" hint={cafes.length > 1 ? `${cafes.length} CAFÉS` : undefined}>
+            <PageSection number={2} title="Passes on sale" hint={cafes.length > 1 ? `${cafes.length} CAFÉS` : undefined}>
               {cafes.length === 0 ? (
                 <div className="border border-[#f2f0ea]/[0.16] p-3 sm:p-8">
                   <p className="m-0 text-[14px] sm:text-[clamp(18px,2.5vw,30px)] font-black uppercase leading-tight tracking-[-0.02em]">
@@ -336,10 +333,10 @@ export default function MembershipPage() {
                   </div>
                 </>
               )}
-            </Section>
+            </PageSection>
 
             {/* 3. How passes work. */}
-            <Section number={3} title="How a pass works" hint="NO ONLINE CHECKOUT YET">
+            <PageSection number={3} title="How a pass works" hint="NO ONLINE CHECKOUT YET">
               <div className="grid grid-cols-[minmax(0,1fr)] border-l border-t border-[#f2f0ea]/10 sm:grid-cols-2 lg:grid-cols-4">
                 {[
                   { t: "Buy at the counter", d: "Cash or UPI at the café. There is no online checkout for passes yet." },
@@ -354,7 +351,7 @@ export default function MembershipPage() {
                   </div>
                 ))}
               </div>
-            </Section>
+            </PageSection>
           </>
         )}
       </div>
@@ -362,25 +359,3 @@ export default function MembershipPage() {
   );
 }
 
-function Section({
-  number,
-  title,
-  hint,
-  children,
-}: {
-  number: number;
-  title: string;
-  hint?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className="mt-5 border-t border-[#f2f0ea]/10 pt-4 sm:mt-12 sm:pt-8">
-      <div className="mb-3 sm:mb-5 flex flex-wrap items-baseline gap-x-4 gap-y-1">
-        <span className="font-mono text-sm font-semibold text-[#d8ff3c]">{String(number).padStart(2, "0")}</span>
-        <h2 className="m-0 text-[14px] sm:text-[clamp(19px,3vw,34px)] font-black uppercase leading-none tracking-[-0.02em]">{title}</h2>
-        {hint && <span className="ml-auto font-mono text-[10.5px] tracking-[0.12em] text-[#f2f0ea]/40">{hint}</span>}
-      </div>
-      {children}
-    </section>
-  );
-}

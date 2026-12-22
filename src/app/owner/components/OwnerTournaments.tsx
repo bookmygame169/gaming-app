@@ -1,5 +1,6 @@
 'use client';
 
+import { downloadCsv } from '@/lib/downloadCsv';
 import './owner-tools.css';
 import { useCallback, useEffect, useState } from 'react';
 import {
@@ -212,15 +213,7 @@ export function OwnerTournaments({ cafeId }: OwnerTournamentsProps) {
                 String(entry * taken), String(potOut), String(entry * taken - potOut),
             ];
         });
-        const escape = (cell: string) => `"${String(cell).replace(/"/g, '""')}"`;
-        const csv = [header, ...rows].map((cols) => cols.map(escape).join(',')).join('\n');
-        const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = `tournaments-${new Date().toISOString().slice(0, 10)}.csv`;
-        link.click();
-        URL.revokeObjectURL(url);
+        downloadCsv('tournaments', [header, ...rows]);
     };
 
     const upcoming = tournaments.filter((t) => (t.status || '').toLowerCase() === 'upcoming');

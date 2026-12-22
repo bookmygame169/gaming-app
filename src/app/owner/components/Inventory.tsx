@@ -1,6 +1,7 @@
 // Inventory Management Component
 "use client";
 
+import { downloadCsv } from "@/lib/downloadCsv";
 import { useState, useEffect, useCallback } from "react";
 import {
   X,
@@ -205,19 +206,7 @@ export default function Inventory({ cafeId }: InventoryProps) {
         item.is_available ? "yes" : "no",
       ];
     });
-    const escape = (cell: string) => `"${String(cell).replace(/"/g, '""')}"`;
-    const csv = [header, ...rows]
-      .map((cols) => cols.map(escape).join(","))
-      .join("\n");
-    const blob = new Blob(["\uFEFF" + csv], {
-      type: "text/csv;charset=utf-8;",
-    });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `inventory-${new Date().toISOString().slice(0, 10)}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
+    downloadCsv('inventory', [header, ...rows]);
   };
 
   const urgentItems = items.filter(

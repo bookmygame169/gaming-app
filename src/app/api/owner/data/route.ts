@@ -4,6 +4,7 @@ import { requireOwnerContext } from "@/lib/ownerAuth";
 import { completeEndedBookings } from "@/lib/autoComplete";
 import { runHousekeepingIfDue } from "@/lib/housekeeping";
 import { normalizeRealtimeBookingStatus } from "@/lib/bookingFilters";
+import { OWNER_BOOKING_COLUMNS } from "@/lib/db/bookings";
 import { getIndiaDateDaysAgo, getIndiaDateString } from "@/lib/indiaTime";
 import { buildStationPricingMap, dedupeStationPricingRows } from "@/lib/stationNames";
 import { loadOwnerRevenueStats } from "@/lib/ownerDashboardStats";
@@ -22,26 +23,6 @@ const DASHBOARD_BOOKING_LOOKBACK_DAYS = 7;
 const DASHBOARD_BOOKING_LIMIT = 300;
 const FULL_BOOKING_LIMIT = 500;
 const FULL_BOOKING_LOOKBACK_DAYS = 90;
-
-const BOOKING_SELECT_BASE: string = `
-  id, cafe_id, user_id, booking_date, start_time, duration, total_amount, status,
-  source, payment_mode, paid_at, paid_amount, wallet_paid, created_at, customer_name, customer_phone, deleted_at,
-  booking_items (id, console, quantity, price, title, game_title),
-  booking_orders (id, item_name, quantity, total_price)
-`;
-
-const BOOKING_SELECT_WITH_UPDATED_AT: string = `
-  id, cafe_id, user_id, booking_date, start_time, duration, total_amount, status,
-  updated_at,
-  source, payment_mode, paid_at, paid_amount, wallet_paid, created_at, customer_name, customer_phone, deleted_at,
-  booking_items (id, console, quantity, price, title, game_title),
-  booking_orders (id, item_name, quantity, total_price)
-`;
-
-function isMissingBookingsUpdatedAtError(error: { message?: string | null } | null | undefined): boolean {
-  const message = error?.message?.toLowerCase() || "";
-  return message.includes("bookings.updated_at") && message.includes("does not exist");
-}
 
 async function getRequestedScope(request: NextRequest): Promise<{ scope: OwnerDataScope; tab: string; cafeId?: string }> {
   try {
@@ -125,19 +106,15 @@ export async function POST(request: NextRequest) {
           .in("cafe_id", cafeIds)
       : Promise.resolve({ data: [], error: null });
 
-    const loadBookings = async (includeUpdatedAt: boolean): Promise<BookingQueryResult> => {
+    const loadBookings = async (): Promise<BookingQueryResult> => {
       if (isPricingOnlyTab) {
         return { data: [], error: null, count: null };
       }
 
-      const bookingSelect = includeUpdatedAt
-        ? BOOKING_SELECT_WITH_UPDATED_AT
-        : BOOKING_SELECT_BASE;
-
       if (isCustomerHistory) {
         const { rows, error, truncated } = await fetchAllRows(() => supabase
           .from("bookings")
-          .select(bookingSelect)
+          .select(OWNER_BOOKING_COLUMNS)
           .in("cafe_id", cafeIds)
           .is("deleted_at", null)
           .order("created_at", { ascending: false })
@@ -149,7 +126,7 @@ export async function POST(request: NextRequest) {
       if (scope === "full") {
         return supabase
           .from("bookings")
-          .select(bookingSelect, { count: "exact" })
+          .select(OWNER_BOOKING_COLUMNS, { count: "exact" })
           .in("cafe_id", cafeIds)
           .is("deleted_at", null)
           .gte("booking_date", getIndiaDateDaysAgo(FULL_BOOKING_LOOKBACK_DAYS))
@@ -159,7 +136,7 @@ export async function POST(request: NextRequest) {
 
       return supabase
         .from("bookings")
-        .select(bookingSelect, { count: "exact" })
+        .select(OWNER_BOOKING_COLUMNS, { count: "exact" })
         .in("cafe_id", cafeIds)
         .is("deleted_at", null)
         .gte("booking_date", dashboardStartDate)
@@ -167,7 +144,7 @@ export async function POST(request: NextRequest) {
         .limit(DASHBOARD_BOOKING_LIMIT);
     };
 
-    const bookingsPromise = loadBookings(true);
+    const bookingsPromise = loadBookings();
 
     // Started now, beside the other reads, rather than after them. It reads
     // every booking the café has ever had, so it is the slowest part; the
@@ -211,7 +188,7 @@ export async function POST(request: NextRequest) {
         .select(`
           id, cafe_id, amount_paid, purchase_date, expiry_date, payment_mode, customer_name,
           customer_phone, status, assigned_console_station, timer_active, timer_start_time,
-          hours_purchased, hours_remaining, membership_plans(name, console_type, plan_type, hours, validity_days)
+          hours_purchased, hours_remaining, is_unlimited, membership_plans(name, console_type, plan_type, hours, validity_days)
         `)
         .in('cafe_id', cafeIds)
         .or(`timer_active.eq.true,and(purchase_date.gte.${todayStr}T00:00:00+05:30,purchase_date.lte.${todayStr}T23:59:59+05:30)`)
@@ -247,23 +224,7 @@ export async function POST(request: NextRequest) {
     }
     if (isCustomerHistory && subscriptionsRes.error) throw subscriptionsRes.error;
 
-    let bookingsResult: BookingQueryResult = bookingsRes;
-    if (isMissingBookingsUpdatedAtError(bookingsRes.error)) {
-      const fallbackBookingsRes = await loadBookings(false);
-      if (fallbackBookingsRes.error) {
-        throw fallbackBookingsRes.error;
-      }
-
-      bookingsResult = {
-        ...fallbackBookingsRes,
-        data: (fallbackBookingsRes.data || []).map((booking: any) => ({
-          ...booking,
-          updated_at: null,
-        })),
-      };
-    }
-
-    if (bookingsResult.error) throw bookingsResult.error;
+    if (bookingsRes.error) throw bookingsRes.error;
 
     // Process Station Pricing
     const uniqueTypes: string[] = [];
@@ -288,7 +249,7 @@ export async function POST(request: NextRequest) {
     });
 
     // Keep the DB filter and an in-process guard so stale/fallback payloads cannot leak deleted rows.
-    let ownerBookings = (bookingsResult.data || []).filter((booking: any) => !booking.deleted_at);
+    let ownerBookings = (bookingsRes.data || []).filter((booking: any) => !booking.deleted_at);
     
     const endedIds: string[] = [];
     const confirmedIds: string[] = [];
@@ -364,8 +325,8 @@ export async function POST(request: NextRequest) {
     });
 
     const { count: windowBookingCount } = isPricingOnlyTab
-      ? { count: bookingsResult.count ?? 0 }
-      : { count: bookingsResult.count ?? enrichedBookings.length };
+      ? { count: bookingsRes.count ?? 0 }
+      : { count: bookingsRes.count ?? enrichedBookings.length };
 
     const dashboardStats = await dashboardStatsPromise;
 

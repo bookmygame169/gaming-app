@@ -22,9 +22,11 @@ export const BOOKING_LIST_COLUMNS =
   "id, cafe_id, user_id, booking_date, start_time, duration, total_amount, " +
   "status, payment_mode, source, customer_name, customer_phone, created_at, deleted_at";
 
-/** The list columns plus the items that carry price and station assignment. */
-export const BOOKING_WITH_ITEMS_COLUMNS =
-  `${BOOKING_LIST_COLUMNS}, booking_items(id, console, quantity, price, title, game_title)`;
+/** Everything the owner's lists show about a booking: its lines, snacks and payment. */
+export const OWNER_BOOKING_COLUMNS =
+  `${BOOKING_LIST_COLUMNS}, paid_at, paid_amount, wallet_paid, ` +
+  "booking_items(id, console, quantity, price, title, game_title), " +
+  "booking_orders(id, item_name, quantity, total_price)";
 
 /**
  * The two methods these filters call.
@@ -78,14 +80,4 @@ export function excludeOwnerComps<Q>(query: Q): Q {
  */
 export function revenueBookings<Q>(query: Q): Q {
   return excludeOwnerComps(excludeCancelled(excludeDeleted(query)));
-}
-
-/**
- * Bookings that exist, whatever their status.
- *
- * For counting sessions and filling schedules, where a cancellation is still
- * something that happened.
- */
-export function livingBookings<Q>(query: Q): Q {
-  return excludeDeleted(query);
 }

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import { colors, fonts } from "@/lib/constants";
+import { getIndiaDateString } from "@/lib/indiaTime";
 import { fetchAdminCafeBookings } from "@/app/admin/adminLookup";
 
 type CafeRow = {
@@ -95,7 +96,7 @@ export default function AdminCafeDetailPage() {
 
   const stats = useMemo(() => {
     const totalBookings = bookings.length;
-    const todayStr = new Date().toISOString().slice(0, 10);
+    const todayStr = getIndiaDateString();
     const todayBookings = bookings.filter(
       (b) => (b.booking_date ?? "").slice(0, 10) === todayStr
     ).length;

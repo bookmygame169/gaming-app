@@ -27,12 +27,3 @@ export function adminPathForTab(tab: string): string {
   if (isValidAdminTab(tab)) return `/admin/${tab}`;
   return "/admin";
 }
-
-export function adminTabFromPath(pathname: string): AdminRouteTab {
-  const normalized = pathname.replace(/\/$/, "");
-  if (normalized === "/admin") return "overview";
-  const match = normalized.match(/^\/admin\/([^/]+)/);
-  const segment = match?.[1];
-  if (segment && isValidAdminTab(segment)) return segment;
-  return "overview";
-}

@@ -130,3 +130,8 @@ export function getBookingAmountDue(booking: OwnerBookingRevenueLike): number {
   if (booking.paid_at) return Math.max(0, total - toOwnerAmount(booking.paid_amount));
   return total;
 }
+
+/** UPI, card or any other payment that did not go through the cash drawer. */
+export function isDigitalPaymentMode(mode?: string | null): boolean {
+  return DIGITAL_OWNER_PAYMENT_MODES.has(mode?.toLowerCase() || "");
+}

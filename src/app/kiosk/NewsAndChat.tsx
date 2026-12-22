@@ -5,9 +5,7 @@ import { Notice } from "./Notice";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CalendarDays, Megaphone, MessageCircle, Pin, Trophy, X } from "lucide-react";
 import { daysUntilLabel, eventDayParts, todayInIndiaIso, type KioskMessage, type KioskNewsItem } from "@/lib/kioskNews";
-
-const LIME = "#d8ff3c";
-const ORANGE = "#ff5c2b";
+import { LIME, ORANGE } from "@/lib/brandColors";
 
 /** Calls /api/stations/kiosk-feed (or the demo). Throws with the server's message. */
 export type FeedApi = (action: "news" | "messages" | "send", body?: Record<string, unknown>) => Promise<unknown>;

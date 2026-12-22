@@ -3,42 +3,29 @@ import { requireOwnerContext } from "@/lib/ownerAuth";
 import { isSessionBooking, normalizeRealtimeBookingStatus } from "@/lib/bookingFilters";
 import { getOwnerPaymentSplit, isBillableRevenueBooking } from "@/lib/ownerRevenue";
 import { completeEndedBookings } from "@/lib/autoComplete";
+import { OWNER_BOOKING_COLUMNS } from "@/lib/db/bookings";
+import { fetchAllRows } from "@/lib/db/pagination";
+import { sanitizeSearchTerm } from "@/lib/db/search";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 export const fetchCache = "force-no-store";
 
 const ALLOWED_PAGE_SIZES = [10, 30, 50, 100];
-const BOOKING_SELECT_BASE: string = `
-  id, cafe_id, user_id, booking_date, start_time, duration, total_amount, status,
-  source, payment_mode, paid_at, paid_amount, wallet_paid, created_at, customer_name, customer_phone, deleted_at,
-  booking_items (id, console, quantity, price, title, game_title),
-  booking_orders (id, item_name, quantity, total_price)
-`;
-const BOOKING_SELECT_WITH_UPDATED_AT: string = `
-  id, cafe_id, user_id, booking_date, start_time, duration, total_amount, status,
-  updated_at,
-  source, payment_mode, paid_at, paid_amount, wallet_paid, created_at, customer_name, customer_phone, deleted_at,
-  booking_items (id, console, quantity, price, title, game_title),
-  booking_orders (id, item_name, quantity, total_price)
-`;
+const SUMMARY_COLUMNS =
+  "id, booking_date, start_time, duration, status, payment_mode, wallet_paid, total_amount, deleted_at, " +
+  "booking_items(id, price, title), booking_orders(id, total_price)";
 
 type OwnedCafeRecord = { id: string };
 type BookingListRecord = {
   customer_name?: string | null;
   customer_phone?: string | null;
   deleted_at?: string | null;
-  updated_at?: string | null;
   user_id?: string | null;
 } & Record<string, unknown>;
 type BookingQueryResult = {
-  count: number | null;
   data: unknown[] | null;
-  error: { message?: string | null } | null;
-};
-type SingleBookingQueryResult = {
-  data: unknown | null;
-  error: { message?: string | null } | null;
+  error: { message: string } | null;
 };
 type ProfileRecord = {
   first_name: string | null;
@@ -68,12 +55,8 @@ type BookingFilterQuery = {
   lte: (column: string, value: string) => BookingFilterQuery;
   neq: (column: string, value: string) => BookingFilterQuery;
   or: (filters: string) => BookingFilterQuery;
-  order: (column: string, options: { ascending: boolean }) => {
-    range: (from: number, to: number) => PromiseLike<BookingQueryResult>;
-  };
-};
-type BookingSummaryQuery = BookingFilterQuery & {
-  order: (column: string, options: { ascending: boolean }) => PromiseLike<BookingQueryResult>;
+  order: (column: string, options: { ascending: boolean }) => BookingFilterQuery;
+  range: (from: number, to: number) => PromiseLike<BookingQueryResult>;
 };
 type BookingSummaryRecord = {
   booking_date?: string | null;
@@ -96,15 +79,6 @@ type BookingSummary = {
   upiTotal: number;
   walletTotal: number;
 };
-
-function isMissingBookingsUpdatedAtError(error: { message?: string | null } | null | undefined): boolean {
-  const message = error?.message?.toLowerCase() || "";
-  return message.includes("bookings.updated_at") && message.includes("does not exist");
-}
-
-function sanitizeSearchTerm(search: string): string {
-  return search.replace(/[(),]/g, " ").replace(/\s+/g, " ").trim();
-}
 
 function isUuid(value: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
@@ -241,7 +215,6 @@ export async function GET(request: NextRequest) {
 
     const cafeId = searchParams.get("cafeId");
     const bookingId = searchParams.get("bookingId");
-    const bookingDate = searchParams.get("bookingDate") || "";
     const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10));
     const requestedSize = parseInt(searchParams.get("pageSize") || "30", 10);
     const PAGE_SIZE = ALLOWED_PAGE_SIZES.includes(requestedSize) ? requestedSize : 30;
@@ -302,105 +275,28 @@ export async function GET(request: NextRequest) {
 
     const matchingUserIds = search ? await findMatchingProfileIds(supabase, search) : [];
 
-    const runSingleBookingQuery = async (includeUpdatedAt: boolean): Promise<SingleBookingQueryResult> => {
-      return await supabase
-        .from("bookings")
-        .select(includeUpdatedAt ? BOOKING_SELECT_WITH_UPDATED_AT : BOOKING_SELECT_BASE)
-        .eq("id", bookingId!)
-        .in("cafe_id", targetCafeIds)
-        .is("deleted_at", null)
-        .maybeSingle() as unknown as SingleBookingQueryResult;
-    };
-
-    const runSingleBookingScan = async (includeUpdatedAt: boolean): Promise<SingleBookingQueryResult> => {
-      let query = supabase
-        .from("bookings")
-        .select(includeUpdatedAt ? BOOKING_SELECT_WITH_UPDATED_AT : BOOKING_SELECT_BASE)
-        .in("cafe_id", targetCafeIds)
-        .is("deleted_at", null);
-
-      if (bookingDate) {
-        query = query.eq("booking_date", bookingDate);
-      }
-
-      const { data, error } = await query
+    const filters = { dateFrom, dateTo, matchingUserIds, search, source, status };
+    const matchingBookings = (columns: string) =>
+      applyBookingFilters(
+        supabase.from("bookings").select(columns).in("cafe_id", targetCafeIds).is("deleted_at", null),
+        filters
+      )
         .order("created_at", { ascending: false })
-        .limit(500) as unknown as BookingQueryResult;
-
-      return {
-        data: ((data || []) as BookingListRecord[]).find((booking) => booking.id === bookingId) || null,
-        error,
-      };
-    };
-
-    const runBookingQuery = async (includeUpdatedAt: boolean): Promise<BookingQueryResult> => {
-      let query: unknown = supabase
-        .from("bookings")
-        .select(includeUpdatedAt ? BOOKING_SELECT_WITH_UPDATED_AT : BOOKING_SELECT_BASE, { count: "exact" })
-        .in("cafe_id", targetCafeIds)
-        .is("deleted_at", null);
-
-      query = applyBookingFilters(query, {
-        dateFrom,
-        dateTo,
-        matchingUserIds,
-        search,
-        source,
-        status,
-      });
-
-      return await (query as BookingFilterQuery)
-        .order("created_at", { ascending: false })
-        .range(offset, offset + PAGE_SIZE - 1) as unknown as BookingQueryResult;
-    };
-
-    const runBookingSummaryQuery = async (): Promise<BookingQueryResult> => {
-      let query: unknown = supabase
-        .from("bookings")
-        .select("id, booking_date, start_time, duration, status, payment_mode, wallet_paid, total_amount, deleted_at, booking_items(id, price, title), booking_orders(id, total_price)", { count: "exact" })
-        .in("cafe_id", targetCafeIds)
-        .is("deleted_at", null);
-
-      query = applyBookingFilters(query, {
-        dateFrom,
-        dateTo,
-        matchingUserIds,
-        search,
-        source,
-        status,
-      });
-
-      return await (query as BookingSummaryQuery).order("created_at", { ascending: false }) as unknown as BookingQueryResult;
-    };
+        .order("id", { ascending: false });
 
     if (bookingId) {
-      let { data, error } = await runSingleBookingQuery(true);
-      if (isMissingBookingsUpdatedAtError(error)) {
-        const fallbackResult = await runSingleBookingQuery(false);
-        data = fallbackResult.data
-          ? { ...(fallbackResult.data as Record<string, unknown>), updated_at: null }
-          : null;
-        error = fallbackResult.error;
-      }
-
-      if (!error && !data) {
-        const scanResult = await runSingleBookingScan(true);
-        if (isMissingBookingsUpdatedAtError(scanResult.error)) {
-          const fallbackScanResult = await runSingleBookingScan(false);
-          data = fallbackScanResult.data
-            ? { ...(fallbackScanResult.data as Record<string, unknown>), updated_at: null }
-            : null;
-          error = fallbackScanResult.error;
-        } else {
-          data = scanResult.data;
-          error = scanResult.error;
-        }
-      }
+      const { data, error } = await supabase
+        .from("bookings")
+        .select(OWNER_BOOKING_COLUMNS)
+        .eq("id", bookingId)
+        .in("cafe_id", targetCafeIds)
+        .is("deleted_at", null)
+        .maybeSingle();
 
       if (error) return NextResponse.json({ error: error.message }, { status: 500 });
       if (!data) return NextResponse.json({ error: "Booking not found" }, { status: 404 });
 
-      const normalizedBooking = normalizeRealtimeBookingStatus(data as BookingSummaryRecord) as BookingListRecord;
+      const normalizedBooking = normalizeRealtimeBookingStatus(data as unknown as BookingSummaryRecord) as BookingListRecord;
       const enrichedBookings = await enrichBookings([normalizedBooking]);
       const booking = enrichedBookings[0];
 
@@ -411,27 +307,18 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ booking });
     }
 
-    let { data, error } = await runBookingQuery(true);
-    if (isMissingBookingsUpdatedAtError(error)) {
-      const fallbackResult = await runBookingQuery(false);
-      const fallbackData = ((fallbackResult.data || []) as Record<string, unknown>[]);
-      data = fallbackData.map((booking) => ({
-        ...booking,
-        updated_at: null,
-      }));
-      error = fallbackResult.error;
-    }
+    // The page on screen, and every matching booking for the totals above it.
+    // The totals read all of them: one plain query stops at 1,000 rows.
+    const [pageResult, summaryResult] = await Promise.all([
+      matchingBookings(OWNER_BOOKING_COLUMNS).range(offset, offset + PAGE_SIZE - 1),
+      fetchAllRows(() => matchingBookings(SUMMARY_COLUMNS)),
+    ]);
+    if (pageResult.error) return NextResponse.json({ error: pageResult.error.message }, { status: 500 });
+    if (summaryResult.error) return NextResponse.json({ error: summaryResult.error }, { status: 500 });
 
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-
-    const summaryResult = await runBookingSummaryQuery();
-    if (summaryResult.error) {
-      return NextResponse.json({ error: summaryResult.error.message }, { status: 500 });
-    }
-
-    const rawBookings = (data || []) as BookingListRecord[];
+    const rawBookings = (pageResult.data || []) as BookingListRecord[];
     const normalizedPageBookings = normalizeRealtimeBookings(rawBookings as BookingSummaryRecord[]);
-    const summaryRows = ((summaryResult.data || []) as BookingSummaryRecord[]);
+    const summaryRows = summaryResult.rows as BookingSummaryRecord[];
     const normalizedSummaryBookings = normalizeRealtimeBookings(summaryRows);
     const endedIds = [...new Set([...normalizedPageBookings.endedIds, ...normalizedSummaryBookings.endedIds])];
 

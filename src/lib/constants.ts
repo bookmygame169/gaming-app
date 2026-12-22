@@ -87,8 +87,3 @@ export const CONSOLE_COLORS: Record<ConsoleId, string> = {
 
 // Booking constants
 export const BOOKING_DURATION_MINUTES = 60;
-export const OPEN_HOUR = 10;
-export const CLOSE_HOUR = 24;
-export const PEAK_START = 18;
-export const PEAK_END = 22;
-export const TIME_INTERVAL = 15;

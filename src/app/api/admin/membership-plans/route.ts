@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminContext } from "@/lib/adminAuth";
+import { pickFields } from "@/lib/pickFields";
 
 export const dynamic = "force-dynamic";
 
@@ -22,14 +23,6 @@ const ALLOWED_FIELDS = new Set([
   "is_active",
 ]);
 
-function pick(updates: Record<string, unknown>): Record<string, unknown> {
-  const safe: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(updates || {})) {
-    if (ALLOWED_FIELDS.has(key)) safe[key] = value;
-  }
-  return safe;
-}
-
 /** POST /api/admin/membership-plans — body: { cafeId, plan } */
 export async function POST(request: NextRequest) {
   const { context, response } = await requireAdminContext(request);
@@ -41,7 +34,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "cafeId is required" }, { status: 400 });
   }
 
-  const safe = pick(plan || {});
+  const safe = pickFields(plan || {}, ALLOWED_FIELDS);
 
   if (!String(safe.name || "").trim()) {
     return NextResponse.json({ error: "A plan name is required" }, { status: 400 });
@@ -73,7 +66,7 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json({ error: "id is required" }, { status: 400 });
   }
 
-  const safe = pick(updates || {});
+  const safe = pickFields(updates || {}, ALLOWED_FIELDS);
   if (safe.plan_type === "day_pass") safe.hours = null;
 
   if (Object.keys(safe).length === 0) {

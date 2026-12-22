@@ -1,18 +1,6 @@
 // src/app/refund/page.tsx
 import Link from "next/link";
-
-// The Arena palette, under the names this page already used.
-const colors = {
-  cyan: "#d8ff3c",
-  red: "#ff5c2b",
-  orange: "#facc15",
-  textPrimary: "#f2f0ea",
-  textSecondary: "rgba(242, 240, 234, 0.72)",
-  textMuted: "rgba(242, 240, 234, 0.45)",
-  border: "rgba(242, 240, 234, 0.12)",
-  darkCard: "transparent",
-  darkerCard: "rgba(242, 240, 234, 0.04)",
-};
+import { LegalSection, legalColors } from "@/components/site/LegalSection";
 
 export const metadata = {
   title: "Refund Policy - BookMyGame",
@@ -26,7 +14,7 @@ export default function RefundPage() {
         {/* Back to Home */}
         <Link
           href="/"
-          className="inline-block border-[1.5px] border-[#f2f0ea]/25 px-4 py-2.5 font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/70 transition-colors hover:border-[#f2f0ea] hover:text-[#f2f0ea]"
+          className="inline-block border-[1.5px] border-[#f2f0ea]/25 px-4 py-2.5 font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/70 transition-legalColors hover:border-[#f2f0ea] hover:text-[#f2f0ea]"
           >
           ← BACK TO HOME
         </Link>
@@ -43,11 +31,11 @@ export default function RefundPage() {
 
         {/* Content */}
         <div>
-          <Section title="1. Overview">
+          <LegalSection title="1. Overview">
             <p>
               At BookMyGame, we understand that plans can change. This Refund Policy explains the
               cancellation and refund process for gaming café bookings made through our platform at{" "}
-              <a href="https://www.bookmygame.co.in" style={{ color: colors.cyan }}>
+              <a href="https://www.bookmygame.co.in" style={{ color: legalColors.cyan }}>
                 www.bookmygame.co.in
               </a>
               .
@@ -56,9 +44,9 @@ export default function RefundPage() {
               Please read this policy carefully before making a booking, as refund eligibility
               depends on when you cancel.
             </p>
-          </Section>
+          </LegalSection>
 
-          <Section title="2. Cancellation Windows">
+          <LegalSection title="2. Cancellation Windows">
             <div className="grid gap-3 sm:gap-4 mt-3 sm:mt-4">
               {/* Partial Refund */}
               <div
@@ -69,14 +57,14 @@ export default function RefundPage() {
                 }}
               >
                 <div className="flex items-center gap-2 sm:gap-3 mb-2">
-                  <h3 className="text-base sm:text-lg font-semibold m-0" style={{ color: colors.orange }}>
+                  <h3 className="text-base sm:text-lg font-semibold m-0" style={{ color: legalColors.orange }}>
                     Partial Refund (50%)
                   </h3>
                 </div>
-                <p className="mt-2" style={{ color: colors.textSecondary }}>
+                <p className="mt-2" style={{ color: legalColors.textSecondary }}>
                   Cancel <strong>before</strong> your scheduled session
                 </p>
-                <p className="mt-1 text-xs sm:text-sm" style={{ color: colors.textMuted }}>
+                <p className="mt-1 text-xs sm:text-sm" style={{ color: legalColors.textMuted }}>
                   50% of booking amount refunded; 50% charged as cancellation fee
                 </p>
               </div>
@@ -90,22 +78,22 @@ export default function RefundPage() {
                 }}
               >
                 <div className="flex items-center gap-2 sm:gap-3 mb-2">
-                  <h3 className="text-base sm:text-lg font-semibold m-0" style={{ color: colors.red }}>
+                  <h3 className="text-base sm:text-lg font-semibold m-0" style={{ color: legalColors.red }}>
                     No Refund (0%)
                   </h3>
                 </div>
-                <p className="mt-2" style={{ color: colors.textSecondary }}>
+                <p className="mt-2" style={{ color: legalColors.textSecondary }}>
                   <strong>No-show</strong> or cancellation after session start
                 </p>
-                <p className="mt-1 text-xs sm:text-sm" style={{ color: colors.textMuted }}>
+                <p className="mt-1 text-xs sm:text-sm" style={{ color: legalColors.textMuted }}>
                   Full amount forfeited; no refund provided
                 </p>
               </div>
             </div>
-          </Section>
+          </LegalSection>
 
-          <Section title="3. How to Cancel a Booking">
-            <h3 className="text-base sm:text-lg font-semibold mb-2 sm:mb-3" style={{ color: colors.textPrimary }}>
+          <LegalSection title="3. How to Cancel a Booking">
+            <h3 className="text-base sm:text-lg font-semibold mb-2 sm:mb-3" style={{ color: legalColors.textPrimary }}>
               3.1 Online Cancellation
             </h3>
             <p>You can cancel your booking through your account:</p>
@@ -117,31 +105,31 @@ export default function RefundPage() {
               <li>You'll receive an email confirming the cancellation</li>
             </ol>
 
-            <h3 className="text-base sm:text-lg font-semibold mt-4 sm:mt-5 mb-2 sm:mb-3" style={{ color: colors.textPrimary }}>
+            <h3 className="text-base sm:text-lg font-semibold mt-4 sm:mt-5 mb-2 sm:mb-3" style={{ color: legalColors.textPrimary }}>
               3.2 Customer Support Cancellation
             </h3>
             <p>If you're unable to cancel online, contact us immediately:</p>
             <ul className="list-disc pl-5 sm:pl-6 mt-3 space-y-1.5 sm:space-y-2">
               <li>
                 Email:{" "}
-                <a href="mailto:bookmygame169@gmail.com" style={{ color: colors.cyan }}>
+                <a href="mailto:bookmygame169@gmail.com" style={{ color: legalColors.cyan }}>
                   bookmygame169@gmail.com
                 </a>
               </li>
               <li>
                 Phone:{" "}
-                <a href="tel:+919315319103" style={{ color: colors.cyan }}>
+                <a href="tel:+919315319103" style={{ color: legalColors.cyan }}>
                   +91 93153 19103
                 </a>
               </li>
             </ul>
-            <p className="mt-3 text-xs sm:text-sm" style={{ color: colors.textMuted }}>
+            <p className="mt-3 text-xs sm:text-sm" style={{ color: legalColors.textMuted }}>
               Include your booking ID and reason for cancellation in your request.
             </p>
-          </Section>
+          </LegalSection>
 
-          <Section title="4. Refund Processing">
-            <h3 className="text-base sm:text-lg font-semibold mb-2 sm:mb-3" style={{ color: colors.textPrimary }}>
+          <LegalSection title="4. Refund Processing">
+            <h3 className="text-base sm:text-lg font-semibold mb-2 sm:mb-3" style={{ color: legalColors.textPrimary }}>
               4.1 Refund Method
             </h3>
             <p>
@@ -154,7 +142,7 @@ export default function RefundPage() {
               <li><strong>Paid from your BookMyGame wallet:</strong> returned to your wallet at that café</li>
             </ul>
 
-            <h3 className="text-base sm:text-lg font-semibold mt-4 sm:mt-5 mb-2 sm:mb-3" style={{ color: colors.textPrimary }}>
+            <h3 className="text-base sm:text-lg font-semibold mt-4 sm:mt-5 mb-2 sm:mb-3" style={{ color: legalColors.textPrimary }}>
               4.2 Refund Confirmation
             </h3>
             <p>
@@ -162,14 +150,14 @@ export default function RefundPage() {
               haven&apos;t received it within 3-5 business days, contact us with your booking ID and we&apos;ll
               follow it up with the café.
             </p>
-            <p className="mt-3 p-3 sm:p-4" style={{ background: colors.darkerCard }}>
+            <p className="mt-3 p-3 sm:p-4" style={{ background: legalColors.darkerCard }}>
               <strong>Note:</strong> The actual time for the refund to appear in your account depends
               on your bank or payment provider's processing time.
             </p>
-          </Section>
+          </LegalSection>
 
-          <Section title="5. Special Circumstances">
-            <h3 className="text-base sm:text-lg font-semibold mb-2 sm:mb-3" style={{ color: colors.textPrimary }}>
+          <LegalSection title="5. Special Circumstances">
+            <h3 className="text-base sm:text-lg font-semibold mb-2 sm:mb-3" style={{ color: legalColors.textPrimary }}>
               5.1 Gaming Café Cancellations
             </h3>
             <p>
@@ -181,7 +169,7 @@ export default function RefundPage() {
               <li>We'll help you find an alternative café if needed</li>
             </ul>
 
-            <h3 className="text-base sm:text-lg font-semibold mt-4 sm:mt-5 mb-2 sm:mb-3" style={{ color: colors.textPrimary }}>
+            <h3 className="text-base sm:text-lg font-semibold mt-4 sm:mt-5 mb-2 sm:mb-3" style={{ color: legalColors.textPrimary }}>
               5.2 Technical Issues
             </h3>
             <p>
@@ -193,7 +181,7 @@ export default function RefundPage() {
               <li>We'll investigate and issue a partial or full refund if appropriate</li>
             </ul>
 
-            <h3 className="text-base sm:text-lg font-semibold mt-4 sm:mt-5 mb-2 sm:mb-3" style={{ color: colors.textPrimary }}>
+            <h3 className="text-base sm:text-lg font-semibold mt-4 sm:mt-5 mb-2 sm:mb-3" style={{ color: legalColors.textPrimary }}>
               5.3 Medical Emergencies
             </h3>
             <p>
@@ -205,7 +193,7 @@ export default function RefundPage() {
               <li>Each case is reviewed individually</li>
             </ul>
 
-            <h3 className="text-base sm:text-lg font-semibold mt-4 sm:mt-5 mb-2 sm:mb-3" style={{ color: colors.textPrimary }}>
+            <h3 className="text-base sm:text-lg font-semibold mt-4 sm:mt-5 mb-2 sm:mb-3" style={{ color: legalColors.textPrimary }}>
               5.4 Natural Disasters / Force Majeure
             </h3>
             <p>
@@ -215,10 +203,10 @@ export default function RefundPage() {
               <li>Full refund or free rescheduling option</li>
               <li>Applies to both user and café-initiated cancellations</li>
             </ul>
-          </Section>
+          </LegalSection>
 
-          <Section title="6. Rescheduling Policy">
-            <h3 className="text-base sm:text-lg font-semibold mb-2 sm:mb-3" style={{ color: colors.textPrimary }}>
+          <LegalSection title="6. Rescheduling Policy">
+            <h3 className="text-base sm:text-lg font-semibold mb-2 sm:mb-3" style={{ color: legalColors.textPrimary }}>
               6.1 Free Rescheduling
             </h3>
             <p>
@@ -226,7 +214,7 @@ export default function RefundPage() {
               <strong>12 hours before</strong> your scheduled session.
             </p>
 
-            <h3 className="text-base sm:text-lg font-semibold mt-4 sm:mt-5 mb-2 sm:mb-3" style={{ color: colors.textPrimary }}>
+            <h3 className="text-base sm:text-lg font-semibold mt-4 sm:mt-5 mb-2 sm:mb-3" style={{ color: legalColors.textPrimary }}>
               6.2 How to Reschedule
             </h3>
             <ol className="list-decimal pl-5 sm:pl-6 mt-3 space-y-1.5 sm:space-y-2">
@@ -234,12 +222,12 @@ export default function RefundPage() {
               <li>Or cancel the booking in "My Bookings" and book the new slot yourself</li>
               <li>Subject to availability at the gaming café</li>
             </ol>
-            <p className="mt-3 text-xs sm:text-sm" style={{ color: colors.textMuted }}>
+            <p className="mt-3 text-xs sm:text-sm" style={{ color: legalColors.textMuted }}>
               Multiple rescheduling attempts may be subject to cancellation fees.
             </p>
-          </Section>
+          </LegalSection>
 
-          <Section title="7. Non-Refundable Scenarios">
+          <LegalSection title="7. Non-Refundable Scenarios">
             <p>The following situations are <strong>not eligible for refunds</strong>:</p>
             <ul className="list-disc pl-5 sm:pl-6 mt-3 space-y-1.5 sm:space-y-2">
               <li>
@@ -261,16 +249,16 @@ export default function RefundPage() {
                 <strong>Special promotions:</strong> Some promotional bookings may have different refund terms
               </li>
             </ul>
-          </Section>
+          </LegalSection>
 
-          <Section title="8. Dispute Resolution">
+          <LegalSection title="8. Dispute Resolution">
             <p>
               If you disagree with a refund decision or have concerns:
             </p>
             <ol className="list-decimal pl-5 sm:pl-6 mt-3 space-y-1.5 sm:space-y-2">
               <li>
                 Contact our support team at{" "}
-                <a href="mailto:bookmygame169@gmail.com" style={{ color: colors.cyan }}>
+                <a href="mailto:bookmygame169@gmail.com" style={{ color: legalColors.cyan }}>
                   bookmygame169@gmail.com
                 </a>
               </li>
@@ -280,40 +268,40 @@ export default function RefundPage() {
             </ol>
             <p className="mt-3">
               For unresolved disputes, refer to our{" "}
-              <Link href="/terms" style={{ color: colors.cyan }}>
+              <Link href="/terms" style={{ color: legalColors.cyan }}>
                 Terms of Service
               </Link>{" "}
               for arbitration procedures.
             </p>
-          </Section>
+          </LegalSection>
 
-          <Section title="9. Payment Gateway Charges">
+          <LegalSection title="9. Payment Gateway Charges">
             <p>
               Please note that payment gateway processing fees (if any) are non-refundable. Only the
               booking amount is refunded according to the cancellation window.
             </p>
-          </Section>
+          </LegalSection>
 
-          <Section title="10. Policy Changes">
+          <LegalSection title="10. Policy Changes">
             <p>
               We may update this Refund Policy from time to time. Changes will be effective
               immediately upon posting. Bookings made before policy changes remain subject to the
               policy in effect at the time of booking.
             </p>
-          </Section>
+          </LegalSection>
 
-          <Section title="11. Contact Information">
+          <LegalSection title="11. Contact Information">
             <p>For questions about refunds or cancellations, reach out to us:</p>
-            <div className="mt-3 sm:mt-4 p-3 sm:p-4" style={{ background: colors.darkerCard }}>
+            <div className="mt-3 sm:mt-4 p-3 sm:p-4" style={{ background: legalColors.darkerCard }}>
               <p className="my-1">
                 <strong>Email:</strong>{" "}
-                <a href="mailto:bookmygame169@gmail.com" className="break-all" style={{ color: colors.cyan }}>
+                <a href="mailto:bookmygame169@gmail.com" className="break-all" style={{ color: legalColors.cyan }}>
                   bookmygame169@gmail.com
                 </a>
               </p>
               <p className="my-1">
                 <strong>Phone:</strong>{" "}
-                <a href="tel:+919315319103" style={{ color: colors.cyan }}>
+                <a href="tel:+919315319103" style={{ color: legalColors.cyan }}>
                   +91 93153 19103
                 </a>
               </p>
@@ -321,7 +309,7 @@ export default function RefundPage() {
                 <strong>Support Hours:</strong> Monday-Sunday, 10:00 AM - 10:00 PM IST
               </p>
             </div>
-          </Section>
+          </LegalSection>
 
           <div
             className="mt-6 sm:mt-8 md:mt-10 p-4 sm:p-5"
@@ -330,10 +318,10 @@ export default function RefundPage() {
               border: "1px solid rgba(216, 255, 60, 0.35)",
             }}
           >
-            <p className="text-xs sm:text-sm m-0 mb-2" style={{ color: colors.textSecondary }}>
+            <p className="text-xs sm:text-sm m-0 mb-2" style={{ color: legalColors.textSecondary }}>
               <strong>Pro Tip:</strong> To avoid cancellation fees, we recommend:
             </p>
-            <ul className="list-disc pl-5 sm:pl-6 mt-2 space-y-1 text-xs sm:text-sm" style={{ color: colors.textSecondary }}>
+            <ul className="list-disc pl-5 sm:pl-6 mt-2 space-y-1 text-xs sm:text-sm" style={{ color: legalColors.textSecondary }}>
               <li>Book only when you're certain about your plans</li>
               <li>Cancel as early as possible if plans change</li>
               <li>Use the free rescheduling option if you need flexibility</li>
@@ -346,22 +334,3 @@ export default function RefundPage() {
   );
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  // Titles arrive as "3. How to Cancel"; the number becomes the lime marker.
-  const match = title.match(/^(\d+)\.\s*(.*)$/);
-  return (
-    <section className="border-t border-[#f2f0ea]/10 py-7 sm:py-9">
-      <div className="mb-4 flex items-baseline gap-4">
-        {match && (
-          <span className="font-mono text-sm font-semibold text-[#d8ff3c]">{match[1].padStart(2, "0")}</span>
-        )}
-        <h2 className="m-0 text-[14px] sm:text-[clamp(18px,2.6vw,30px)] font-black uppercase leading-none tracking-[-0.02em] text-[#f2f0ea]">
-          {match ? match[2] : title}
-        </h2>
-      </div>
-      <div className="text-[14px] leading-relaxed sm:text-base" style={{ color: colors.textSecondary }}>
-        {children}
-      </div>
-    </section>
-  );
-}

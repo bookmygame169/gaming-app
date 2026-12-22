@@ -3,14 +3,11 @@ import { requireOwnerContext, requireOwnerCafeAccess } from "@/lib/ownerAuth";
 import { awardPointsForBooking } from "@/lib/loyalty";
 import { adjustInventoryStockBatch } from "@/lib/inventoryStock";
 import { insertBooking } from "@/lib/bookingInstants";
+import { getIndiaCurrentMinutes, getIndiaDateString } from "@/lib/indiaTime";
+import { toWholeCount, toWholeRupees } from "@/lib/rupees";
+import { minutesToTimeString } from "@/lib/timeUtils";
 
 export const dynamic = "force-dynamic";
-
-function toPositiveInteger(value: unknown): number {
-  const numeric = Number(value);
-  if (!Number.isFinite(numeric)) return 0;
-  return Math.max(0, Math.floor(numeric));
-}
 
 export async function POST(request: NextRequest) {
   try {
@@ -53,9 +50,13 @@ export async function POST(request: NextRequest) {
     const requestedQuantities = new Map<string, number>();
     for (const item of items as Array<{ inventory_item_id: string; quantity: number }>) {
       const itemId = String(item.inventory_item_id || "");
-      const quantity = toPositiveInteger(item.quantity);
+      const quantity = toWholeCount(item.quantity);
       if (!itemId || quantity <= 0) continue;
       requestedQuantities.set(itemId, (requestedQuantities.get(itemId) || 0) + quantity);
+    }
+
+    if (requestedQuantities.size === 0) {
+      return NextResponse.json({ error: "Add at least one item" }, { status: 400 });
     }
 
     for (const [itemId, quantity] of requestedQuantities) {
@@ -63,7 +64,7 @@ export async function POST(request: NextRequest) {
       if (!inventoryItem || inventoryItem.is_available === false) {
         return NextResponse.json({ error: "One or more items are no longer available" }, { status: 409 });
       }
-      const stockQuantity = toPositiveInteger(inventoryItem.stock_quantity);
+      const stockQuantity = toWholeCount(inventoryItem.stock_quantity);
       if (quantity > stockQuantity) {
         return NextResponse.json(
           { error: `${inventoryItem.name} has only ${stockQuantity} left in stock` },
@@ -73,21 +74,15 @@ export async function POST(request: NextRequest) {
     }
 
     const now = new Date();
-    // Use India timezone for booking_date so it matches the owner's local date,
-    // regardless of where the server is hosted (UTC vs IST).
-    const bookingDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(now);
-    const indiaHours = parseInt(new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Kolkata", hour: "numeric", hour12: false }).format(now));
-    const indiaMins = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Kolkata", minute: "2-digit" }).format(now).padStart(2, "0");
-    const period = indiaHours >= 12 ? "pm" : "am";
-    const h12 = indiaHours % 12 || 12;
-    const startTime = `${h12}:${indiaMins} ${period}`;
+    const bookingDate = getIndiaDateString(now);
+    const startTime = minutesToTimeString(getIndiaCurrentMinutes(now));
 
     // Priced from the inventory row, not from the request. The browser's
     // figure decides revenue reports and now also counts towards the day's
     // loyalty spend, so it is recalculated here rather than trusted.
     const pricedOrders = [...requestedQuantities].map(([itemId, quantity]) => {
       const inventoryItem = inventoryById.get(itemId)!;
-      const unitPrice = Math.max(0, Math.round(Number(inventoryItem.price) || 0));
+      const unitPrice = toWholeRupees(inventoryItem.price);
 
       return {
         inventoryItemId: itemId,

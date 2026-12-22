@@ -1,17 +1,13 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { readStationIdentity, requireKnownStation, requireStationToken } from "@/lib/stationAgentAuth";
 import { findLiveBookingForStation } from "@/lib/stationLiveSession";
 import { getBalance, getLoyaltySettings, getRewards, phoneKey } from "@/lib/loyalty";
 import { buildRewardList, earnRuleText, historyLabel, type KioskRewardsView } from "@/lib/kioskRewards";
 import { firstNameOf } from "@/lib/kioskState";
+import { noStoreJson } from "@/lib/noStoreJson";
 
 export const dynamic = "force-dynamic";
-
-const NO_STORE = { "Cache-Control": "no-store" };
-function reply(body: unknown, status = 200) {
-  return NextResponse.json(body, { status, headers: NO_STORE });
-}
 
 /**
  * POST /api/stations/kiosk-rewards - loyalty points on a PC's kiosk.
@@ -30,7 +26,7 @@ export async function POST(request: NextRequest) {
     const identity = readStationIdentity(body);
     const unauthorized = requireStationToken(request, identity?.cafeId, identity?.stationName);
     if (unauthorized) return unauthorized;
-    if (!identity) return reply({ error: "cafeId and stationName are required" }, 400);
+    if (!identity) return noStoreJson({ error: "cafeId and stationName are required" }, 400);
 
     const supabase = getSupabaseAdmin();
     const unknown = await requireKnownStation(supabase, identity);
@@ -38,13 +34,13 @@ export async function POST(request: NextRequest) {
 
     const settings = await getLoyaltySettings(supabase, identity.cafeId);
     const earnRule = earnRuleText(settings.minDailySpend, settings.pointsPerDay);
-    if (!settings.enabled) return reply({ enabled: false } satisfies KioskRewardsView);
+    if (!settings.enabled) return noStoreJson({ enabled: false } satisfies KioskRewardsView);
 
     const booking = await findLiveBookingForStation(supabase, identity.cafeId, identity.stationName);
     const phone = phoneKey(booking?.customerPhone ?? "");
     if (!booking || !phone) {
-      if (body?.action === "view") return reply({ enabled: true, identified: false, earnRule } satisfies KioskRewardsView);
-      return reply({ error: "Ask at the counter to use your points." }, 409);
+      if (body?.action === "view") return noStoreJson({ enabled: true, identified: false, earnRule } satisfies KioskRewardsView);
+      return noStoreJson({ error: "Ask at the counter to use your points." }, 409);
     }
 
     const pendingPoints = async () => {
@@ -82,7 +78,7 @@ export async function POST(request: NextRequest) {
       const available = Math.max(0, balance - pending);
       const { rewards: list, next } = buildRewardList(rewards, available);
 
-      return reply({
+      return noStoreJson({
         enabled: true,
         identified: true,
         balance,
@@ -108,7 +104,7 @@ export async function POST(request: NextRequest) {
     if (action === "claim") {
       const rewardId = String(body?.rewardId || "");
       const requestId = String(body?.requestId || "").trim();
-      if (!/^[A-Za-z0-9_-]{8,80}$/.test(requestId)) return reply({ error: "requestId is required" }, 400);
+      if (!/^[A-Za-z0-9_-]{8,80}$/.test(requestId)) return noStoreJson({ error: "requestId is required" }, 400);
 
       const { data: existing } = await supabase
         .from("kiosk_reward_claims")
@@ -116,10 +112,10 @@ export async function POST(request: NextRequest) {
         .eq("cafe_id", identity.cafeId)
         .eq("request_id", requestId)
         .maybeSingle();
-      if (existing) return reply({ claim: existing });
+      if (existing) return noStoreJson({ claim: existing });
 
       const reward = (await getRewards(supabase, identity.cafeId)).find((r) => r.id === rewardId);
-      if (!reward) return reply({ error: "That reward is no longer available." }, 409);
+      if (!reward) return noStoreJson({ error: "That reward is no longer available." }, 409);
 
       const { count: waiting } = await supabase
         .from("kiosk_reward_claims")
@@ -127,12 +123,12 @@ export async function POST(request: NextRequest) {
         .eq("cafe_id", identity.cafeId)
         .eq("customer_phone", phone)
         .eq("status", "pending");
-      if ((waiting ?? 0) >= 2) return reply({ error: "You have 2 rewards waiting for staff already." }, 429);
+      if ((waiting ?? 0) >= 2) return noStoreJson({ error: "You have 2 rewards waiting for staff already." }, 429);
 
       const balance = await getBalance(supabase, identity.cafeId, phone, settings.pointsExpiryDays);
       const available = balance - (await pendingPoints());
       if (available < reward.pointsCost) {
-        return reply({ error: `You need ${reward.pointsCost - Math.max(0, available)} more points for this.` }, 409);
+        return noStoreJson({ error: `You need ${reward.pointsCost - Math.max(0, available)} more points for this.` }, 409);
       }
 
       const { data: claim, error } = await supabase
@@ -154,11 +150,11 @@ export async function POST(request: NextRequest) {
         .single();
 
       if (error) {
-        if (error.code === "23505") return reply({ error: "Already sent." }, 409);
+        if (error.code === "23505") return noStoreJson({ error: "Already sent." }, 409);
         console.error("Could not save reward claim:", error.message);
-        return reply({ error: "Could not send. Please ask at the counter." }, 500);
+        return noStoreJson({ error: "Could not send. Please ask at the counter." }, 500);
       }
-      return reply({ claim });
+      return noStoreJson({ claim });
     }
 
     if (action === "cancel") {
@@ -170,14 +166,14 @@ export async function POST(request: NextRequest) {
         .eq("status", "pending")
         .select("id, status")
         .maybeSingle();
-      if (error) return reply({ error: "Could not cancel. Please ask at the counter." }, 500);
-      if (!data) return reply({ error: "Staff have already picked this up." }, 409);
-      return reply({ claim: data });
+      if (error) return noStoreJson({ error: "Could not cancel. Please ask at the counter." }, 500);
+      if (!data) return noStoreJson({ error: "Staff have already picked this up." }, 409);
+      return noStoreJson({ claim: data });
     }
 
-    return reply({ error: "Unknown action" }, 400);
+    return noStoreJson({ error: "Unknown action" }, 400);
   } catch (err) {
     console.error("Kiosk rewards error:", err);
-    return reply({ error: "Internal server error" }, 500);
+    return noStoreJson({ error: "Internal server error" }, 500);
   }
 }

@@ -24,6 +24,7 @@ import { getOpeningWindow, sessionFitsOpeningHours } from "@/lib/openingHours";
 import { getWalletBalance, isMissingWalletTable, toRupees } from "@/lib/wallet";
 import { insertBooking } from "@/lib/bookingInstants";
 import { phoneKey } from "@/lib/phone";
+import { distributeWholeRupees } from "@/lib/rupees";
 import type { ConsoleId } from "@/lib/constants";
 import type { ConsolePricingTier } from "@/types/booking";
 
@@ -337,6 +338,14 @@ export async function POST(request: NextRequest) {
 
     const finalAmount = Math.max(0, serverTotal - (coupon?.discount ?? 0));
 
+    // Each line is saved at what it really costs after the coupon. Reports and
+    // the bill at the counter add up the lines, so full prices here would
+    // charge the customer the discount back.
+    const linePrices = distributeWholeRupees(
+      finalAmount,
+      itemsWithStations.map((item) => item.price)
+    );
+
     // ------------------------------------------------------------------ wallet
     //
     // Money the customer has already paid this café. Paying from it needs no
@@ -426,14 +435,16 @@ export async function POST(request: NextRequest) {
     const bookingId = newBooking.id;
 
     const { error: itemsError } = await supabase.from("booking_items").insert(
-      itemsWithStations.map((item) => ({
+      itemsWithStations.map((item, index) => ({
         booking_id: bookingId,
         console: item.console,
         quantity: item.quantity,
-        price: item.price,
+        price: linePrices[index],
         // The station names ride in the title, the same encoding the owner
         // side writes, so one booking looks identical whoever created it.
-        title: encodeAssignedStationsTitle(durationMinutes, item.stations),
+        // The length includes a coupon's bonus minutes: the dashboard and the
+        // free-seat check read it from here.
+        title: encodeAssignedStationsTitle(sessionMinutes, item.stations),
         // Only when set, so a database without the column still books.
         ...(item.game ? { game_title: item.game } : {}),
       }))
@@ -472,17 +483,6 @@ export async function POST(request: NextRequest) {
           { status: 409 }
         );
       }
-    }
-
-    if (coupon) {
-      await supabase.rpc("use_coupon", {
-        p_coupon_id: coupon.id,
-        p_booking_id: bookingId,
-        p_user_phone: customerPhone,
-        p_user_email: null,
-        p_discount_applied: coupon.discount,
-        p_extra_minutes: coupon.bonusMinutes,
-      });
     }
 
     // ---------------------------------------------------------- take the money
@@ -532,6 +532,20 @@ export async function POST(request: NextRequest) {
         .update({ wallet_paid: walletUsed })
         .eq("id", bookingId);
       if (walletPaidError) console.error("Could not record wallet_paid on booking", bookingId, walletPaidError.message);
+    }
+
+    // Only once the booking is certain, so a refused wallet payment does not
+    // use up the customer's coupon.
+    if (coupon) {
+      const { error: couponUseError } = await supabase.rpc("use_coupon", {
+        p_coupon_id: coupon.id,
+        p_booking_id: bookingId,
+        p_user_phone: customerPhone,
+        p_user_email: null,
+        p_discount_applied: coupon.discount,
+        p_extra_minutes: coupon.bonusMinutes,
+      });
+      if (couponUseError) console.error("use_coupon failed for booking", bookingId, couponUseError.message);
     }
 
     // Tells the lock agent about the booking. It locks rather than unlocks for
@@ -595,7 +609,6 @@ export async function POST(request: NextRequest) {
     // A UPI booking is not confirmed until the café sees the money, so the
     // "booking confirmed" email waits for that rather than going now.
     if (userEmail && !payByUpi) {
-      const bonusMinutes = coupon?.bonusMinutes ?? 0;
       sendBookingConfirmation({
         email: userEmail,
         name: customerName || authUser?.user_metadata?.full_name || authUser?.user_metadata?.name,
@@ -603,7 +616,7 @@ export async function POST(request: NextRequest) {
         cafeName: cafe.name,
         bookingDate: new Date(bookingDate).toLocaleDateString("en-IN", { dateStyle: "long" }),
         startTime: startTime,
-        duration: durationMinutes + bonusMinutes,
+        duration: sessionMinutes,
         tickets: itemsWithStations.map((item) => ({
           console: CONSOLE_LABELS[item.console as keyof typeof CONSOLE_LABELS] || item.console,
           quantity: item.quantity,

@@ -12,15 +12,6 @@ import { phoneKey } from "@/lib/loyalty";
 
 export type WalletReason = "topup" | "spend" | "refund" | "correction";
 
-export type WalletEntry = {
-  id: string;
-  amount: number;
-  reason: WalletReason;
-  paymentMode: string | null;
-  paymentReference: string | null;
-  note: string | null;
-  createdAt: string;
-};
 
 /** Whole rupees, and never anything else. */
 export function toRupees(value: unknown): number {
@@ -54,29 +45,6 @@ export async function getWalletBalance(
   return data.reduce((sum, row) => sum + toRupees(row.amount), 0);
 }
 
-/** Balances for every customer holding money at a café. */
-export async function getWalletBalances(
-  supabase: SupabaseClient,
-  cafeId: string
-): Promise<Map<string, number>> {
-  const balances = new Map<string, number>();
-
-  const { data, error } = await supabase
-    .from("wallet_ledger")
-    .select("customer_phone, amount")
-    .eq("cafe_id", cafeId);
-
-  if (error || !data) return balances;
-
-  for (const row of data) {
-    balances.set(
-      row.customer_phone,
-      (balances.get(row.customer_phone) ?? 0) + toRupees(row.amount)
-    );
-  }
-
-  return balances;
-}
 
 export function isMissingWalletTable(message: string | null | undefined): boolean {
   return Boolean(message && message.includes("wallet_ledger"));

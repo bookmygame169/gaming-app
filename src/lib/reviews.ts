@@ -1,4 +1,3 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
 
 /**
  * Review summaries.
@@ -43,34 +42,4 @@ export function summarise(ratings: number[]): ReviewSummary {
     count,
     distribution,
   };
-}
-
-/** Review summaries for several cafés at once, for list pages. */
-export async function getSummariesForCafes(
-  supabase: SupabaseClient,
-  cafeIds: string[]
-): Promise<Map<string, ReviewSummary>> {
-  const summaries = new Map<string, ReviewSummary>();
-  if (cafeIds.length === 0) return summaries;
-
-  const { data, error } = await supabase
-    .from("cafe_reviews")
-    .select("cafe_id, rating")
-    .in("cafe_id", cafeIds)
-    .eq("is_hidden", false);
-
-  if (error || !data) return summaries;
-
-  const byCafe = new Map<string, number[]>();
-  for (const row of data) {
-    const list = byCafe.get(row.cafe_id) ?? [];
-    list.push(Number(row.rating));
-    byCafe.set(row.cafe_id, list);
-  }
-
-  for (const [cafeId, ratings] of byCafe) {
-    summaries.set(cafeId, summarise(ratings));
-  }
-
-  return summaries;
 }

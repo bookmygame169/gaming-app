@@ -87,9 +87,7 @@ import { WalletPinError, WalletPinPad, kioskCallError, pinFields, type PinNeed }
 import { badgesFor, challengeProgress, leaderboard, levelFor, playerStats, type PlayRow } from "@/lib/kioskAwards";
 import { buildRewardList, earnRuleText } from "@/lib/kioskRewards";
 import { steamTallCover } from "@/lib/gameCovers";
-
-const LIME = "#d8ff3c";
-const ORANGE = "#ff5c2b";
+import { LIME, ORANGE } from "@/lib/brandColors";
 
 // ---------------------------------------------------------------------------
 // Sample data for ?demo=..., so the design can be checked in a normal browser.

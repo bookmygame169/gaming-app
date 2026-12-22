@@ -42,12 +42,6 @@ export const CATEGORY_LABELS: Record<InventoryCategory, string> = {
   combo: 'Combos',
 };
 
-export const CATEGORY_ICONS: Record<InventoryCategory, string> = {
-  snacks: '🍿',
-  cold_drinks: '🥤',
-  hot_drinks: '☕',
-  combo: '🎁',
-};
 
 // Analytics Types
 export interface ItemSalesData {
@@ -59,12 +53,4 @@ export interface ItemSalesData {
   cost: number;
   profit: number;
   profitMargin: number;
-}
-
-export interface CategoryBreakdown {
-  category: InventoryCategory;
-  quantitySold: number;
-  revenue: number;
-  profit: number;
-  percentage: number;
 }

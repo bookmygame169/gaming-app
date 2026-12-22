@@ -75,16 +75,3 @@ export function fetchOrdersForBooking<T>(cafeId: string, bookingId: string): Pro
 export function fetchOrdersInRange<T>(cafeId: string, startIso: string, endIso: string): Promise<T[]> {
   return lookup<T[]>({ cafeId, shape: "orders-in-range", startIso, endIso }, rows, []);
 }
-
-export function fetchBookingUpdatedAt(cafeId: string, bookingId: string): Promise<string | null> {
-  return lookup<string | null>(
-    { cafeId, shape: "booking-updated-at", bookingId },
-    (json) => (json.updatedAt as string) ?? null,
-    null
-  );
-}
-
-export function fetchBookingCustomers<T>(cafeId: string): Promise<T[]> {
-  return lookup<T[]>({ cafeId, shape: "booking-customers" }, rows, []);
-}
-

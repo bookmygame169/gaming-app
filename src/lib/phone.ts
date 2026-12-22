@@ -29,14 +29,6 @@ export function phoneKey(phone: string | null | undefined): string | null {
   return digits.length >= 10 ? digits.slice(-10) : null;
 }
 
-/** Whether two numbers belong to the same customer, however they were typed. */
-export function samePhone(
-  a: string | null | undefined,
-  b: string | null | undefined
-): boolean {
-  const left = phoneKey(a);
-  return left !== null && left === phoneKey(b);
-}
 
 /**
  * A fragment safe to hand to `.ilike("customer_phone", ...)`.

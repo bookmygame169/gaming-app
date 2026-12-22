@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminContext } from "@/lib/adminAuth";
+import { pickFields } from "@/lib/pickFields";
 
 export const dynamic = "force-dynamic";
 
@@ -19,21 +20,13 @@ const ALLOWED_FIELDS = new Set([
   "is_active",
 ]);
 
-function pick(updates: Record<string, unknown>): Record<string, unknown> {
-  const safe: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(updates || {})) {
-    if (ALLOWED_FIELDS.has(key)) safe[key] = value;
-  }
-  return safe;
-}
-
 /** POST /api/admin/announcements — body: { announcement } */
 export async function POST(request: NextRequest) {
   const { context, response } = await requireAdminContext(request);
   if (response) return response;
 
   const body = await request.json().catch(() => ({}));
-  const safe = pick(body.announcement || body);
+  const safe = pickFields(body.announcement || body, ALLOWED_FIELDS);
 
   if (!String(safe.title || "").trim() || !String(safe.message || "").trim()) {
     return NextResponse.json({ error: "A title and message are required" }, { status: 400 });
@@ -61,7 +54,7 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json({ error: "id is required" }, { status: 400 });
   }
 
-  const safe = pick(updates || {});
+  const safe = pickFields(updates || {}, ALLOWED_FIELDS);
   if (Object.keys(safe).length === 0) {
     return NextResponse.json({ error: "No valid fields to update" }, { status: 400 });
   }

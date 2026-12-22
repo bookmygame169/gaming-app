@@ -33,6 +33,7 @@ import {
     Store,
     Wallet,
 } from 'lucide-react';
+import { formatLocalDate, parseLocalDate } from "@/app/owner/utils/browserDates";
 
 interface ReportsProps {
     cafeId: string;
@@ -111,15 +112,6 @@ const CATEGORY_COLORS: Record<InventoryCategory, { bg: string; text: string; bar
     cold_drinks: { bg: 'bg-[#d8ff3c]/10',   text: 'text-[#d8ff3c]',   bar: 'bg-[#d8ff3c]' },
     hot_drinks:  { bg: 'bg-[#ff5c2b]/10',    text: 'text-[#ff5c2b]',    bar: 'bg-[#ff5c2b]' },
     combo:       { bg: 'bg-[#d8ff3c]/10', text: 'text-[#d8ff3c]', bar: 'bg-[#d8ff3c]' },
-};
-
-const formatLocalDate = (date: Date): string => (
-    `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
-);
-
-const parseLocalDate = (value: string): Date => {
-    const [year, month, day] = value.split('-').map(Number);
-    return new Date(year, month - 1, day);
 };
 
 const DATE_RANGES = [

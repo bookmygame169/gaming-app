@@ -113,9 +113,6 @@ function invalidAdminSessionResponse(message = "Admin session is no longer valid
   return response;
 }
 
-export function forbiddenResponse(message = "Forbidden"): NextResponse {
-  return NextResponse.json({ error: message }, { status: 403 });
-}
 
 export async function requireAdminContext(request: NextRequest): Promise<AdminAuthResult> {
   const session = getAdminSessionFromRequest(request);

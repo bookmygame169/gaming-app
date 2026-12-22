@@ -5,18 +5,11 @@ import { Notice } from "./Notice";
 import { useCallback, useEffect, useState } from "react";
 import { Check, Clock, CupSoda, Gift, Percent, Sparkles, X } from "lucide-react";
 import type { KioskRewardsView } from "@/lib/kioskRewards";
-
-const LIME = "#d8ff3c";
-const ORANGE = "#ff5c2b";
+import { LIME, ORANGE } from "@/lib/brandColors";
+import { newRequestId } from "@/lib/newRequestId";
 
 /** Calls /api/stations/kiosk-rewards (or the demo). Throws with the server's message. */
 export type RewardsApi = (action: "view" | "claim" | "cancel", body?: Record<string, unknown>) => Promise<unknown>;
-
-function newRequestId(): string {
-  return typeof crypto !== "undefined" && "randomUUID" in crypto
-    ? crypto.randomUUID()
-    : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-}
 
 /** The points balance, for the top bar. Null while unknown or when loyalty is off. */
 export function useRewardsView(api: RewardsApi, poll: boolean) {

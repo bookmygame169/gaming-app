@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getAssignedStations } from "@/lib/ownerStationAssignments";
 import { getIndiaDateDaysAgo, getIndiaDateString } from "@/lib/indiaTime";
+import { fetchAllRows } from "@/lib/db/pagination";
 import { decideStationSession } from "@/lib/sessionPolicy";
 import {
   sessionDurationMinutesForBooking,
@@ -10,7 +11,6 @@ import { completeEndedBookings } from "@/lib/autoComplete";
 
 type DueBookingItem = {
   title: string | null;
-  duration?: number | null;
   station_names?: string[] | null;
 };
 
@@ -61,104 +61,34 @@ export function allAssignedStationsUnlocked(
   return assignedStationNames.every((name) => unlocked.has(name.trim().toLowerCase()));
 }
 
-type SelectResult = { data: unknown; error: { message: string } | null };
-
-async function selectDueBookings(
-  supabase: SupabaseClient,
-  columns: string,
-  options: { cafeId?: string | null; from: number; to: number; hasInstants: boolean }
-): Promise<SelectResult> {
-  const dates = [
-    getIndiaDateDaysAgo(1),
-    getIndiaDateString(),
-    getIndiaDateDaysAgo(-1),
-  ];
-  const nowIso = new Date().toISOString();
-
-  let query = supabase
-    .from("bookings")
-    .select(columns)
-    .in("booking_date", dates)
-    .in("status", ["confirmed", "in-progress"])
-    .is("deleted_at", null)
-    .range(options.from, options.to);
-
-  if (options.hasInstants) {
-    query = query
-      .or(`starts_at.lte."${nowIso}",starts_at.is.null`)
-      .order("starts_at", { ascending: true, nullsFirst: false });
-  } else {
-    query = query.order("booking_date", { ascending: true });
-  }
-
-  if (options.cafeId) {
-    query = query.eq("cafe_id", options.cafeId);
-  }
-
-  return query;
-}
-
+/** Bookings from yesterday to tomorrow whose start time has come. */
 async function loadDueBookings(
   supabase: SupabaseClient,
   cafeId?: string | null
 ): Promise<DueBooking[]> {
-  const selects: Array<{ columns: string; hasInstants: boolean }> = [
-    {
-      columns:
-        "id, cafe_id, booking_date, start_time, duration, status, deleted_at, starts_at, ends_at, booking_items(title, duration, station_names)",
-      hasInstants: true,
+  const dates = [getIndiaDateDaysAgo(1), getIndiaDateString(), getIndiaDateDaysAgo(-1)];
+  const nowIso = new Date().toISOString();
+
+  const { rows, error } = await fetchAllRows<DueBooking>(
+    () => {
+      const query = supabase
+        .from("bookings")
+        .select(
+          "id, cafe_id, booking_date, start_time, duration, status, deleted_at, starts_at, ends_at, booking_items(title, station_names)"
+        )
+        .in("booking_date", dates)
+        .in("status", ["confirmed", "in-progress"])
+        .is("deleted_at", null)
+        .or(`starts_at.lte."${nowIso}",starts_at.is.null`)
+        .order("starts_at", { ascending: true, nullsFirst: false })
+        .order("id");
+      return cafeId ? query.eq("cafe_id", cafeId) : query;
     },
-    {
-      columns:
-        "id, cafe_id, booking_date, start_time, duration, status, deleted_at, starts_at, ends_at, booking_items(title, station_names)",
-      hasInstants: true,
-    },
-    {
-      columns:
-        "id, cafe_id, booking_date, start_time, duration, status, deleted_at, booking_items(title, station_names)",
-      hasInstants: false,
-    },
-    {
-      columns:
-        "id, cafe_id, booking_date, start_time, duration, status, deleted_at, booking_items(title)",
-      hasInstants: false,
-    },
-  ];
+    { maxRows: cafeId ? 500 : 2000 }
+  );
 
-  const pageSize = 100;
-  const hardCap = cafeId ? 500 : 2000;
-  const bookings: DueBooking[] = [];
-  let selectIndex = 0;
-
-  for (let from = 0; from < hardCap; from += pageSize) {
-    const to = Math.min(from + pageSize - 1, hardCap - 1);
-    let result = await selectDueBookings(supabase, selects[selectIndex].columns, {
-      cafeId,
-      from,
-      to,
-      hasInstants: selects[selectIndex].hasInstants,
-    });
-
-    while (result.error && selectIndex < selects.length - 1) {
-      selectIndex += 1;
-      result = await selectDueBookings(supabase, selects[selectIndex].columns, {
-        cafeId,
-        from,
-        to,
-        hasInstants: selects[selectIndex].hasInstants,
-      });
-    }
-
-    if (result.error) {
-      throw new Error(result.error.message);
-    }
-
-    const chunk = (result.data ?? []) as DueBooking[];
-    bookings.push(...chunk);
-    if (chunk.length < pageSize) break;
-  }
-
-  return bookings;
+  if (error) throw new Error(error);
+  return rows;
 }
 
 /**

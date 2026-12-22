@@ -17,54 +17,8 @@ type LiveBookingRow = {
   deleted_at: string | null;
   duration: number | null;
   total_amount: number | string | null;
-  ends_at?: string | null;
+  ends_at: string | null;
 };
-
-/**
- * Reads the booking being lengthened, whether or not this database has learned
- * about session instants yet.
- *
- * ends_at ships in a migration that is run by hand, so the column may or may
- * not be there when this runs. Asked for optimistically and asked again
- * without, rather than guessed at: where it does exist it decides when the
- * session ends, and an extension that left it alone would grow the books and
- * change nothing on the machine.
- */
-async function loadBooking(
-  supabase: SupabaseClient,
-  bookingId: string,
-  cafeId: string
-): Promise<{ booking: LiveBookingRow | null; hasInstants: boolean }> {
-  const withInstants = await supabase
-    .from("bookings")
-    .select("id, status, deleted_at, duration, total_amount, ends_at")
-    .eq("id", bookingId)
-    .eq("cafe_id", cafeId)
-    .maybeSingle();
-
-  if (!withInstants.error) {
-    return { booking: (withInstants.data as LiveBookingRow) || null, hasInstants: true };
-  }
-
-  if (!/ends_at/i.test(withInstants.error.message)) {
-    console.error("Could not load the session to extend:", withInstants.error.message);
-    return { booking: null, hasInstants: false };
-  }
-
-  const plain = await supabase
-    .from("bookings")
-    .select("id, status, deleted_at, duration, total_amount")
-    .eq("id", bookingId)
-    .eq("cafe_id", cafeId)
-    .maybeSingle();
-
-  if (plain.error) {
-    console.error("Could not load the session to extend:", plain.error.message);
-    return { booking: null, hasInstants: false };
-  }
-
-  return { booking: (plain.data as LiveBookingRow) || null, hasInstants: false };
-}
 
 export type ExtensionResult = { ok: true } | { ok: false; status: number; error: string };
 
@@ -84,7 +38,14 @@ export async function extendLiveSession(
     amount,
   }: { cafeId: string; bookingId: string; stationName: string; minutes: number; amount: number }
 ): Promise<ExtensionResult> {
-  const { booking, hasInstants } = await loadBooking(supabase, bookingId, cafeId);
+  const { data, error: loadError } = await supabase
+    .from("bookings")
+    .select("id, status, deleted_at, duration, total_amount, ends_at")
+    .eq("id", bookingId)
+    .eq("cafe_id", cafeId)
+    .maybeSingle();
+  if (loadError) console.error("Could not load the session to extend:", loadError.message);
+  const booking = data as LiveBookingRow | null;
 
   if (!booking) {
     return { ok: false, status: 404, error: "Could not find that session." };
@@ -139,7 +100,7 @@ export async function extendLiveSession(
   // Moved from the end it already had rather than recomputed from the start
   // time, so a session that began late ends late.
   const endsAt =
-    hasInstants && booking.ends_at
+    booking.ends_at
       ? new Date(new Date(booking.ends_at).getTime() + minutes * 60_000).toISOString()
       : null;
 

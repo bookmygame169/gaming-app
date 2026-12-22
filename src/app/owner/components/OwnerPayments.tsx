@@ -1,5 +1,6 @@
 "use client";
 
+import { downloadCsv } from "@/lib/downloadCsv";
 import { useCallback, useEffect, useState } from "react";
 import {
   ArrowUpRight,
@@ -295,19 +296,7 @@ function PaymentDesk({
       String(c.expectedAmount),
       c.status,
     ]);
-    const escape = (cell: string) => `"${String(cell).replace(/"/g, '""')}"`;
-    const csv = [header, ...rows]
-      .map((cols) => cols.map(escape).join(","))
-      .join("\n");
-    const blob = new Blob(["\uFEFF" + csv], {
-      type: "text/csv;charset=utf-8;",
-    });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `payment-claims-${new Date().toISOString().slice(0, 10)}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
+    downloadCsv('payment-claims', [header, ...rows]);
   };
 
   const total = arrivals ? arrivals.cash + arrivals.upi : 0;

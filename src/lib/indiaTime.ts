@@ -22,7 +22,7 @@ export function getIndiaCurrentMinutes(date: Date = new Date()): number {
     timeZone: IST,
     hour: "2-digit",
     minute: "2-digit",
-    hour12: false,
+    hourCycle: "h23",
   }).formatToParts(date);
 
   const hours = Number(parts.find((part) => part.type === "hour")?.value || "0");
@@ -31,16 +31,12 @@ export function getIndiaCurrentMinutes(date: Date = new Date()): number {
 }
 
 /**
- * Calendar day in IST that is `daysAgo` UTC-noon days behind now.
+ * The calendar day in India `daysAgo` days before `from` (negative for later).
  *
- * Noon UTC is used so subtracting days does not land on the previous IST date
- * around midnight in India.
+ * India has no clock changes, so a day is always exactly 24 hours.
  */
 export function getIndiaDateDaysAgo(daysAgo: number, from: Date = new Date()): string {
-  const date = new Date(from.getTime());
-  date.setUTCHours(12, 0, 0, 0);
-  date.setUTCDate(date.getUTCDate() - daysAgo);
-  return getIndiaDateString(date);
+  return getIndiaDateString(new Date(from.getTime() - daysAgo * 86_400_000));
 }
 
 export function getIndiaDateTimeParts(date: Date = new Date()) {

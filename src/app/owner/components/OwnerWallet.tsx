@@ -1,5 +1,6 @@
 'use client';
 
+import { downloadCsv } from '@/lib/downloadCsv';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowDownLeft, ArrowUpRight, Banknote, ChevronLeft, ChevronRight, Download, History, KeyRound, Minus, Plus, Search, Smartphone, Users, Wallet } from 'lucide-react';
 import { phoneKey } from '@/lib/phone';
@@ -265,15 +266,7 @@ function WalletDesk({ cafeId }: { cafeId: string }) {
     const exportWalletsCsv = () => {
         const header = ['Customer', 'Phone', 'Balance'];
         const rows = visible.map((h) => [h.name || '', h.phone, String(h.balance)]);
-        const escape = (cell: string) => `"${String(cell).replace(/"/g, '""')}"`;
-        const csv = [header, ...rows].map((cols) => cols.map(escape).join(',')).join('\n');
-        const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = `wallets-${new Date().toISOString().slice(0, 10)}.csv`;
-        link.click();
-        URL.revokeObjectURL(url);
+        downloadCsv('wallets', [header, ...rows]);
     };
 
     return (

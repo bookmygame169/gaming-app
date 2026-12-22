@@ -1,6 +1,5 @@
 "use client";
 
-import { colors } from "@/lib/constants";
 
 /**
  * Placeholder blocks shaped like the content that is coming.
@@ -11,61 +10,6 @@ import { colors } from "@/lib/constants";
  * exactly as slow.
  */
 
-export function Skeleton({
-  width = "100%",
-  height = 16,
-  radius = 8,
-  style,
-}: {
-  width?: number | string;
-  height?: number | string;
-  radius?: number;
-  style?: React.CSSProperties;
-}) {
-  return (
-    <div
-      className="bmg-skeleton"
-      style={{ width, height, borderRadius: radius, ...style }}
-      aria-hidden="true"
-    />
-  );
-}
-
-/** A card-shaped placeholder: title, two lines, and a footer row. */
-export function SkeletonCard({ lines = 2 }: { lines?: number }) {
-  return (
-    <div
-      style={{
-        background: colors.darkCard,
-        border: `1px solid ${colors.border}`,
-        borderRadius: 16,
-        padding: 16,
-      }}
-    >
-      <Skeleton width="55%" height={18} />
-      <div style={{ height: 12 }} />
-      {Array.from({ length: lines }).map((_, index) => (
-        <div key={index} style={{ marginBottom: 8 }}>
-          {/* The last line is short, the way a wrapped paragraph ends. A stack
-              of equal bars looks like a table, not like text. */}
-          <Skeleton width={index === lines - 1 ? "40%" : "85%"} height={12} />
-        </div>
-      ))}
-    </div>
-  );
-}
-
-/** Several cards, for a list that is still loading. */
-export function SkeletonList({ count = 3, lines = 2 }: { count?: number; lines?: number }) {
-  return (
-    <div style={{ display: "grid", gap: 12 }} aria-busy="true" aria-live="polite">
-      <span className="sr-only">Loading…</span>
-      {Array.from({ length: count }).map((_, index) => (
-        <SkeletonCard key={index} lines={lines} />
-      ))}
-    </div>
-  );
-}
 
 /**
  * The shimmer, defined once. Respects reduce-motion: a looping animation is

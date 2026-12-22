@@ -1,3 +1,4 @@
+import { getIndiaDateDaysAgo, getIndiaDateString } from "@/lib/indiaTime";
 import { runHousekeepingJobs } from "@/lib/housekeeping";
 import { excludeCancelled, excludeDeleted } from "@/lib/db/bookings";
 import { NextRequest, NextResponse } from "next/server";
@@ -9,6 +10,7 @@ const supabase = getSupabaseAdmin();
 // Helper to format date as "Mon, 27 Jan 2026"
 function formatReportDate(date: Date): string {
   return date.toLocaleDateString('en-IN', {
+    timeZone: 'Asia/Kolkata',
     weekday: 'short',
     day: 'numeric',
     month: 'short',
@@ -16,25 +18,10 @@ function formatReportDate(date: Date): string {
   });
 }
 
-// Helper to get local date string (YYYY-MM-DD)
-function toLocalISODate(date: Date): string {
-  const offset = date.getTimezoneOffset();
-  const localDate = new Date(date.getTime() - offset * 60 * 1000);
-  return localDate.toISOString().slice(0, 10);
-}
-
-// Parse closing hour from opening_hours string like "Mon-Sun: 10:00 AM - 11:00 PM"
-
 interface BookingItem {
   console: string;
   quantity: number;
   price?: number;
-}
-
-interface OrderItem {
-  name: string;
-  quantity: number;
-  unit_price: number;
 }
 
 interface Booking {
@@ -44,19 +31,16 @@ interface Booking {
   booking_items: BookingItem[];
 }
 
-interface Order {
-  id: string;
-  total_amount: number;
-  items: OrderItem[];
+interface OrderLine {
+  item_name: string | null;
+  quantity: number | null;
+  total_price: number | null;
 }
 
 async function generateReportForCafe(cafeId: string, cafeName: string, cafeEmail: string) {
   const now = new Date();
-  const todayStr = toLocalISODate(now);
-
-  const yesterday = new Date(now);
-  yesterday.setDate(now.getDate() - 1);
-  const yesterdayStr = toLocalISODate(yesterday);
+  const todayStr = getIndiaDateString(now);
+  const yesterdayStr = getIndiaDateDaysAgo(1, now);
 
   // Fetch today's bookings
   // Two fixes, and deliberately not a third.
@@ -102,11 +86,11 @@ async function generateReportForCafe(cafeId: string, cafeName: string, cafeEmail
   // Fetch today's F&B orders
   const bookingIds = (todayBookings || []).map((b: Booking) => b.id);
 
-  let todayOrders: Order[] = [];
+  let todayOrders: OrderLine[] = [];
   if (bookingIds.length > 0) {
     const { data: orders } = await supabase
       .from('booking_orders')
-      .select('id, total_amount, items')
+      .select('item_name, quantity, total_price')
       .in('booking_id', bookingIds);
     todayOrders = orders || [];
   }
@@ -128,23 +112,17 @@ async function generateReportForCafe(cafeId: string, cafeName: string, cafeEmail
       : 0;
 
   // F&B metrics
-  const fnbRevenue = todayOrders.reduce((sum, o) => sum + (o.total_amount || 0), 0);
+  const fnbRevenue = todayOrders.reduce((sum, line) => sum + (line.total_price || 0), 0);
   let fnbItemsSold = 0;
   const itemSales: Record<string, { quantity: number; revenue: number }> = {};
 
-  todayOrders.forEach((order) => {
-    if (order.items && Array.isArray(order.items)) {
-      order.items.forEach((item: OrderItem) => {
-        fnbItemsSold += item.quantity || 1;
-        const name = item.name || 'Unknown';
-        if (!itemSales[name]) {
-          itemSales[name] = { quantity: 0, revenue: 0 };
-        }
-        itemSales[name].quantity += item.quantity || 1;
-        itemSales[name].revenue += (item.unit_price || 0) * (item.quantity || 1);
-      });
-    }
-  });
+  for (const line of todayOrders) {
+    const quantity = line.quantity || 1;
+    const sales = (itemSales[line.item_name || 'Unknown'] ??= { quantity: 0, revenue: 0 });
+    fnbItemsSold += quantity;
+    sales.quantity += quantity;
+    sales.revenue += line.total_price || 0;
+  }
 
   const topSellingItems = Object.entries(itemSales)
     .map(([name, data]) => ({ name, ...data }))

@@ -8,7 +8,6 @@ import { decideStationSession, sessionDurationMinutes } from "@/lib/sessionPolic
 
 type BookingItemRow = {
   title: string | null;
-  duration?: number | null;
   station_names?: string[] | null;
 };
 
@@ -55,12 +54,12 @@ async function warnAboutStationsWithNoAgent(
 
 export function sessionDurationMinutesForBooking(booking: {
   duration?: number | null;
-  booking_items?: Array<{ duration?: number | null; title?: string | null }> | null;
+  booking_items?: Array<{ title?: string | null }> | null;
   scannedDurationMinutes?: number;
 }): number {
   return sessionDurationMinutes([
     ...(booking.booking_items || []).map((item) =>
-      getItemDurationFromPayload({ duration: item.duration ?? null, title: item.title })
+      getItemDurationFromPayload({ title: item.title })
     ),
     Number(booking.duration) || 0,
     booking.scannedDurationMinutes || 0,
@@ -75,51 +74,20 @@ export async function syncStationsForBooking(
   options: { forceLock?: boolean } = {}
 ): Promise<StationSyncResult> {
   try {
-    const columnsWithStations =
-      "cafe_id, booking_date, start_time, duration, status, deleted_at, starts_at, ends_at, booking_items(title, duration, station_names)";
-    const columnsWithoutStations =
-      "cafe_id, booking_date, start_time, duration, status, deleted_at, booking_items(title, duration)";
-    const columnsWithoutInstants =
-      "cafe_id, booking_date, start_time, duration, status, deleted_at, booking_items(title, duration, station_names)";
-
-    let { data, error } = await supabase
+    const { data, error } = await supabase
       .from("bookings")
-      .select(columnsWithStations)
+      .select(
+        "cafe_id, booking_date, start_time, duration, status, deleted_at, starts_at, ends_at, booking_items(title, station_names)"
+      )
       .eq("id", bookingId)
       .maybeSingle();
-
-    if (error && /starts_at|ends_at/i.test(error.message)) {
-      ({ data, error } = await supabase
-        .from("bookings")
-        .select(columnsWithoutInstants)
-        .eq("id", bookingId)
-        .maybeSingle());
-    }
-
-    if (error && /booking_items/i.test(error.message) && /duration/i.test(error.message)) {
-      ({ data, error } = await supabase
-        .from("bookings")
-        .select(
-          "cafe_id, booking_date, start_time, duration, status, deleted_at, starts_at, ends_at, booking_items(title, station_names)"
-        )
-        .eq("id", bookingId)
-        .maybeSingle());
-    }
-
-    if (error && /station_names/i.test(error.message)) {
-      ({ data, error } = await supabase
-        .from("bookings")
-        .select(columnsWithoutStations)
-        .eq("id", bookingId)
-        .maybeSingle());
-    }
 
     if (error || !data) {
       if (error) console.error("Station sync: could not read booking:", error.message);
       return "failed";
     }
 
-    const booking = data as unknown as BookingForSync;
+    const booking = data as BookingForSync;
     const cafeId = booking.cafe_id || null;
     const stationNames = (booking.booking_items || []).flatMap((item) =>
       getAssignedStations(item)

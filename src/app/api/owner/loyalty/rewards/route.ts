@@ -1,21 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireOwnerCafeAccess, requireOwnerContext } from "@/lib/ownerAuth";
 import { getRewards, type RewardKind } from "@/lib/loyalty";
+import { tableErrorResponse } from "@/lib/db/tableError";
 
 export const dynamic = "force-dynamic";
 
 const KINDS: RewardKind[] = ["free_minutes", "free_item", "discount"];
 
-function missingTableResponse(message: string) {
-  return NextResponse.json(
-    {
-      error: message.includes("loyalty_rewards")
-        ? "Rewards are not set up yet. Run migration 20260810000003_loyalty_rewards_and_reset.sql in Supabase."
-        : message,
-    },
-    { status: 500 }
+const missingTableResponse = (message: string) =>
+  tableErrorResponse(
+    message,
+    "loyalty_rewards",
+    "Rewards are not set up yet. Run migration 20260810000003_loyalty_rewards_and_reset.sql in Supabase."
   );
-}
 
 /** GET /api/owner/loyalty/rewards?cafeId=… — the menu, inactive ones included. */
 export async function GET(request: NextRequest) {

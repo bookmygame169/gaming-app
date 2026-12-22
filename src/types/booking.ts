@@ -27,16 +27,6 @@ export type TimeSlot = {
   isPeak: boolean; // Whether this slot is during peak hours
 };
 
-/**
- * Represents a console option with metadata
- */
-export type ConsoleOption = {
-  id: ConsoleId;
-  label: string; // e.g., "PlayStation 5"
-  icon: string; // Emoji icon
-  color: string; // Hex color
-  dbKey: string; // Database column name
-};
 
 /**
  * Represents a bookable ticket option
@@ -50,13 +40,6 @@ export type TicketOption = {
   description: string; // Human-readable description
 };
 
-/**
- * Selected ticket for capacity checking
- */
-export type SelectedTicketForCheck = {
-  console: ConsoleId;
-  quantity: number;
-};
 
 /**
  * Console pricing tier structure

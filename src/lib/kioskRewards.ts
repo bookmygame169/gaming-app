@@ -3,7 +3,7 @@
  * they are to the next thing. Shared by the server and the page.
  */
 
-import { describeReward, type LoyaltyReward, type RewardKind } from "./loyalty";
+import { describeReward, type LoyaltyReward } from "./loyalty";
 
 export type KioskReward = {
   id: string;
@@ -51,9 +51,6 @@ export function earnRuleText(minDailySpend: number, pointsPerDay: number): strin
     : `Earn ${pointsPerDay} points every day you play here.`;
 }
 
-export function rewardSummary(kind: RewardKind | string, value: number): string {
-  return describeReward({ kind: (kind as RewardKind) ?? "free_item", value });
-}
 
 export function buildRewardList(rewards: LoyaltyReward[], available: number): {
   rewards: KioskReward[];

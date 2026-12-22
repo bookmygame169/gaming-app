@@ -23,9 +23,7 @@ import {
 import { nextBadge, type Badge, type KioskAwardsView } from "@/lib/kioskAwards";
 import { RewardsTab, type RewardsApi } from "./RewardsTab";
 import type { KioskRewardsView } from "@/lib/kioskRewards";
-
-const LIME = "#d8ff3c";
-const ORANGE = "#ff5c2b";
+import { LIME, ORANGE } from "@/lib/brandColors";
 
 export type AwardsApi = (action: "view" | "claim", body?: Record<string, unknown>) => Promise<unknown>;
 

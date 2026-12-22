@@ -21,6 +21,8 @@ import { fetchInventory } from '../ownerLookup';
 import { calcBillingPrice, type ConsolePricingMap } from '../utils/pricing';
 import { findGame, gameSessionPrice, gamesForConsole, type CafeGame } from '@/lib/gamePricing';
 import { ownerApi } from '../ownerApi';
+import { buildAdvanceBookingPaymentMessage } from '@/app/owner/utils';
+import { toWholeRupees } from '@/lib/rupees';
 
 interface MembershipPlan {
     id: string;
@@ -124,11 +126,6 @@ function formatLastVisit(value?: string) {
     return parsed.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
 }
 
-function toWholeRupees(value: number): number {
-    if (!Number.isFinite(value)) return 0;
-    return Math.max(0, Math.round(value));
-}
-
 function getCurrentIndiaTimeInput(date: Date = new Date()): string {
     const parts = new Intl.DateTimeFormat('en-US', {
         timeZone: 'Asia/Kolkata',
@@ -144,46 +141,6 @@ function getCurrentIndiaTimeInput(date: Date = new Date()): string {
 function getBookingPaymentLink(bookingId: string): string {
     if (typeof window === 'undefined') return `/bookings/${bookingId}`;
     return `${window.location.origin}/bookings/${bookingId}`;
-}
-
-function buildAdvancePaymentMessage({
-    customerName,
-    cafeName,
-    date,
-    startTime,
-    duration,
-    itemsLabel,
-    totalAmount,
-    paymentLink,
-}: {
-    customerName: string;
-    cafeName?: string | null;
-    date: string;
-    startTime: string;
-    duration: number;
-    itemsLabel: string;
-    totalAmount: number;
-    paymentLink: string;
-}): string {
-    const firstName = customerName.split(' ')[0] || 'there';
-    return [
-        ...(cafeName ? [`*${cafeName}*`, ``] : []),
-        `*Advance Booking Payment*`,
-        ``,
-        `Hey *${firstName}*,`,
-        cafeName ? `Your slot is held at *${cafeName}* until payment is verified.` : `Your gaming slot is held until payment is verified.`,
-        ``,
-        `━━━━━━━━━━━━━━━━`,
-        `*Date*     ${date}`,
-        `*Time*     ${startTime} _(${formatDurationLabel(duration, { long: true })})_`,
-        `*Console*  ${itemsLabel}`,
-        `*Amount*   Rs.${totalAmount} · UPI`,
-        `━━━━━━━━━━━━━━━━`,
-        ``,
-        `Pay here: ${paymentLink}`,
-        ``,
-        `After payment, we will verify it in Paytm Business and confirm your booking.`,
-    ].join('\n');
 }
 
 /** A key for a new bill line. Only called from click handlers. */
@@ -1091,7 +1048,7 @@ export function Billing({
                         {lastBooking.phone ? (
                             (() => {
                                 const message = lastBooking.kind === 'advance' && lastBooking.paymentLink
-                                    ? buildAdvancePaymentMessage({
+                                    ? buildAdvanceBookingPaymentMessage({
                                         customerName: lastBooking.name,
                                         cafeName: lastBooking.cafeName,
                                         date: lastBooking.date,

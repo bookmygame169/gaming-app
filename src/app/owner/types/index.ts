@@ -1,4 +1,3 @@
-import { ConsoleId } from "@/lib/constants";
 
 export type OwnerStats = {
   cafesCount: number;
@@ -109,12 +108,4 @@ export type PricingTier = {
   qty3_60min: number | null;
   qty4_30min: number | null;
   qty4_60min: number | null;
-};
-
-export type BillingItem = {
-    id: string;
-    console: ConsoleId;
-    quantity: number;
-    duration: number;
-    price: number;
 };

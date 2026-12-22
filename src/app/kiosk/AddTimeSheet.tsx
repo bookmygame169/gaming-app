@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Check, Clock, Loader2, QrCode, Wallet, X } from "lucide-react";
 import type { TimePackOption } from "@/lib/kioskTime";
 import { RefundedError } from "./WalletPin";
+import { newRequestId } from "@/lib/newRequestId";
 
 
 /** Calls /api/stations/kiosk-time (or the demo). Throws with the server's message. */
@@ -13,12 +14,6 @@ export type TimeApi = (action: "options" | "buy", body?: Record<string, unknown>
 
 type Options = { packs: TimePackOption[]; walletBalance: number | null };
 type Bought = { endsAt: string | null; label: string; amount: number; walletBalance: number };
-
-function newRequestId(): string {
-  return typeof crypto !== "undefined" && "randomUUID" in crypto
-    ? crypto.randomUUID().replace(/-/g, "")
-    : `${Date.now()}${Math.random().toString(36).slice(2, 10)}`;
-}
 
 /**
  * More time without leaving the game: pick a pack, pay from the wallet, and

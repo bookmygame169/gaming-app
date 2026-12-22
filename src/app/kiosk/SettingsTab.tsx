@@ -3,9 +3,7 @@
 import { useEffect, useState } from "react";
 import { Check, Crosshair, Headphones, Mic, MicOff, Monitor, Moon, Mouse, RotateCcw, Sun, Volume2, VolumeX } from "lucide-react";
 import type { KioskSettings, PageMessage } from "@/lib/kioskBridge";
-
-const LIME = "#d8ff3c";
-const ORANGE = "#ff5c2b";
+import { LIME, ORANGE } from "@/lib/brandColors";
 
 export type SettingMessage = Extract<
   PageMessage,

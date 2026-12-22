@@ -6,6 +6,8 @@ import Link from "next/link";
 import { supabase } from "@/lib/supabaseClient";
 import AccountTabs from "@/components/AccountTabs";
 import PullToRefresh from "@/components/ui/PullToRefresh";
+import { PageSection, Prompt } from "@/components/site/PageSection";
+import { formatDayMonth } from "@/lib/timeUtils";
 
 type HistoryEntry = {
   id: string;
@@ -49,11 +51,6 @@ const REASON_LABELS: Record<string, string> = {
   bonus: "Bonus",
   expired: "Expired",
 };
-
-const formatDate = (iso: string) =>
-  new Date(iso)
-    .toLocaleDateString("en-IN", { day: "2-digit", month: "short" })
-    .toUpperCase();
 
 /**
  * Points, in the BookMyGame Site design.
@@ -219,7 +216,7 @@ export default function RewardsPage() {
 
               {/* What the points get you. */}
               {allRewards.length > 0 ? (
-                <Section number={nextNo()} title="Rewards" hint="ASK AT THE COUNTER TO CLAIM">
+                <PageSection number={nextNo()} title="Rewards" hint="ASK AT THE COUNTER TO CLAIM">
                   <div className="grid grid-cols-[minmax(0,1fr)] border-l border-t border-[#f2f0ea]/10 sm:grid-cols-2 lg:grid-cols-3">
                     {allRewards.map((reward) => (
                       <div
@@ -253,7 +250,7 @@ export default function RewardsPage() {
                       </div>
                     ))}
                   </div>
-                </Section>
+                </PageSection>
               ) : (
                 <p className="mt-6 max-w-[52ch] text-[14px] sm:text-[15px] leading-relaxed text-[#f2f0ea]/60">
                   {total > 0
@@ -264,7 +261,7 @@ export default function RewardsPage() {
 
               {/* Each café's own points and how they are earned there. */}
               {cafes.length > 0 && (
-                <Section number={nextNo()} title="Your cafés" hint="POINTS STAY AT THAT CAFÉ">
+                <PageSection number={nextNo()} title="Your cafés" hint="POINTS STAY AT THAT CAFÉ">
                   <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     {cafes.map((cafe) => {
                       const cafeHref = `/cafes/${cafe.cafeSlug || cafe.cafeId}`;
@@ -314,12 +311,12 @@ export default function RewardsPage() {
                       );
                     })}
                   </div>
-                </Section>
+                </PageSection>
               )}
 
               {/* Where the points came from and went. */}
               {activity.length > 0 && (
-                <Section number={nextNo()} title="Points activity" hint={`LAST ${activity.length}`}>
+                <PageSection number={nextNo()} title="Points activity" hint={`LAST ${activity.length}`}>
                   <div className="border-t border-[#f2f0ea]/10">
                     {activity.map((entry) => (
                       <div
@@ -327,7 +324,7 @@ export default function RewardsPage() {
                         className="grid grid-cols-[62px_minmax(0,1fr)_auto] items-center gap-4 border-b border-[#f2f0ea]/[0.08] px-1 py-3 sm:py-5 sm:grid-cols-[110px_minmax(0,1fr)_auto] sm:gap-6 sm:px-3"
                       >
                         <span className="whitespace-nowrap font-mono text-[11px] tracking-[0.14em] text-[#f2f0ea]/45">
-                          {formatDate(entry.createdAt)}
+                          {formatDayMonth(entry.createdAt)}
                         </span>
                         <div className="min-w-0">
                           <div className="text-[14px] font-black uppercase leading-tight tracking-[-0.01em] sm:text-[16px]">
@@ -347,12 +344,12 @@ export default function RewardsPage() {
                       </div>
                     ))}
                   </div>
-                </Section>
+                </PageSection>
               )}
 
               {/* How points work, for someone who has none yet. */}
               {cafes.length === 0 && (
-                <Section number={nextNo()} title="How you earn" hint="AT THE CAFÉ, NOT ONLINE">
+                <PageSection number={nextNo()} title="How you earn" hint="AT THE CAFÉ, NOT ONLINE">
                   <div className="grid grid-cols-[minmax(0,1fr)] border-l border-t border-[#f2f0ea]/10 sm:grid-cols-3">
                     {[
                       { n: "01", t: "Give your number", d: "The same number on your profile, at the counter." },
@@ -366,7 +363,7 @@ export default function RewardsPage() {
                       </div>
                     ))}
                   </div>
-                </Section>
+                </PageSection>
               )}
             </>
           )}
@@ -376,48 +373,3 @@ export default function RewardsPage() {
   );
 }
 
-function Section({
-  number,
-  title,
-  hint,
-  children,
-}: {
-  number: number;
-  title: string;
-  hint?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className="mt-5 border-t border-[#f2f0ea]/10 pt-4 sm:mt-12 sm:pt-8">
-      <div className="mb-3 sm:mb-5 flex flex-wrap items-baseline gap-x-4 gap-y-1">
-        <span className="font-mono text-sm font-semibold text-[#d8ff3c]">{String(number).padStart(2, "0")}</span>
-        <h2 className="m-0 text-[14px] sm:text-[clamp(19px,3vw,34px)] font-black uppercase leading-none tracking-[-0.02em]">{title}</h2>
-        {hint && <span className="ml-auto font-mono text-[10.5px] tracking-[0.12em] text-[#f2f0ea]/40">{hint}</span>}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-function Prompt({
-  title,
-  body,
-  action,
-}: {
-  title: string;
-  body: string;
-  action: { href: string; label: string };
-}) {
-  return (
-    <div className="mt-6 border border-[#f2f0ea]/[0.16] p-3 sm:mt-10 sm:p-8">
-      <h2 className="m-0 text-[14px] sm:text-[clamp(18px,2.5vw,30px)] font-black uppercase leading-tight tracking-[-0.02em]">{title}</h2>
-      <p className="mb-0 mt-2 max-w-[46ch] text-[14px] sm:text-[15px] leading-relaxed text-[#f2f0ea]/55">{body}</p>
-      <Link
-        href={action.href}
-        className="mt-6 inline-block bg-[#d8ff3c] px-5 sm:px-8 py-2.5 sm:py-4 font-display text-[13px] sm:text-[14px] font-black tracking-[0.1em] text-[#0b0b0c] transition-[filter] hover:brightness-110"
-      >
-        {action.label}
-      </Link>
-    </div>
-  );
-}

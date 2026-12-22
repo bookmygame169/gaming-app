@@ -3,6 +3,7 @@
 
 import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
+import { PageSection } from "@/components/site/PageSection";
 
 type Tournament = {
   id: string;
@@ -159,7 +160,7 @@ export default function TournamentsPage() {
         {ready && featured && (
           <>
             {/* 1. The one happening now, or the next one up. */}
-            <Section number={1} title={isLive(featured) ? "Live now" : "Next up"}>
+            <PageSection number={1} title={isLive(featured) ? "Live now" : "Next up"}>
               <div className="border border-[#d8ff3c]/30 bg-[#d8ff3c]/[0.05] p-3 sm:p-8">
                 <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] tracking-[0.14em] sm:tracking-[0.2em]">
                   <span
@@ -223,11 +224,11 @@ export default function TournamentsPage() {
                   </Link>
                 </div>
               </div>
-            </Section>
+            </PageSection>
 
             {/* 2. Everything after it. */}
             {rest.length > 0 && (
-              <Section number={2} title="Coming up" hint={`${rest.length} MORE`}>
+              <PageSection number={2} title="Coming up" hint={`${rest.length} MORE`}>
                 <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   {rest.map((t) => {
                     const pct =
@@ -274,11 +275,11 @@ export default function TournamentsPage() {
                     );
                   })}
                 </div>
-              </Section>
+              </PageSection>
             )}
 
             {/* 3. For cafés. */}
-            <Section number={rest.length > 0 ? 3 : 2} title="Host a tournament">
+            <PageSection number={rest.length > 0 ? 3 : 2} title="Host a tournament">
               <div className="flex flex-col gap-5 border border-[#f2f0ea]/[0.16] p-3 sm:flex-row sm:items-center sm:justify-between sm:p-8">
                 <p className="m-0 max-w-[56ch] text-[14px] sm:text-[15px] leading-relaxed text-[#f2f0ea]/60">
                   Run a café? Tell us about your tournament and we will list it here with its prize, slots and date.
@@ -290,7 +291,7 @@ export default function TournamentsPage() {
                   TALK TO US →
                 </Link>
               </div>
-            </Section>
+            </PageSection>
           </>
         )}
       </div>
@@ -359,25 +360,3 @@ export default function TournamentsPage() {
   );
 }
 
-function Section({
-  number,
-  title,
-  hint,
-  children,
-}: {
-  number: number;
-  title: string;
-  hint?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className="mt-5 border-t border-[#f2f0ea]/10 pt-4 sm:mt-12 sm:pt-8">
-      <div className="mb-3 sm:mb-5 flex flex-wrap items-baseline gap-x-4 gap-y-1">
-        <span className="font-mono text-sm font-semibold text-[#d8ff3c]">{String(number).padStart(2, "0")}</span>
-        <h2 className="m-0 text-[14px] sm:text-[clamp(19px,3vw,34px)] font-black uppercase leading-none tracking-[-0.02em]">{title}</h2>
-        {hint && <span className="ml-auto font-mono text-[10.5px] tracking-[0.12em] text-[#f2f0ea]/40">{hint}</span>}
-      </div>
-      {children}
-    </section>
-  );
-}

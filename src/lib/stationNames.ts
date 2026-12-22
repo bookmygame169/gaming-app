@@ -137,18 +137,6 @@ export function normaliseStationName(
   return `${canonicalType}-${String(canonicalNumber).padStart(2, "0")}`;
 }
 
-export function formatStationOptionLabel(raw: string | null | undefined): string {
-  const canonicalName = normaliseStationName(raw);
-  if (!canonicalName) return "";
-
-  const match = canonicalName.match(/^(.*)-(\d+)$/);
-  if (!match) {
-    return canonicalName.replace(/_/g, " ").toUpperCase();
-  }
-
-  const [, stationType, stationNumber] = match;
-  return `${formatStationTypeLabel(stationType).toUpperCase()}-${stationNumber}`;
-}
 
 export function dedupeStationPricingRows<T extends StationPricingLike>(rows: T[]): T[] {
   const rowsByStation = new Map<string, T>();

@@ -16,6 +16,7 @@ import { findGame, gameSessionPrice, gamesForConsole, type CafeGame } from "@/li
 import { getOpeningWindow, type OpeningWindow } from "@/lib/openingHours";
 import { indianPhone, whatsappLink } from "@/lib/cafeWebsite";
 import CafeSiteHeader from "@/components/CafeSiteHeader";
+import { PageSection } from "@/components/site/PageSection";
 
 /**
  * The customer booking flow.
@@ -513,7 +514,7 @@ export default function BookCafePage() {
         <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-12 lg:grid-cols-[minmax(0,1fr)_360px]">
           <div>
             {/* 1. What */}
-            <Section number={1} title="Pick your machine" hint="PRICE FOR THE LENGTH BELOW">
+            <PageSection number={1} title="Pick your machine" hint="PRICE FOR THE LENGTH BELOW">
               {availableConsoles.length === 0 ? (
                 <p className="text-sm text-[#f2f0ea]/50">This café has no machines listed for booking yet.</p>
               ) : (
@@ -649,10 +650,10 @@ export default function BookCafePage() {
                   })}
                 </div>
               )}
-            </Section>
+            </PageSection>
 
             {/* 2. Day */}
-            <Section number={2} title="Which day?">
+            <PageSection number={2} title="Which day?">
               <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:px-0">
                 {days.map((day) => {
                   const on = day.key === selectedDate;
@@ -682,10 +683,10 @@ export default function BookCafePage() {
                   );
                 })}
               </div>
-            </Section>
+            </PageSection>
 
             {/* 3. Time */}
-            <Section number={3} title="Start time" hint={slots.length > 0 ? "SOONEST TIME IS PICKED FOR YOU" : undefined}>
+            <PageSection number={3} title="Start time" hint={slots.length > 0 ? "SOONEST TIME IS PICKED FOR YOU" : undefined}>
               {slots.length === 0 ? (
                 <p className="text-sm text-[#f2f0ea]/55">Nothing left today. Pick another day above.</p>
               ) : (
@@ -711,10 +712,10 @@ export default function BookCafePage() {
                   })}
                 </div>
               )}
-            </Section>
+            </PageSection>
 
             {/* 4. Length */}
-            <Section number={4} title="How long?">
+            <PageSection number={4} title="How long?">
               <div className="grid grid-cols-3 gap-2 sm:max-w-[480px]">
                 {([30, 60, 90] as const).map((minutes) => {
                   const on = duration === minutes;
@@ -741,7 +742,7 @@ export default function BookCafePage() {
               {!lengthFits(60) && (
                 <p className="mt-2 font-mono text-[11px] text-[#f2f0ea]/45">The café closes soon after this time.</p>
               )}
-            </Section>
+            </PageSection>
           </div>
 
           {/* On a wide screen the summary stays beside the choices. */}
@@ -783,25 +784,3 @@ export default function BookCafePage() {
   );
 }
 
-function Section({
-  number,
-  title,
-  hint,
-  children,
-}: {
-  number: number;
-  title: string;
-  hint?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className="mt-5 border-t border-[#f2f0ea]/10 pt-4 sm:mt-12 sm:pt-8">
-      <div className="mb-3 sm:mb-5 flex flex-wrap items-baseline gap-x-4 gap-y-1">
-        <span className="font-mono text-sm font-semibold text-[#d8ff3c]">{String(number).padStart(2, "0")}</span>
-        <h2 className="m-0 text-[14px] sm:text-[clamp(19px,3vw,34px)] font-black uppercase leading-none tracking-[-0.02em]">{title}</h2>
-        {hint && <span className="ml-auto font-mono text-[10.5px] tracking-[0.12em] text-[#f2f0ea]/40">{hint}</span>}
-      </div>
-      {children}
-    </section>
-  );
-}

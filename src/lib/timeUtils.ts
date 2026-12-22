@@ -3,9 +3,6 @@
 import { BOOKING_DURATION_MINUTES } from "./constants";
 
 /**
- * Convert "10:30 pm" to minutes from midnight
- */
-/**
  * The one place a time string is read.
  *
  * Booking times are stored as text and written in two shapes: the customer
@@ -86,35 +83,7 @@ export function doTimeSlotsOverlap(
  */
 export function getEndTime(startTime: string, durationMinutes: number = BOOKING_DURATION_MINUTES): string {
   const startMinutes = timeStringToMinutes(startTime);
-  const endMinutes = startMinutes + durationMinutes;
-
-  let hours = Math.floor(endMinutes / 60);
-  const mins = endMinutes % 60;
-
-  if (hours >= 24) hours -= 24;
-
-  const period = hours >= 12 ? "pm" : "am";
-  const displayHours = hours > 12 ? hours - 12 : hours === 0 ? 12 : hours;
-
-  return `${displayHours}:${mins.toString().padStart(2, "0")} ${period}`;
-}
-
-/**
- * Format date nicely
- */
-export function formatDate(dateStr?: string | null): string {
-  if (!dateStr) return "Date not set";
-  try {
-    const d = new Date(`${dateStr}T00:00:00`);
-    return d.toLocaleDateString("en-IN", {
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-      weekday: "short",
-    });
-  } catch {
-    return dateStr;
-  }
+  return minutesToTimeString(startMinutes + durationMinutes);
 }
 
 /**
@@ -197,21 +166,13 @@ export function convertTo12Hour(timeStr?: string | null): string {
   return timeStr;
 }
 
-/**
- * Get emoji icon for console type
- */
-export function getConsoleIcon(consoleType: string): string {
-  const type = consoleType?.toUpperCase() || '';
-  if (type.includes('PC')) return '🖥️';
-  if (type.includes('PS5')) return '🎮';
-  if (type.includes('PS4')) return '🎮';
-  if (type.includes('XBOX')) return '🎮';
-  if (type.includes('VR')) return '🥽';
-  if (type.includes('STEERING')) return '🏎️';
-  if (type.includes('POOL')) return '🎱';
-  if (type.includes('SNOOKER')) return '🎱';
-  if (type.includes('ARCADE')) return '🕹️';
-  if (type.includes('NINTENDO') || type.includes('SWITCH')) return '🎮';
-  return '🎮';
+/** "18:30" or "6:30 pm" as hours and minutes, for setting on a Date. */
+export function parseHoursAndMinutes(value: string): { hours: number; minutes: number } | null {
+  const total = parseTimeToMinutes(value);
+  return total === null ? null : { hours: Math.floor(total / 60), minutes: total % 60 };
 }
 
+/** "22 DEC", as the customer pages write a date. */
+export function formatDayMonth(iso: string): string {
+  return new Date(iso).toLocaleDateString("en-IN", { day: "2-digit", month: "short" }).toUpperCase();
+}

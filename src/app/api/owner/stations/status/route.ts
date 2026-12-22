@@ -3,17 +3,9 @@ import { release, type HealthReport } from "@/lib/kioskHealth";
 import { NextRequest, NextResponse } from "next/server";
 import { requireOwnerCafeAccess, requireOwnerContext } from "@/lib/ownerAuth";
 import { fetchLatestAgentVersion, isOlderVersion } from "@/lib/agentVersion";
+import { OFFLINE_AFTER_SECONDS } from "@/lib/stationOnline";
 
 export const dynamic = "force-dynamic";
-
-/**
- * How long without a heartbeat before a station counts as offline.
- *
- * Agents report every 30 seconds, so 90 covers two missed beats — long enough
- * that a brief network hiccup does not show a false alarm, short enough that a
- * killed agent is noticed quickly.
- */
-const OFFLINE_AFTER_SECONDS = 90;
 
 type StationStatusRow = {
   station_name: string;

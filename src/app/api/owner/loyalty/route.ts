@@ -10,23 +10,16 @@ import {
   type LoyaltySettings,
 } from "@/lib/loyalty";
 import { summariseLoyaltyLedger } from "@/lib/ledgerTotals";
+import { tableErrorResponse } from "@/lib/db/tableError";
 
 export const dynamic = "force-dynamic";
 
-function missingTableResponse(message: string) {
-  // The owner sees this before they have run the migration, so it names the
-  // file instead of showing a raw Postgres error.
-  const looksMissing = message.includes("loyalty_") && message.toLowerCase().includes("does not exist");
-
-  return NextResponse.json(
-    {
-      error: looksMissing
-        ? "Loyalty tables are not set up yet. Run migration 20260807000001_add_loyalty_program.sql in Supabase."
-        : message,
-    },
-    { status: 500 }
+const missingTableResponse = (message: string) =>
+  tableErrorResponse(
+    message,
+    "loyalty_",
+    "Loyalty tables are not set up yet. Run migration 20260807000001_add_loyalty_program.sql in Supabase."
   );
-}
 
 /**
  * GET /api/owner/loyalty?cafeId=...

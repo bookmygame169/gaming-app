@@ -2,8 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireOwnerCafeAccess, requireOwnerContext } from "@/lib/ownerAuth";
 import { syncStationsForBooking } from "@/lib/stationSync";
 import { getInitialOwnerBookingStatus } from "@/lib/bookingFilters";
+import { tableErrorResponse } from "@/lib/db/tableError";
 
 export const dynamic = "force-dynamic";
+
+/** Bookings a customer made and paid for by themselves. */
+const CUSTOMER_MADE = new Set(["online", "qr"]);
 
 type ClaimRow = {
   id: string;
@@ -16,16 +20,12 @@ type ClaimRow = {
   created_at: string;
 };
 
-function missingTableResponse(message: string) {
-  return NextResponse.json(
-    {
-      error: message.includes("booking_payment_claims")
-        ? "Payments are not set up yet. Run migration 20260810000002_per_cafe_upi_and_payment_claims.sql in Supabase."
-        : message,
-    },
-    { status: 500 }
+const missingTableResponse = (message: string) =>
+  tableErrorResponse(
+    message,
+    "booking_payment_claims",
+    "Payments are not set up yet. Run migration 20260810000002_per_cafe_upi_and_payment_claims.sql in Supabase."
   );
-}
 
 /**
  * GET /api/owner/payments?cafeId=...
@@ -177,7 +177,7 @@ export async function PUT(request: NextRequest) {
     }
   }
 
-  const { error: updateError } = await supabase
+  const { data: decided, error: updateError } = await supabase
     .from("booking_payment_claims")
     .update({
       status: action === "verify" ? "verified" : "rejected",
@@ -188,9 +188,14 @@ export async function PUT(request: NextRequest) {
     .eq("id", claimId)
     // Only move a claim that is still open, so two owners tapping at once
     // cannot both act on it.
-    .eq("status", "claimed");
+    .eq("status", "claimed")
+    .select("id")
+    .maybeSingle();
 
   if (updateError) return missingTableResponse(updateError.message);
+  if (!decided) {
+    return NextResponse.json({ error: "Someone else just answered this payment. Refresh to see it." }, { status: 409 });
+  }
 
   if (action === "verify") {
     const { data: booking } = await supabase
@@ -215,8 +220,9 @@ export async function PUT(request: NextRequest) {
     // moment the money is confirmed rather than waiting for someone to notice.
     await syncStationsForBooking(supabase, claim.booking_id);
   } else {
-    // Rejected: the café did not find the money. A customer's online booking
-    // is cancelled, freeing the seat, and their booking page says so. An
+    // Rejected: the café did not find the money. A booking the
+    // customer made themselves, online or by scanning a PC, is cancelled,
+    // freeing the seat, and their booking page says so. An
     // owner's own advance booking stays as it is - the owner decides that
     // one at the counter.
     const { data: booking } = await supabase
@@ -225,7 +231,7 @@ export async function PUT(request: NextRequest) {
       .eq("id", claim.booking_id)
       .maybeSingle();
 
-    if (booking && booking.source === "online" && (booking.status || "").toLowerCase() === "pending") {
+    if (booking && CUSTOMER_MADE.has(booking.source ?? "") && (booking.status || "").toLowerCase() === "pending") {
       await supabase
         .from("bookings")
         .update({ status: "cancelled" })

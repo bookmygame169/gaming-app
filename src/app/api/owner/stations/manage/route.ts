@@ -10,10 +10,9 @@ import {
   planPcAction,
   type PcState,
 } from "@/lib/pcActions";
+import { OFFLINE_AFTER_SECONDS } from "@/lib/stationOnline";
 
 export const dynamic = "force-dynamic";
-
-const OFFLINE_AFTER_SECONDS = 90;
 
 type Row = {
   station_name: string;

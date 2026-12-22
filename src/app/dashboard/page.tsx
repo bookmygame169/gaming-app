@@ -5,12 +5,13 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { supabase } from "@/lib/supabaseClient";
-import { parseTimeToMinutes } from "@/lib/timeUtils";
+import { parseTimeToMinutes, parseHoursAndMinutes } from "@/lib/timeUtils";
 import { getIndiaDateString } from "@/lib/bookingFilters";
 import ActiveSessionTimer from "@/components/ActiveSessionTimer";
 import LeaveReviewPrompt from "@/components/LeaveReviewPrompt";
 import AccountTabs from "@/components/AccountTabs";
 import PullToRefresh from "@/components/ui/PullToRefresh";
+import { PageSection } from "@/components/site/PageSection";
 
 type BookingRow = {
   id: string;
@@ -173,12 +174,6 @@ export default function DashboardPage() {
     };
   }, [bookings]);
 
-  function parseTimeString(timeStr: string): { hours: number; minutes: number } | null {
-    const total = parseTimeToMinutes(timeStr);
-    if (total === null) return null;
-    return { hours: Math.floor(total / 60), minutes: total % 60 };
-  }
-
   function isBookingOngoing(booking: BookingWithCafe): boolean {
     const status = (booking.status || "").toLowerCase();
     if (status === "cancelled" || status === "completed") return false;
@@ -187,7 +182,7 @@ export default function DashboardPage() {
     const now = new Date();
     if (booking.booking_date !== getIndiaDateString(now)) return false;
 
-    const parsedStart = parseTimeString(booking.start_time);
+    const parsedStart = parseHoursAndMinutes(booking.start_time);
     if (!parsedStart) return false;
 
     const sessionStart = new Date();
@@ -195,7 +190,7 @@ export default function DashboardPage() {
 
     let sessionEnd: Date;
     if (booking.end_time) {
-      const parsedEnd = parseTimeString(booking.end_time);
+      const parsedEnd = parseHoursAndMinutes(booking.end_time);
       if (!parsedEnd) return false;
       sessionEnd = new Date();
       sessionEnd.setHours(parsedEnd.hours, parsedEnd.minutes, 0, 0);
@@ -357,7 +352,7 @@ export default function DashboardPage() {
 
           {/* 1. Coming up */}
           {ready && (
-            <Section number={1} title="Coming up" hint={upcoming.length ? `${upcoming.length} BOOKED` : undefined}>
+            <PageSection number={1} title="Coming up" hint={upcoming.length ? `${upcoming.length} BOOKED` : undefined}>
               {upcoming.length === 0 ? (
                 <div className="border border-[#f2f0ea]/[0.16] p-3 sm:p-8">
                   <p className="m-0 text-[14px] sm:text-[clamp(18px,2.5vw,30px)] font-black uppercase leading-tight tracking-[-0.02em]">
@@ -475,12 +470,12 @@ export default function DashboardPage() {
                   })}
                 </div>
               )}
-            </Section>
+            </PageSection>
           )}
 
           {/* 2. Past and cancelled */}
           {ready && past.length > 0 && (
-            <Section number={2} title="Past & cancelled" hint={`${past.length}`}>
+            <PageSection number={2} title="Past & cancelled" hint={`${past.length}`}>
               <div className="border-t border-[#f2f0ea]/10">
                 {past.map((booking) => {
                   const raw = stateOf(booking);
@@ -518,7 +513,7 @@ export default function DashboardPage() {
                   );
                 })}
               </div>
-            </Section>
+            </PageSection>
           )}
 
           {ready && upcoming.length > 0 && (
@@ -538,25 +533,3 @@ export default function DashboardPage() {
   );
 }
 
-function Section({
-  number,
-  title,
-  hint,
-  children,
-}: {
-  number: number;
-  title: string;
-  hint?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className="mt-5 border-t border-[#f2f0ea]/10 pt-4 sm:mt-12 sm:pt-8">
-      <div className="mb-3 sm:mb-5 flex flex-wrap items-baseline gap-x-4 gap-y-1">
-        <span className="font-mono text-sm font-semibold text-[#d8ff3c]">{String(number).padStart(2, "0")}</span>
-        <h2 className="m-0 text-[14px] sm:text-[clamp(19px,3vw,34px)] font-black uppercase leading-none tracking-[-0.02em]">{title}</h2>
-        {hint && <span className="ml-auto font-mono text-[10.5px] tracking-[0.12em] text-[#f2f0ea]/40">{hint}</span>}
-      </div>
-      {children}
-    </section>
-  );
-}

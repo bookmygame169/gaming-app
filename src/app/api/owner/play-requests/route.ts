@@ -9,17 +9,9 @@ import { getIndiaCurrentMinutes, getIndiaDateString } from "@/lib/bookingFilters
 import { minutesToTimeString, convertTo12Hour } from "@/lib/timeUtils";
 import { toRupees } from "@/lib/wallet";
 import { insertBooking } from "@/lib/bookingInstants";
+import { DAY_PASS_END_HOUR_IST, getDayPassEndAt } from "@/lib/dayPass";
 
 export const dynamic = "force-dynamic";
-
-/**
- * When a day pass stops being valid, in IST.
- *
- * The same hour the counter's own membership checkout uses. A day pass sold at
- * 9pm buys an hour, not a day, and both routes have to agree about that or the
- * same plan means two different things depending on who sold it.
- */
-const DAY_PASS_END_HOUR_IST = 22;
 
 /**
  * The longest any single unlock is allowed to be.
@@ -79,6 +71,9 @@ function defaultMinutesFor(request: PlayRequestRow, plan: PlanRow | null): numbe
   if (request.request_type === "day_pass") {
     return Math.min(MAX_SESSION_MINUTES, minutesUntilDayPassEnds());
   }
+
+  // An unlimited plan has no hours to go by: they play until they stop.
+  if (plan?.is_unlimited) return MAX_SESSION_MINUTES;
 
   // A membership cannot buy more time in one sitting than it holds.
   const planMinutes = Math.round((plan?.hours || 1) * 60);
@@ -336,9 +331,13 @@ async function approve(
 
   if (plan) {
     const hours = playRequest.request_type === "membership" ? Number(plan.hours || 0) : 0;
-    const validityDays = Number(plan.validity_days || 1);
-    const expiry = new Date();
-    expiry.setDate(expiry.getDate() + validityDays);
+    const now = Date.now();
+    // A day pass ends when the counter's does, not 24 hours after it was sold.
+    // One sold after that hour still lasts for the session being unlocked.
+    const expiry =
+      playRequest.request_type === "day_pass"
+        ? new Date(Math.max(getDayPassEndAt(new Date(now)).getTime(), now + minutes * 60_000))
+        : new Date(now + Number(plan.validity_days || 1) * 86_400_000);
 
     const { data: subscription, error: subscriptionError } = await supabase
       .from("subscriptions")
@@ -385,6 +384,7 @@ async function approve(
       action: "unlock",
       duration_seconds: minutes * 60,
       session_id: sessionId,
+      open_ended: plan?.is_unlimited === true,
     }), { cafeId: playRequest.cafe_id });
   } catch (err) {
     console.error("Could not send the unlock:", err);

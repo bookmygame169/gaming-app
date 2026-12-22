@@ -253,7 +253,7 @@ export function EditBookingModal({
     setLocalOrders((booking.booking_orders as unknown as BookingOrder[]) || []);
   }
 
-  function handleOrdersUpdated({ orders }: { amountDelta: number; bookingId: string; orders: BookingOrder[]; updatedAt: string | null }) {
+  function handleOrdersUpdated({ orders }: { amountDelta: number; bookingId: string; orders: BookingOrder[] }) {
     setLocalOrders(orders);
   }
 

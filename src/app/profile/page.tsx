@@ -6,7 +6,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import useUser from "@/hooks/useUser";
 import { supabase } from "@/lib/supabaseClient";
+import { getIndiaDateString } from "@/lib/indiaTime";
 import AccountTabs from "@/components/AccountTabs";
+import { PageSection } from "@/components/site/PageSection";
 
 type ProfileRow = {
   id: string;
@@ -100,7 +102,7 @@ function ProfilePageContent() {
           }
         }
 
-        const todayStr = new Date().toISOString().slice(0, 10);
+        const todayStr = getIndiaDateString();
 
         const { data: bookings, error: bookingError } = await supabase
           .from("bookings")
@@ -339,7 +341,7 @@ function ProfilePageContent() {
         )}
 
         {/* 1. The account's own details. */}
-        <Section number={1} title="Your details" hint={isEditing ? "EDITING" : undefined}>
+        <PageSection number={1} title="Your details" hint={isEditing ? "EDITING" : undefined}>
           {!isEditing ? (
             <>
               <div className="grid grid-cols-[minmax(0,1fr)] border-l border-t border-[#f2f0ea]/10 sm:grid-cols-2">
@@ -422,10 +424,10 @@ function ProfilePageContent() {
               </div>
             </form>
           )}
-        </Section>
+        </PageSection>
 
         {/* 2. Shortcuts to the rest of the account. */}
-        <Section number={2} title="Your things">
+        <PageSection number={2} title="Your things">
           <div className="grid grid-cols-2 border-l border-t border-[#f2f0ea]/10 lg:grid-cols-4">
             {[
               { href: "/dashboard", label: "Bookings", note: "UPCOMING AND PAST" },
@@ -446,10 +448,10 @@ function ProfilePageContent() {
               </Link>
             ))}
           </div>
-        </Section>
+        </PageSection>
 
         {/* 3. Where to get help. */}
-        <Section number={3} title="Help">
+        <PageSection number={3} title="Help">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <div className="font-mono text-[11px] tracking-[0.12em] sm:tracking-[0.16em] text-[#f2f0ea]/45">SUPPORT</div>
@@ -477,31 +479,9 @@ function ProfilePageContent() {
               ))}
             </div>
           </div>
-        </Section>
+        </PageSection>
       </div>
     </div>
   );
 }
 
-function Section({
-  number,
-  title,
-  hint,
-  children,
-}: {
-  number: number;
-  title: string;
-  hint?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className="mt-5 border-t border-[#f2f0ea]/10 pt-4 sm:mt-12 sm:pt-8">
-      <div className="mb-3 sm:mb-5 flex flex-wrap items-baseline gap-x-4 gap-y-1">
-        <span className="font-mono text-sm font-semibold text-[#d8ff3c]">{String(number).padStart(2, "0")}</span>
-        <h2 className="m-0 text-[14px] sm:text-[clamp(19px,3vw,34px)] font-black uppercase leading-none tracking-[-0.02em]">{title}</h2>
-        {hint && <span className="ml-auto font-mono text-[10.5px] tracking-[0.12em] text-[#f2f0ea]/40">{hint}</span>}
-      </div>
-      {children}
-    </section>
-  );
-}

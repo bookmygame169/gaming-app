@@ -22,9 +22,7 @@ import {
   X,
 } from "lucide-react";
 import { MAX_MESSAGE_LENGTH, type KioskMessage } from "@/lib/kioskNews";
-
-const LIME = "#d8ff3c";
-const ORANGE = "#ff5c2b";
+import { LIME, ORANGE } from "@/lib/brandColors";
 
 /** One-tap requests. The text is what staff read on the counter screen. */
 const REQUESTS = [

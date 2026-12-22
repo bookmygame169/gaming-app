@@ -20,6 +20,7 @@ import {
     Zap,
 } from 'lucide-react';
 import { guestStartedAt, planPcAction, TIME_STEPS, DISPLAY_NAME_MAX, type PcAction } from '@/lib/pcActions';
+import { LIME, ORANGE } from '@/lib/brandColors';
 
 export type ManagedPc = {
     station_name: string;
@@ -50,9 +51,6 @@ type PcSpecs = {
 };
 
 type ChatMessage = { id: string; sender: string; body: string; createdAt: string };
-
-const LIME = '#d8ff3c';
-const ORANGE = '#ff5c2b';
 
 /** The owner's name for a PC, else its station name. */
 export function pcLabel(pc: { station_name: string; display_name?: string | null }): string {

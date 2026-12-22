@@ -32,6 +32,8 @@ import { RefundedError } from "./WalletPin";
 import { checkoutPack } from "@/lib/shopPack";
 import type { KioskPrice } from "@/lib/kioskBridge";
 import { itemArt, timePacks, type ItemArt } from "@/lib/kioskShopLook";
+import { LIME, ORANGE } from "@/lib/brandColors";
+import { newRequestId } from "@/lib/newRequestId";
 
 const ART: Record<ItemArt, { icon: typeof Coffee; hue: number }> = {
   coffee: { icon: Coffee, hue: 28 },
@@ -48,9 +50,6 @@ const ART: Record<ItemArt, { icon: typeof Coffee; hue: number }> = {
   bakery: { icon: Croissant, hue: 30 },
   food: { icon: UtensilsCrossed, hue: 80 },
 };
-
-const LIME = "#d8ff3c";
-const ORANGE = "#ff5c2b";
 
 export type ShopItem = {
   id: string;
@@ -101,12 +100,6 @@ export function keepSellable(cart: Cart, items: { id: string }[]): Cart {
   const onMenu = new Set(items.map((item) => item.id));
   const kept = Object.entries(cart).filter(([id]) => onMenu.has(id));
   return kept.length === Object.keys(cart).length ? cart : Object.fromEntries(kept);
-}
-
-function newRequestId(): string {
-  return typeof crypto !== "undefined" && "randomUUID" in crypto
-    ? crypto.randomUUID()
-    : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
 export function ShopTab({

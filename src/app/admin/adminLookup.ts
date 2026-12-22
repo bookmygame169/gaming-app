@@ -95,9 +95,6 @@ export function fetchAdminCoupons<T>(): Promise<T[]> {
   return lookup<T[]>({ shape: "coupons" }, rows, []);
 }
 
-export function fetchAdminMembershipPlans<T>(): Promise<T[]> {
-  return lookup<T[]>({ shape: "membership-plans" }, rows, []);
-}
 
 export function fetchAdminSubscriptions<T>(): Promise<T[]> {
   return lookup<T[]>({ shape: "subscriptions" }, rows, []);

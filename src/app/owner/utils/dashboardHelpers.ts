@@ -1,16 +1,16 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { DAY_PASS_END_HOUR_IST, getDayPassEndAt as dayPassEndAt } from '@/lib/dayPass';
+import { distributeWholeRupees as splitRupees, toWholeRupees } from '@/lib/rupees';
+import { isDigitalPaymentMode } from '@/lib/ownerRevenue';
+import { parseTimeToMinutes } from '@/lib/timeUtils';
 import type { ConsoleId } from '@/lib/constants';
 import type { BookingRow, CafeRow } from '../types';
 import { getAvailableConsoleIds, getLocalDateString } from '../utils';
 
 export const debugLog: (...args: any[]) => void = process.env.NODE_ENV !== "production" ? console.log.bind(console) : () => {};
 
-const DIGITAL_PAYMENT_MODES = new Set(['online', 'upi', 'paytm', 'gpay', 'phonepe', 'card']);
-const DAY_PASS_END_HOUR_IST = 22;
-
 export function normaliseOwnerPaymentMode(mode: string | null | undefined): string {
-  const normalized = mode?.toLowerCase() || '';
-  return DIGITAL_PAYMENT_MODES.has(normalized) ? 'upi' : 'cash';
+  return isDigitalPaymentMode(mode) ? 'upi' : 'cash';
 }
 
 export function getAssignedStationsFromItemTitle(title: string | null | undefined): string[] {
@@ -37,22 +37,8 @@ export function buildBookingItemTitle(existingTitle: string | null | undefined, 
   return stationPart ? `${duration}|${stationPart}` : String(duration);
 }
 
-export function parseClockTimeToMinutes(timeStr: string | null | undefined): number | null {
-  const timeParts = timeStr?.match(/(\d{1,2}):(\d{2})\s*(am|pm)?/i);
-  if (!timeParts) return null;
-
-  let hours = parseInt(timeParts[1], 10);
-  const minutes = parseInt(timeParts[2], 10);
-  const period = timeParts[3]?.toLowerCase();
-
-  if (period === 'pm' && hours !== 12) hours += 12;
-  else if (period === 'am' && hours === 12) hours = 0;
-
-  return hours * 60 + minutes;
-}
-
 export function getDayPassDurationUntil10Pm(startTime: string): number {
-  const startMinutes = parseClockTimeToMinutes(startTime);
+  const startMinutes = parseTimeToMinutes(startTime);
   if (startMinutes === null) return 60;
 
   const endMinutes = DAY_PASS_END_HOUR_IST * 60;
@@ -63,33 +49,11 @@ export function getPreferredConsoleForCafe(cafe: CafeRow | null | undefined): Co
   return getAvailableConsoleIds(cafe)[0] || 'ps5';
 }
 
-export function toWholeRupees(value: number): number {
-  if (!Number.isFinite(value)) return 0;
-  return Math.max(0, Math.round(value));
-}
+export { toWholeRupees };
 
+/** The same lines with their prices rescaled to add up to `total`. */
 export function distributeWholeRupees<T extends { price?: number }>(items: T[], total: number): T[] {
-  if (items.length === 0) return items;
-
-  const wholeTotal = toWholeRupees(total);
-  const weights = items.map((item) => Math.max(0, Number(item.price) || 0));
-  const weightTotal = weights.reduce((sum, weight) => sum + weight, 0);
-  const exactShares = weights.map((weight) => (
-    weightTotal > 0 ? (wholeTotal * weight) / weightTotal : wholeTotal / items.length
-  ));
-  const baseShares = exactShares.map(Math.floor);
-  let remaining = wholeTotal - baseShares.reduce((sum, share) => sum + share, 0);
-  const bonusIndexes = exactShares
-    .map((share, index) => ({ index, fraction: share - Math.floor(share) }))
-    .sort((a, b) => b.fraction - a.fraction);
-
-  const prices = [...baseShares];
-  for (const { index } of bonusIndexes) {
-    if (remaining <= 0) break;
-    prices[index] += 1;
-    remaining -= 1;
-  }
-
+  const prices = splitRupees(total, items.map((item) => item.price ?? 0));
   return items.map((item, index) => ({ ...item, price: prices[index] }));
 }
 
@@ -104,31 +68,10 @@ export type TimeAdjustmentTarget = {
   pricing?: import('./timeAdjustPricing').TimeAdjustPricing | null;
 };
 
-export function getIndiaParts(date: Date) {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'Asia/Kolkata',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(date);
-
-  return {
-    year: parts.find((part) => part.type === 'year')?.value,
-    month: parts.find((part) => part.type === 'month')?.value,
-    day: parts.find((part) => part.type === 'day')?.value,
-  };
-}
-
 export function getDayPassEndAt(value?: string | null): Date | null {
   if (!value) return null;
-
-  const sourceDate = new Date(value);
-  if (Number.isNaN(sourceDate.getTime())) return null;
-
-  const { year, month, day } = getIndiaParts(sourceDate);
-  if (!year || !month || !day) return null;
-
-  return new Date(`${year}-${month}-${day}T${String(DAY_PASS_END_HOUR_IST).padStart(2, '0')}:00:00+05:30`);
+  const soldAt = new Date(value);
+  return Number.isNaN(soldAt.getTime()) ? null : dayPassEndAt(soldAt);
 }
 
 export function normalizePhoneDigits(value?: string | null): string {

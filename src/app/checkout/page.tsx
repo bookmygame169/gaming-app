@@ -13,6 +13,7 @@ import { buildUpiAppOptions, buildUpiPaymentUrl, type UpiPayee } from "@/lib/upi
 import { UpiAppGrid } from "@/components/UpiPayPanel";
 import CafeSiteHeader from "@/components/CafeSiteHeader";
 import { indianPhone, whatsappLink } from "@/lib/cafeWebsite";
+import { Fact } from "@/components/site/PageSection";
 
 type CheckoutTicket = {
   ticketId: string;
@@ -867,15 +868,6 @@ function Section({
       </div>
       {children}
     </section>
-  );
-}
-
-function Fact({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="min-w-0 border-b border-r border-[#f2f0ea]/10 px-3 py-4 sm:px-5">
-      <div className="font-mono text-[10px] tracking-[0.13em] sm:tracking-[0.18em] text-[#f2f0ea]/40">{label}</div>
-      <div className="mt-1.5 text-[14px] font-black leading-snug sm:text-xl">{value}</div>
-    </div>
   );
 }
 

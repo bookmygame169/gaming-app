@@ -154,7 +154,7 @@ export async function authenticateAdminLogin(
   return null;
 }
 
-async function findAuthUserIdByEmail(
+export async function findAuthUserIdByEmail(
   supabase: SupabaseClient,
   email: string
 ): Promise<string | null> {

@@ -8,10 +8,11 @@ import {
   reserveStations,
 } from "@/lib/ownerStationAssignments";
 import { insertBooking } from "@/lib/bookingInstants";
+import { distributeWholeRupees, toWholeRupees } from "@/lib/rupees";
+import { DAY_PASS_END_HOUR_IST, getDayPassEndAt } from "@/lib/dayPass";
 
 export const dynamic = "force-dynamic";
 
-const DAY_PASS_END_HOUR_IST = 22;
 const MEMBERSHIP_LEDGER_BOOKING_DURATION_MINUTES = 60;
 
 type CheckoutItem = {
@@ -33,7 +34,7 @@ type MembershipPlanRecord = {
 
 function getDayPassWindow(now: Date = new Date()) {
   const parts = getIndiaDateTimeParts(now);
-  const endAt = new Date(`${parts.year}-${parts.month}-${parts.day}T${String(DAY_PASS_END_HOUR_IST).padStart(2, "0")}:00:00+05:30`);
+  const endAt = getDayPassEndAt(now);
   const currentMinutes = parts.hour * 60 + parts.minute;
   const endMinutes = DAY_PASS_END_HOUR_IST * 60;
   const durationMinutes = Math.max(0, endMinutes - currentMinutes);
@@ -43,50 +44,6 @@ function getDayPassWindow(now: Date = new Date()) {
     durationMinutes,
     endAt,
   };
-}
-
-function toWholeRupees(value: unknown): number {
-  const numeric = Number(value);
-  if (!Number.isFinite(numeric)) return 0;
-  return Math.max(0, Math.round(numeric));
-}
-
-function distributeWholeRupeeAmounts(totalAmount: number, weights: number[]): number[] {
-  if (weights.length === 0) return [];
-
-  const wholeTotal = toWholeRupees(totalAmount);
-  const normalizedWeights = weights.map((weight) => Math.max(0, weight));
-  const totalWeight = normalizedWeights.reduce((sum, weight) => sum + weight, 0);
-
-  if (totalWeight <= 0) {
-    const baseShare = Math.floor(wholeTotal / normalizedWeights.length);
-    const remainder = wholeTotal - baseShare * normalizedWeights.length;
-
-    return normalizedWeights.map((_, index) => baseShare + (index < remainder ? 1 : 0));
-  }
-
-  const provisional = normalizedWeights.map((weight, index) => {
-    const raw = (wholeTotal * weight) / totalWeight;
-    const floor = Math.floor(raw);
-    return {
-      floor,
-      fraction: raw - floor,
-      index,
-    };
-  });
-
-  let remaining = wholeTotal - provisional.reduce((sum, entry) => sum + entry.floor, 0);
-  provisional
-    .sort((left, right) => right.fraction - left.fraction || left.index - right.index)
-    .forEach((entry) => {
-      if (remaining <= 0) return;
-      entry.floor += 1;
-      remaining -= 1;
-    });
-
-  return provisional
-    .sort((left, right) => left.index - right.index)
-    .map((entry) => entry.floor);
 }
 
 export async function POST(request: NextRequest) {
@@ -190,7 +147,7 @@ export async function POST(request: NextRequest) {
     ? toWholeRupees(requestedFinalAmount)
     : calculatedTotal;
 
-  const perUnitAmounts = distributeWholeRupeeAmounts(finalAmount, baseAmounts);
+  const perUnitAmounts = distributeWholeRupees(finalAmount, baseAmounts);
   const now = new Date();
   const todayStr = getIndiaDateString(now);
   const currentIndiaTime = new Intl.DateTimeFormat("en-US", {

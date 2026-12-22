@@ -75,21 +75,6 @@ export function getAvailableConsoleIds(cafe?: CafeConsoleCounts | null): Console
   });
 }
 
-// Helper function to get console icon
-export function getConsoleIcon(consoleType: string): string {
-  const type = consoleType?.toUpperCase() || '';
-  if (type.includes('PC')) return '🖥️';
-  if (type.includes('PS5')) return '🎮';
-  if (type.includes('PS4')) return '🎮';
-  if (type.includes('XBOX')) return '🎮';
-  if (type.includes('VR')) return '🥽';
-  if (type.includes('STEERING')) return '🏎️';
-  if (type.includes('POOL')) return '🎱';
-  if (type.includes('SNOOKER')) return '🎱';
-  if (type.includes('ARCADE')) return '🕹️';
-  if (type.includes('NINTENDO') || type.includes('SWITCH')) return '🎮';
-  return '🎮'; // Default
-}
 
 /**
  * Returns IST offset (+05:30) for PostgreSQL timestamp filters.
