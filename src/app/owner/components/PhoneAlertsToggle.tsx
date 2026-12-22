@@ -14,6 +14,15 @@ function keyBytes(base64Url: string): Uint8Array<ArrayBuffer> {
     return bytes;
 }
 
+/** False for a subscription made with an older key, which can no longer get alerts. */
+function usesCurrentKey(subscription: PushSubscription): boolean {
+    const used = subscription.options.applicationServerKey;
+    if (!used) return true;
+    const current = keyBytes(VAPID_PUBLIC_KEY);
+    const bytes = new Uint8Array(used);
+    return bytes.length === current.length && bytes.every((byte, i) => byte === current[i]);
+}
+
 function isIphone(): boolean {
     return /iphone|ipad|ipod/i.test(navigator.userAgent);
 }
@@ -56,7 +65,7 @@ export function PhoneAlertsToggle({ cafeId }: { cafeId: string | null | undefine
             } else {
                 const registration = await navigator.serviceWorker.getRegistration();
                 const existing = await registration?.pushManager.getSubscription();
-                next = existing ? 'on' : 'off';
+                next = existing && usesCurrentKey(existing) ? 'on' : 'off';
             }
 
             if (!cancelled) setState(next);
@@ -82,8 +91,11 @@ export function PhoneAlertsToggle({ cafeId }: { cafeId: string | null | undefine
             }
 
             const registration = await navigator.serviceWorker.ready;
+            const existing = await registration.pushManager.getSubscription();
+            const reusable = existing && usesCurrentKey(existing) ? existing : null;
+            if (existing && !reusable) await existing.unsubscribe();
             const subscription =
-                (await registration.pushManager.getSubscription()) ||
+                reusable ||
                 (await registration.pushManager.subscribe({
                     userVisibleOnly: true,
                     applicationServerKey: keyBytes(VAPID_PUBLIC_KEY),

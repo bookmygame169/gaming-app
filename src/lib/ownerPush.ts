@@ -11,7 +11,7 @@ import { VAPID_PUBLIC_KEY } from "./ownerPushKey";
  * a signed, encrypted POST to it, so the alert arrives with the dashboard
  * closed and the phone locked.
  *
- * The private key that signs is VAPID_PRIVATE_KEY on Vercel and never leaves
+ * The private key that signs is VAPID_PRIVATE_KEY on Render and never leaves
  * the server; the public half is in ownerPushKey.ts.
  */
 let configured: boolean | null = null;

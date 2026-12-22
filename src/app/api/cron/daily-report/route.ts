@@ -1,3 +1,4 @@
+import { runHousekeepingJobs } from "@/lib/housekeeping";
 import { excludeCancelled, excludeDeleted } from "@/lib/db/bookings";
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
@@ -206,30 +207,6 @@ async function generateReportForCafe(cafeId: string, cafeName: string, cafeEmail
   return result;
 }
 
-/**
- * Three jobs the database can do and was never asked to.
- *
- * Each runs on its own and one failing does not stop the next: they have
- * nothing to do with each other, and losing all three because one threw is how
- * this quietly stops working again.
- */
-async function runHousekeeping(): Promise<void> {
-  for (const job of [
-    "check_subscription_expiry",
-    "auto_complete_ended_bookings",
-    "purge_expired_unlock_tokens",
-  ]) {
-    try {
-      const { error } = await supabase.rpc(job);
-      if (error) {
-        console.error(`[Housekeeping] ${job} failed:`, error.message);
-      }
-    } catch (err) {
-      console.error(`[Housekeeping] ${job} threw:`, err);
-    }
-  }
-}
-
 export async function GET(request: NextRequest) {
   const cronSecret = process.env.CRON_SECRET?.trim();
   if (!cronSecret) {
@@ -252,7 +229,11 @@ export async function GET(request: NextRequest) {
   // booking left showing in progress is cosmetic: the dashboard decides whether
   // a seat is busy from the booking's own start time and length, not from that
   // column.
-  await runHousekeeping();
+  await runHousekeepingJobs(supabase, [
+    "check_subscription_expiry",
+    "auto_complete_ended_bookings",
+    "purge_expired_unlock_tokens",
+  ]);
 
   try {
     // Get current hour in IST (UTC+5:30)

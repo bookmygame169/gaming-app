@@ -68,6 +68,13 @@ export const authRateLimiter = redis
 
 // Helper function to get client IP from request
 export function getClientIp(request: Request): string {
+  // Render sits behind Cloudflare, which sets this itself. x-forwarded-for can
+  // begin with whatever the visitor sent, so it would let them dodge the limit.
+  const cloudflareIp = request.headers.get("cf-connecting-ip")?.trim();
+  if (cloudflareIp) {
+    return cloudflareIp;
+  }
+
   // Try to get IP from headers (for proxied requests)
   const forwardedFor = request.headers.get("x-forwarded-for");
   if (forwardedFor) {
@@ -115,7 +122,10 @@ export async function rateLimit(
   }
 
   // Fallback to in-memory rate limiting (development mode)
-  const result = await checkRateLimit(identifier, fallbackLimit, fallbackWindowMs);
+  // Counted per route: a café's PCs and its owner share one internet address,
+  // and the PCs' orders must not use up the owner's login attempts.
+  const route = new URL(request.url).pathname;
+  const result = await checkRateLimit(`${route} ${identifier}`, fallbackLimit, fallbackWindowMs);
   return {
     success: result.success,
     remaining: result.remaining,

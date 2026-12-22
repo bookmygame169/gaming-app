@@ -122,7 +122,7 @@ export default function PrivacyPage() {
               <li><strong>Supabase:</strong> Database and authentication services</li>
               <li><strong>Payment Processors:</strong> Secure payment gateway partners</li>
               <li><strong>Email Services:</strong> For sending booking confirmations and notifications</li>
-              <li><strong>Hosting Providers:</strong> Vercel for platform hosting</li>
+              <li><strong>Hosting Providers:</strong> Render for platform hosting</li>
             </ul>
 
             <h3 className="text-base sm:text-lg font-semibold mt-4 sm:mt-5 mb-2 sm:mb-3" style={{ color: colors.textPrimary }}>

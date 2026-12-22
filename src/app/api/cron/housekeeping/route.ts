@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
+import { runHousekeepingJobs } from "@/lib/housekeeping";
 import { syncDueStationSessions } from "@/lib/stationSchedule";
 
 export const dynamic = "force-dynamic";
@@ -20,8 +21,6 @@ export const dynamic = "force-dynamic";
  * would be how this quietly stops working again.
  */
 
-type JobResult = { job: string; ok: boolean; detail?: string };
-
 export async function GET(request: NextRequest) {
   const cronSecret = process.env.CRON_SECRET?.trim();
   if (!cronSecret) {
@@ -34,27 +33,11 @@ export async function GET(request: NextRequest) {
   }
 
   const supabase = getSupabaseAdmin();
-  const results: JobResult[] = [];
-
-  for (const job of [
+  const results = await runHousekeepingJobs(supabase, [
     "check_subscription_expiry",
     "auto_complete_ended_bookings",
     "purge_expired_unlock_tokens",
-  ]) {
-    try {
-      const { error } = await supabase.rpc(job);
-      if (error) {
-        console.error(`[Housekeeping] ${job} failed:`, error.message);
-        results.push({ job, ok: false, detail: error.message });
-      } else {
-        results.push({ job, ok: true });
-      }
-    } catch (err) {
-      const detail = err instanceof Error ? err.message : String(err);
-      console.error(`[Housekeeping] ${job} threw:`, detail);
-      results.push({ job, ok: false, detail });
-    }
-  }
+  ]);
 
   try {
     const stationSync = await syncDueStationSessions(supabase);

@@ -1,7 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
 import { requireOwnerContext } from "@/lib/ownerAuth";
 import { completeEndedBookings } from "@/lib/autoComplete";
+import { runHousekeepingIfDue } from "@/lib/housekeeping";
 import { normalizeRealtimeBookingStatus } from "@/lib/bookingFilters";
 import { getIndiaDateDaysAgo, getIndiaDateString } from "@/lib/indiaTime";
 import { buildStationPricingMap, dedupeStationPricingRows } from "@/lib/stationNames";
@@ -67,6 +68,7 @@ export async function POST(request: NextRequest) {
     }
 
     const { ownerId, supabase } = auth.context;
+    after(() => runHousekeepingIfDue(supabase));
     const todayStr = getIndiaDateString();
     const dashboardStartDate = getIndiaDateDaysAgo(DASHBOARD_BOOKING_LOOKBACK_DAYS);
 

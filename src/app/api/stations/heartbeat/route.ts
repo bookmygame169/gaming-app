@@ -4,6 +4,7 @@ import { requireKnownStation, requireStationToken } from "@/lib/stationAgentAuth
 import { normalizeMac } from "@/lib/pcActions";
 import { syncDueStationSessions } from "@/lib/stationSchedule";
 import { alertSessionsEndingSoon } from "@/lib/endingSoonAlerts";
+import { runHousekeepingIfDue } from "@/lib/housekeeping";
 
 export const dynamic = "force-dynamic";
 
@@ -228,6 +229,7 @@ export async function POST(request: NextRequest) {
     }
 
     await sweepDueSessions(cafeId);
+    after(() => runHousekeepingIfDue(supabase));
 
     return NextResponse.json({ success: true });
   } catch (err: unknown) {
