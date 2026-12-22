@@ -41,7 +41,6 @@ export type CafeRow = {
   steering_wheel_count: number;
   racing_sim_count: number;
   owner_name?: string;
-  owner_email?: string;
   owner_phone?: string;
   total_bookings?: number;
   total_revenue?: number;
@@ -126,3 +125,6 @@ export type CouponRow = {
   created_at: string;
   cafe_name?: string;
 };
+
+/** What a form shows after it is saved. */
+export type FormMessage = { type: 'success' | 'error'; text: string } | null;

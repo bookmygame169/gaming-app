@@ -80,9 +80,12 @@ export default function AdminCafeDetailPage() {
       // 2) Load bookings for this café, through the server: the browser can
       //    no longer read this table directly, and should never have been able
       //    to read every café's.
-      const bookingRows = await fetchAdminCafeBookings<BookingRow>(cafeId);
-      if (!cancelled) {
-        setBookings(bookingRows);
+      try {
+        const bookingRows = await fetchAdminCafeBookings<BookingRow>(cafeId);
+        if (!cancelled) setBookings(bookingRows);
+      } catch (err) {
+        console.error("[AdminCafeDetail] bookings error:", err);
+        if (!cancelled) setBookingsError("Could not load this café's bookings.");
       }
 
       if (!cancelled) setLoading(false);

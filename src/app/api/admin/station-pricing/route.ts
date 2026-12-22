@@ -57,7 +57,7 @@ export async function POST(request: NextRequest) {
       station_name: stationName,
       station_type: stationType,
       station_number: i,
-      is_active: true,
+      // is_active is left alone: a price change must not switch a powered-off station back on.
       ...rates,
     });
   }

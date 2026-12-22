@@ -1,25 +1,42 @@
 "use client";
 
+import type { ComponentType } from "react";
 import { AlertTriangle } from "lucide-react";
 import { useAdminDashboard } from "../context/AdminDashboardContext";
-import { OverviewTab } from "./tabs/OverviewTab";
-import { CafesTab } from "./tabs/CafesTab";
-import { ManageCafePanel } from "./tabs/ManageCafePanel";
-import { ManageUserPanel } from "./tabs/ManageUserPanel";
-import { UsersTab } from "./tabs/UsersTab";
-import { OfflineCustomersTab } from "./tabs/OfflineCustomersTab";
-import { BookingsTab } from "./tabs/BookingsTab";
-import { RevenueTab } from "./tabs/RevenueTab";
-import { ReportsTab } from "./tabs/ReportsTab";
+import type { AdminRouteTab } from "../navigation";
 import { AnnouncementsTab } from "./tabs/AnnouncementsTab";
 import { AuditLogsTab } from "./tabs/AuditLogsTab";
+import { BookingsTab } from "./tabs/BookingsTab";
+import { CafesTab } from "./tabs/CafesTab";
 import { CouponsTab } from "./tabs/CouponsTab";
-import { SubscriptionsTab } from "./tabs/SubscriptionsTab";
-import { SettingsTab } from "./tabs/SettingsTab";
+import { OfflineCustomersTab } from "./tabs/OfflineCustomersTab";
+import { OverviewTab } from "./tabs/OverviewTab";
 import { OwnerAccessTab } from "./tabs/OwnerAccessTab";
+import { ReportsTab } from "./tabs/ReportsTab";
+import { RevenueTab } from "./tabs/RevenueTab";
+import { SettingsTab } from "./tabs/SettingsTab";
+import { SubscriptionsTab } from "./tabs/SubscriptionsTab";
+import { UsersTab } from "./tabs/UsersTab";
+
+const TABS: Record<AdminRouteTab, ComponentType> = {
+  overview: OverviewTab,
+  cafes: CafesTab,
+  users: UsersTab,
+  'offline-customers': OfflineCustomersTab,
+  bookings: BookingsTab,
+  revenue: RevenueTab,
+  reports: ReportsTab,
+  announcements: AnnouncementsTab,
+  'audit-logs': AuditLogsTab,
+  coupons: CouponsTab,
+  subscriptions: SubscriptionsTab,
+  settings: SettingsTab,
+  'owner-access': OwnerAccessTab,
+};
 
 export function AdminTabContent() {
-  const { activeTab, error, managedCafeId, managedUserId } = useAdminDashboard();
+  const { activeTab, error } = useAdminDashboard();
+  const Tab = TABS[activeTab];
 
   return (
     <div className="p-5 md:p-8 pb-16 space-y-6">
@@ -28,51 +45,7 @@ export function AdminTabContent() {
           <AlertTriangle size={16} className="shrink-0" />{error}
         </div>
       )}
-          {/* Error Message */}
-          {/* OVERVIEW TAB */}
-          {activeTab === 'overview' && <OverviewTab />}
-
-
-          {/* ─── CAFES TAB ─── */}
-          {activeTab === 'cafes' && !managedCafeId && <CafesTab />}
-
-          {/* ─── CAFE MANAGE PANEL ─── */}
-          {activeTab === 'cafes' && managedCafeId && <ManageCafePanel />}
-
-          {/* ─── USERS TAB ─── */}
-          {activeTab === 'users' && managedUserId && <ManageUserPanel />}
-
-          {activeTab === 'users' && !managedUserId && <UsersTab />}
-
-          {/* ─── OFFLINE CUSTOMERS TAB ─── */}
-          {activeTab === 'offline-customers' && <OfflineCustomersTab />}
-
-          {/* ─── BOOKINGS TAB ─── */}
-          {activeTab === 'bookings' && <BookingsTab />}
-
-          {/* ─── REVENUE TAB ─── */}
-          {activeTab === 'revenue' && <RevenueTab />}
-
-          {/* ─── REPORTS TAB ─── */}
-          {activeTab === 'reports' && <ReportsTab />}
-
-          {/* ─── ANNOUNCEMENTS TAB ─── */}
-          {activeTab === 'announcements' && <AnnouncementsTab />}
-
-          {/* ─── AUDIT LOGS TAB ─── */}
-          {activeTab === 'audit-logs' && <AuditLogsTab />}
-
-          {/* ─── COUPONS TAB ─── */}
-          {activeTab === 'coupons' && <CouponsTab />}
-
-          {/* ─── SUBSCRIPTIONS TAB ─── */}
-          {activeTab === 'subscriptions' && <SubscriptionsTab />}
-
-          {/* ─── SETTINGS TAB ─── */}
-          {activeTab === 'settings' && <SettingsTab />}
-
-          {/* ─── OWNER ACCESS TAB ─── */}
-          {activeTab === 'owner-access' && <OwnerAccessTab />}
+      <Tab />
     </div>
   );
 }

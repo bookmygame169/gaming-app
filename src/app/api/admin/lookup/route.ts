@@ -24,6 +24,14 @@ const BOOKING_COLUMNS =
   `id, cafe_id, user_id, booking_date, start_time, duration, total_amount,
    status, source, customer_name, customer_phone, created_at`;
 
+/** Every matching row, however many there are. A plain select stops at 1,000. */
+async function readAll<T>(build: Parameters<typeof fetchAllRows<T>>[0]): Promise<T[]> {
+  const { rows, error, truncated } = await fetchAllRows<T>(build);
+  if (error) throw new Error(error);
+  if (truncated) throw new Error("Too many rows to read");
+  return rows;
+}
+
 function sum(rows: { total_amount?: number | string | null }[]): number {
   return rows.reduce((total, row) => total + (Number(row.total_amount) || 0), 0);
 }
@@ -43,19 +51,21 @@ export async function POST(request: NextRequest) {
         const weekStart = String(body?.weekStart || "");
         const monthStart = String(body?.monthStart || "");
 
-        const live = supabase.from("bookings").select("total_amount, booking_date").is("deleted_at", null);
-
-        const [{ count: total }, { count: todayCount }, { data: revenueRows }] = await Promise.all([
+        const [{ count: total }, { count: todayCount }, rows] = await Promise.all([
           supabase.from("bookings").select("id", { count: "exact", head: true }).is("deleted_at", null),
           supabase
             .from("bookings")
             .select("id", { count: "exact", head: true })
             .eq("booking_date", today)
             .is("deleted_at", null),
-          live.neq("status", "cancelled"),
+          readAll(() => supabase
+            .from("bookings")
+            .select("total_amount, booking_date")
+            .is("deleted_at", null)
+            .neq("status", "cancelled")
+            .order("id")),
         ]);
 
-        const rows = revenueRows || [];
         const onOrAfter = (from: string) =>
           rows.filter((row) => String(row.booking_date || "") >= from);
 
@@ -72,15 +82,14 @@ export async function POST(request: NextRequest) {
       case "cafe-rollup": {
         // One pass, then grouped here. This replaced two queries per café in a
         // browser loop.
-        const { data, error } = await supabase
+        const rows = await readAll(() => supabase
           .from("bookings")
           .select("cafe_id, total_amount, status")
-          .is("deleted_at", null);
-
-        if (error) throw error;
+          .is("deleted_at", null)
+          .order("id"));
 
         const byCafe: Record<string, { bookings: number; revenue: number }> = {};
-        for (const row of data || []) {
+        for (const row of rows) {
           const key = String(row.cafe_id);
           byCafe[key] ??= { bookings: 0, revenue: 0 };
           byCafe[key].bookings += 1;
@@ -93,16 +102,15 @@ export async function POST(request: NextRequest) {
       }
 
       case "user-rollup": {
-        const { data, error } = await supabase
+        const rows = await readAll(() => supabase
           .from("bookings")
           .select("user_id, total_amount, created_at, status")
           .not("user_id", "is", null)
-          .is("deleted_at", null);
-
-        if (error) throw error;
+          .is("deleted_at", null)
+          .order("id"));
 
         const byUser: Record<string, { bookings: number; revenue: number; lastBookingAt: string | null }> = {};
-        for (const row of data || []) {
+        for (const row of rows) {
           const key = String(row.user_id);
           byUser[key] ??= { bookings: 0, revenue: 0, lastBookingAt: null };
           byUser[key].bookings += 1;
@@ -121,10 +129,7 @@ export async function POST(request: NextRequest) {
       case "bookings-list": {
         const { data, error } = await supabase
           .from("bookings")
-          .select(
-            `id, cafe_id, user_id, booking_date, start_time, duration, total_amount,
-             status, source, customer_name, customer_phone, created_at`
-          )
+          .select(BOOKING_COLUMNS)
           .is("deleted_at", null)
           .order("created_at", { ascending: false })
           .limit(Math.min(500, Number(body?.limit) || 200));
@@ -137,14 +142,12 @@ export async function POST(request: NextRequest) {
       // because the table was readable by anyone on the internet. The password
       // columns are never selected here.
       case "profiles": {
-        const { rows, error, truncated } = await fetchAllRows(() => supabase
+        const rows = await readAll(() => supabase
           .from("profiles")
           .select("id, first_name, last_name, phone, role, created_at")
           .order("created_at", { ascending: false })
           .order("id"));
 
-        if (error) throw new Error(error);
-        if (truncated) throw new Error("Profile list exceeds the row limit");
         return NextResponse.json({ rows });
       }
 
@@ -159,15 +162,15 @@ export async function POST(request: NextRequest) {
       }
 
       case "customers": {
-        const { data, error } = await supabase
+        const rows = await readAll(() => supabase
           .from("bookings")
           .select("customer_name, customer_phone, cafe_id, total_amount, booking_date, cafes(name)")
           .not("customer_phone", "is", null)
           .not("customer_name", "is", null)
-          .is("deleted_at", null);
+          .is("deleted_at", null)
+          .order("id"));
 
-        if (error) throw error;
-        return NextResponse.json({ rows: data || [] });
+        return NextResponse.json({ rows });
       }
 
       case "coupons": {
@@ -191,16 +194,16 @@ export async function POST(request: NextRequest) {
       }
 
       case "subscriptions": {
-        const { data, error } = await supabase
+        const rows = await readAll(() => supabase
           .from("subscriptions")
           .select(
             `id, cafe_id, customer_name, customer_phone, amount_paid, purchase_date,
              hours_remaining, timer_active, membership_plans(name, console_type, plan_type)`
           )
-          .order("purchase_date", { ascending: false });
+          .order("purchase_date", { ascending: false })
+          .order("id"));
 
-        if (error) throw error;
-        return NextResponse.json({ rows: data || [] });
+        return NextResponse.json({ rows });
       }
 
       case "cafe-bookings": {
@@ -275,15 +278,15 @@ export async function POST(request: NextRequest) {
           return NextResponse.json({ error: "from must be YYYY-MM-DD" }, { status: 400 });
         }
 
-        const { data, error } = await supabase
+        const rows = await readAll(() => supabase
           .from("bookings")
           .select("booking_date, start_time, total_amount, status, source")
           .gte("booking_date", from)
           .is("deleted_at", null)
-          .order("booking_date", { ascending: true });
+          .order("booking_date", { ascending: true })
+          .order("id"));
 
-        if (error) throw error;
-        return NextResponse.json({ rows: data || [] });
+        return NextResponse.json({ rows });
       }
 
       default:

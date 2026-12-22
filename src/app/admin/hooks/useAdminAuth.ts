@@ -3,8 +3,6 @@ import { useRouter } from "next/navigation";
 
 export function useAdminAuth() {
   const router = useRouter();
-  const [adminId, setAdminId] = useState<string | null>(null);
-  const [adminUsername, setAdminUsername] = useState<string>("Admin");
   const [allowed, setAllowed] = useState(false);
   const [checkingRole, setCheckingRole] = useState(true);
 
@@ -30,8 +28,6 @@ export function useAdminAuth() {
         }
 
         if (!cancelled) {
-          setAdminId(data.userId || null);
-          setAdminUsername(data.username || "Admin");
           setAllowed(true);
           setCheckingRole(false);
         }
@@ -52,5 +48,5 @@ export function useAdminAuth() {
     };
   }, [router]);
 
-  return { adminId, adminUsername, allowed, checkingRole };
+  return { allowed, checkingRole };
 }

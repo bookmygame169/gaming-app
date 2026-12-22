@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { findAuthUserIdByEmail } from "@/lib/adminLoginAccount";
 import { requireAdminContext, getSupabaseAdmin } from "@/lib/adminAuth";
 
 export const dynamic = "force-dynamic";
@@ -73,21 +74,9 @@ export async function POST(request: NextRequest) {
     // The email lives on the auth user, so that is where it is looked up. The
     // account is created if it is new — the owner signs in with Google against
     // the same address later, and Supabase matches them by email.
-    let ownerId: string | null = null;
+    let ownerId = await findAuthUserIdByEmail(supabase, ownerEmailLower);
 
-    const { data: existingUsers, error: listErr } = await supabase.auth.admin.listUsers();
-    if (listErr) {
-      console.error("Could not list auth users:", listErr.message);
-      return NextResponse.json({ error: "Could not look up the owner account" }, { status: 500 });
-    }
-
-    const existingUser = existingUsers?.users?.find(
-      (user) => user.email?.toLowerCase() === ownerEmailLower
-    );
-
-    if (existingUser) {
-      ownerId = existingUser.id;
-    } else {
+    if (!ownerId) {
       const { data: created, error: createErr } = await supabase.auth.admin.createUser({
         email: ownerEmailLower,
         // Confirmed because this address is being vouched for by an admin, and
@@ -109,11 +98,17 @@ export async function POST(request: NextRequest) {
     // requireOwnerContext reads the role off this row, so the café is not
     // manageable until it exists. Upserted because a trigger may have created
     // it already when the auth user appeared.
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("first_name, role")
+      .eq("id", ownerId)
+      .maybeSingle();
     const { error: profileErr } = await supabase.from("profiles").upsert(
       {
         id: ownerId,
-        first_name: ownerEmailLower.split("@")[0],
-        role: "owner",
+        first_name: profile?.first_name || ownerEmailLower.split("@")[0],
+        // An admin who also owns a café stays an admin.
+        role: profile?.role === "admin" || profile?.role === "super_admin" ? profile.role : "owner",
       },
       { onConflict: "id" }
     );

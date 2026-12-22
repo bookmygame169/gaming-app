@@ -30,13 +30,6 @@ export interface AuditLogEntry {
   entityType: EntityType;
   entityId?: string;
   details?: Record<string, unknown>;
-  /**
-   * Kept so the call sites did not all have to change, and deliberately not
-   * sent. Who did it is read from the session cookie on the server: a browser
-   * that can name the admin can name a different one, in the one table whose
-   * entire purpose is saying who did what.
-   */
-  adminId?: string | null;
 }
 
 export type AuditLogRecord = {
@@ -51,7 +44,8 @@ export type AuditLogRecord = {
 };
 
 /**
- * Record an admin action.
+ * Record an admin action. Who did it is read from the session cookie on the
+ * server, so the browser cannot name someone else.
  *
  * Never throws. A café that cannot be deleted because the note about deleting
  * it could not be written would be the wrong way round — but the failure is
