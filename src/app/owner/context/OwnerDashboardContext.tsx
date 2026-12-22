@@ -364,8 +364,6 @@ function useOwnerDashboardValue({ activeTab }: { activeTab: OwnerRouteTab }) {
 
   // Station management state
   const [editingStation, setEditingStation] = useState<any>(null);
-  const [savingPricing, setSavingPricing] = useState(false);
-  const [applyToAll, setApplyToAll] = useState(false);
 
   // Prices the edit-booking modal's auto-calculation. The Billing component owns
   // its own form state and prices its own items, so nothing else is shared.
@@ -377,26 +375,6 @@ function useOwnerDashboardValue({ activeTab }: { activeTab: OwnerRouteTab }) {
   );
 
 
-  // Pricing form state
-  const [singleHalfHour, setSingleHalfHour] = useState("");
-  const [singleFullHour, setSingleFullHour] = useState("");
-  const [multiHalfHour, setMultiHalfHour] = useState("");
-  const [multiFullHour, setMultiFullHour] = useState("");
-  const [halfHour, setHalfHour] = useState("");
-  const [fullHour, setFullHour] = useState("");
-
-  // Controller pricing state (for PS5, Xbox)
-  const [controller1HalfHour, setController1HalfHour] = useState("");
-  const [controller1FullHour, setController1FullHour] = useState("");
-  const [controller2HalfHour, setController2HalfHour] = useState("");
-  const [controller2FullHour, setController2FullHour] = useState("");
-  const [controller3HalfHour, setController3HalfHour] = useState("");
-  const [controller3FullHour, setController3FullHour] = useState("");
-  const [controller4HalfHour, setController4HalfHour] = useState("");
-  const [controller4FullHour, setController4FullHour] = useState("");
-
-  // Controller enable/disable state
-  const [enabledControllers, setEnabledControllers] = useState<number[]>([1]); // At least 1 controller enabled
 
   // Handle window resize for mobile detection
   useEffect(() => {
@@ -415,57 +393,6 @@ function useOwnerDashboardValue({ activeTab }: { activeTab: OwnerRouteTab }) {
   }, []);
 
 
-
-  // Fill the pricing form when a station is opened for editing (or its saved
-  // prices reload). Noticed while rendering, React's "adjust state when a
-  // value changes" pattern, so the form never shows the last station's
-  // numbers for a frame.
-  const [pricingFormFor, setPricingFormFor] = useState({ editingStation, stationPricing });
-  if (pricingFormFor.editingStation !== editingStation || pricingFormFor.stationPricing !== stationPricing) {
-    setPricingFormFor({ editingStation, stationPricing });
-    if (editingStation) {
-      const savedPricing = stationPricing[editingStation.name];
-      const isGamingConsole = ['PS5', 'PS4', 'Xbox'].includes(editingStation.type);
-
-      if (isGamingConsole) {
-        setSingleHalfHour(String(savedPricing?.single_player_half_hour_rate || 75));
-        setSingleFullHour(String(savedPricing?.single_player_rate || 150));
-        setMultiHalfHour(String(savedPricing?.multi_player_half_hour_rate || 150));
-        setMultiFullHour(String(savedPricing?.multi_player_rate || 300));
-
-        // Initialize controller pricing (for PS5, Xbox)
-        if (['PS5', 'Xbox'].includes(editingStation.type)) {
-          setController1HalfHour(String(savedPricing?.controller_1_half_hour || 75));
-          setController1FullHour(String(savedPricing?.controller_1_full_hour || 150));
-          setController2HalfHour(String(savedPricing?.controller_2_half_hour || 120));
-          setController2FullHour(String(savedPricing?.controller_2_full_hour || 240));
-          setController3HalfHour(String(savedPricing?.controller_3_half_hour || 165));
-          setController3FullHour(String(savedPricing?.controller_3_full_hour || 330));
-          setController4HalfHour(String(savedPricing?.controller_4_half_hour || 210));
-          setController4FullHour(String(savedPricing?.controller_4_full_hour || 420));
-
-          // Determine which controllers are enabled based on saved pricing
-          const enabled = [1]; // Controller 1 is always enabled
-          if (savedPricing?.controller_2_half_hour || savedPricing?.controller_2_full_hour) enabled.push(2);
-          if (savedPricing?.controller_3_half_hour || savedPricing?.controller_3_full_hour) enabled.push(3);
-          if (savedPricing?.controller_4_half_hour || savedPricing?.controller_4_full_hour) enabled.push(4);
-          setEnabledControllers(enabled);
-        }
-      } else {
-        const defaults: Record<string, { half: number, full: number }> = {
-          'PC': { half: 50, full: 100 },
-          'VR': { half: 100, full: 200 },
-          'Steering': { half: 75, full: 150 },
-          'Pool': { half: 40, full: 80 },
-          'Snooker': { half: 40, full: 80 },
-          'Arcade': { half: 40, full: 80 },
-        };
-        const stationDefaults = defaults[editingStation.type] || { half: 40, full: 80 };
-        setHalfHour(String(savedPricing?.half_hour_rate || stationDefaults.half));
-        setFullHour(String(savedPricing?.hourly_rate || stationDefaults.full));
-      }
-    }
-  }
 
   // Redirect legacy ?tab= query bookmarks to route paths
   useEffect(() => {
@@ -2559,41 +2486,7 @@ function useOwnerDashboardValue({ activeTab }: { activeTab: OwnerRouteTab }) {
       setCurrentTime,
       editingStation,
       setEditingStation,
-      savingPricing,
-      setSavingPricing,
-      applyToAll,
-      setApplyToAll,
       getBillingPrice,
-      singleHalfHour,
-      setSingleHalfHour,
-      singleFullHour,
-      setSingleFullHour,
-      multiHalfHour,
-      setMultiHalfHour,
-      multiFullHour,
-      setMultiFullHour,
-      halfHour,
-      setHalfHour,
-      fullHour,
-      setFullHour,
-      controller1HalfHour,
-      setController1HalfHour,
-      controller1FullHour,
-      setController1FullHour,
-      controller2HalfHour,
-      setController2HalfHour,
-      controller2FullHour,
-      setController2FullHour,
-      controller3HalfHour,
-      setController3HalfHour,
-      controller3FullHour,
-      setController3FullHour,
-      controller4HalfHour,
-      setController4HalfHour,
-      controller4FullHour,
-      setController4FullHour,
-      enabledControllers,
-      setEnabledControllers,
       handleEndSessionNow,
       handleOrdersUpdated,
       handlePaymentModeChange,
@@ -2699,23 +2592,6 @@ function useOwnerDashboardValue({ activeTab }: { activeTab: OwnerRouteTab }) {
       sessionEndedPopupOpen,
       sessionEndedInfo,
       editingStation,
-      savingPricing,
-      applyToAll,
-      singleHalfHour,
-      singleFullHour,
-      multiHalfHour,
-      multiFullHour,
-      halfHour,
-      fullHour,
-      controller1HalfHour,
-      controller1FullHour,
-      controller2HalfHour,
-      controller2FullHour,
-      controller3HalfHour,
-      controller3FullHour,
-      controller4HalfHour,
-      controller4FullHour,
-      enabledControllers,
       // Stable for the life of the component: the handlers via
       // useStableHandler, the setters because useState returns the same
       // function every render, toast because useToast memoises it.

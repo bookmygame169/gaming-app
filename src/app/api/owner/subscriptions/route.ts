@@ -42,34 +42,6 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({ subscriptions: data || [] });
 }
 
-// POST /api/owner/subscriptions — create subscription
-export async function POST(request: NextRequest) {
-  const auth = await requireOwnerContext(request);
-  if (auth.response) {
-    return auth.response;
-  }
-
-  const { ownerId, supabase } = auth.context;
-  const body = await request.json();
-
-  if (!body?.cafe_id) {
-    return NextResponse.json({ error: "cafe_id required" }, { status: 400 });
-  }
-
-  const accessResponse = await requireOwnerCafeAccess(
-    supabase,
-    ownerId,
-    body.cafe_id
-  );
-  if (accessResponse) {
-    return accessResponse;
-  }
-
-  const { error } = await supabase.from('subscriptions').insert(body);
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json({ success: true });
-}
-
 // PATCH /api/owner/subscriptions — update subscription state
 export async function PATCH(request: NextRequest) {
   const auth = await requireOwnerContext(request);

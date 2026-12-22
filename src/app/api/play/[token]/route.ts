@@ -51,6 +51,11 @@ async function peekToken(supabase: ReturnType<typeof getSupabaseAdmin>, token: s
   return { station: data };
 }
 
+/** Good until the exact moment it expires, the same rule the counter's timer uses. */
+function isUnexpired(expiryDate: string | null | undefined): boolean {
+  return !expiryDate || new Date(expiryDate).getTime() > Date.now();
+}
+
 /** How much unused, unexpired membership time this customer holds here. */
 async function planHoursFor(
   supabase: ReturnType<typeof getSupabaseAdmin>,
@@ -71,14 +76,13 @@ async function planHoursFor(
     .select("id, customer_phone, hours_remaining, status, expiry_date, is_unlimited")
     .eq("cafe_id", cafeId);
 
-  const today = getIndiaDateString();
 
   // Filtered in JS on the last ten digits, never with .eq(): customer_phone
   // holds whatever was typed over the years — with +91, with spaces, without.
   const live = (data || [])
     .filter((row) => phoneKey(row.customer_phone as string | null) === key)
     .filter((row) => (row.status || "").toLowerCase() === "active")
-    .filter((row) => !row.expiry_date || String(row.expiry_date) >= today);
+    .filter((row) => isUnexpired(row.expiry_date));
 
   // An unlimited plan is reported on its own and never inside the hours.
   //
@@ -296,7 +300,7 @@ async function startOnPlan(
 
   const usable = (allSubs || [])
     .filter((row) => phoneKey(row.customer_phone as string | null) === key)
-    .filter((row) => !row.expiry_date || String(row.expiry_date) >= today)
+    .filter((row) => isUnexpired(row.expiry_date))
     // An unlimited plan has no balance to run down, so the hours on it say
     // nothing about whether it can be used.
     .filter((row) => row.is_unlimited === true || (Number(row.hours_remaining) || 0) > 0)

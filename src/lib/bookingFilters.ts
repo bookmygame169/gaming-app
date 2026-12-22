@@ -1,5 +1,5 @@
 import { parseTimeToMinutes } from "@/lib/timeUtils";
-import { getIndiaCurrentMinutes, getIndiaDateString } from "@/lib/indiaTime";
+import { getIndiaCurrentMinutes, getIndiaDateDaysAgo, getIndiaDateString } from "@/lib/indiaTime";
 
 export { getIndiaCurrentMinutes, getIndiaDateString };
 type BookingLike = {
@@ -135,35 +135,24 @@ export function normalizeRealtimeBookingStatus<T extends RealtimeBookingLike>(bo
   };
 }
 
-export function isBookingActiveNow(booking: RealtimeBookingLike, now: Date = new Date()): boolean {
-  if (booking.status !== "in-progress") return false;
+/** Whether a session on this booking, lasting `duration` minutes, is being played now. */
+function isPlayingNow(booking: RealtimeBookingLike, duration: number, now: Date): boolean {
+  if (booking.status !== "in-progress" || !booking.booking_date) return false;
 
-  const bookingDate = booking.booking_date;
-  if (!bookingDate) return false;
-
-  const todayStr = getIndiaDateString(now);
-  const yesterday = new Date(now);
-  yesterday.setDate(yesterday.getDate() - 1);
-  const yesterdayStr = getIndiaDateString(yesterday);
-
+  const isToday = booking.booking_date === getIndiaDateString(now);
   const startMinutes = parseBookingStartMinutes(booking.start_time);
-  const duration = getBookingDurationMinutes(booking);
-  const currentMinutes = getIndiaCurrentMinutes(now);
-
-  if (startMinutes === null || duration <= 0) {
-    return bookingDate === todayStr;
-  }
+  if (startMinutes === null || duration <= 0) return isToday;
 
   const endMinutes = startMinutes + duration;
-  if (bookingDate === todayStr) {
-    return currentMinutes >= startMinutes && currentMinutes < endMinutes;
-  }
+  const currentMinutes = getIndiaCurrentMinutes(now);
+  if (isToday) return currentMinutes >= startMinutes && currentMinutes < endMinutes;
 
-  if (bookingDate === yesterdayStr && endMinutes > 1440) {
-    return currentMinutes < endMinutes - 1440;
-  }
+  // Started yesterday and ran past midnight.
+  return booking.booking_date === getIndiaDateDaysAgo(1, now) && currentMinutes < endMinutes - 1440;
+}
 
-  return false;
+export function isBookingActiveNow(booking: RealtimeBookingLike, now: Date = new Date()): boolean {
+  return isPlayingNow(booking, getBookingDurationMinutes(booking), now);
 }
 
 export function isBookingItemActiveNow(
@@ -171,34 +160,7 @@ export function isBookingItemActiveNow(
   item?: BookingItemLike | null,
   now: Date = new Date()
 ): boolean {
-  if (booking.status !== "in-progress") return false;
-
-  const bookingDate = booking.booking_date;
-  if (!bookingDate) return false;
-
-  const todayStr = getIndiaDateString(now);
-  const yesterday = new Date(now);
-  yesterday.setDate(yesterday.getDate() - 1);
-  const yesterdayStr = getIndiaDateString(yesterday);
-
-  const startMinutes = parseBookingStartMinutes(booking.start_time);
-  const duration = getBookingItemDurationMinutes(item, booking.duration || 60);
-  const currentMinutes = getIndiaCurrentMinutes(now);
-
-  if (startMinutes === null || duration <= 0) {
-    return bookingDate === todayStr;
-  }
-
-  const endMinutes = startMinutes + duration;
-  if (bookingDate === todayStr) {
-    return currentMinutes >= startMinutes && currentMinutes < endMinutes;
-  }
-
-  if (bookingDate === yesterdayStr && endMinutes > 1440) {
-    return currentMinutes < endMinutes - 1440;
-  }
-
-  return false;
+  return isPlayingNow(booking, getBookingItemDurationMinutes(item, booking.duration || 60), now);
 }
 
 export function getInitialOwnerBookingStatus(
