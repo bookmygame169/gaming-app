@@ -10,9 +10,9 @@ import { getEndTime } from '@/lib/timeUtils';
 import { BookingRow, CafeRow } from '../types';
 import { BookingOrder } from '@/types/inventory';
 import { formatDurationLabel, getAvailableConsoleIds, normaliseConsoleType } from '../utils';
+import type { BookingEditForm, EditItem } from '../utils/bookingEdit';
 import InlineSnackManager from './InlineSnackManager';
 
-type EditItem = { id?: string; console: string; quantity: number; duration: number; price?: number };
 type MembershipSubscriptionSummary = {
   id?: string;
   amount_paid?: number | null;
@@ -36,23 +36,15 @@ type MembershipSubscriptionSummary = {
 interface Props {
   booking: BookingRow;
   bookingItemId: string | null;
-  // Form state
-  customerName: string; setCustomerName: (v: string) => void;
-  customerPhone: string; setCustomerPhone: (v: string) => void;
-  date: string; setDate: (v: string) => void;
-  startTime: string; setStartTime: (v: string) => void;
-  duration: number;
-  items: EditItem[]; setItems: React.Dispatch<React.SetStateAction<EditItem[]>>;
-  updateItem: (index: number, updates: Partial<EditItem>) => void;
-  amount: string; setAmount: (v: string) => void;
-  setAmountManuallyEdited: (v: boolean) => void;
-  status: string;
-  paymentMethod: string; setPaymentMethod: (v: string) => void;
+  form: BookingEditForm;
+  onChange: (patch: Partial<BookingEditForm>) => void;
+  /** The machines changed, so the amount is worked out again. */
+  onChangeItems: (items: EditItem[]) => void;
+  amount: string;
   // Actions
   saving: boolean; deleting: boolean;
   onSave: () => void; onClose: () => void;
   onDelete: () => void; onEndNow: () => number | void;
-  onManageSnacks: () => void;
   // Data
   cafe: CafeRow | null;
   getBillingPrice: (c: ConsoleId, qty: number, dur: number) => number;
@@ -129,15 +121,16 @@ function getTitleStations(title?: string | null): string {
 
 export function EditBookingModal({
   booking, bookingItemId,
-  customerName, setCustomerName, customerPhone, setCustomerPhone,
-  date, setDate, startTime, setStartTime, duration,
-  items, setItems, updateItem,
-  amount, setAmount, setAmountManuallyEdited,
-  status, paymentMethod, setPaymentMethod,
+  form, onChange, onChangeItems, amount,
   saving, deleting,
-  onSave, onClose, onDelete, onEndNow, 
+  onSave, onClose, onDelete, onEndNow,
   cafe, getBillingPrice, membershipSubscription,
 }: Props) {
+  const { customerName, customerPhone, date, startTime, items, status, paymentMethod } = form;
+  const duration = Math.max(0, ...items.map((item) => item.duration)) || booking.duration || 60;
+  const updateItem = (index: number, updates: Partial<EditItem>) =>
+    onChangeItems(items.map((item, i) => (i === index ? { ...item, ...updates } : item)));
+
   // Customer autocomplete
   const [suggestions, setSuggestions] = useState<{ name: string; phone: string | null }[]>([]);
   const [showSugg, setShowSugg] = useState(false);
@@ -233,14 +226,12 @@ export function EditBookingModal({
     const defaultConsole = configuredConsoleOptions[0]?.id;
     if (!defaultConsole) return;
 
-    setAmountManuallyEdited(false);
-    setItems(prev => [...prev, { console: defaultConsole, quantity: 1, duration: duration || 60 }]);
+    onChangeItems([...items, { console: defaultConsole, quantity: 1, duration }]);
   };
 
   const removeItem = (index: number) => {
     if (isSingleItemEdit) return;
-    setAmountManuallyEdited(false);
-    setItems(prev => prev.filter((_, i) => i !== index));
+    onChangeItems(items.filter((_, i) => i !== index));
   };
 
   const [localOrders, setLocalOrders] = useState<BookingOrder[]>((booking.booking_orders as unknown as BookingOrder[]) || []);
@@ -346,7 +337,7 @@ export function EditBookingModal({
                 <input
                   type="text"
                   value={customerName}
-                  onChange={e => { setCustomerName(e.target.value); }}
+                  onChange={e => onChange({ customerName: e.target.value })}
                   placeholder="Customer name"
                   maxLength={100}
                   className="w-full px-3 py-2.5 bg-transparent border border-[#f2f0ea]/[0.14] text-[#f2f0ea] text-sm placeholder-[#f2f0ea]/30 focus:outline-none focus:border-[#d8ff3c]/60 transition-colors"
@@ -359,8 +350,8 @@ export function EditBookingModal({
                         type="button"
                         className="w-full flex items-center gap-3 px-3 py-2.5 hover:bg-[#f2f0ea]/10 transition-colors text-left"
                         onMouseDown={() => {
-                          setCustomerName(s.name);
-                          if (s.phone) setCustomerPhone(s.phone);
+                          onChange({ customerName: s.name });
+                          if (s.phone) onChange({ customerPhone: s.phone });
                           setShowSugg(false);
                         }}
                       >
@@ -385,7 +376,7 @@ export function EditBookingModal({
                   <input
                     type="tel"
                     value={customerPhone}
-                    onChange={e => setCustomerPhone(e.target.value.replace(/[^\d+\-\s()]/g, ''))}
+                    onChange={e => onChange({ customerPhone: e.target.value.replace(/[^\d+\-\s()]/g, '') })}
                     placeholder="e.g. 9876543210"
                     maxLength={15}
                     className={`w-full pl-8 pr-3 py-2.5  bg-transparent border text-[#f2f0ea] text-sm placeholder-[#f2f0ea]/30 focus:outline-none focus:border-[#d8ff3c]/60 transition-colors ${customerPhone && !/^(\+91|0)?[6-9]\d{9}$|^\+\d{7,15}$/.test(customerPhone) ? 'border-[#ff5c2b]/60' : 'border-[#f2f0ea]/[0.14]'}`}
@@ -430,7 +421,7 @@ export function EditBookingModal({
                   <input
                     type="date"
                     value={date}
-                    onChange={e => setDate(e.target.value)}
+                    onChange={e => onChange({ date: e.target.value })}
                     className="w-full px-3 py-2.5 bg-transparent border border-[#f2f0ea]/[0.14] text-[#f2f0ea] text-sm focus:outline-none focus:border-[#d8ff3c]/60 transition-colors"
                     style={{ colorScheme: 'dark' }}
                   />
@@ -443,7 +434,7 @@ export function EditBookingModal({
                     <input
                       type="time"
                       value={startTime}
-                      onChange={e => setStartTime(e.target.value)}
+                      onChange={e => onChange({ startTime: e.target.value })}
                       className="w-full pl-8 pr-3 py-2.5 bg-transparent border border-[#f2f0ea]/[0.14] text-[#f2f0ea] text-sm focus:outline-none focus:border-[#d8ff3c]/60 transition-colors"
                       style={{ colorScheme: 'dark' }}
                     />
@@ -483,7 +474,7 @@ export function EditBookingModal({
                 <input
                   type="date"
                   value={date}
-                  onChange={e => setDate(e.target.value)}
+                  onChange={e => onChange({ date: e.target.value })}
                   className="w-full px-3 py-2.5 bg-transparent border border-[#f2f0ea]/[0.14] text-[#f2f0ea] text-sm focus:outline-none focus:border-[#d8ff3c]/60 transition-colors"
                   style={{ colorScheme: 'dark' }}
                 />
@@ -495,7 +486,7 @@ export function EditBookingModal({
                   <input
                     type="time"
                     value={startTime}
-                    onChange={e => setStartTime(e.target.value)}
+                    onChange={e => onChange({ startTime: e.target.value })}
                     className="w-full pl-8 pr-3 py-2.5 bg-transparent border border-[#f2f0ea]/[0.14] text-[#f2f0ea] text-sm focus:outline-none focus:border-[#d8ff3c]/60 transition-colors"
                     style={{ colorScheme: 'dark' }}
                   />
@@ -568,7 +559,7 @@ export function EditBookingModal({
                       <div className="relative">
                         <select
                           value={item.console}
-                          onChange={e => { updateItem(idx, { console: e.target.value }); setAmountManuallyEdited(false); }}
+                          onChange={e => updateItem(idx, { console: e.target.value })}
                           className="w-full appearance-none px-2.5 py-2 pr-7 bg-[#151d2a] border border-[#f2f0ea]/[0.14] text-[#f2f0ea] text-xs font-medium focus:outline-none focus:border-[#d8ff3c]/60 transition-colors cursor-pointer"
                         >
                           {selectableConsoleOptions.map(o => (
@@ -585,7 +576,7 @@ export function EditBookingModal({
                       <div className="relative">
                         <select
                           value={item.duration}
-                          onChange={e => { updateItem(idx, { duration: parseInt(e.target.value) }); setAmountManuallyEdited(false); }}
+                          onChange={e => updateItem(idx, { duration: parseInt(e.target.value) })}
                           className="w-full appearance-none px-2.5 py-2 pr-7 bg-[#151d2a] border border-[#f2f0ea]/[0.14] text-[#f2f0ea] text-xs font-medium focus:outline-none focus:border-[#d8ff3c]/60 transition-colors cursor-pointer"
                         >
                           {DURATIONS.map(d => (
@@ -603,14 +594,14 @@ export function EditBookingModal({
                       </label>
                       <div className="flex items-center gap-1.5">
                         <button
-                          onClick={() => { if (item.quantity > 1) { updateItem(idx, { quantity: item.quantity - 1 }); setAmountManuallyEdited(false); } }}
+                          onClick={() => { if (item.quantity > 1) updateItem(idx, { quantity: item.quantity - 1 }) }}
                           className="w-7 h-7 bg-[#f2f0ea]/10 hover:bg-[#f2f0ea]/[0.14] flex items-center justify-center text-[#f2f0ea]/70 transition-colors shrink-0"
                         >
                           <Minus size={11} />
                         </button>
                         <span className="flex-1 text-center text-sm font-bold text-[#f2f0ea]">{item.quantity}</span>
                         <button
-                          onClick={() => { if (item.quantity < 4) { updateItem(idx, { quantity: item.quantity + 1 }); setAmountManuallyEdited(false); } }}
+                          onClick={() => { if (item.quantity < 4) updateItem(idx, { quantity: item.quantity + 1 }) }}
                           className="w-7 h-7 bg-[#f2f0ea]/10 hover:bg-[#f2f0ea]/[0.14] flex items-center justify-center text-[#f2f0ea]/70 transition-colors shrink-0"
                         >
                           <Plus size={11} />
@@ -698,7 +689,7 @@ export function EditBookingModal({
                     <input
                       type="number"
                       value={amount}
-                      onChange={e => { setAmount(e.target.value); setAmountManuallyEdited(true); }}
+                      onChange={e => onChange({ typedAmount: e.target.value })}
                       min="0"
                       step="1"
                       className="w-full pl-7 pr-3 py-2.5 bg-transparent border border-[#d8ff3c]/30 text-[#d8ff3c] font-bold text-base focus:outline-none focus:border-[#d8ff3c]/50 transition-colors"
@@ -714,7 +705,7 @@ export function EditBookingModal({
                     <button
                       key={p.value}
                       type="button"
-                      onClick={() => setPaymentMethod(p.value)}
+                      onClick={() => onChange({ paymentMethod: p.value })}
                       className={`py-2.5  border text-sm font-semibold transition-all ${paymentMethod === p.value ? p.active : p.inactive} hover:opacity-90`}
                     >
                       {p.icon} {p.label}

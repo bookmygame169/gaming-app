@@ -7,9 +7,9 @@ import { useOwnerDashboard } from "../../context/OwnerDashboardContext";
 /** Adds one or more stations of a kind. */
 export function AddStationModal() {
   const {
-  showAddStationModal, addingStation, handleAddStation, newStationCount, newStationType, setNewStationCount,
-  setNewStationType, setShowAddStationModal,
-} = useOwnerDashboard();
+    showAddStationModal, addingStation, handleAddStation, newStationCount, newStationType, setNewStationCount,
+    setNewStationType, setShowAddStationModal,
+  } = useOwnerDashboard();
   if (!showAddStationModal) return null;
 
   return (
@@ -44,7 +44,7 @@ export function AddStationModal() {
               <div style={{
                 padding: "28px 32px",
                 borderBottom: `1px solid ${theme.border}`,
-                background: "#111113)",
+                background: "#111113",
               }}>
                 <h2 style={{
                   fontFamily: fonts.heading,

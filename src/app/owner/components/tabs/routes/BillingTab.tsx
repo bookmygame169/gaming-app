@@ -7,13 +7,7 @@ import { useOwnerDashboard } from "../../../context/OwnerDashboardContext";
 
 const Billing = dynamic(() => import("../../Billing").then((mod) => mod.Billing), { ssr: false });
 
-/**
- * The only field either of these filters reads.
- *
- * The owner context is still typed `any`, so nothing narrower flows in here
- * yet — but naming the field that matters is enough to catch it being renamed,
- * which `any` was not.
- */
+/** The only field either of these filters reads. */
 type CafeScoped = { cafe_id?: string | null };
 
 export function BillingTab() {

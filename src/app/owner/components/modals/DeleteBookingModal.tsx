@@ -8,10 +8,10 @@ import { useOwnerDashboard } from "../../context/OwnerDashboardContext";
 /** Asks before deleting a booking, with room for a reason. */
 export function DeleteBookingModal() {
   const {
-  showDeleteConfirm, deleteRemark, deletingBooking, editingBooking, handleDeleteBooking, setDeleteRemark,
-  setShowDeleteConfirm,
-} = useOwnerDashboard();
-  if (!showDeleteConfirm || !editingBooking) return null;
+    showDeleteConfirm, closeDelete, deleteRemark, setDeleteRemark, deletingBooking, editing, handleDeleteBooking,
+  } = useOwnerDashboard();
+  if (!showDeleteConfirm || !editing) return null;
+  const editingBooking = editing.booking;
 
   return (
     <div
@@ -29,7 +29,7 @@ export function DeleteBookingModal() {
               zIndex: 10000,
               padding: "20px",
             }}
-            onClick={() => { if (!deletingBooking) { setShowDeleteConfirm(false); setDeleteRemark(''); } }}
+            onClick={() => { if (!deletingBooking) closeDelete(); }}
           >
             <div
               style={{
@@ -119,7 +119,7 @@ export function DeleteBookingModal() {
               {/* Footer */}
               <div style={{ padding: "16px 28px", borderTop: `1px solid ${theme.border}`, display: "flex", gap: 12, justifyContent: "flex-end" }}>
                 <button
-                  onClick={() => { setShowDeleteConfirm(false); setDeleteRemark(''); }}
+                  onClick={closeDelete}
                   disabled={deletingBooking}
                   style={{ padding: "11px 22px", background: "transparent", border: `1px solid ${theme.border}`, color: theme.textSecondary, fontSize: 14, fontWeight: 600, cursor: deletingBooking ? "not-allowed" : "pointer", opacity: deletingBooking ? 0.5 : 1 }}
                 >

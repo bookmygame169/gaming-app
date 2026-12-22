@@ -59,6 +59,8 @@ export type CafeRow = {
 
 export type BookingRow = {
   id: string;
+  /** Set on a row that shows one machine of a bigger booking: the real booking's id. */
+  originalBookingId?: string;
   cafe_id: string | null;
   user_id: string | null;
   booking_date: string | null;

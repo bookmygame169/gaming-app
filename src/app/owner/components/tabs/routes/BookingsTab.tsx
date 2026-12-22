@@ -21,18 +21,13 @@ export function BookingsTab() {
     handleEndCollect,
     refreshData,
     bookingsMgmtRefreshKey,
-    setViewOrdersBookingId,
-    setViewOrdersCustomerName,
-    setViewOrdersModalOpen,
+    openOrders,
     handleViewCustomer,
     activeTimers,
     subscriptions,
     bookings,
-    setAddItemsBookingId,
-    setAddItemsCustomerName,
-    setAddItemsModalOpen,
-    setSessionEndedInfo,
-    setSessionEndedPopupOpen,
+    openAddItems,
+    setSessionEnded,
     handleStartTimer,
     handleStopTimer,
   } = useOwnerDashboard();
@@ -49,23 +44,14 @@ export function BookingsTab() {
         onPaymentModeChange={handlePaymentModeChange}
         onRefresh={() => refreshData()}
         refreshTrigger={bookingsMgmtRefreshKey}
-        onViewOrders={(bookingId, customerName) => {
-          setViewOrdersBookingId(bookingId);
-          setViewOrdersCustomerName(customerName);
-          setViewOrdersModalOpen(true);
-        }}
+        onViewOrders={openOrders}
         onViewCustomer={handleViewCustomer}
         activeTimers={activeTimers}
         pageSubscriptions={subscriptions}
         pageBookings={bookings}
-        onAddItems={(bookingId, customerName) => {
-          setAddItemsBookingId(bookingId);
-          setAddItemsCustomerName(customerName);
-          setAddItemsModalOpen(true);
-        }}
+        onAddItems={openAddItems}
         onSessionEnded={(info) => {
-          setSessionEndedInfo(info);
-          setSessionEndedPopupOpen(true);
+          setSessionEnded(info);
           refreshData();
         }}
         onEndCollect={handleEndCollect}

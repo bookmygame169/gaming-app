@@ -1,9 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { getBookingRevenueTotal, isBillableRevenueBooking } from '@/lib/ownerRevenue';
 import { subscribeToOwnerBookingsChanged } from '@/lib/ownerBookingsSync';
-import { OwnerStats, CafeRow, BookingRow, NavTab } from '../types';
-import { getLocalDateString } from '../utils';
+import { CafeRow, BookingRow, NavTab } from '../types';
 
 type OwnerDataScope = 'dashboard' | 'full';
 type CustomerHistory = { bookings: BookingRow[]; subscriptions: any[] };
@@ -32,13 +30,9 @@ export function useOwnerData(canFetch: boolean, canAutoRefresh: boolean, activeT
   const [error, setError] = useState<string | null>(null);
   const [membershipPlans, setMembershipPlans] = useState<any[]>([]);
   const [subscriptions, setSubscriptions] = useState<any[]>([]);
-  const [cafeConsoles, setCafeConsoles] = useState<any[]>([]);
-  const [availableConsoleTypes, setAvailableConsoleTypes] = useState<string[]>([]);
   const [consolePricing, setConsolePricing] = useState<Record<string, any>>({});
   const [stationPricing, setStationPricing] = useState<Record<string, any>>({});
   const [refreshTrigger, setRefreshTrigger] = useState(0);
-  const [totalBookingsCount, setTotalBookingsCount] = useState(0);
-  const [serverStats, setServerStats] = useState<Partial<OwnerStats> | null>(null);
 
   const [loadedScope, setLoadedScope] = useState<OwnerDataScope | null>(null);
   const [hasLoadedData, setHasLoadedData] = useState(false);
@@ -47,57 +41,6 @@ export function useOwnerData(canFetch: boolean, canAutoRefresh: boolean, activeT
   const dataScope = useMemo(() => getOwnerDataScope(activeTab), [activeTab]);
   const fetchKey = useMemo(() => getFetchKey(dataScope, activeTab), [dataScope, activeTab]);
   const shouldAutoRefresh = useMemo(() => AUTO_REFRESH_TABS.has(activeTab), [activeTab]);
-  // Derive stats from bookings and cafes
-  const stats = useMemo<OwnerStats | null>(() => {
-    if (!cafes.length) return null;
-
-    const now = new Date();
-    const todayStr = getLocalDateString(); // uses IST timezone
-    const startOfWeek = new Date(now);
-    startOfWeek.setDate(now.getDate() - now.getDay());
-    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-    const currentQuarter = Math.floor(now.getMonth() / 3);
-    const startOfQuarter = new Date(now.getFullYear(), currentQuarter * 3, 1);
-
-    // Exclude deleted, cancelled, and owner-use bookings from revenue
-    // in-progress sessions have amounts set at booking creation time and count as earned revenue
-    const activeBookings = bookings.filter(isBillableRevenueBooking);
-
-    const bookingsToday = activeBookings.filter(b => b.booking_date === todayStr).length;
-    const pendingBookings = bookings.filter(b => !b.deleted_at && b.status?.toLowerCase() === "pending").length;
-    const todayRevenue = activeBookings.filter(b => b.booking_date === todayStr).reduce((sum, b) => sum + getBookingRevenueTotal(b), 0);
-    const weekRevenue = activeBookings.filter(b => new Date(b.booking_date || "") >= startOfWeek).reduce((sum, b) => sum + getBookingRevenueTotal(b), 0);
-    const totalRevenue = activeBookings.reduce((sum, b) => sum + getBookingRevenueTotal(b), 0);
-
-    // Month/quarter revenue is only meaningful if the loaded data covers the full period.
-    // Dashboard scope loads only ~7 days; show null so UI can render "See Reports" instead.
-    const oldestLoaded = bookings.reduce<string | null>((min, b) => {
-      if (!b.booking_date) return min;
-      return !min || b.booking_date < min ? b.booking_date : min;
-    }, null);
-    const dataCoversMonth = !oldestLoaded || new Date(oldestLoaded) <= startOfMonth;
-    const dataCoversQuarter = !oldestLoaded || new Date(oldestLoaded) <= startOfQuarter;
-
-    const monthRevenue = dataCoversMonth
-      ? activeBookings.filter(b => new Date(b.booking_date || "") >= startOfMonth).reduce((sum, b) => sum + getBookingRevenueTotal(b), 0)
-      : null;
-    const quarterRevenue = dataCoversQuarter
-      ? activeBookings.filter(b => new Date(b.booking_date || "") >= startOfQuarter).reduce((sum, b) => sum + getBookingRevenueTotal(b), 0)
-      : null;
-
-    return {
-      cafesCount: cafes.length,
-      bookingsToday: serverStats?.bookingsToday ?? bookingsToday,
-      recentBookings: Math.min(activeBookings.length, 20),
-      todayRevenue: serverStats?.todayRevenue ?? todayRevenue,
-      weekRevenue: serverStats?.weekRevenue ?? weekRevenue,
-      monthRevenue: serverStats?.monthRevenue ?? monthRevenue,
-      quarterRevenue: serverStats?.quarterRevenue ?? quarterRevenue,
-      totalRevenue: serverStats?.totalRevenue ?? totalRevenue,
-      totalBookings: serverStats?.totalBookings ?? (totalBookingsCount || bookings.length),
-      pendingBookings: serverStats?.pendingBookings ?? pendingBookings,
-    };
-  }, [bookings, cafes, totalBookingsCount, serverStats]);
 
   // Auto-refresh bookings based on timer (60s — fast enough to catch new walk-ins)
   const lastFetchTimeRef = useRef(0);
@@ -156,15 +99,11 @@ export function useOwnerData(canFetch: boolean, canAutoRefresh: boolean, activeT
           if (Array.isArray(data.subscriptions)) {
             setSubscriptions(data.subscriptions);
           }
-          setTotalBookingsCount(data.totalBookingsCount);
-          setServerStats(data.dashboardStats || null);
           setLoadedScope(dataScope);
         }
         if (isPricingOnly || (dataScope === 'full' && !isCustomerHistory)) {
           setStationPricing(data.stationPricing);
           setConsolePricing(data.consolePricing);
-          setCafeConsoles(data.cafeConsoles);
-          setAvailableConsoleTypes(data.availableConsoleTypes);
           setMembershipPlans(data.membershipPlans);
         }
         lastFetchTimeRef.current = Date.now();
@@ -203,7 +142,7 @@ export function useOwnerData(canFetch: boolean, canAutoRefresh: boolean, activeT
       if (detail.action === 'deleted' || detail.action === 'permanently-deleted') {
         const deletedId = detail.bookingId;
         setBookings((prev) => prev.filter((booking) => (
-          booking.id !== deletedId && (booking as any).originalBookingId !== deletedId
+          booking.id !== deletedId && booking.originalBookingId !== deletedId
         )));
         setCustomerHistory((prev) => prev && {
           ...prev, bookings: prev.bookings.filter((booking) => booking.id !== deletedId),
@@ -218,7 +157,6 @@ export function useOwnerData(canFetch: boolean, canAutoRefresh: boolean, activeT
   }, [canFetch, refreshData]);
 
   return {
-    stats,
     cafes,
     bookings,
     customerHistory,
@@ -226,11 +164,8 @@ export function useOwnerData(canFetch: boolean, canAutoRefresh: boolean, activeT
     error,
     membershipPlans,
     subscriptions,
-    cafeConsoles,
-    availableConsoleTypes,
     consolePricing,
     stationPricing,
-    totalBookingsCount,
     hasLoadedData,
     setSubscriptions,
     setBookings,

@@ -5,7 +5,7 @@ import { useOwnerDashboard } from "../../context/OwnerDashboardContext";
 
 /** Asks before switching off a station. */
 export function PowerOffStationModal() {
-  const { executePowerToggle, pendingPowerToggle, setPendingPowerToggle } = useOwnerDashboard();
+  const { confirmPowerOff, pendingPowerToggle, setPendingPowerToggle } = useOwnerDashboard();
   if (!pendingPowerToggle) return null;
 
   return (
@@ -58,11 +58,7 @@ export function PowerOffStationModal() {
                 Cancel
               </button>
               <button
-                onClick={() => {
-                  const name = pendingPowerToggle.name;
-                  setPendingPowerToggle(null);
-                  void executePowerToggle(name, false);
-                }}
+                onClick={confirmPowerOff}
                 style={{
                   flex: 1, padding: "12px",
                   border: "none",

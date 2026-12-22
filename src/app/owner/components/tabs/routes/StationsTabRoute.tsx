@@ -97,9 +97,7 @@ export function StationsTabRoute() {
     handleToggleMaintenance,
     setEditingStation,
     setStationToDelete,
-    setNewStationType,
-    setNewStationCount,
-    setShowAddStationModal,
+    openAddStation,
     selectedCafeId,
   } = useOwnerDashboard();
 
@@ -189,11 +187,7 @@ export function StationsTabRoute() {
       onSetupLock={(station) =>
         setSetupStation({ name: station.name, displayName: station.displayName, type: station.type })
       }
-      onAddStation={() => {
-        setNewStationType("ps5");
-        setNewStationCount(1);
-        setShowAddStationModal(true);
-      }}
+      onAddStation={openAddStation}
       theme={theme}
     />
   );

@@ -24,7 +24,7 @@ export function DashboardTab() {
   const openPcLock = () => router.push(`${ownerPathForTab('stations')}?view=lock`);
   const {
     loadingData,
-    bookings: bookingsFromContext,
+    bookings,
     ownerSummary,
     subscriptions,
     activeTimers,
@@ -37,23 +37,12 @@ export function DashboardTab() {
     handleBookingStatusChange,
     handleEditBooking,
     refreshData,
-    setAddItemsBookingId,
-    setAddItemsCustomerName,
-    setAddItemsModalOpen,
-    setSessionEndedInfo,
-    setSessionEndedPopupOpen,
+    openAddItems,
+    setSessionEnded,
     handleStopTimer,
-    setViewOrdersBookingId,
-    setViewOrdersCustomerName,
-    setViewOrdersModalOpen,
+    openOrders,
     currentCafeId,
   } = useOwnerDashboard();
-
-  // The context is still typed `any`, so nothing below could be inferred and
-  // every callback had to say `(b: any)`. Naming the shape once here types all
-  // of them, and means a field that stops existing is caught at this line
-  // rather than read as undefined at eleven others.
-  const bookings = bookingsFromContext as BookingRow[];
 
   if (loadingData) return null;
 
@@ -110,14 +99,9 @@ export function DashboardTab() {
                   onAddTime={handleOpenTimeAdjustment}
                   onEdit={handleEditBooking}
                   onStationCommand={handleStationCommand}
-                  onAddItems={(bookingId, customerName) => {
-                    setAddItemsBookingId(bookingId);
-                    setAddItemsCustomerName(customerName);
-                    setAddItemsModalOpen(true);
-                  }}
+                  onAddItems={openAddItems}
                   onSessionEnded={(info) => {
-                    setSessionEndedInfo(info);
-                    setSessionEndedPopupOpen(true);
+                    setSessionEnded(info);
                     refreshData();
                   }}
                   onEndCollect={handleEndCollect}
@@ -165,9 +149,7 @@ export function DashboardTab() {
                 // block owned, kept here rather than dropped with it.
                 onEdit={(booking) => {
                   if (activityFeed !== 'snacks') return handleEditBooking(booking);
-                  setViewOrdersBookingId(booking.id);
-                  setViewOrdersCustomerName(booking.customer_name || 'Guest');
-                  setViewOrdersModalOpen(true);
+                  openOrders(booking.id, booking.customer_name || 'Guest');
                 }}
                 onPaymentModeChange={handlePaymentModeChange}
                 onStatusChange={handleBookingStatusChange}

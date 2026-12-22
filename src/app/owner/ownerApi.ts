@@ -22,9 +22,12 @@ type ErrorBody = { error?: string };
 
 export class OwnerApiError extends Error {
   readonly status: number;
+  /** Everything the server answered, for the rare caller that needs more than the message. */
+  readonly answer: unknown;
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, answer: unknown = null) {
     super(message);
+    this.answer = answer;
     this.name = "OwnerApiError";
     this.status = status;
   }
@@ -73,7 +76,8 @@ export async function ownerApi<T = unknown>(
     const fromServer = (parsed as ErrorBody | null)?.error;
     throw new OwnerApiError(
       fromServer || fallbackMessage || `Request failed (${res.status})`,
-      res.status
+      res.status,
+      parsed
     );
   }
 

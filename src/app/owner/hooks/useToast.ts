@@ -46,3 +46,5 @@ export function useToast() {
 
   return { toasts, toast, removeToast };
 }
+
+export type OwnerToast = ReturnType<typeof useToast>['toast'];
