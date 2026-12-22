@@ -1,69 +1,49 @@
 "use client";
 
-import { useMemo, type ComponentProps } from 'react';
+import { useMemo } from "react";
 import dynamic from "next/dynamic";
 import { ErrorBoundary } from "../../ErrorBoundary";
 import { useOwnerDashboard } from "../../../context/OwnerDashboardContext";
+import type { StationPricingRecord } from "../../../utils/pricing";
 
 const Billing = dynamic(() => import("../../Billing").then((mod) => mod.Billing), { ssr: false });
 
-/** The only field either of these filters reads. */
-type CafeScoped = { cafe_id?: string | null };
-
 export function BillingTab() {
   const {
-    currentCafeId,
-    billingPrefill,
-    cafes,
-    isMobile,
-    setSnackSaleModalOpen,
-    consolePricing,
-    stationPricing,
-    membershipPlans,
-    refreshData,
-    handleTabChange,
+    currentCafe, billingPrefill, isMobile, setSnackSaleModalOpen, consolePricing, stationPricing, membershipPlans,
+    refreshData, handleTabChange,
   } = useOwnerDashboard();
+  const cafeId = currentCafe?.id;
 
-  // Memoised so Billing receives the same objects until the data really
-  // changes. Billing reprices the bill when its prices change, and a fresh
-  // `{}` or filtered list on every render would look like a change each time.
-  const pricingData = useMemo(
-    () => consolePricing[currentCafeId] || {},
-    [consolePricing, currentCafeId]
+  const stations = useMemo(
+    () => (Object.values(stationPricing) as StationPricingRecord[]).filter((station) => station.cafe_id === cafeId),
+    [stationPricing, cafeId]
   );
-  const stationPricingList = useMemo(
-    () =>
-      (Object.values(stationPricing) as CafeScoped[]).filter(
-        (station) => !currentCafeId || station?.cafe_id === currentCafeId
-      ) as ComponentProps<typeof Billing>["stationPricingList"],
-    [stationPricing, currentCafeId]
+  const plans = useMemo(
+    () => membershipPlans.filter((plan: { cafe_id?: string | null }) => plan.cafe_id === cafeId),
+    [membershipPlans, cafeId]
   );
+  if (!currentCafe) return null;
+
+  const finish = (tab: "dashboard" | "bookings" | "memberships") => {
+    refreshData();
+    handleTabChange(tab);
+  };
 
   return (
     <ErrorBoundary>
-      <div>
-        <Billing
-          key={currentCafeId}
-          cafeId={currentCafeId}
-          initialCustomer={billingPrefill?.cafeId === currentCafeId ? billingPrefill : undefined}
-          cafes={cafes}
-          isMobile={isMobile}
-          onSnackOnlySale={() => setSnackSaleModalOpen(true)}
-          pricingData={pricingData}
-          stationPricingList={stationPricingList}
-          membershipPlans={membershipPlans.filter(
-            (plan: CafeScoped) => plan.cafe_id === currentCafeId
-          )}
-          onSuccess={() => {
-            refreshData();
-            handleTabChange("dashboard");
-          }}
-          onMembershipSuccess={(result) => {
-            refreshData();
-            handleTabChange(result?.hasDayPass ? "bookings" : "memberships");
-          }}
-        />
-      </div>
+      <Billing
+        key={currentCafe.id}
+        cafe={currentCafe}
+        initialCustomer={billingPrefill?.cafeId === cafeId ? billingPrefill : undefined}
+        isMobile={isMobile}
+        consolePricing={consolePricing[currentCafe.id] || {}}
+        stationPricing={stations}
+        membershipPlans={plans}
+        onSnackOnlySale={() => setSnackSaleModalOpen(true)}
+        onSuccess={() => finish("dashboard")}
+        onMembershipSuccess={({ hasDayPass }) => finish(hasDayPass ? "bookings" : "memberships")}
+      />
     </ErrorBoundary>
   );
 }

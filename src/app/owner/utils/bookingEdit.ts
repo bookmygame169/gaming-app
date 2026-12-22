@@ -66,11 +66,13 @@ export function editAmount(form: BookingEditForm, priceOf: PriceOf): string {
   return form.typedAmount ?? String(form.items.reduce((sum, item) => sum + priceOfItem(item, priceOf), 0));
 }
 
+export const isPhoneNumber = (value: string) => /^\+?\d[\d\s\-()]{7,14}$/.test(value.trim());
+
 /** What is wrong with the form, or null if it can be saved. */
 export function editProblem(booking: BookingRow, form: BookingEditForm, amount: string): string | null {
   const phone = form.customerPhone.trim();
   if (!booking.user_id && !form.customerName.trim()) return "Customer name is required.";
-  if (phone && !/^\+?\d[\d\s\-()]{7,14}$/.test(phone)) return "Invalid phone number format.";
+  if (phone && !isPhoneNumber(phone)) return "Invalid phone number format.";
   if (!form.date) return "Booking date is required.";
   if (parseTimeToMinutes(form.startTime) === null) return "Start time is required.";
   if (!amount.trim()) return "Amount cannot be empty.";

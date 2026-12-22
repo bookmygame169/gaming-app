@@ -2,7 +2,7 @@ import { PricingTier } from '../types';
 import { normaliseConsoleType } from './index';
 import { dedupeStationPricingRows, normaliseStationName } from '@/lib/stationNames';
 
-type StationPricingRecord = {
+export type StationPricingRecord = {
   cafe_id?: string | null;
   station_name?: string | null;
   station_type?: string | null;

@@ -87,7 +87,7 @@ export async function GET(request: NextRequest) {
         // match silently finds nothing and the member gets charged again.
         const { data, error } = await supabase
           .from("subscriptions")
-          .select("id, customer_phone, hours_remaining, expiry_date, status, membership_plans(name)")
+          .select("id, customer_phone, hours_remaining, is_unlimited, expiry_date, status, membership_plans(name, plan_type)")
           .eq("cafe_id", cafeId)
           .order("expiry_date", { ascending: false })
           .limit(500);
@@ -104,7 +104,9 @@ export async function GET(request: NextRequest) {
           const status = String(row.status ?? "active").toLowerCase();
           if (status === "cancelled" || status === "expired") return false;
 
-          return !row.expiry_date || String(row.expiry_date).slice(0, 10) >= today;
+          const plan = row.membership_plans as unknown as { plan_type?: string } | null;
+          const timeLeft = row.is_unlimited || plan?.plan_type === "day_pass" || Number(row.hours_remaining) > 0;
+          return timeLeft && (!row.expiry_date || String(row.expiry_date).slice(0, 10) >= today);
         });
 
         if (!usable) return null;
@@ -113,6 +115,7 @@ export async function GET(request: NextRequest) {
           planName:
             (usable.membership_plans as unknown as { name?: string } | null)?.name ?? "Membership",
           hoursRemaining: Number(usable.hours_remaining) || 0,
+          isUnlimited: Boolean(usable.is_unlimited),
           expiryDate: usable.expiry_date ?? null,
         };
       } catch {

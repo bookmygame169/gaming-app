@@ -116,7 +116,8 @@ function getStationRowsForConsole(rows: StationPricingRecord[], consoleType: str
   });
 }
 
-function getAvailableStationsForConsole(
+/** Every machine of a kind that is switched on: priced ones first, then the rest of the café's count. */
+export function getAvailableStationsForConsole(
   cafe: CafeConsoleCounts,
   rows: StationPricingRecord[],
   consoleType: string
