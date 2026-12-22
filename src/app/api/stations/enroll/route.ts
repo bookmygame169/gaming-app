@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { DEFAULT_CAFE_PC_GAMES, mapGameRowToAgentJson } from "@/lib/cafePcGames";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
+import { siteOrigin } from "@/lib/siteOrigin";
 import { ownStationToken } from "@/lib/stationAgentAuth";
 import { stationBrokerSettings } from "@/lib/stationBroker";
 import { ANY_PC, pcStationName } from "@/lib/stationEnrollment";
@@ -150,7 +151,10 @@ export async function POST(request: NextRequest) {
       console.info(`Café-wide setup code used: ${stationName} on ${machineName ?? "an unnamed PC"}.`);
     }
 
-    const origin = new URL(request.url).origin;
+    // The site's public address, not the one this request seems to have come
+    // to: behind a host's proxy that is an internal address, and the PC keeps
+    // whatever it is given here.
+    const origin = siteOrigin(request.url);
 
     const { data: gameRows } = await supabase
       .from("cafe_pc_games")

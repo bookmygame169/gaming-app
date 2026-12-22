@@ -329,16 +329,52 @@ begin
   Result := FileExists(ExpandConstant('{app}\appsettings.Local.json'));
 end;
 
+// "5" from this PC's saved "stationId": "pc-05". Empty when there is none.
+function LinkedPcNumber: String;
+var
+  Text: AnsiString;
+  Rest: String;
+  P: Integer;
+begin
+  Result := '';
+  if not LoadStringFromFile(ExpandConstant('{app}\appsettings.Local.json'), Text) then Exit;
+  Rest := String(Text);
+  P := Pos('"stationId"', Rest);
+  if P = 0 then Exit;
+  Rest := Copy(Rest, P + Length('"stationId"'), Length(Rest));
+  P := Pos('"', Rest);
+  if P = 0 then Exit;
+  Rest := Copy(Rest, P + 1, Length(Rest));
+  P := Pos('"', Rest);
+  if P = 0 then Exit;
+  Result := GuessPcNumber(Copy(Rest, 1, P - 1));
+end;
+
+// The Link page is shown on a linked PC too, because it is the only way to
+// give one a new token after the website's keys change. Its own number is
+// filled in, and an empty code leaves the PC exactly as it is.
+procedure CurPageChanged(CurPageID: Integer);
+var
+  Number: String;
+begin
+  if WizardSilent then Exit;
+  if (CurPageID = LinkPage.ID) and AlreadyLinked then
+  begin
+    LinkPage.SubCaptionLabel.Caption :=
+      'This PC is already linked. Leave the code empty to keep it as it is.' + #13#10 + #13#10 +
+      'To link it again, type a setup code from the Stations tab of your dashboard.';
+    Number := LinkedPcNumber;
+    if (Number <> '') and (Trim(LinkPage.Values[1]) = '') then
+      LinkPage.Values[0] := Number;
+  end;
+end;
+
 function ShouldSkipPage(PageID: Integer): Boolean;
 begin
   Result := False;
   if WizardSilent then Exit;
   if PageID = NewUserPage.ID then
-    Result := not CreatingNewUser
-  // Only asked on the Link page itself: {app} is not known before the folder
-  // page, and expanding it earlier stops setup with an error.
-  else if PageID = LinkPage.ID then
-    Result := AlreadyLinked;
+    Result := not CreatingNewUser;
 end;
 
 // Characters Windows refuses in an account name.
@@ -692,10 +728,13 @@ var
   ResultCode: Integer;
   ResultFile: String;
   Answer: AnsiString;
+  WasLinked: Boolean;
+  Next: String;
 begin
-  if AlreadyLinked or (PcNumberTyped = 0) or (Trim(LinkPage.Values[1]) = '') then
+  if (PcNumberTyped = 0) or (Trim(LinkPage.Values[1]) = '') then
     Exit;
 
+  WasLinked := AlreadyLinked;
   ResultFile := ExpandConstant('{commonappdata}\BookMyGame\enroll-result.txt');
   DeleteFile(ResultFile);
 
@@ -713,9 +752,14 @@ begin
            'It shows in the Stations tab of your owner dashboard once the lock starts.',
            mbInformation, MB_OK)
   else
+  begin
+    if WasLinked then
+      Next := 'It keeps its old link. Run this installer again to try once more.'
+    else
+      Next := 'The lock app will ask for the PC number and code when it starts.';
     MsgBox('Could not link this PC:' + #13#10 + #13#10 + String(Answer) + #13#10 + #13#10 +
-           'The lock app will ask for the PC number and code when it starts.',
-           mbError, MB_OK);
+           Next, mbError, MB_OK);
+  end;
 end;
 
 // The watchdog task starts the lock again within a minute of it stopping, so

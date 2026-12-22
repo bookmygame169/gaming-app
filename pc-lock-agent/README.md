@@ -100,8 +100,9 @@ Every command the website sends carries a signature (`sig`). The agent checks it
 against a public key compiled into the exe (`CommandSignature.cs`) and ignores
 anything that does not match, so a copied broker password cannot unlock a PC.
 
-- The **private** key is `STATION_COMMAND_SIGNING_KEY` on Vercel (and in
-  `.env.local` for local work). It never goes in this repo.
+- The **private** key is `STATION_COMMAND_SIGNING_KEY` on Render (and in
+  `.env.local` for local work). Keep your own copy too: hosts do not show a
+  secret again, and losing it means a new pair and a new build. It never goes in this repo.
 - The signature covers the station, the café, the action, the duration, the
   session, the command id and the time it was sent. Changing any of them, or
   sending a command meant for one PC to another, breaks it.
@@ -110,13 +111,15 @@ anything that does not match, so a copied broker password cannot unlock a PC.
   `CommandSignature.CanonicalText` here.
 - `tools/unlock.bat` and `tools/lock.bat` can no longer drive a PC, since they
   cannot sign. Use the dashboard, or the dev chords on a dev build.
-- To replace the key: generate a new P-256 pair, put the private half on Vercel,
+- To replace the key: generate a new P-256 pair, put the private half on Render,
   paste the public half into `CommandSignature.cs`, and ship a new build. PCs on
   the old build will ignore commands until they update.
 
 The PCs use their own broker login (`MQTT_STATION_USERNAME` /
-`MQTT_STATION_PASSWORD` on Vercel), separate from the website's, and each PC
-gets a token that only works for its own station.
+`MQTT_STATION_PASSWORD` on Render), separate from the website's, and each PC
+gets a token that only works for its own station. Those tokens come from
+`STATION_HEARTBEAT_TOKEN`, so changing it means linking every PC again: run the
+installer on the PC and type a setup code on the "Link this PC" page.
 
 ---
 

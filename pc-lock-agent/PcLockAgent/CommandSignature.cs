@@ -36,13 +36,13 @@ internal static class CommandSignature
     /// Compiled in rather than read from a settings file: a file in the install
     /// folder is one more thing to keep away from customers, and a key they
     /// could swap for their own would undo the whole check. Replacing the key
-    /// means generating a new pair, putting the private half on Vercel and
+    /// means generating a new pair, putting the private half on Render and
     /// shipping a new build with this value changed.
     /// </remarks>
     private const string PublicKeyPem =
         "-----BEGIN PUBLIC KEY-----\n" +
-        "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE1uqy4hVSy/gqCTWHnktHiVgmcQnl\n" +
-        "T+w+Dc5i+8sk22pY/5jDRxsZICbXYi7DR6AiLIUDp1lRkl63vd2r9ObueA==\n" +
+        "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEL+gBqYH5F2E+G1PGy50K/O/Y6BzR\n" +
+        "/5HgaHceoWWsKsR6Oj9OQJjyp+iMo2rSWqjp6vHdRTiUoSdb24Sh5TISpA==\n" +
         "-----END PUBLIC KEY-----\n";
 
     private static readonly Lazy<ECDsa> PublicKey = new(() =>

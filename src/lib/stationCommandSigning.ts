@@ -107,7 +107,7 @@ export function loadSigningKey(raw = process.env.STATION_COMMAND_SIGNING_KEY): K
     throw new Error(
       `STATION_COMMAND_SIGNING_KEY on the server is not a valid signing key ` +
         `(it is ${compact.length} characters${looksLikeKey ? "" : " and does not start like a key"}; ` +
-        `expected 184 characters starting "MIGH"). Paste it again from .env.local and redeploy.`
+        `expected 184 characters starting "MIGH"). Paste it again from your saved copy and redeploy.`
     );
   }
 
