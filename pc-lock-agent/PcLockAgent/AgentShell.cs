@@ -63,6 +63,7 @@ internal sealed class AgentShell : ApplicationContext
 
     private bool _exiting;
     private bool _askingExitCode;
+    private bool _settling;
 
     /// <summary>
     /// The café's staff exit code, as a hash. Starts as whatever this PC was
@@ -195,7 +196,15 @@ internal sealed class AgentShell : ApplicationContext
 
             _gameMenu.ClearLayeringOnRestore = true;
             _gameMenu.UseWebTaskbar();
-            _gameMenu.PlayingOverlayChanged += (_, hidden) => _webMenu.SetSuppressed(hidden);
+            _gameMenu.PlayingOverlayChanged += (_, hidden) =>
+            {
+                _webMenu.SetSuppressed(hidden);
+
+                // No windows are listed while a game covers the menu. Sent at
+                // once when it comes back, or the taskbar says "Starting" about
+                // a game that is running until the next five-second update.
+                if (!hidden) PushKioskState();
+            };
 
             // The page draws its own code from the address.
             _unlockQr.UrlChanged += (_, url) =>
@@ -285,7 +294,16 @@ internal sealed class AgentShell : ApplicationContext
             _unlockQr.Start();
 
             ReportState(locked: true, sessionId: null);
+
+            // The PC was off when this one ran out, so nobody has said so.
+            if (_session.ExpiredWhileAwayUtc is { } expired)
+            {
+                PendingSettlement.Save(AgentPaths.PendingSettlementFile, expired);
+            }
         }
+
+        // Also one that ended while offline, before a restart.
+        _ = SettleEndedSessionAsync();
 
         PrepareLockScreenWindows();
         StartWebKiosk();
@@ -991,10 +1009,23 @@ internal sealed class AgentShell : ApplicationContext
         // station from the dashboard both end a sitting, and hours that are not
         // given back on those paths are hours a member paid for and lost.
         //
-        // Fire and forget: the machine locks now, not when the network answers.
+        // Not waited for: the machine locks now, not when the network answers.
         // The server deducts only from a subscription whose timer is still
         // running, so calling this twice for one sitting costs nothing.
-        if (!alreadySettled) _ = _playRequests.EndSessionAsync();
+        if (!alreadySettled)
+        {
+            // Null when this PC was already locked, and nothing has just ended.
+            if (_sessionStartedUtc is not null)
+            {
+                PendingSettlement.Save(AgentPaths.PendingSettlementFile, DateTimeOffset.UtcNow);
+            }
+
+            // One still waiting is sent with the time it really ended. Saying
+            // "now" as well would charge the member for the time in between.
+            _ = PendingSettlement.Read(AgentPaths.PendingSettlementFile) is null
+                ? _playRequests.EndSessionAsync()
+                : SettleEndedSessionAsync();
+        }
 
         _lockService.SetGameRunning(false);
         _screenBlanker.SetTopMost(!_lockService.Passthrough);
@@ -1024,6 +1055,55 @@ internal sealed class AgentShell : ApplicationContext
         _sessionStartedUtc = null;
         _pcSettings?.RestoreBaseline();
         PushKioskState();
+    }
+
+    /// <summary>
+    /// Tells the website a session has ended, and keeps trying until it hears.
+    /// </summary>
+    /// <remarks>
+    /// Safe while the next customer is playing: it says how long ago the
+    /// session ended, and the website leaves alone anything started since.
+    /// </remarks>
+    private async Task SettleEndedSessionAsync()
+    {
+        if (_settling)
+        {
+            // The loop below reads the file afresh each time round.
+            return;
+        }
+
+        _settling = true;
+        try
+        {
+            for (var failures = 0; !_exiting;)
+            {
+                if (PendingSettlement.Read(AgentPaths.PendingSettlementFile) is not { } endedAt)
+                {
+                    return;
+                }
+
+                var ago = (DateTimeOffset.UtcNow - endedAt).TotalSeconds;
+                if (await _playRequests.EndSessionAsync((int)Math.Clamp(ago, 0, int.MaxValue)) is not null)
+                {
+                    PendingSettlement.Clear(AgentPaths.PendingSettlementFile, endedAt);
+                    if (failures > 0) AgentLog.Info($"Ended session reported after {failures} failed tries.");
+                    failures = 0;
+                    continue;
+                }
+
+                if (PendingSettlement.DelayAfter(++failures) is not { } delay)
+                {
+                    AgentLog.Warn("The ended session is still not reported. Trying again at the next lock or restart.");
+                    return;
+                }
+
+                await Task.Delay(delay);
+            }
+        }
+        finally
+        {
+            _settling = false;
+        }
     }
 
     /// <summary>
@@ -1169,7 +1249,10 @@ internal sealed class AgentShell : ApplicationContext
 
     private void RestoreGameOnlyIfItLostFocus()
     {
-        if (!_gameMenu.IsGameRunning || _gameMenu.IsGameForeground())
+        // Only from the bare desktop. With the menu or another window in front
+        // the customer went there themselves - ordering food, buying time,
+        // signing in to a launcher - and a time warning must not pull them out.
+        if (!_gameMenu.IsGameRunning || _gameMenu.IsGameForeground() || !GameWindowFocus.IsDesktopForeground())
         {
             return;
         }
@@ -1178,7 +1261,7 @@ internal sealed class AgentShell : ApplicationContext
         {
             // Checked again inside the post: the game may have come back by
             // itself between the two, and this is the call that costs a match.
-            if (_gameMenu.IsGameRunning && !_gameMenu.IsGameForeground())
+            if (_gameMenu.IsGameRunning && !_gameMenu.IsGameForeground() && GameWindowFocus.IsDesktopForeground())
             {
                 _gameMenu.TryRestoreGameForeground();
             }

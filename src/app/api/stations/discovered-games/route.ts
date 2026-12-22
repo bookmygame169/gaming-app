@@ -5,6 +5,7 @@ import {
   requireKnownStation,
   requireStationToken,
 } from "@/lib/stationAgentAuth";
+import { cleanReported as clean } from "@/lib/cleanReported";
 
 export const dynamic = "force-dynamic";
 
@@ -21,11 +22,6 @@ type Reported = {
 
 const SOURCES = new Set(["steam", "xbox", "epic", "registry", "store", "desktop", "other"]);
 
-function clean(value: unknown, max: number): string | null {
-  if (typeof value !== "string") return null;
-  const trimmed = value.trim();
-  return trimmed.length === 0 || trimmed.length > max ? null : trimmed;
-}
 
 /**
  * POST /api/stations/discovered-games
@@ -84,7 +80,9 @@ export async function POST(request: NextRequest) {
           last_seen_at: new Date().toISOString(),
         };
       })
-      .filter((row): row is NonNullable<typeof row> => row !== null);
+      .filter((row): row is NonNullable<typeof row> => row !== null)
+      // The same launch twice in one upsert makes Postgres refuse all of it.
+      .filter((row, index, all) => all.findIndex((r) => r.exe_path === row.exe_path && r.arguments === row.arguments) === index);
 
     if (rows.length === 0) {
       return NextResponse.json({ accepted: 0 });

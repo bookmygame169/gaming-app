@@ -5,6 +5,7 @@ import { Notice } from "./Notice";
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Check, Clock, Loader2, QrCode, Wallet, X } from "lucide-react";
 import type { TimePackOption } from "@/lib/kioskTime";
+import { RefundedError } from "./WalletPin";
 
 
 /** Calls /api/stations/kiosk-time (or the demo). Throws with the server's message. */
@@ -125,6 +126,7 @@ export function AddTimeSheet({
       setRequestId(newRequestId());
       setOptions((prev) => (prev ? { ...prev, walletBalance: result.walletBalance } : prev));
     } catch (err) {
+      if (err instanceof RefundedError) setRequestId(newRequestId());
       setError(
         err instanceof Error ? err.message : "Could not confirm the purchase. Check your balance before retrying.",
       );

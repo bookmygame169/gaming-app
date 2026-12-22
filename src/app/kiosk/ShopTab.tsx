@@ -2,7 +2,7 @@
 
 import { Notice } from "./Notice";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Search,
   Candy,
@@ -28,6 +28,7 @@ import {
   Zap,
 } from "lucide-react";
 import type { TimeApi } from "./AddTimeSheet";
+import { RefundedError } from "./WalletPin";
 import { checkoutPack } from "@/lib/shopPack";
 import type { KioskPrice } from "@/lib/kioskBridge";
 import { itemArt, timePacks, type ItemArt } from "@/lib/kioskShopLook";
@@ -95,6 +96,13 @@ type CartPack = { label: string; requestId: string };
 
 export type Cart = Record<string, number>;
 
+/** The cart without anything no longer on the menu; the same object when nothing went. */
+export function keepSellable(cart: Cart, items: { id: string }[]): Cart {
+  const onMenu = new Set(items.map((item) => item.id));
+  const kept = Object.entries(cart).filter(([id]) => onMenu.has(id));
+  return kept.length === Object.keys(cart).length ? cart : Object.fromEntries(kept);
+}
+
 function newRequestId(): string {
   return typeof crypto !== "undefined" && "randomUUID" in crypto
     ? crypto.randomUUID()
@@ -139,14 +147,27 @@ export function ShopTab({
   // Null until the customer picks; then the wallet is the default whenever it covers the order.
   const [payChoice, setPayChoice] = useState<"wallet" | "bill" | null>(null);
 
+  const cartNow = useRef(cart);
+  useEffect(() => {
+    cartNow.current = cart;
+  }, [cart]);
+
   const loadMenu = useCallback(async () => {
     try {
-      setMenu((await api("menu")) as ShopMenu);
+      const next = (await api("menu")) as ShopMenu;
+      setMenu(next);
       setLoadError(null);
+      // Sold out since it was picked: take it off the cart and say so, rather
+      // than leave the Shop badge counting something the cart does not show.
+      const kept = keepSellable(cartNow.current, next.items);
+      if (kept !== cartNow.current) {
+        setCart((prev) => keepSellable(prev, next.items));
+        setOrderError("Something in your cart just sold out, so we removed it.");
+      }
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : "Could not load the menu.");
     }
-  }, [api]);
+  }, [api, setCart]);
 
   // The menu and order statuses, kept fresh while the shop is open.
   useEffect(() => {
@@ -254,6 +275,10 @@ export function ShopTab({
       window.setTimeout(() => setSentMessage(null), 6000);
       void loadMenu();
     } catch (err) {
+      if (err instanceof RefundedError) {
+        if (timeAdded || !gameTime.selected) setRequestId(newRequestId());
+        else gameTime.select({ ...gameTime.selected, requestId: newRequestId() });
+      }
       const reason = err instanceof Error ? err.message : "Could not confirm your order.";
       setOrderError(timeAdded ? `Time added. Check your food orders before retrying. ${reason}` : reason);
       setRevision((value) => value + 1);

@@ -36,6 +36,8 @@ export const dynamic = "force-dynamic";
  * and the customer are the ones the booking says, never what the PC sends.
  */
 export async function POST(request: NextRequest) {
+  // Once true, no error below may claim that nothing was charged.
+  let charged = false;
   try {
     const body = await request.json().catch(() => ({}));
     const identity = readStationIdentity(body);
@@ -149,6 +151,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Could not take the payment. Nothing was charged." }, { status: 500 });
     }
 
+    charged = true;
+
     const extended = await extendLiveSession(supabase, {
       cafeId,
       bookingId: live.id,
@@ -170,9 +174,13 @@ export async function POST(request: NextRequest) {
       });
       if (refundError) {
         console.error(`Kiosk time NOT refunded after a failed extension (${key}):`, refundError.message);
+        return NextResponse.json(
+          { error: `${extended.error} ₹${price} was taken from your wallet. Please ask staff to give it back.` },
+          { status: extended.status }
+        );
       }
       return NextResponse.json(
-        { error: `${extended.error} Your wallet was not charged.` },
+        { error: `${extended.error} Your wallet was not charged.`, refunded: true },
         { status: extended.status }
       );
     }
@@ -203,6 +211,13 @@ export async function POST(request: NextRequest) {
     });
   } catch (err) {
     console.error("Unexpected error buying time from the PC:", err);
-    return NextResponse.json({ error: "Something went wrong. Nothing was charged." }, { status: 500 });
+    return NextResponse.json(
+      {
+        error: charged
+          ? "Your payment went through, but we could not confirm the time. Check your timer, and ask staff before paying again."
+          : "Something went wrong. Nothing was charged.",
+      },
+      { status: 500 }
+    );
   }
 }

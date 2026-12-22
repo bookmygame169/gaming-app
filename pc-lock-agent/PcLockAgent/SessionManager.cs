@@ -71,6 +71,9 @@ internal sealed class SessionManager : IDisposable
 
     public string? SessionId { get; private set; }
 
+    /// <summary>When a session ran out while the agent was not running, if <see cref="TryResume"/> found one.</summary>
+    public DateTimeOffset? ExpiredWhileAwayUtc { get; private set; }
+
     /// <summary>
     /// An unlimited membership: the deadline is a backstop, not a budget.
     /// </summary>
@@ -261,6 +264,7 @@ internal sealed class SessionManager : IDisposable
             if (left <= TimeSpan.Zero)
             {
                 AgentLog.Info($"Found expired session '{persisted.SessionId ?? "(none)"}' on startup. Staying locked.");
+                ExpiredWhileAwayUtc = persisted.EndsAtUtc;
                 ClearPersistedState();
                 return false;
             }

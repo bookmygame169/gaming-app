@@ -132,7 +132,23 @@ try
     {
         File.WriteAllText(path, invalid);
         Check(!manager.TryResume() && !manager.IsActive && !File.Exists(path), $"reject invalid checkpoint {invalid}");
+        Check((manager.ExpiredWhileAwayUtc is not null) == invalid.Contains("2000"), $"only a session that ran out is reported late {invalid}");
     }
+
+    var ended = Path.Combine(folder.FullName, "session-ended.txt");
+    var first = new DateTimeOffset(2026, 12, 21, 14, 0, 0, TimeSpan.Zero);
+    Check(PendingSettlement.Read(ended) is null, "nothing waiting to be reported at first");
+    PendingSettlement.Save(ended, first);
+    Check(PendingSettlement.Read(ended) == first, "an ended session is remembered until it is reported");
+    PendingSettlement.Save(ended, first.AddHours(1));
+    PendingSettlement.Clear(ended, first);
+    Check(PendingSettlement.Read(ended) == first.AddHours(1), "reporting one session does not forget a later one");
+    PendingSettlement.Clear(ended, first.AddHours(1));
+    Check(!File.Exists(ended), "a reported session is forgotten");
+    File.WriteAllText(ended, "not a date");
+    Check(PendingSettlement.Read(ended) is null, "a damaged note is ignored");
+    Check(PendingSettlement.DelayAfter(1)!.Value.TotalSeconds == 10 && PendingSettlement.DelayAfter(39) is not null
+        && PendingSettlement.DelayAfter(40) is null, "retries slow down and then stop");
 
     var expired = 0;
     manager.SessionExpired += (_, _) => expired++;

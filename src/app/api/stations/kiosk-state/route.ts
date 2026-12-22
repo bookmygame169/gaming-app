@@ -1,5 +1,6 @@
 import { loadRepairs } from "@/lib/kioskCoverRepair";
 import { release } from "@/lib/kioskHealth";
+import { oldestLiveTimer } from "@/lib/sessionEnd";
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { readStationIdentity, requireKnownStation, requireStationToken } from "@/lib/stationAgentAuth";
@@ -56,6 +57,10 @@ export async function POST(request: NextRequest) {
         .eq("cafe_id", identity.cafeId)
         .eq("assigned_console_station", identity.stationName)
         .eq("timer_active", true)
+        // No sitting lasts a day. An older timer is one that was never
+        // stopped: its plan must not greet the next customer, nor keep this
+        // PC from ever counting as idle.
+        .gte("timer_start_time", oldestLiveTimer())
         .limit(1)
         .maybeSingle(),
       supabase

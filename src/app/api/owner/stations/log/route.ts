@@ -90,7 +90,7 @@ export async function GET(request: NextRequest) {
     if (staffIds.length > 0) {
       const { data: profiles, error: profileError } = await supabase
         .from("profiles")
-        .select("id, full_name, email")
+        .select("id, first_name, last_name")
         .in("id", staffIds);
 
       if (profileError) {
@@ -98,7 +98,7 @@ export async function GET(request: NextRequest) {
         console.error("Could not resolve staff names:", profileError.message);
       } else {
         for (const profile of profiles || []) {
-          staffNames.set(profile.id, profile.full_name || profile.email || profile.id);
+          staffNames.set(profile.id, [profile.first_name, profile.last_name].filter(Boolean).join(" ") || profile.id);
         }
       }
     }

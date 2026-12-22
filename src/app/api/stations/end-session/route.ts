@@ -8,6 +8,7 @@ import {
 } from "@/lib/stationAgentAuth";
 import { getIndiaDateString } from "@/lib/bookingFilters";
 import { stationAssignmentFields } from "@/lib/ownerStationAssignments";
+import { sessionEnd } from "@/lib/sessionEnd";
 
 export const dynamic = "force-dynamic";
 
@@ -77,9 +78,23 @@ export async function POST(request: NextRequest) {
     const unknown = await requireKnownStation(supabase, identity);
     if (unknown) return unknown;
 
-    const endedAt = new Date();
+    // A PC that was offline when the session ended says so afterwards, with
+    // how long ago that was. In seconds, not a time, so its clock is not
+    // trusted. The member is charged up to the real end, not until now.
+    const { endedAt, late } = sessionEnd(body?.endedSecondsAgo);
 
     const settled = await settleSubscriptions(supabase, identity.cafeId, identity.stationName, endedAt);
+
+    // Not an answer the PC may take as done: it forgets the session on one.
+    if (settled.failed) {
+      return NextResponse.json({ error: "Could not settle the session. Try again." }, { status: 503 });
+    }
+
+    // Late, and no timer from before the end: the booking on this PC now may
+    // be the next customer's, so it is left alone.
+    if (late && settled.count === 0) {
+      return NextResponse.json({ settled: false, planName: null, hoursUsed: 0, hoursRemaining: 0, isDayPass: false, isUnlimited: false });
+    }
 
     // At least a minute once anything settled at all. Rounding a very short
     // sitting to zero used to leave the booking claiming its full backstop -
@@ -89,7 +104,7 @@ export async function POST(request: NextRequest) {
     // already walked away from.
     const minutesPlayed = settled.count > 0 ? Math.max(1, settled.minutesPlayed) : 0;
 
-    await completeBooking(supabase, identity.cafeId, identity.stationName, minutesPlayed);
+    await completeBooking(supabase, identity.cafeId, identity.stationName, minutesPlayed, late ? endedAt : null);
 
     return NextResponse.json({
       settled: settled.count > 0,
@@ -113,6 +128,8 @@ async function settleSubscriptions(
 ) {
   const empty = {
     count: 0,
+    // Something could not be read or saved, so the PC should ask again.
+    failed: false,
     planName: null as string | null,
     hoursUsed: 0,
     hoursRemaining: 0,
@@ -127,11 +144,13 @@ async function settleSubscriptions(
              membership_plans(name, plan_type)`)
     .eq("cafe_id", cafeId)
     .eq("assigned_console_station", stationName)
-    .eq("timer_active", true);
+    .eq("timer_active", true)
+    // A timer started after this session ended belongs to the next one.
+    .or(`timer_start_time.is.null,timer_start_time.lte."${endedAt.toISOString()}"`);
 
   if (error) {
     console.error("Could not load the running subscription:", error.message);
-    return empty;
+    return { ...empty, failed: true };
   }
 
   const running = (data || []) as unknown as ActiveSubscription[];
@@ -170,6 +189,7 @@ async function settleSubscriptions(
 
     if (updateError) {
       console.error("Could not settle the subscription:", updateError.message);
+      result.failed = true;
       continue;
     }
 
@@ -218,17 +238,18 @@ async function settleSubscriptions(
 async function inProgressBookingFor(
   supabase: SupabaseClient,
   cafeId: string,
-  stationName: string
+  stationName: string,
+  createdBefore: Date | null
 ): Promise<string | null> {
-  const { data, error } = await supabase
+  let query = supabase
     .from("booking_items")
     .select("booking_id, bookings!inner(id, cafe_id, status, deleted_at, created_at)")
     .contains("station_names", [stationName])
     .eq("bookings.cafe_id", cafeId)
     .eq("bookings.status", "in-progress")
-    .is("bookings.deleted_at", null)
-    .order("created_at", { ascending: false })
-    .limit(1);
+    .is("bookings.deleted_at", null);
+  if (createdBefore) query = query.lte("bookings.created_at", createdBefore.toISOString());
+  const { data, error } = await query.order("created_at", { ascending: false }).limit(1);
 
   // This is now the only way the booking is found, so a query that fails has to
   // say so. Swallowed, it looks exactly like a station with nobody on it.
@@ -260,10 +281,11 @@ async function completeBooking(
   supabase: SupabaseClient,
   cafeId: string,
   stationName: string,
-  minutesPlayed: number
+  minutesPlayed: number,
+  createdBefore: Date | null
 ) {
   try {
-    const bookingId = await inProgressBookingFor(supabase, cafeId, stationName);
+    const bookingId = await inProgressBookingFor(supabase, cafeId, stationName, createdBefore);
 
     if (!bookingId) {
       return;

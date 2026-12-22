@@ -18,9 +18,21 @@ export class WalletPinError extends Error {
   }
 }
 
-/** The error a failed call should throw: a PIN request, or a plain message. */
-export function kioskCallError(data: { error?: string; pin?: unknown }, fallback: string): Error {
+/**
+ * A payment that was taken and given straight back. Trying again is a new
+ * payment, so it needs a new request id: the old one is spent.
+ */
+export class RefundedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "RefundedError";
+  }
+}
+
+/** The error a failed call should throw: a PIN request, a refund, or a plain message. */
+export function kioskCallError(data: { error?: string; pin?: unknown; refunded?: unknown }, fallback: string): Error {
   const message = data.error || fallback;
+  if (data.refunded === true) return new RefundedError(message);
   return data.pin === "create" || data.pin === "enter" || data.pin === "locked"
     ? new WalletPinError(message, data.pin)
     : new Error(message);

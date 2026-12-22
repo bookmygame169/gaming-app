@@ -235,8 +235,17 @@ export async function POST(request: NextRequest) {
         const refunded = payWithWallet
           ? await refundOrderWallet(supabase, identity.cafeId, requestId, `${identity.stationName.toUpperCase()}: order could not be sent, refunded`)
           : 0;
+        if (payWithWallet && refunded === 0) {
+          return reply(
+            { error: `Could not send your order. ₹${quote.total} was taken from your wallet. Please ask staff to give it back.` },
+            500
+          );
+        }
         return reply(
-          { error: `Could not send your order. Please ask at the counter.${refunded ? " Your wallet was not charged." : ""}` },
+          {
+            error: `Could not send your order. Please ask at the counter.${payWithWallet ? " Your wallet was not charged." : ""}`,
+            refunded: payWithWallet,
+          },
           500
         );
       }
@@ -270,6 +279,6 @@ export async function POST(request: NextRequest) {
     return reply({ error: "Unknown action" }, 400);
   } catch (err) {
     console.error("Kiosk shop error:", err);
-    return reply({ error: "Internal server error" }, 500);
+    return reply({ error: "Something went wrong. Check your orders and wallet, or ask staff, before trying again." }, 500);
   }
 }

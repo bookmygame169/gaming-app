@@ -1,3 +1,4 @@
+import { oldestLiveTimer } from "@/lib/sessionEnd";
 import { NextRequest, NextResponse } from "next/server";
 import { requireOwnerCafeAccess, requireOwnerContext } from "@/lib/ownerAuth";
 import { sendStationCommands } from "@/lib/stationCommands";
@@ -108,6 +109,9 @@ export async function POST(request: NextRequest) {
         .eq("cafe_id", cafeId)
         .eq("assigned_console_station", stationName)
         .eq("timer_active", true)
+        // One left running for days is a timer nobody stopped, not a player.
+        // The PC itself still refuses to restart during a session.
+        .gte("timer_start_time", oldestLiveTimer())
         .limit(1),
       supabase
         .from("station_play_requests")

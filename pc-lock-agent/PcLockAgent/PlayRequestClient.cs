@@ -307,7 +307,7 @@ internal sealed class PlayRequestClient
     /// to end a session, and holding the PC open until a web request succeeds
     /// would be the wrong way to fail.
     /// </remarks>
-    public async Task<EndSessionResult?> EndSessionAsync()
+    public async Task<EndSessionResult?> EndSessionAsync(int endedSecondsAgo = 0)
     {
         if (!IsConfigured)
         {
@@ -320,6 +320,7 @@ internal sealed class PlayRequestClient
             {
                 cafeId = _config.Heartbeat.CafeId,
                 stationName = _config.StationId,
+                endedSecondsAgo,
             });
 
             using var response = await _http.SendAsync(request).ConfigureAwait(false);

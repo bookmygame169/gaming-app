@@ -53,6 +53,9 @@ internal static class AgentPaths
     /// </remarks>
     public static string SessionStateFile => Path.Combine(DataFolder, "session.json");
 
+    /// <summary>When a session ended that the website has not been told about yet.</summary>
+    public static string PendingSettlementFile => Path.Combine(DataFolder, "session-ended.txt");
+
     private static string Resolve()
     {
         try

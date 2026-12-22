@@ -655,8 +655,12 @@ export default function KioskApp() {
     answer: (pin: string | null) => void;
   } | null>(null);
   const recentPin = useRef<{ pin: string; at: number } | null>(null);
+  // The pad belongs to whoever opened it. When their session ends it closes
+  // unpaid, or it would sit over the lock screen for the next customer.
+  const pinWaiting = useRef<((pin: string | null) => void) | null>(null);
   useEffect(() => {
     recentPin.current = null;
+    return () => pinWaiting.current?.(null);
   }, [session, bookingId]);
   const withPin = useCallback(async (
     endpoint: "shop" | "time", action: string, body: Record<string, unknown>,
@@ -671,14 +675,17 @@ export default function KioskApp() {
         try {
           const result = await walletRequest(endpoint, action, sent, () => simulate(sent));
           const used = extra.pin ?? extra.newPin;
-          if (used) recentPin.current = { pin: used, at: Date.now() };
+          if (used && session === generation.current) recentPin.current = { pin: used, at: Date.now() };
           return result;
         } catch (err) {
           if (!(err instanceof WalletPinError)) throw err;
           recentPin.current = null;
-          const typed = await new Promise<string | null>((answer) =>
-            setPinAsk({ need: err.need, message: err.message, amount, busy: false, answer })
-          );
+          if (session !== generation.current) throw new Error("That session has ended. Nothing was charged.");
+          const typed = await new Promise<string | null>((answer) => {
+            pinWaiting.current = answer;
+            setPinAsk({ need: err.need, message: err.message, amount, busy: false, answer });
+          });
+          pinWaiting.current = null;
           if (typed === null) throw new Error(err.need === "locked" ? err.message : "Payment cancelled. Nothing was charged.");
           setPinAsk((prev) => (prev ? { ...prev, busy: true } : prev));
           extra = pinFields(err.need, typed);
@@ -687,7 +694,7 @@ export default function KioskApp() {
     } finally {
       setPinAsk(null);
     }
-  }, [walletRequest]);
+  }, [walletRequest, session]);
 
   const shopApi = useCallback<ShopApi>(
     (action, body = {}) => withPin("shop", action, body, (sent) => demoShop(action, sent)),
