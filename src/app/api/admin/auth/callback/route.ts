@@ -8,15 +8,11 @@ import {
   clearOAuthState,
   exchangeGoogleOAuthCode,
   fetchGoogleUserInfo,
+  getOAuthCallbackOrigin,
   isValidOAuthState,
 } from "@/lib/googleOAuth";
 
 export const dynamic = "force-dynamic";
-
-function getSiteUrl(request: NextRequest): string {
-  const url = new URL(request.url);
-  return `${url.protocol}//${url.host}`;
-}
 
 async function findAuthUserIdByEmail(
   supabase: ReturnType<typeof getSupabaseAdmin>,
@@ -33,7 +29,9 @@ async function findAuthUserIdByEmail(
 }
 
 export async function GET(request: NextRequest) {
-  const siteUrl = getSiteUrl(request);
+  // The same origin the start route gave Google. request.url can be the host's
+  // internal address, which Google rejects and browsers cannot open.
+  const siteUrl = getOAuthCallbackOrigin(request);
   const redirectUri = `${siteUrl}/api/admin/auth/callback`;
   const { searchParams } = request.nextUrl;
   const code = searchParams.get("code");

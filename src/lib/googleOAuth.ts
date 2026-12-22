@@ -4,6 +4,7 @@
 import { randomBytes } from "node:crypto";
 import type { NextRequest, NextResponse } from "next/server";
 import { applyHttpOnlyCookie, timingSafeEqualString } from "@/lib/signedCookie";
+import { siteOrigin } from "@/lib/siteOrigin";
 
 function getGoogleClientId(): string {
   const id = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID?.trim();
@@ -76,15 +77,7 @@ function stateCookieName(portal: OAuthPortal): string {
 }
 
 export function getOAuthCallbackOrigin(request: NextRequest): string {
-  const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim();
-  if (configured) {
-    try {
-      return new URL(configured).origin;
-    } catch {
-      // fall through to the request's own origin
-    }
-  }
-  return request.nextUrl.origin;
+  return siteOrigin(request.url);
 }
 
 export function startGoogleOAuth(

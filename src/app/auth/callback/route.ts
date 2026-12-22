@@ -2,10 +2,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { sendLoginAlert, sendWelcomeEmail } from "@/lib/email";
+import { siteOrigin } from "@/lib/siteOrigin";
 
 export async function GET(req: NextRequest) {
   const code = req.nextUrl.searchParams.get("code");
-  const redirectUrl = new URL("/auth/callback/finish", req.url);
+  const redirectUrl = new URL("/auth/callback/finish", siteOrigin(req.url));
 
   if (code) {
     const response = NextResponse.redirect(redirectUrl);
