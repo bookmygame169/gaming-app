@@ -1,0 +1,63 @@
+# The website on Render. Secrets are never kept here: "sync: false" makes
+# Render ask for each value when the service is created.
+services:
+  - type: web
+    name: bookmygame
+    runtime: node
+    plan: free
+    region: singapore
+    branch: render-hosting
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npx next start -H 0.0.0.0 -p $PORT
+    healthCheckPath: /kiosk
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_OPTIONS
+        value: --max-old-space-size=384
+      - key: ADMIN_LOGIN_EMAIL
+        sync: false
+      - key: ADMIN_LOGIN_PASSWORD
+        sync: false
+      - key: AGENT_DOWNLOAD_URL
+        sync: false
+      - key: CRON_SECRET
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: MQTT_BROKER_URL
+        sync: false
+      - key: MQTT_PASSWORD
+        sync: false
+      - key: MQTT_USERNAME
+        sync: false
+      - key: NEXT_PUBLIC_AGENT_DOWNLOAD_URL
+        sync: false
+      - key: NEXT_PUBLIC_GOOGLE_CLIENT_ID
+        sync: false
+      - key: NEXT_PUBLIC_SITE_URL
+        sync: false
+      - key: NEXT_PUBLIC_SUPABASE_ANON_KEY
+        sync: false
+      - key: NEXT_PUBLIC_SUPABASE_URL
+        sync: false
+      - key: STATION_COMMAND_SIGNING_KEY
+        sync: false
+      - key: STATION_HEARTBEAT_TOKEN
+        sync: false
+      - key: STATION_REQUIRE_OWN_TOKEN
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: UPSTASH_REDIS_REST_TOKEN
+        sync: false
+      - key: UPSTASH_REDIS_REST_URL
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+      - key: ZEPTO_MAIL_FROM_EMAIL
+        sync: false
+      - key: ZEPTO_MAIL_FROM_NAME
+        sync: false
+      - key: ZEPTO_MAIL_TOKEN
+        sync: false
