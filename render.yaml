@@ -15,14 +15,6 @@ services:
         value: "22"
       - key: NODE_OPTIONS
         value: --max-old-space-size=384
-      - key: ADMIN_LOGIN_EMAIL
-        sync: false
-      - key: ADMIN_LOGIN_PASSWORD
-        sync: false
-      - key: AGENT_DOWNLOAD_URL
-        sync: false
-      - key: CRON_SECRET
-        sync: false
       - key: GOOGLE_CLIENT_SECRET
         sync: false
       - key: MQTT_BROKER_URL
@@ -35,8 +27,6 @@ services:
         sync: false
       - key: NEXT_PUBLIC_GOOGLE_CLIENT_ID
         sync: false
-      - key: NEXT_PUBLIC_SITE_URL
-        sync: false
       - key: NEXT_PUBLIC_SUPABASE_ANON_KEY
         sync: false
       - key: NEXT_PUBLIC_SUPABASE_URL
@@ -45,13 +35,7 @@ services:
         sync: false
       - key: STATION_HEARTBEAT_TOKEN
         sync: false
-      - key: STATION_REQUIRE_OWN_TOKEN
-        sync: false
       - key: SUPABASE_SERVICE_ROLE_KEY
-        sync: false
-      - key: UPSTASH_REDIS_REST_TOKEN
-        sync: false
-      - key: UPSTASH_REDIS_REST_URL
         sync: false
       - key: VAPID_PRIVATE_KEY
         sync: false
@@ -61,3 +45,16 @@ services:
         sync: false
       - key: ZEPTO_MAIL_TOKEN
         sync: false
+      - key: MQTT_STATION_USERNAME
+        sync: false
+      - key: MQTT_STATION_PASSWORD
+        sync: false
+      - key: NEXT_PUBLIC_SITE_URL
+        value: https://www.bookmygame.co.in
+      # Render makes these up. A new one only means signing in again.
+      - key: OWNER_SESSION_SECRET
+        generateValue: true
+      - key: ADMIN_SESSION_SECRET
+        generateValue: true
+      - key: CRON_SECRET
+        generateValue: true
