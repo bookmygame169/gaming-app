@@ -1,13 +1,11 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { DAY_PASS_END_HOUR_IST, getDayPassEndAt as dayPassEndAt } from '@/lib/dayPass';
+import { DAY_PASS_END_HOUR_IST } from '@/lib/dayPass';
 import { distributeWholeRupees as splitRupees, toWholeRupees } from '@/lib/rupees';
 import { isDigitalPaymentMode } from '@/lib/ownerRevenue';
 import { parseTimeToMinutes } from '@/lib/timeUtils';
 import type { ConsoleId } from '@/lib/constants';
 import type { BookingRow, CafeRow } from '../types';
 import { getAvailableConsoleIds, getLocalDateString } from '../utils';
-
-export const debugLog: (...args: any[]) => void = process.env.NODE_ENV !== "production" ? console.log.bind(console) : () => {};
 
 export function normaliseOwnerPaymentMode(mode: string | null | undefined): string {
   return isDigitalPaymentMode(mode) ? 'upi' : 'cash';
@@ -68,13 +66,7 @@ export type TimeAdjustmentTarget = {
   pricing?: import('./timeAdjustPricing').TimeAdjustPricing | null;
 };
 
-export function getDayPassEndAt(value?: string | null): Date | null {
-  if (!value) return null;
-  const soldAt = new Date(value);
-  return Number.isNaN(soldAt.getTime()) ? null : dayPassEndAt(soldAt);
-}
-
-export function normalizePhoneDigits(value?: string | null): string {
+function normalizePhoneDigits(value?: string | null): string {
   return (value || '').replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '');
 }
 
