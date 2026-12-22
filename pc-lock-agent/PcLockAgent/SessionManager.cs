@@ -246,6 +246,8 @@ internal sealed class SessionManager : IDisposable
     /// </remarks>
     public bool TryResume()
     {
+        ExpiredWhileAwayUtc = null;
+
         try
         {
             if (!File.Exists(_statePath))
