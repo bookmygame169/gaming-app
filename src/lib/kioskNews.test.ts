@@ -3,10 +3,7 @@ import {
   chatSince,
   cleanMessage,
   cleanNewsInput,
-  daysUntilLabel,
-  eventDayParts,
   orderNews,
-  todayInIndiaIso,
   type KioskNewsItem,
 } from "./kioskNews";
 
@@ -55,24 +52,5 @@ describe("orderNews", () => {
   it("puts pinned posts first, then the newest", () => {
     const sorted = orderNews([item("old", false, "2026-01-01"), item("pin", true, "2025-01-01"), item("new", false, "2026-02-01")]);
     expect(sorted.map((i) => i.id)).toEqual(["pin", "new", "old"]);
-  });
-});
-
-describe("tournament days", () => {
-  it("splits a day for the date block", () => {
-    expect(eventDayParts("2026-12-20")).toEqual({ weekday: "Sun", day: "20", month: "Dec" });
-    expect(eventDayParts("soon")).toBeNull();
-  });
-
-  it("counts down in words", () => {
-    expect(daysUntilLabel("2026-12-14", "2026-12-14")).toBe("Today");
-    expect(daysUntilLabel("2026-12-15", "2026-12-14")).toBe("Tomorrow");
-    expect(daysUntilLabel("2026-12-20", "2026-12-14")).toBe("In 6 days");
-    expect(daysUntilLabel("2026-12-01", "2026-12-14")).toBeNull();
-  });
-
-  it("knows the date in India, not UTC", () => {
-    // 20:00 UTC on the 14th is 01:30 on the 15th in India.
-    expect(todayInIndiaIso(Date.UTC(2026, 11, 14, 20, 0))).toBe("2026-12-15");
   });
 });

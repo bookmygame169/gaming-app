@@ -176,14 +176,6 @@ export function filterTiles(tiles: LibraryTile[], tab: LibraryTab, query: string
     .sort((a, b) => b.plays - a.plays || a.name.localeCompare(b.name));
 }
 
-/** Up to `count` games played at least twice here, most played first. */
-export function popularTiles(tiles: LibraryTile[], count = 6): LibraryTile[] {
-  return tiles
-    .filter((tile) => !tile.isApp && tile.plays >= 2)
-    .sort((a, b) => b.plays - a.plays || a.name.localeCompare(b.name))
-    .slice(0, count);
-}
-
 /**
  * A short genre for the games most cafés have, matched on the name the PC
  * reports ("Counter-Strike 2", "EA SPORTS FC 25"). Null for anything else:
@@ -235,49 +227,6 @@ export function genreOf(name: string): string | null {
     if (n.startsWith(key) || n.includes(` ${key}`)) return genre;
   }
   return null;
-}
-
-/** The cover and banner of the game a tournament or post names, if this PC has art for it. */
-const ROMAN = new Set(["i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x"]);
-
-/**
- * The short names players write for a game: "Counter-Strike 2" is also
- * "cs2", "Grand Theft Auto V" "gtav", "EA SPORTS FC 24" "fc24". Joined, no
- * spaces, the way gameKey writes them.
- */
-export function gameAliases(name: string): string[] {
-  const words = normalizeForSearch(name.replace(/[-_:]/g, " ")).split(" ").filter(Boolean);
-  const out = new Set<string>();
-  if (words.length > 0) out.add(words.join(""));
-  const last = words[words.length - 1];
-  if (words.length >= 3 && last && (/^\d+$/.test(last) || ROMAN.has(last))) {
-    // Initials and the number: "cs2", "gtav".
-    out.add(words.slice(0, -1).map((w) => w[0]).join("") + last);
-    // The last word and the number: "fc24".
-    out.add(words[words.length - 2] + last);
-  }
-  return [...out].filter((alias) => alias.length >= 3);
-}
-
-export function makeGameArt(tiles: LibraryTile[]) {
-  // Spaces and punctuation out, so "Counter-Strike 2" and "counter strike 2" meet.
-  const key = (name: string) => normalizeForSearch(name.replace(/[-_:]/g, " ")).replace(/ /g, "");
-  // A lookup by name is only a maybe, so it does not count as having art.
-  const sure = (url: string | null) => !!url && !url.startsWith("/api/kiosk/cover?name=");
-  const withArt = tiles.filter((t) => !t.isApp && (sure(t.cover) || t.hero));
-  const art = (tile: LibraryTile) => ({ cover: tile.cover, hero: tile.hero });
-  /**
-   * A game's name, or any text that mentions one ("Friday night CS2
-   * scrims"): the art of that game when this PC has it.
-   */
-  return (text: string): { cover: string | null; hero: string | null } | null => {
-    const wanted = key(text);
-    if (!wanted) return null;
-    const exact = withArt.find((t) => key(t.name) === wanted);
-    if (exact) return art(exact);
-    const named = withArt.find((t) => gameAliases(t.name).some((alias) => wanted.includes(alias)));
-    return named ? art(named) : null;
-  };
 }
 
 /**

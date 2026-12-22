@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import type { KioskWindow } from "@/lib/kioskBridge";
 import { tileForWindow, type LibraryTile } from "@/lib/kioskLibrary";
+import { BrandBolt } from "./Brand";
 
 const clockTime = new Intl.DateTimeFormat("en-IN", {
   timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit", hour12: true,
@@ -28,7 +29,7 @@ const clockDate = new Intl.DateTimeFormat("en-IN", {
   timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short",
 });
 
-type Tab = "home" | "library" | "shop" | "settings";
+export type SessionTab = "home" | "library" | "shop" | "settings";
 
 /**
  * The station's taskbar, along the bottom of every session screen.
@@ -51,8 +52,8 @@ export function Taskbar({
   send,
   openAddTime,
 }: {
-  tab: string;
-  setTab: (tab: Tab) => void;
+  tab: SessionTab;
+  setTab: (tab: SessionTab) => void;
   /** Null from older agents, which only say which game is running. */
   windows: KioskWindow[] | null;
   runningGame: string | null;
@@ -101,9 +102,7 @@ export function Taskbar({
           aria-current={tab === "home" ? "page" : undefined}
           onClick={() => setTab("home")}
         >
-          <svg aria-hidden="true" width="22" height="22" viewBox="0 0 28 28" fill="currentColor">
-            <path fillRule="evenodd" d="M6 3h14a6 6 0 0 1 3 11 5.7 5.7 0 0 1-4 11H2l1.6-9H8l.7-4H4.4L6 3Zm6 5-2 12 10-6Z" />
-          </svg>
+          <BrandBolt size={22} />
         </button>
         <Pin label="Home" icon={<LayoutGrid size={19} />} active={tab === "home"} onClick={() => setTab("home")} />
         <Pin label="Games & Apps" icon={<Library size={19} />} active={tab === "library"} onClick={() => setTab("library")} />

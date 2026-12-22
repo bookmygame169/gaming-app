@@ -96,36 +96,3 @@ export function orderNews(items: KioskNewsItem[]): KioskNewsItem[] {
     return b.createdAt.localeCompare(a.createdAt);
   });
 }
-
-/** Today's date in India as YYYY-MM-DD, which is how tournament days are stored. */
-export function todayInIndiaIso(now = Date.now()): string {
-  return new Date(now + 5.5 * 3600_000).toISOString().slice(0, 10);
-}
-
-function parseDay(day: string): Date | null {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
-  return match ? new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))) : null;
-}
-
-/** "2026-12-20" → { weekday: "Sun", day: "20", month: "Dec" }. */
-export function eventDayParts(day: string | null | undefined): { weekday: string; day: string; month: string } | null {
-  const date = day ? parseDay(day) : null;
-  if (!date) return null;
-  return {
-    weekday: date.toLocaleDateString("en-IN", { weekday: "short", timeZone: "UTC" }),
-    day: String(date.getUTCDate()),
-    month: date.toLocaleDateString("en-IN", { month: "short", timeZone: "UTC" }),
-  };
-}
-
-/** "Today", "Tomorrow", "In 6 days"; null for a day already gone or unreadable. */
-export function daysUntilLabel(day: string | null | undefined, today: string): string | null {
-  const target = day ? parseDay(day) : null;
-  const from = parseDay(today);
-  if (!target || !from) return null;
-  const days = Math.round((target.getTime() - from.getTime()) / 86_400_000);
-  if (days < 0) return null;
-  if (days === 0) return "Today";
-  if (days === 1) return "Tomorrow";
-  return `In ${days} days`;
-}

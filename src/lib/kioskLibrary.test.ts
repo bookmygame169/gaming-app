@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseHostMessage, type KioskGame } from "./kioskBridge";
-import { buildTiles, filterTiles, ownerCoverFor, genreOf, makeGameArt, matchesSearch, popularTiles, gameAliases, looksLikeApp, throughOurSite, tileForWindow } from "./kioskLibrary";
+import { buildTiles, filterTiles, ownerCoverFor, genreOf, matchesSearch, looksLikeApp, throughOurSite, tileForWindow } from "./kioskLibrary";
 
 const game = (name: string, plays = 0, category = "game"): KioskGame => ({ id: name, name, category, plays });
 
@@ -41,11 +41,6 @@ describe("library tiles", () => {
     expect(filterTiles(tiles, "apps", "").map((t) => t.name)).toEqual(["Chrome"]);
     expect(filterTiles(tiles, "all", "").map((t) => t.name)).toEqual(["Chrome", "Valorant", "FIFA 24"]);
   });
-
-  it("popular is games played at least twice", () => {
-    const tiles = buildTiles([...games, game("Fortnite", 1)], media, {});
-    expect(popularTiles(tiles).map((t) => t.name)).toEqual(["Valorant", "FIFA 24"]);
-  });
 });
 
 describe("media message", () => {
@@ -76,47 +71,6 @@ describe("genreOf", () => {
     expect(genreOf("Notepad")).toBeNull();
     expect(genreOf("Fifteen Puzzle")).toBeNull();
     expect(genreOf("Affinity")).toBeNull();
-  });
-});
-
-describe("game art for news", () => {
-  it("finds a tournament's game by name, ignoring case and punctuation", () => {
-    const tiles = buildTiles(
-      [
-        { id: "cs2", name: "Counter-Strike 2", category: "game", plays: 0 },
-        { id: "val", name: "VALORANT", category: "game", plays: 0 },
-      ],
-      null,
-      { "counter-strike 2": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/730/library_600x900.jpg" }
-    );
-    const art = makeGameArt(tiles);
-    expect(art("counter strike 2")?.hero).toBe(
-      "/api/kiosk/cover?src=" +
-        encodeURIComponent("https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/730/library_hero.jpg")
-    );
-    // On this PC, but no art for it.
-    expect(art("Valorant")).toBeNull();
-    expect(art("Tekken 8")).toBeNull();
-  });
-});
-
-describe("game names in text", () => {
-  it("knows the short names players write", () => {
-    expect(gameAliases("Counter-Strike 2")).toContain("cs2");
-    expect(gameAliases("Grand Theft Auto V")).toContain("gtav");
-    expect(gameAliases("EA SPORTS FC 24")).toContain("fc24");
-    expect(gameAliases("Valorant")).toEqual(["valorant"]);
-  });
-
-  it("finds a game's art from a post that mentions it, and not a different edition", () => {
-    const tiles = [
-      { id: "1", name: "Counter-Strike 2", isApp: false, cover: "c.jpg", hero: "h.jpg" },
-      { id: "2", name: "EA SPORTS FC 24", isApp: false, cover: "fc.jpg", hero: null },
-    ] as unknown as Parameters<typeof makeGameArt>[0];
-    const art = makeGameArt(tiles);
-    expect(art("Friday night CS2 scrims")?.hero).toBe("h.jpg");
-    expect(art("Four PS5s with FC 25 and Tekken 8")).toBeNull();
-    expect(art("Happy hours: 20% off")).toBeNull();
   });
 });
 

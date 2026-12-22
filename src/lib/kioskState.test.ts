@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildKioskCustomer, cleanCoverUrl, firstNameOf, initialsOf } from "./kioskState";
-import { formatClock, formatTimeLeft, parseHostMessage } from "./kioskBridge";
+import { formatClock, parseHostMessage } from "./kioskBridge";
 
 describe("what reaches the shared kiosk screen", () => {
   it("shows a first name only", () => {
@@ -89,9 +89,6 @@ describe("messages from the lock agent", () => {
   it("formats clocks", () => {
     expect(formatClock(3725)).toBe("1:02:05");
     expect(formatClock(125)).toBe("02:05");
-    expect(formatTimeLeft(3725)).toBe("1h 02m");
-    expect(formatTimeLeft(125)).toBe("2m");
-    expect(formatTimeLeft(-4)).toBe("0m");
   });
 });
 

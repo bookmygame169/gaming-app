@@ -151,6 +151,18 @@ export function sendToHost(message: PageMessage): boolean {
   return true;
 }
 
+/** Hears the agent's messages, already checked. Returns how to stop listening. */
+export function onHostMessage(listener: (message: HostMessage) => void): () => void {
+  const bridge = getHostBridge();
+  if (!bridge) return () => {};
+  const receive = (event: { data: unknown }) => {
+    const message = parseHostMessage(event.data);
+    if (message) listener(message);
+  };
+  bridge.addEventListener("message", receive);
+  return () => bridge.removeEventListener("message", receive);
+}
+
 function isString(value: unknown): value is string {
   return typeof value === "string";
 }
@@ -302,14 +314,6 @@ export function formatClock(totalSeconds: number): string {
   const mm = String(m).padStart(2, "0");
   const ss = String(s).padStart(2, "0");
   return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
-}
-
-/** 3725 → "1h 02m", 125 → "2m", 0 → "0m". */
-export function formatTimeLeft(totalSeconds: number): string {
-  const minutes = Math.max(0, Math.floor(totalSeconds / 60));
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  return h > 0 ? `${h}h ${String(m).padStart(2, "0")}m` : `${m}m`;
 }
 
 // Agents from 1.1.136 onward manage launch focus natively.
