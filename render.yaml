@@ -7,7 +7,8 @@ services:
     plan: free
     region: singapore
     branch: render-hosting
-    buildCommand: npm ci --include=dev && npm run build
+    # The cap below is for running in 512 MB; building needs more than that.
+    buildCommand: npm ci --include=dev && NODE_OPTIONS=--max-old-space-size=3072 npm run build
     startCommand: npx next start -H 0.0.0.0 -p $PORT
     healthCheckPath: /kiosk
     envVars:
